@@ -239,16 +239,29 @@ int main() try {
                                     v.colorABGR = 0xffff0000;
                                   }
                                   CHECK(target.drawImageQuad(corners, image));
+                                  for (auto& v : corners) {
+                                    v.position.x += 24;
+                                    v.colorABGR = 0xff808080;
+                                  }
+                                  CHECK(target.drawImageQuad(corners, image, Opaque));
+                                  for (auto& v : corners)
+                                    v.colorABGR = 0x80000080;
+                                  CHECK(target.drawImageQuad(corners, image, Subtractive));
+                                  for (auto& v : corners)
+                                    v.colorABGR = 0xffff80ff;
+                                  CHECK(target.drawImageQuad(corners, image, Multiply));
                                   corners[0].uv.x = -1;
                                   CHECK(!target.drawImageQuad(corners, image));
                                 }});
     renderer.beginFrame(darkTheme);
     renderer.endFrame(false);
     const auto& commands = renderer.drawList().commands;
-    CHECK(commands.size() == 3 && commands[1].indexCount == 12);
+    CHECK(commands.size() == 6 && commands[1].indexCount == 12);
     std::vector<uint8_t> output;
     uint32_t width{}, height{};
     readFrame(renderer.window(), output, width, height);
+    const auto tinted = (12 * width + 56) * 4;
+    CHECK(output[tinted] >= 62 && output[tinted] <= 66 && output[tinted + 1] >= 62 && output[tinted + 1] <= 66 && output[tinted + 2] == 128);
     const auto mixed = (12 * width + 8) * 4;
     const auto blue = (12 * width + 32) * 4;
     CHECK(output[mixed] >= 126 && output[mixed] <= 130 && output[mixed + 1] >= 250 && output[mixed + 2] == 0);

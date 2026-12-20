@@ -52,6 +52,8 @@ enum class BlendMode : std::uint8_t {
   Opaque,
   AlphaBlend,
   Additive,
+  Subtractive, // dst.rgb - src.rgb * src.a, preserve destination alpha
+  Multiply,    // dst.rgb * src.rgb, preserve destination alpha
 };
 
 struct Vertex2D {
