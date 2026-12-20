@@ -230,6 +230,31 @@ int main() try {
   CHECK(std::fabs(zoomedWin.effectiveRenderScale().x - 1.5f) < 0.001f);
   CHECK(std::fabs(zoomedWin.logicalViewportWidth() - (1280.0f / 1.5f)) < 0.5f);
 
+  {
+    using enum render::InputEventType;
+    auto language = LanguageDefinition::parse(R"({"name":"Test","keywords":["void"],"lineComment":"//","indentation":4})");
+    CHECK(language && language->keywords.contains("void"));
+    CHECK(!LanguageDefinition::parse(R"({"name":"bad","indentation":0})"));
+    CHECK(!LanguageDefinition::parse("{"));
+    ScriptEditor script;
+    script.setGeometry({10, 10, 460, 170});
+    script.setLanguage(*language);
+    script.setFocused(true);
+    script.setText("void test() {");
+    CHECK(script.handleEvent({.type = KeyEnd}));
+    CHECK(script.handleEvent({.type = KeyEnter}));
+    CHECK(script.handleEvent({.type = KeyTab}));
+    CHECK(script.handleEvent({.type = TextInput, .text = "// 氷"}));
+    CHECK(script.handleEvent({.type = KeyBackspace}));
+    CHECK(script.text() == "void test() {\n    // ");
+    CHECK(script.handleEvent({.type = KeyHome, .shift = true}));
+    CHECK(script.handleEvent({.type = TextInput, .text = "}"}));
+    CHECK(script.text() == "void test() {\n}");
+    defaultRenderer.beginFrame(glacierTheme);
+    script.render(defaultRenderer, glacierTheme);
+    defaultRenderer.endFrame();
+  }
+
   // 11. Default application font
   FontManager fonts;
   CHECK(fonts.defaultFont().family == FontManager::FLAGSHIP_FAMILY);

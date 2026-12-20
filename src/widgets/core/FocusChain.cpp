@@ -7,6 +7,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 
@@ -17,8 +18,8 @@ std::vector<Widget*> FocusChain::controls() const {
     if (!w->isVisible() || !w->isEnabled()) {
       return;
     }
-    if (dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<SpinBox*>(w) ||
-        dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
+    if (dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<ScriptEditor*>(w) ||
+        dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
     for (auto& child : w->children()) {
