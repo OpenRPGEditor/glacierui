@@ -1,0 +1,213 @@
+#include "glacier/Glacier.hpp"
+#include "glacier/util/Utilities.hpp"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <source_location>
+#include <thread>
+
+namespace {
+using namespace glacier;
+using namespace glacier::render;
+using enum InputEventType;
+void check(bool passed, std::source_location line = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Interaction check failed on line %u\n", line.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+
+template <typename T>
+void spinInput(T& spin) {
+  spin.setGeometry({30, 20, 200, 36});
+  const auto up = util::rectCenter(spin.plusButtonRect());
+  const auto down = util::rectCenter(spin.minusButtonRect());
+  check(spin.handleMouseMove(up) && spin.isHovered());
+  check(spin.handleClick(up) && spin.value() == spin.singleStep());
+  check(spin.handleClick(down) && spin.value() == 0);
+  check(!spin.handleWheel(1, {0, 0}));
+  check(spin.handleWheel(.25f, up) && spin.value() == 0);
+  check(spin.handleWheel(.75f, up) && spin.value() == spin.singleStep());
+  check(spin.handleWheel(-2, up) && spin.value() == 0);
+  spin.setWrapping(true);
+  check(spin.handleWheel(-1, up) && spin.value() == spin.maximum());
+  check(spin.handleWheel(1, up) && spin.value() == 0);
+  FocusChain focus(spin);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(focus.handleEvent({.type = KeyEnd}) && spin.value() == spin.maximum());
+  check(focus.handleEvent({.type = KeyHome}) && spin.value() == 0);
+  spin.setEnabled(false);
+  check(!spin.handleClick(up) && !spin.handleWheel(1, up) && !spin.handleMouseMove(up) && !spin.isHovered());
+  check(!focus.handleEvent({.type = KeyUp}) && spin.value() == 0);
+  spin.setEnabled(true);
+  spin.setVisible(false);
+  check(!spin.handleWheel(1, up) && spin.value() == 0);
+}
+
+void wizardInput() {
+  JsonLayout page;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  check(page.load(R"([{"type":"DoubleSpinBox","id":"amount","step":0.25}])", diagnostics));
+  Wizard wizard("Options");
+  check(wizard.addPage("Details", &page) == 0);
+  wizard.open();
+  const Rect screen{0, 0, 960, 640};
+  wizard.layoutIn(screen);
+  auto* spin = dynamic_cast<DoubleSpinBox*>(page.widget("amount"));
+  check(spin != nullptr);
+  auto p = util::rectCenter(spin->geometry());
+  wizard.handle({.type = MouseMove, .x = p.x, .y = p.y}, screen);
+  wizard.handle({.type = MouseWheel, .y = 2}, screen);
+  check(spin->value() == .5);
+  wizard.handle({.type = MouseLeave}, screen);
+  wizard.handle({.type = MouseWheel, .y = 1}, screen);
+  check(spin->value() == .5);
+}
+
+void viewInput() {
+  TableView table;
+  table.setGeometry({0, 0, 220, 140});
+  for (int i = 0; i < 50; ++i)
+    table.addRow({std::to_string(i)}, i != 1 && i != 49);
+  FocusChain focus(table);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(focus.handleEvent({.type = KeyHome}) && table.selectedRow() == 0);
+  check(focus.handleEvent({.type = KeyDown}) && table.selectedRow() == 2);
+  check(focus.handleEvent({.type = KeyUp}) && table.selectedRow() == 0);
+  check(focus.handleEvent({.type = KeyEnd}) && table.selectedRow() == 48);
+  check(focus.handleEvent({.type = KeyHome}));
+  check(table.handleWheel(-1, {42, 60}) && table.firstVisibleRow() > 0);
+  check(table.handleScrollBarEvent({.type = MouseDown, .x = 216, .y = 36, .button = 1}));
+  check(table.handleScrollBarEvent({.type = MouseMove, .x = 216, .y = 110, .leftButtonHeld = true}));
+  const int scrolled = table.firstVisibleRow();
+  check(scrolled > 10);
+  table.handleScrollBarEvent({.type = MouseMove, .x = 216, .y = 36, .leftButtonHeld = false});
+  check(table.firstVisibleRow() == scrolled);
+
+  TreeView tree;
+  tree.setGeometry({0, 0, 220, 140});
+  auto& project = tree.addRootItem("Project");
+  project.children.push_back({"Map"});
+  FocusChain treeFocus(tree);
+  check(treeFocus.handleEvent({.type = KeyTab}) && tree.isFocused());
+  check(treeFocus.handleEvent({.type = KeyHome}));
+  check(treeFocus.handleEvent({.type = KeyLeft}) && !project.expanded);
+  check(treeFocus.handleEvent({.type = KeyRight}) && project.expanded);
+  check(treeFocus.handleEvent({.type = KeyDown}) && tree.selectedRow() == 1);
+}
+
+void barInput() {
+  MenuBar menu;
+  menu.setGeometry({0, 0, 420, 32});
+  Action build("&Build");
+  build.setCheckable(true);
+  menu.addMenu("&File")->addAction(&build);
+  const auto header = util::rectCenter(menu.menuHeaderRect(0));
+  check(menu.handleClick(header) && menu.openMenuIndex() == 0);
+  check(menu.handleKey({.type = KeyDown}));
+  check(menu.handleKey({.type = KeyEnter}) && build.isChecked());
+  menu.setEnabled(false);
+  check(!menu.handleMouseMove(header) && !menu.handleClick(header) && !menu.handleAccelerator('f') && menu.openMenuIndex() == -1);
+  ToolBar tools;
+  tools.setGeometry({0, 0, 420, 40});
+  tools.addAction(&build);
+  check(tools.handleMouseMove({30, 16}) && tools.isHovered());
+  tools.setEnabled(false);
+  check(!tools.handleMouseMove({30, 16}) && !tools.handleClick({30, 16}) && !tools.isHovered());
+}
+
+void formInput(bool native) {
+  JsonLayout form;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  check(form.load(R"({"type":"Canvas","children":[
+    {"type":"LineEdit","id":"name","x":20,"y":20,"width":180,"height":32},
+    {"type":"CheckBox","id":"save","text":"Save","x":20,"y":70,"width":180,"height":32},
+    {"type":"Slider","id":"zoom","min":0,"max":100,"x":20,"y":125,"width":280,"height":34},
+    {"type":"SpinBox","id":"count","x":20,"y":176,"width":180,"height":32},
+    {"type":"PushButton","id":"off","text":"Disabled","enabled":false,"x":20,"y":228,"width":130,"height":32},
+    {"type":"PushButton","id":"apply","text":"Apply","x":20,"y":280,"width":130,"height":32}
+  ]})",
+                  diagnostics));
+  form.setGeometry({0, 0, 420, 360});
+  auto* zoom = dynamic_cast<Slider*>(form.widget("zoom"));
+  auto* apply = dynamic_cast<PushButton*>(form.widget("apply"));
+  auto* off = dynamic_cast<PushButton*>(form.widget("off"));
+  check(zoom && apply && off);
+  int clicks = 0;
+  int disabled = 0;
+  apply->clicked.connect([&] { ++clicks; });
+  off->clicked.connect([&] { ++disabled; });
+  if (native) {
+    RendererConfig cfg;
+    cfg.backend = BackendType::SDL3;
+    cfg.initialWidth = 420;
+    cfg.initialHeight = 360;
+    cfg.windowTitle = "Glacier interaction test";
+    Renderer renderer(cfg);
+    renderer.window().setBordered(false);
+    const auto theme = Theme::glacier();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+    while (!clicks && std::chrono::steady_clock::now() < deadline) {
+      InputEvent event;
+      while (renderer.window().pollEvent(event))
+        form.handleEvent(event);
+      renderer.beginFrame(theme);
+      form.render(renderer, theme);
+      renderer.drawRectFilled({0, 0, 8, 8}, Color::fromHex(0xff0198));
+      renderer.endFrame();
+      std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
+    std::fprintf(stderr, "Name %s, save %s, zoom %.1f, count %s, clicks %d, disabled %d\n", form.value("name").c_str(), form.value("save").c_str(), double(zoom->value()), form.value("count").c_str(),
+                 clicks, disabled);
+  } else {
+    const auto pointer = [&](InputEventType type, float x, float y, bool held = false) { form.handleEvent({.type = type, .x = x, .y = y, .button = 1, .leftButtonHeld = held}); };
+    const auto click = [&](float y) {
+      pointer(MouseMove, 64, y);
+      pointer(MouseDown, 64, y, true);
+      pointer(MouseUp, 64, y);
+    };
+    click(36);
+    check(form.handleEvent({.type = TextInput, .text = "abc"}));
+    check(form.handleEvent({.type = KeyTab}) && form.widget("save")->isFocused());
+    check(form.handleEvent({.type = KeySpace}));
+    pointer(MouseDown, 45, 142, true);
+    const auto start = zoom->value();
+    zoom->setEnabled(false);
+    pointer(MouseMove, 280, 142, true);
+    pointer(MouseUp, 280, 142);
+    check(zoom->value() == start && !zoom->isPressed());
+    zoom->setEnabled(true);
+    pointer(MouseDown, 45, 142, true);
+    pointer(MouseMove, 280, 142, true);
+    pointer(MouseUp, 280, 142);
+    pointer(MouseMove, 60, 192);
+    check(form.handleEvent({.type = MouseWheel, .y = 1}));
+    click(244);
+    check(!off->isHovered());
+    pointer(MouseMove, 64, 296);
+    check(apply->isHovered());
+    pointer(MouseDown, 64, 296, true);
+    check(apply->isPressed());
+    pointer(MouseUp, 360, 320);
+    check(!apply->isPressed() && !clicks);
+    click(296);
+  }
+  check(form.value("name") == "abc");
+  check(form.value("save") == "true");
+  check(zoom->value() > 80);
+  check(form.value("count") == "1");
+  check(clicks == 1 && disabled == 0);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+  SpinBox quantity;
+  DoubleSpinBox ratio;
+  ratio.setSingleStep(.25);
+  spinInput(quantity);
+  spinInput(ratio);
+  wizardInput();
+  viewInput();
+  barInput();
+  formInput(argc == 2 && std::string_view(argv[1]) == "--native");
+}

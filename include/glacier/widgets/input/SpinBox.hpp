@@ -18,6 +18,7 @@ public:
   [[nodiscard]] Rect plusButtonRect() const noexcept;
   bool handleClick(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
+  bool handleWheel(float delta, Vec2 pointer);
   void setValue(int value);
   void setRange(int minVal, int maxVal);
 
@@ -43,6 +44,7 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  float m_wheelRemainder = 0;
   bool m_wrapping = false;
   int m_min = 0;
   int m_max = 100;

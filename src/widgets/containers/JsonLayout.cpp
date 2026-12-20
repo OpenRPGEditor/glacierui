@@ -13,8 +13,10 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
 #include "glacier/widgets/input/Dial.hpp"
+#include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/Slider.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "LayoutDecoder.hpp"
 
 #include <algorithm>
@@ -32,6 +34,8 @@ WidgetFactory::WidgetFactory() {
   registerType<RadioButton>("RadioButton", "Buttons");
   registerType<LineEdit>("LineEdit", "Input");
   registerType<Slider>("Slider", "Input");
+  registerType<SpinBox>("SpinBox", "Input");
+  registerType<DoubleSpinBox>("DoubleSpinBox", "Input");
   registerType<Dial>("Dial", "Input");
   registerType<ProgressBar>("ProgressBar", "Display");
   registerType<Spring>("Spring", "Layout");
@@ -606,6 +610,11 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
   using enum render::InputEventType;
   const auto key = event.type;
   FocusChain focus(*this);
+  if (m_pressed && (!m_pressed->isEnabled() || !m_pressed->isVisible())) {
+    m_pressed->setPressed(false);
+    m_pressed->setFocused(false);
+    m_pressed = nullptr;
+  }
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
     if (m_pressed)
       m_pressed->setPressed(false);
@@ -622,6 +631,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
         if (auto* widget = dynamic_cast<Widget*>(child.get()))
           visit(visit, *widget);
     };
+    focus.handleEvent(event);
     clearHover(clearHover, *this);
     if (key == MouseMove) {
       for (auto* hit = widgetAt(point); hit && hit != this; hit = hit->parentWidget())
@@ -669,6 +679,10 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
       return true;
     if (auto* button = dynamic_cast<AbstractButton*>(control); button && widgetAt(point) == button)
       button->click();
+    else if (auto* spin = dynamic_cast<SpinBox*>(control))
+      spin->handleClick(point);
+    else if (auto* spin = dynamic_cast<DoubleSpinBox*>(control))
+      spin->handleClick(point);
     else if (auto* slider = dynamic_cast<AbstractSlider*>(control))
       slider->setValueFromPoint(point);
     return true;

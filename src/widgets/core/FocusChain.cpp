@@ -1,4 +1,5 @@
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
@@ -11,8 +12,10 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <algorithm>
 #include <limits>
+#include <ranges>
 
 namespace glacier {
 std::vector<Widget*> FocusChain::controls() const {
@@ -22,7 +25,7 @@ std::vector<Widget*> FocusChain::controls() const {
       return;
     }
     if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) ||
-        dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
+        dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
     for (auto& child : w->children()) {
@@ -77,6 +80,26 @@ void FocusChain::select(Widget* next) {
 bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
   auto key = event.type;
+  if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost) {
+    auto items = controls();
+    for (auto* item : items | std::views::reverse) {
+      const auto route = [&](auto* spin) {
+        if (!spin)
+          return false;
+        // Wheel events contain deltas. The last pointer motion identifies the target.
+        if (key == MouseWheel)
+          return spin->isHovered() && spin->handleWheel(event.y, util::rectCenter(spin->geometry()));
+        if (key == MouseMove)
+          spin->handleMouseMove({event.x, event.y});
+        else
+          spin->setHovered(false);
+        return false;
+      };
+      if (route(dynamic_cast<SpinBox*>(item)) || route(dynamic_cast<DoubleSpinBox*>(item)))
+        return true;
+    }
+    return false;
+  }
   if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
     return false;
   }
@@ -134,6 +157,8 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return false;
   }
   auto* w = *it;
+  if (auto* tree = dynamic_cast<TreeView*>(w))
+    return tree->handleEvent(event);
   if (key == KeySpace || key == KeyEnter) {
     if (auto* button = dynamic_cast<AbstractButton*>(w)) {
       button->click();
@@ -147,6 +172,14 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return true;
   }
   int step = key == KeyLeft || key == KeyDown ? -1 : 1;
+  const auto adjust = [&](auto& spin) {
+    if (key == KeyHome)
+      spin.setValue(spin.minimum());
+    else if (key == KeyEnd)
+      spin.setValue(spin.maximum());
+    else
+      step > 0 ? spin.stepUp() : spin.stepDown();
+  };
   auto index = [&](int start, int count) { return key == KeyHome ? 0 : key == KeyEnd ? count - 1 : util::clamp(start + step, 0, util::max(0, count - 1)); };
   if (auto* slider = dynamic_cast<AbstractSlider*>(w)) {
     slider->setValue(key == KeyHome ? slider->minimum() : key == KeyEnd ? slider->maximum() : slider->value() + step * slider->singleStep());
@@ -161,7 +194,13 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     if (key == KeyDown || key == KeyUp) {
       step = -step;
     }
-    table->setSelectedRow(index(table->selectedRow(), table->rowCount()));
+    if (key == KeyEnd)
+      step = -1;
+    int row = index(table->selectedRow(), table->rowCount());
+    while (row >= 0 && row < table->rowCount() && !table->isRowEnabled(row))
+      row += step;
+    if (table->isRowEnabled(row))
+      table->setSelectedRow(row);
   } else if (auto* radio = dynamic_cast<RadioButton*>(w)) {
     if (key == KeyDown || key == KeyUp) {
       step = -step;
@@ -172,9 +211,9 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     select(next);
     next->click();
   } else if (auto* spin = dynamic_cast<SpinBox*>(w)) {
-    step > 0 ? spin->stepUp() : spin->stepDown();
+    adjust(*spin);
   } else if (auto* spin = dynamic_cast<DoubleSpinBox*>(w)) {
-    step > 0 ? spin->stepUp() : spin->stepDown();
+    adjust(*spin);
   } else {
     return false;
   }

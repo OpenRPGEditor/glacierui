@@ -35,6 +35,7 @@ public:
   [[nodiscard]] Rect minusButtonRect() const noexcept;
   [[nodiscard]] Rect plusButtonRect() const noexcept;
   bool handleMouseMove(const Vec2& p);
+  bool handleWheel(float delta, Vec2 pointer);
   bool handleClick(const Vec2& p);
 
   [[nodiscard]] Size sizeHint() const override;
@@ -44,6 +45,7 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  float m_wheelRemainder = 0;
   bool m_wrapping = false;
   double m_min = 0.0;
   double m_max = 100.0;
