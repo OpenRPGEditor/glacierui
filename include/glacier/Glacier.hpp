@@ -25,6 +25,7 @@
 #include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
+#include "glacier/layout/Spring.hpp"
 #include "glacier/layout/Layout.hpp"
 #include "glacier/layout/SizePolicy.hpp"
 #include "glacier/layout/VBoxLayout.hpp"

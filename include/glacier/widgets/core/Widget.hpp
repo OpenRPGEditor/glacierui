@@ -8,6 +8,7 @@
 #include "glacier/render/Renderer.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace glacier {
@@ -126,6 +127,12 @@ public:
 
   [[nodiscard]] StyleState styleState() const noexcept { return {isEnabled() && isHovered(), isEnabled() && isPressed(), !isEnabled(), m_focused, false}; }
 
+  // Unnumbered stops follow numbered ones in document order.
+  void setTabIndex(int index) noexcept { m_tabIndex = index; }
+  [[nodiscard]] int tabIndex() const noexcept { return m_tabIndex; }
+  void setTabStop(bool enabled) noexcept { m_tabStop = enabled; }
+  [[nodiscard]] std::optional<bool> tabStop() const noexcept { return m_tabStop; }
+
   bool isFocused() const noexcept { return m_focused; }
 
   void setFocused(bool focus) noexcept { m_focused = focus; }
@@ -152,6 +159,8 @@ protected:
 private:
   StyleSheet m_styleSheet;
   Transition<ControlStyle> m_transition;
+  int m_tabIndex = -1;
+  std::optional<bool> m_tabStop;
   bool m_focused = false;
   bool m_visible = true;
   bool m_enabled = true;
