@@ -102,4 +102,15 @@ int main() {
   click.type = MouseUp;
   editor->handleEvent(click);
   assert(lastEvent.action == "go");
+  editor->setJsonVisible(false);
+  editor->setConnectionMode(true);
+  assert(editor->setSource(R"([{"type":"PushButton","text":"Run","x":16,"y":48},{"text":"Status","x":416,"y":48},{"type":"LineEdit","x":416,"y":144}])"));
+  const auto point = [&](int index) { return editor->preview().childAt(index)->geometry().pos() + Vec2{4, 4}; };
+  drag(point(0), point(1));
+  assert(editor->handleEvent({.type = MouseDown, .x = point(1).x + 5, .y = point(1).y + 5, .button = 1}));
+  assert(editor->preview().connections().size() == 1 && editor->preview().connections()[0].slot == "show");
+  drag(point(1), point(2));
+  assert(editor->source().contains("buddy"));
+  assert(editor->undo() && !editor->source().contains("buddy"));
+  assert(editor->undo() && editor->preview().connections().empty());
 }

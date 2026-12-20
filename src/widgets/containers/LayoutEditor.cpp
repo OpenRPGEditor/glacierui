@@ -5,6 +5,10 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
+#include "glacier/layout/BoxLayout.hpp"
+#include "glacier/layout/Spring.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -100,6 +104,9 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_snap->setCheckable(true);
   m_snap->setChecked(true);
   m_remove = button("Remove", [this] { removeSelection(); });
+  button("Spring", [this] { insert("Spring"); });
+  m_connect = button("Connect", [this] { setConnectionMode(m_connect->isChecked()); });
+  m_connect->setCheckable(true);
   m_json = button("JSON", [this] { setJsonVisible(!isJsonVisible()); });
   m_json->setCheckable(true);
   setJsonVisible(false);
@@ -184,6 +191,7 @@ void LayoutEditor::refresh(std::string_view source) {
   m_undo->setEnabled(m_position > 0);
   m_redo->setEnabled(m_position + 1 < m_history.size());
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  m_wire = {};
   m_valid = m_preview->load(source, diagnostics);
   m_error = diagnostics.lastError();
   for (auto* button : m_buttons)
@@ -218,12 +226,12 @@ void LayoutEditor::insert(std::string_view type) {
   auto root = Json::parse(source(), nullptr, false);
   if (!m_valid || root.is_discarded())
     return;
-  if (designMode()) {
+  if (designMode() && type != "Spring") {
     const float offset = 16 + 32 * (m_preview->childCount() % 7);
     place({16, offset, 144, 32}, type);
     return;
   }
-  auto node = newNode(type);
+  auto node = type == "Spring" ? Json{{"type", "Spring"}} : newNode(type);
   if (root.is_array())
     root.push_back(std::move(node));
   else if (root.is_object() && (root.contains("children") || root.empty() || root.value("type", "") == "HBox" || root.value("type", "") == "VBox" || root.value("type", "") == "GroupBox"))
@@ -236,6 +244,8 @@ void LayoutEditor::insert(std::string_view type) {
 void LayoutEditor::setDesignMode(bool enabled) {
   m_design->setChecked(enabled);
   m_design->setText(enabled ? "Preview" : "Design");
+  m_connect->setVisible(enabled);
+  setConnectionMode(false);
   m_snap->setVisible(enabled);
   m_remove->setVisible(enabled);
   m_drag.reset();
@@ -453,6 +463,225 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   return true;
 }
 
+void LayoutEditor::setConnectionMode(bool enabled) {
+  if (enabled && !designMode())
+    setDesignMode(true);
+  m_connect->setChecked(enabled);
+  m_wire = {};
+  m_drag.reset();
+  select(-1);
+}
+
+bool LayoutEditor::connectionMode() const noexcept { return m_connect->isChecked(); }
+
+bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  const Vec2 point{event.x, event.y};
+  if (event.type == KeyEscape || event.type == FocusLost) {
+    m_wire = {};
+    return event.type == KeyEscape;
+  }
+  if (event.type == MouseMove) {
+    m_wire.point = point;
+    return m_wire.source != nullptr;
+  }
+  if (event.type == MouseDown && event.button == 1) {
+    if (m_wire.target) {
+      if (m_wire.menu.contains(point)) {
+        const auto row = size_t((point.y - m_wire.menu.y) / 24);
+        if (row < m_wire.slots.size())
+          toggleConnection(m_wire.slots[row]);
+      }
+      m_wire = {};
+      return true;
+    }
+    auto* hit = m_preview->widgetAt(point);
+    if (!hit || (!dynamic_cast<Label*>(hit) && m_preview->signalsFor(*hit).empty()))
+      return false;
+    m_wire.source = hit;
+    m_wire.point = point;
+    return true;
+  }
+  if (event.type != MouseUp || event.button != 1 || !m_wire.source || m_wire.target)
+    return false;
+  auto* target = m_preview->widgetAt(point);
+  if (!target || target == m_wire.source) {
+    m_wire = {};
+    return true;
+  }
+  m_wire.target = target;
+  if (dynamic_cast<Label*>(m_wire.source)) {
+    toggleConnection("buddy");
+    m_wire = {};
+    return true;
+  }
+  m_wire.signal = m_preview->signalsFor(*m_wire.source).front();
+  m_wire.slots = m_preview->slotsFor(*target);
+  std::erase_if(m_wire.slots, [&](std::string_view slot) {
+    if (slot == "setValue")
+      return m_wire.signal != "valueChanged";
+    return (slot == "setEnabled" || slot == "setVisible" || slot == "setChecked") && m_wire.signal != "toggled";
+  });
+  const auto bounds = geometry();
+  const float height = 24 * m_wire.slots.size();
+  m_wire.menu = {util::clamp(point.x, bounds.x, util::max(bounds.x, bounds.right() - 170)), util::clamp(point.y, bounds.y, util::max(bounds.y, bounds.bottom() - height)), 170, height};
+  return true;
+}
+
+void LayoutEditor::toggleConnection(std::string_view slot) {
+  auto root = Json::parse(source(), nullptr, false);
+  if (root.is_array())
+    root = Json{{"children", std::move(root)}};
+  Json* sender = nullptr;
+  Json* receiver = nullptr;
+  const auto locate = [&](auto&& self, Json& node, Widget& widget) -> void {
+    if (&widget == m_wire.source)
+      sender = &node;
+    if (&widget == m_wire.target)
+      receiver = &node;
+    if (auto* children = items(node)) {
+      for (size_t i = 0; i < children->size() && i < widget.children().size(); ++i)
+        if (auto* child = dynamic_cast<Widget*>(widget.children()[i].get()))
+          self(self, (*children)[i], *child);
+    }
+  };
+  locate(locate, root, *m_preview->rootWidget());
+  if (!sender || !receiver)
+    return;
+  int next = 1;
+  const auto id = [&](Json& node) {
+    if (node.is_string())
+      node = Json{{"text", node}};
+    if (node.is_array())
+      node = Json{{"children", node}};
+    auto name = node.value("id", "");
+    if (name.empty()) {
+      do {
+        name = std::format("widget{}", next++);
+      } while (m_preview->widget(name));
+      node["id"] = name;
+    }
+    return name;
+  };
+  const auto destination = id(*receiver);
+  if (slot == "buddy") {
+    if (sender->is_string())
+      *sender = Json{{"text", *sender}};
+    if (sender->value("buddy", "") == destination)
+      sender->erase("buddy");
+    else
+      (*sender)["buddy"] = destination;
+  } else {
+    const auto from = id(*sender);
+    auto& links = root["connections"];
+    if (links.is_null())
+      links = Json::array();
+    const Json link = Json::array({from, m_wire.signal, destination, slot});
+    const auto found = std::find(links.begin(), links.end(), link);
+    if (found == links.end())
+      links.push_back(link);
+    else
+      links.erase(found);
+    if (links.empty())
+      root.erase("connections");
+  }
+  m_source->setText(formatLayout(root));
+}
+
+void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
+  const auto& p = theme.palette;
+  renderer.pushClipRect(m_preview->geometry());
+  const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color) {
+    auto a = util::rectCenter(from), b = util::rectCenter(to);
+    const bool across = from.right() <= to.x || to.right() <= from.x;
+    const float sign = (across ? a.x < b.x : a.y < b.y) ? 1.f : -1.f;
+    if (across) {
+      a.x += sign * from.width / 2;
+      b.x -= sign * to.width / 2;
+    } else {
+      a.y += sign * from.height / 2;
+      b.y -= sign * to.height / 2;
+    }
+    const auto delta = across ? Vec2{(b.x - a.x) / 2, 0} : Vec2{0, (b.y - a.y) / 2};
+    renderer.drawBezier(a, a + delta, b - delta, b, color, 2);
+    renderer.drawRectFilled({a.x - 3, a.y - 3, 6, 6}, color, 3);
+    for (float side : {-4.f, 4.f})
+      renderer.drawLine(b, b + (across ? Vec2{-7 * sign, side} : Vec2{side, -7 * sign}), color, 2);
+    const float width = renderer.measureText(label).width + 16;
+    if (!label.empty() && std::abs(b.x - a.x) > width + 22) {
+      Rect badge{(a.x + b.x - width) / 2, (a.y + b.y) / 2 - 12, width, 24};
+      renderer.drawRect(badge, p.surface, color, 8);
+      renderer.drawText({badge.x + 8, badge.y + 2}, label, p.textPrimary);
+    }
+  };
+  const auto stops = FocusChain(*m_preview).tabStops();
+  const auto draw = [&](auto&& self, Widget& widget) -> void {
+    if (!widget.isVisible())
+      return;
+    const Rect r = widget.geometry();
+    if (dynamic_cast<Spring*>(&widget)) {
+      const auto* box = dynamic_cast<BoxLayout*>(widget.parentWidget()->layout());
+      const bool horizontal = box ? box->orientation() == Orientation::Horizontal : r.width > r.height;
+      const float extent = horizontal ? r.width : r.height;
+      const auto point = [&](float along, float offset) { return horizontal ? Vec2{r.x + along, r.y + r.height / 2 + offset} : Vec2{r.x + r.width / 2 + offset, r.y + along}; };
+      for (float end : {0.f, extent})
+        renderer.drawLine(point(end, -6), point(end, 6), p.accent);
+      const int count = util::clamp(int(extent / 7), 2, 64);
+      auto last = point(0, 0);
+      for (int i = 1; i <= count; ++i) {
+        auto next = point(extent * i / count, i == count ? 0 : i % 2 ? 4 : -4);
+        renderer.drawLine(last, next, p.accent);
+        last = next;
+      }
+    }
+    if (const auto* label = dynamic_cast<Label*>(&widget); label && label->buddyId()) {
+      const auto target = std::ranges::find(stops, label->buddyId(), &Widget::objectId);
+      if (target != stops.end())
+        arrow(r, (*target)->geometry(), "Buddy", Color::fromHex(0x70e4bc));
+    }
+    for (const auto& node : widget.children())
+      if (auto* child = dynamic_cast<Widget*>(node.get()))
+        self(self, *child);
+  };
+  draw(draw, *m_preview);
+  if (connectionMode()) {
+    for (const auto& link : m_preview->connections()) {
+      auto* from = m_preview->widget(link.sender);
+      auto* to = m_preview->widget(link.receiver);
+      if (from && to)
+        arrow(from->geometry(), to->geometry(), link.signal + " → " + link.slot, p.accent);
+    }
+    if (m_wire.source) {
+      auto* target = m_wire.target ? m_wire.target : m_preview->widgetAt(m_wire.point);
+      auto end = target && target != m_wire.source ? target->geometry() : Rect{m_wire.point.x, m_wire.point.y, 0, 0};
+      arrow(m_wire.source->geometry(), end, {}, p.accent);
+    }
+    for (size_t i = 0; i < stops.size(); ++i) {
+      auto r = stops[i]->geometry();
+      const auto number = std::to_string(i + 1);
+      const float w = renderer.measureText(number).width + 12;
+      const float top = util::max(m_preview->geometry().y, r.y - 16);
+      renderer.drawRect({r.right() - w, top, w, 22}, p.surface, p.accent, 10);
+      renderer.drawText({r.right() - w + 6, top + 1}, number, p.textPrimary);
+    }
+  }
+  renderer.popClipRect();
+  if (m_wire.target) {
+    renderer.drawRect(m_wire.menu, p.surface, p.border, 6);
+    auto row = m_wire.menu;
+    row.height = 24;
+    for (auto slot : m_wire.slots) {
+      if (row.contains(m_wire.point))
+        renderer.drawRectFilled(row, p.surfaceHover, 4);
+      const bool exists = std::ranges::any_of(m_preview->connections(), [&](const auto& link) {
+        return link.sender == m_wire.source->objectName() && link.receiver == m_wire.target->objectName() && link.signal == m_wire.signal && link.slot == slot && !link.value;
+      });
+      renderer.drawText({row.x + 8, row.y + 2}, exists ? "Remove " + std::string(slot) : std::string(slot), p.textPrimary);
+      row.y += 24;
+    }
+  }
+}
+
 void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto area = m_preview->rootWidget()->contentsRect();
@@ -529,7 +758,7 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
     return false;
-  if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && designEvent(event))
+  if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && (connectionMode() ? connectionEvent(event) : designEvent(event)))
     return true;
   if (event.type == KeyTab && (!m_source->isFocused() || event.shift))
     return FocusChain(*this).handleEvent(event);
@@ -599,8 +828,10 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
     return;
   renderer.pushClipRect(geometry());
   Widget::render(renderer, theme);
-  if (designMode() && m_preview->isVisible() && m_valid)
+  if (designMode() && m_preview->isVisible() && m_valid) {
+    paintLinks(renderer, theme);
     paintSelection(renderer, theme);
+  }
   if (m_splitter->isHovered() || m_splitter->isDragging())
     renderer.requestCursor(Cursor::Shape::ResizeHorizontal);
   renderer.popClipRect();
@@ -627,7 +858,7 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
         for (float x = Grid * 2; x < area.width; x += Grid * 2)
           renderer.drawRectFilled({area.x + x, area.y + y, 1.5f, 1.5f}, dot);
     }
-    std::string hint = "Drag a control here or select one to move it.";
+    std::string hint = connectionMode() ? "Drag from a control to its destination, or from a label to its buddy." : "Drag a control here or select one to move it.";
     if (auto* selected = m_preview->childAt(m_selected)) {
       const auto origin = m_preview->rootWidget()->contentsRect().pos();
       auto bounds = selected->geometry();
@@ -639,7 +870,8 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
     }
     renderer.pushClipRect({previewRect.x, previewRect.bottom(), previewRect.width, 68});
     renderer.drawText({previewRect.x, previewRect.bottom() + 10}, hint, p.textPrimary);
-    renderer.drawText({previewRect.x, previewRect.bottom() + 36}, "Arrows move by 1 px. Shift moves by 8 px.", p.textSecondary);
+    renderer.drawText({previewRect.x, previewRect.bottom() + 36}, connectionMode() ? "Numbers show tab order. Repeat a connection to remove it." : "Arrows move by 1 px. Shift moves by 8 px.",
+                      p.textSecondary);
     renderer.popClipRect();
   } else {
     const float y = previewRect.bottom() + 30;

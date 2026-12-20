@@ -27,6 +27,8 @@ public:
   [[nodiscard]] std::string_view error() const noexcept { return m_error; }
   [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
 
+  void setConnectionMode(bool enabled);
+  [[nodiscard]] bool connectionMode() const noexcept;
   void setJsonVisible(bool visible);
   [[nodiscard]] bool isJsonVisible() const noexcept;
   void setDesignMode(bool enabled);
@@ -55,6 +57,19 @@ private:
   void place(Rect rect, std::string_view type = {});
   void paintSelection(render::Renderer& renderer, const Theme& theme);
   bool designEvent(const render::InputEvent& event);
+
+  bool connectionEvent(const render::InputEvent& event);
+  void toggleConnection(std::string_view slot);
+  void paintLinks(render::Renderer& renderer, const Theme& theme);
+  PushButton* m_connect{};
+  struct Wire {
+    Widget* source{};
+    Widget* target{};
+    Vec2 point;
+    Rect menu;
+    std::string_view signal;
+    std::vector<std::string_view> slots;
+  } m_wire;
 
   struct Drag {
     std::string_view type;

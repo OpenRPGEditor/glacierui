@@ -57,12 +57,15 @@ int main(int argc, char** argv) {
   bool profile = false;
   bool smoke = false;
   bool design = true;
+  bool connect = false;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];
     if (arg == "--profile")
       profile = true;
     else if (arg == "--smoke")
       smoke = true;
+    else if (arg == "--connections")
+      connect = true;
     else if (arg == "--preview")
       design = false;
     else if (arg == "--snapshot" && i + 1 < argc)
@@ -70,7 +73,7 @@ int main(int argc, char** argv) {
     else if (!arg.starts_with("--") && file.empty())
       file = argv[i];
     else {
-      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--snapshot preview.ppm] [--smoke] [--profile]\n";
+      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
       return 2;
     }
   }
@@ -86,6 +89,7 @@ int main(int argc, char** argv) {
   const auto theme = Theme::glacier();
   LayoutEditor editor;
   editor.setDesignMode(design);
+  editor.setConnectionMode(connect);
   PushButton save("Save"), reload("Reload");
   std::error_code ec;
   bool exists = !example && std::filesystem::exists(file, ec);
