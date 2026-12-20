@@ -330,6 +330,12 @@ or use the boolean `checked` property. Three-state controls send
 work with `form.setValue()` and the `setCheckState` slot. Binary checkboxes
 continue to send `toggled`.
 
+Add `"toolTip": "Save the current project"` to a layout node to show help on
+hover. Set `"translatable": true` to translate the hint with its caption.
+In C++, call `setToolTip()` on a widget or toolbar action. Keep a
+`glacier::ToolTip` per window, pass input to `handleEvent()`, call `track()`
+on each visible root in drawing order and call `render()` last.
+
 To edit a form, run `build/glacier_editor layout.json`. The editor shows a live
 preview and the events from each control. An invalid edit leaves the previous
 preview in place. Embed the same tool in a host with `glacier::LayoutEditor`,

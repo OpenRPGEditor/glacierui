@@ -108,6 +108,9 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
   add(trKey("tabIndex"), Kind::Number);
   add(trKey("stretch"), Kind::Number, type == "Spring" ? "1" : "0");
   add(trKey("styleSheet"), Kind::Text);
+  add(trKey("toolTip"), Kind::Text);
+  if (node.contains("toolTip") && (range || (box && type != "GroupBox") || type == "Canvas" || type == "Spring" || type == "Spacer"))
+    flag(trKey("translatable"));
   return rows;
 }
 

@@ -76,6 +76,8 @@ void visitFields(const glacier::LayoutNode& node, const auto& field) {
     field("action", node.action);
   if (!node.placeholder.empty())
     field("placeholder", node.placeholder);
+  if (!node.toolTip.empty())
+    field("toolTip", node.toolTip);
   optional("buddy", node.buddy);
   optional("styleSheet", node.styleSheet);
   const glacier::LayoutNode defaults;

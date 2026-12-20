@@ -51,6 +51,8 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
       node.action = text;
     else if (key == "placeholder")
       node.placeholder = text;
+    else if (key == "toolTip")
+      node.toolTip = text;
     else if (key == "buddy")
       node.buddy = text;
     else if (key == "styleSheet")

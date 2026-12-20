@@ -125,8 +125,8 @@ ResourceEditor::ResourceEditor(render::RenderWindow& window)
   DiagnosticBag diagnostics;
   if (!m_form.load(R"([
     {"type":"Label","id":"caption"},
-    {"type":"LineEdit","id":"alias"},
-    {"type":"CheckBox","id":"embed","tristate":true}
+    {"type":"LineEdit","id":"alias","translatable":true,"toolTip":"Set the name used to look up this resource."},
+    {"type":"CheckBox","id":"embed","tristate":true,"translatable":true,"toolTip":"Dev includes this entry in Debug builds only.\nDrop excludes it from all builds.\nEmbed includes it whenever its parent is included."}
   ])",
                    diagnostics))
     m_message = diagnostics.lastError();
