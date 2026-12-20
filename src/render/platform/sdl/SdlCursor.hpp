@@ -1,8 +1,8 @@
 #pragma once
 
 #include "glacier/core/Cursor.hpp"
-#include <SDL3/SDL_mouse.h>
 #include <array>
+#include <SDL3/SDL_mouse.h>
 
 namespace glacier::render {
 class SdlCursor {

@@ -20,7 +20,8 @@ void printDiagnostic(const Diagnostic& diagnostic) {
 }
 } // namespace
 
-DiagnosticBag::DiagnosticBag() : m_sink(printDiagnostic) {}
+DiagnosticBag::DiagnosticBag()
+: m_sink(printDiagnostic) {}
 
 void DiagnosticBag::add(Diagnostic::Severity severity, std::string message) {
   m_entries.push_back({severity, std::move(message)});

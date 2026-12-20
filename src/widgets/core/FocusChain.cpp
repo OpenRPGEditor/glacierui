@@ -1,11 +1,9 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
-#include "glacier/widgets/display/Label.hpp"
-#include <algorithm>
-#include <limits>
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/AbstractSlider.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
@@ -13,6 +11,8 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
+#include <algorithm>
+#include <limits>
 
 namespace glacier {
 std::vector<Widget*> FocusChain::controls() const {
@@ -21,8 +21,8 @@ std::vector<Widget*> FocusChain::controls() const {
     if (!w->isVisible() || !w->isEnabled()) {
       return;
     }
-    if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<ScriptEditor*>(w) ||
-        dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
+    if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) ||
+        dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
     for (auto& child : w->children()) {
@@ -38,9 +38,7 @@ std::vector<Widget*> FocusChain::controls() const {
 std::vector<Widget*> FocusChain::tabStops() const {
   auto items = controls();
   std::erase_if(items, [](const Widget* widget) { return !widget->tabStop().value_or(true); });
-  std::ranges::stable_sort(items, {}, [](const Widget* widget) {
-    return widget->tabIndex() < 0 ? std::numeric_limits<int>::max() : widget->tabIndex();
-  });
+  std::ranges::stable_sort(items, {}, [](const Widget* widget) { return widget->tabIndex() < 0 ? std::numeric_limits<int>::max() : widget->tabIndex(); });
   return items;
 }
 

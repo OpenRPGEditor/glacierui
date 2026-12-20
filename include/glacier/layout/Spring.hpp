@@ -6,7 +6,8 @@ namespace glacier {
 // Expands along the containing box's primary axis. The layout owns its weight.
 class Spring final : public Widget {
 public:
-  explicit Spring(Widget* parent = nullptr) : Widget(parent) {
+  explicit Spring(Widget* parent = nullptr)
+  : Widget(parent) {
     setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
   }
 

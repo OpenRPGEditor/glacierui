@@ -2,8 +2,8 @@
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <cstdio>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <epoxy/gl.h>
 
 namespace glacier::render {
