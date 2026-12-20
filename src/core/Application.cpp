@@ -1,6 +1,72 @@
 #include "glacier/core/Application.hpp"
+#include "glacier/core/SettingsManager.hpp"
+#include "glacier/core/Translation.hpp"
+#include <cstdlib>
+#if GLACIER_WITH_SDL3
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_locale.h>
+#endif
 
 namespace glacier {
+namespace {
+std::string preferredLocale() {
+#if GLACIER_WITH_SDL3
+  int count = 0;
+  if (auto** locales = SDL_GetPreferredLocales(&count)) {
+    std::string result;
+    if (count && locales[0]->language) {
+      result = locales[0]->language;
+      if (locales[0]->country) {
+        result += '_';
+        result += locales[0]->country;
+      }
+    }
+    SDL_free(locales);
+    if (!result.empty())
+      return result;
+  }
+#endif
+  for (auto* variable : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+    if (const auto* locale = std::getenv(variable); locale && *locale)
+      return locale;
+  }
+  return "en";
+}
+void loadTranslations(const std::string& name, const std::string& organization) {
+  SettingsManager settings(name, organization, "interface.ini");
+  settings.load();
+  translations().setPseudoTranslationEnabled(settings.settings().value("pseudo_translation") == "1");
+  const std::string requested(settings.settings().value("locale", preferredLocale()));
+  if (requested.find_first_of("/\\:") != std::string::npos || requested.empty())
+    return;
+  auto locale = requested.substr(0, requested.find_first_of(".@"));
+  const auto language = locale.substr(0, locale.find_first_of("_-"));
+  Translations::Paths files;
+  const auto add = [&](const std::filesystem::path& directory, const std::string& prefix) {
+    const auto append = [&](const std::string& code) {
+      std::error_code ec;
+      auto file = directory / (prefix + code + ".mo");
+      if (std::filesystem::is_regular_file(file, ec))
+        files.push_back(std::move(file));
+    };
+    append(language);
+    if (locale != language)
+      append(locale);
+    if (requested != locale)
+      append(requested);
+  };
+#if GLACIER_WITH_SDL3
+  if (const char* base = SDL_GetBasePath()) {
+    auto dir = std::filesystem::path(base) / "locales";
+    add(dir, "glacier.");
+    add(dir, "");
+  }
+#endif
+  add(settings.configDirectory() / "locales", "glacier.");
+  add(settings.configDirectory() / "locales", "");
+  (void)translations().load(std::move(files));
+}
+} // namespace
 
 Application::Application(std::string applicationName, std::string organizationName, std::string applicationVersion)
 : Object(nullptr, applicationName)
@@ -9,6 +75,7 @@ Application::Application(std::string applicationName, std::string organizationNa
 , m_applicationVersion(std::move(applicationVersion)) {
   if (!s_instance) {
     s_instance = this;
+    loadTranslations(m_applicationName, m_organizationName);
   }
 }
 
