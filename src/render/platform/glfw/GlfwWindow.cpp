@@ -195,6 +195,9 @@ struct GlfwWindow final : Surface {
   void swap() override { glfwSwapBuffers(win); }
 #endif
 
+  bool isAltPressed() const noexcept override {
+    return glfwGetWindowAttrib(win, GLFW_FOCUSED) && (glfwGetKey(win, GLFW_KEY_LEFT_ALT) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS);
+  }
   void pump() override { glfwPollEvents(); }
 
   void show(bool v) override {

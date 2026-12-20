@@ -148,6 +148,7 @@ struct SdlWindow final : Surface {
   }
 #endif
 
+  bool isAltPressed() const noexcept override { return win && SDL_GetKeyboardFocus() == win && (SDL_GetModState() & SDL_KMOD_ALT); }
   void pump() override {
     SDL_Event v;
     while (SDL_PollEvent(&v)) {

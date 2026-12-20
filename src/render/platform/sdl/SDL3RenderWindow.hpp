@@ -95,6 +95,7 @@ public:
 
   std::string_view title() const noexcept override { return m_title; }
 
+  bool isAltPressed() const noexcept override { return m_window && SDL_GetKeyboardFocus() == m_window && (SDL_GetModState() & SDL_KMOD_ALT); }
   bool isOpen() const noexcept override { return m_open; }
 
   bool isNativeWindow() const noexcept override { return m_window != nullptr && m_renderer != nullptr; }

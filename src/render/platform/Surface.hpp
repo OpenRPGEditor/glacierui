@@ -12,6 +12,7 @@ struct Surface {
   virtual void position(int, int) = 0;
   virtual Vec2 position() = 0;
   virtual void border(bool) = 0;
+  virtual bool isAltPressed() const noexcept { return false; }
   virtual void pump() = 0;
   virtual void setMoveRegion(Rect) {}
 
