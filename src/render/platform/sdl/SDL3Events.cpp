@@ -113,6 +113,7 @@ void SDL3SharedState::pumpEvents() {
         p = it->second->windowToRenderCoords(ev.motion.x, ev.motion.y);
       }
       out.type = InputEventType::MouseMove;
+      pointerModifiers(out);
       out.leftButtonHeld = (ev.motion.state & SDL_BUTTON_LMASK) != 0;
       out.windowId = targetId;
       out.x = p.x;
@@ -134,6 +135,7 @@ void SDL3SharedState::pumpEvents() {
       out.windowId = targetId;
       out.x = p.x;
       out.y = p.y;
+      pointerModifiers(out);
       out.button = static_cast<int>(ev.button.button);
       eventQueues[targetId].push_back(std::move(out));
       break;
@@ -151,6 +153,7 @@ void SDL3SharedState::pumpEvents() {
       out.windowId = targetId;
       out.x = p.x;
       out.y = p.y;
+      pointerModifiers(out);
       out.button = static_cast<int>(ev.button.button);
       eventQueues[targetId].push_back(std::move(out));
       break;
@@ -158,8 +161,7 @@ void SDL3SharedState::pumpEvents() {
     case SDL_EVENT_MOUSE_WHEEL: {
       targetId = ev.wheel.windowID;
       out.type = InputEventType::MouseWheel;
-      out.control = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
-      out.shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+      pointerModifiers(out);
       out.windowId = targetId;
       out.x = ev.wheel.x;
       out.y = ev.wheel.y;
