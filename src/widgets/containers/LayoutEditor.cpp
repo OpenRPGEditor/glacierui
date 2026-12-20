@@ -8,6 +8,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
+#include "ConnectionPath.hpp"
 #include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -16,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <nlohmann/json.hpp>
 
 namespace glacier {
@@ -1116,26 +1118,19 @@ void LayoutEditor::toggleConnection(std::string_view slot) {
 void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   renderer.pushClipRect(m_preview->geometry());
-  const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color) {
-    auto a = util::rectCenter(from);
-    auto b = util::rectCenter(to);
-    const bool across = from.right() <= to.x || to.right() <= from.x;
-    const float sign = (across ? a.x < b.x : a.y < b.y) ? 1.f : -1.f;
-    if (across) {
-      a.x += sign * from.width / 2;
-      b.x -= sign * to.width / 2;
-    } else {
-      a.y += sign * from.height / 2;
-      b.y -= sign * to.height / 2;
-    }
-    const auto delta = across ? Vec2{(b.x - a.x) / 2, 0} : Vec2{0, (b.y - a.y) / 2};
-    renderer.drawBezier(a, a + delta, b - delta, b, color, 2);
+  const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color, size_t index = 0, size_t count = 1) {
+    const auto path = detail::connectionPath(from, to, m_preview->geometry(), index, count);
+    const auto a = path.start;
+    const auto b = path.end;
+    renderer.drawBezier(a, path.first, path.second, b, color, 2);
     renderer.drawRectFilled({a.x - 3, a.y - 3, 6, 6}, color, 3);
+    const auto back = path.arrowBack;
     for (float side : {-4.f, 4.f})
-      renderer.drawLine(b, b + (across ? Vec2{-7 * sign, side} : Vec2{side, -7 * sign}), color, 2);
+      renderer.drawLine(b, b + Vec2{7 * back.x - side * back.y, 7 * back.y + side * back.x}, color, 2);
     const float width = renderer.measureText(label).width + 16;
     if (!label.empty() && std::abs(b.x - a.x) > width + 22) {
-      Rect badge{(a.x + b.x - width) / 2, (a.y + b.y) / 2 - 12, width, 24};
+      const auto center = path.midpoint();
+      Rect badge{center.x - width / 2, center.y - 12, width, 24};
       renderer.drawRect(badge, p.surface, color, 8);
       renderer.drawText({badge.x + 8, badge.y + 2}, label, p.textPrimary);
     }
@@ -1171,11 +1166,20 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   };
   draw(draw, *m_preview);
   if (connectionMode()) {
+    struct Group {
+      size_t count{};
+      size_t next{};
+    };
+    std::map<std::pair<std::string_view, std::string_view>, Group> groups;
+    const auto group = [&](const LayoutConnection& link) -> Group& { return groups[std::minmax(link.sender, link.receiver)]; };
+    for (const auto& link : m_preview->connections())
+      ++group(link).count;
     for (const auto& link : m_preview->connections()) {
+      auto& lanes = group(link);
       auto* from = m_preview->widget(link.sender);
       auto* to = m_preview->widget(link.receiver);
       if (from && to)
-        arrow(from->geometry(), to->geometry(), link.signal + " → " + link.slot, p.accent);
+        arrow(from->geometry(), to->geometry(), link.signal + " → " + link.slot, p.accent, lanes.next++, lanes.count);
     }
     if (m_wire.source) {
       auto* target = m_wire.target ? m_wire.target : m_preview->widgetAt(m_wire.point);
