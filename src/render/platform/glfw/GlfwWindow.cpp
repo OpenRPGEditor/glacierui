@@ -104,6 +104,13 @@ struct GlfwWindow final : Surface {
       e.control = (mods & GLFW_MOD_CONTROL) != 0;
 #endif
       switch (k) {
+      case GLFW_KEY_C:
+      case GLFW_KEY_X:
+      case GLFW_KEY_V:
+        if (!e.control || e.shift || (mods & GLFW_MOD_ALT))
+          return;
+        e.type = k == GLFW_KEY_C ? KeyCopy : k == GLFW_KEY_X ? KeyCut : KeyPaste;
+        break;
       case GLFW_KEY_Z:
       case GLFW_KEY_Y:
         if (!e.control || (mods & GLFW_MOD_ALT) || (k == GLFW_KEY_Y && e.shift))
