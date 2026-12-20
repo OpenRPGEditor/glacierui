@@ -70,6 +70,9 @@ void malformedCatalogs(const fs::path& file) {
   };
   reject("");
   const auto valid = catalog({{"Open", "Abrir"}, {"Save", "Guardar"}});
+  TranslationCatalog decoded;
+  require(moloader::mergeBytes(valid, decoded));
+  require(!moloader::mergeBytes("invalid", decoded) && decoded.at("Open") == "Abrir");
   reject(valid.substr(0, 27));
   reject(valid.substr(0, valid.size() - 1));
   auto unterminated = valid;
@@ -86,6 +89,8 @@ void malformedCatalogs(const fs::path& file) {
 void reloadCatalogs(const fs::path& base, const fs::path& overlay, const fs::path& invalid) {
   using namespace std::chrono_literals;
   Translations service;
+  service.setLocale("es_MX");
+  require(service.locale() == "es_MX");
   int changes = 0;
   auto listener = service.changed.connectScoped([&] { ++changes; });
   require(service.load({base}) && changes == 1);

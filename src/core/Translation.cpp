@@ -37,6 +37,12 @@ std::string pseudoTranslate(std::string_view source) {
 }
 } // namespace
 
+void Translations::setLocale(std::string locale) {
+  if (locale == m_locale)
+    return;
+  m_locale = std::move(locale);
+  changed.emit();
+}
 void Translations::setPseudoTranslationEnabled(bool enabled) {
   if (enabled == m_pseudoEnabled)
     return;

@@ -40,6 +40,7 @@ void loadTranslations(const std::string& name, const std::string& organization) 
   if (requested.find_first_of("/\\:") != std::string::npos || requested.empty())
     return;
   auto locale = requested.substr(0, requested.find_first_of(".@"));
+  translations().setLocale(locale);
   const auto language = locale.substr(0, locale.find_first_of("_-"));
   Translations::Paths files;
   const auto add = [&](const std::filesystem::path& directory, const std::string& prefix) {
