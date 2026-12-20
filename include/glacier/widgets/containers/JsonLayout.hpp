@@ -11,8 +11,8 @@ struct JsonLayoutEvent {
   std::string value;
 };
 
-// Arrays are vertical layouts and plain strings are labels. All other nodes are
-// objects with an optional id, a widget type and the properties of that widget.
+// Plain strings are labels. Arrays flow vertically unless a child provides x or y,
+// in which case positions are relative to the parent canvas in logical pixels.
 class JsonLayout final : public Widget {
 public:
   explicit JsonLayout(Widget* parent = nullptr)
@@ -24,6 +24,16 @@ public:
   // invalidating previously returned widget pointers.
   [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics);
   [[nodiscard]] Widget* widget(std::string_view id) const;
+  [[nodiscard]] Widget* rootWidget() const noexcept { return m_root; }
+  [[nodiscard]] bool isCanvas() const noexcept;
+
+  // Top-level entries follow document order, including anonymous controls.
+  // Hit testing uses window coordinates and returns the frontmost visible item.
+  [[nodiscard]] int childCount() const noexcept;
+  [[nodiscard]] Widget* childAt(int index) const noexcept;
+  [[nodiscard]] int indexAt(Vec2 point) const noexcept;
+  [[nodiscard]] Widget* widgetAt(Vec2 point) const noexcept;
+
   [[nodiscard]] std::string value(std::string_view id) const;
   bool setValue(std::string_view id, std::string_view value);
 

@@ -54,6 +54,7 @@ enum class InputEventType : std::uint8_t {
   KeyMenu,
   KeyHome,
   KeyEnd,
+  KeyDelete,
 };
 
 struct InputEvent {

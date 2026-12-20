@@ -63,6 +63,8 @@ int main() {
   const auto count = actions.size();
   const auto rect = save->geometry();
   const Vec2 point{rect.x + 2, rect.y + 2};
+  require(!form.isCanvas() && form.childCount() == 5);
+  require(form.indexAt(point) == 2 && form.widgetAt(point) == save);
   require(send(MouseDown, point) && save->isPressed());
   require(send(MouseUp) && !save->isPressed() && actions.size() == count);
   require(send(MouseDown, point) && send(MouseUp, point));
@@ -83,6 +85,28 @@ int main() {
     require(!form.load(invalid, diagnostics));
     require(diagnostics.hasErrors() && form.widget("save") == save && form.value("name") == "Ana");
   }
+  constexpr auto manual = R"([
+    {"type":"PushButton","id":"back","x":10,"y":20,"width":140,"height":40},
+    {"type":"PushButton","id":"front","x":50,"y":25,"text":"Save"},
+    {"type":"PushButton","x":50,"y":25,"visible":false}
+  ])";
+  require(form.load(manual, diagnostics) && form.isCanvas());
+  require(form.childCount() == 3 && !form.childAt(-1) && !form.childAt(3));
+  require(form.childAt(0)->geometry() == Rect{30, 60, 140, 40});
+  require(form.childAt(1)->geometry().width == form.childAt(1)->sizeHint().width);
+  require(form.indexAt({0, 0}) == -1 && form.indexAt({31, 61}) == 0);
+  const Vec2 overlap{75, 70};
+  require(form.indexAt(overlap) == 1 && form.widgetAt(overlap) == form.widget("front"));
+  send(MouseMove, overlap);
+  require(!form.childAt(0)->isHovered() && form.childAt(1)->isHovered());
+  require(send(MouseDown, overlap) && send(MouseUp, overlap));
+  require(actions.back().id == "front");
+  form.setGeometry({50, 60, 380, 200});
+  require(form.childAt(0)->geometry() == Rect{60, 80, 140, 40});
+  require(form.load(R"({"type":"GroupBox","children":[{"type":"Canvas","x":10,"y":5,"children":[{"text":"Nested","x":2,"y":3}]}]})", diagnostics));
+  require(form.isCanvas() && form.childAt(0)->geometry().y == form.rootWidget()->contentsRect().y + 5);
+  require(form.widgetAt({63, form.rootWidget()->contentsRect().y + 9}) == form.childAt(0)->children().front().get());
+  require(!form.load(R"([{"x":"bad"}])", diagnostics));
   // A deeply nested form must measure each child once per ancestor, not once per axis.
   const std::string nested = std::string(24, '[') + R"("Nested")" + std::string(24, ']');
   require(form.load(nested, diagnostics));

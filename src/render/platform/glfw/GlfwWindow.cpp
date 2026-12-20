@@ -116,6 +116,9 @@ struct GlfwWindow final : Surface {
       case GLFW_KEY_ENTER:
         e.type = KeyEnter;
         break;
+      case GLFW_KEY_DELETE:
+        e.type = KeyDelete;
+        break;
       case GLFW_KEY_BACKSPACE:
         e.type = KeyBackspace;
         break;

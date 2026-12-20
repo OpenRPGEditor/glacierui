@@ -196,6 +196,9 @@ void SDL3SharedState::pumpEvents() {
       case SDLK_F10:
         out.type = InputEventType::KeyMenu;
         break;
+      case SDLK_DELETE:
+        out.type = InputEventType::KeyDelete;
+        break;
       case SDLK_BACKSPACE:
         out.type = InputEventType::KeyBackspace;
         break;

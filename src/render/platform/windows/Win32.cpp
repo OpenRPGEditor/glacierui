@@ -103,6 +103,9 @@ struct Win32 final : Surface {
       case VK_RETURN:
         e.type = KeyEnter;
         break;
+      case VK_DELETE:
+        e.type = KeyDelete;
+        break;
       case VK_BACK:
         e.type = KeyBackspace;
         break;
