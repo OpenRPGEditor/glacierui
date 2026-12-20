@@ -268,7 +268,7 @@ int main() try {
     CHECK(output[blue] == 0 && output[blue + 1] == 0 && output[blue + 2] == 255);
   }
 
-  // A rectangular leaf icon keeps its aspect ratio and stays inside column zero.
+  // Branch and leaf icons preserve their aspect ratio inside column zero.
   {
     TreeView tree;
     tree.setGeometry({0, 0, 220, 110});
@@ -294,7 +294,7 @@ int main() try {
         const auto offset = 4 * ((unsigned(tree.rowRect(row).y) + y) * width + x);
         return output[offset] == 255 && !output[offset + 1] && output[offset + 2] == 255;
       };
-      CHECK(!magenta(32, 0, 10));
+      CHECK(magenta(32, 0, 10) && !magenta(32, 0, 2));
       CHECK(magenta(48, 1, 10) && !magenta(48, 1, 2));
       CHECK(magenta(32, 2, 10));
       CHECK(tree.handleClick({48, tree.rowRect(1).y + 10}) && tree.selectedRow() == 1);
