@@ -160,7 +160,11 @@ public:
 
   void syncMetricsFromEvent() { refreshMetrics(); }
 
-  void markClosedFromEvent() { m_open = false; }
+  void deferCloseRequests(bool enabled) override { m_deferClose = enabled; }
+  void markClosedFromEvent() {
+    if (!m_deferClose)
+      m_open = false;
+  }
 
   Vec2 windowToRenderCoords(float wx, float wy) const noexcept {
     const Vec2 fb = m_metrics.framebufferScale();
@@ -330,6 +334,7 @@ private:
   float m_userScale = 1.0f;
   DisplayMetrics m_metrics{};
   bool m_open = true;
+  bool m_deferClose = false;
   bool m_visible = true;
   SDL_Texture* m_layer = nullptr;
   bool m_layerUsed = false;
