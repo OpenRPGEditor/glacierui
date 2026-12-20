@@ -3,6 +3,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/DialStyle.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
@@ -10,6 +11,7 @@
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <set>
+#include <span>
 
 namespace glacier {
 namespace {
@@ -33,11 +35,43 @@ Json* selectedNode(Json& document, const Path& path) {
 }
 
 enum class Kind { DialStyle, Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
+std::span<const std::string_view> choices(Kind kind) {
+  static constexpr std::string_view horizontal[]{trKey("left"), trKey("center"), trKey("right")};
+  static constexpr std::string_view vertical[]{trKey("top"), trKey("center"), trKey("bottom")};
+  static constexpr std::string_view states[]{trKey("unchecked"), trKey("partial"), trKey("checked")};
+  switch (kind) {
+  case Kind::Horizontal:
+    return horizontal;
+  case Kind::Vertical:
+    return vertical;
+  case Kind::CheckState:
+    return states;
+  case Kind::DialStyle:
+    return dialStyleNames;
+  default:
+    return {};
+  }
+}
+
 struct Property {
   std::string key;
   Kind kind;
   std::string value;
   bool specified{};
+  std::unique_ptr<ComboBox> combo{};
+
+  void translateChoices() {
+    const auto values = choices(kind);
+    if (values.empty())
+      return;
+    if (!combo)
+      combo = std::make_unique<ComboBox>();
+    std::vector<std::string> labels;
+    for (const auto key : values)
+      labels.push_back(tr(key));
+    combo->setItems(std::move(labels));
+    combo->setCurrentIndex(int(std::ranges::find(values, value) - values.begin()));
+  }
 };
 
 // The inspector describes the properties accepted by LayoutDecoder. Derived
@@ -144,7 +178,12 @@ size_t advance(std::string_view text, size_t pos, bool right) {
 
 struct LayoutProperties::Model {
   explicit Model(LayoutEditor& editor)
-  : editor(editor) {}
+  : editor(editor)
+  , languageChanged(translations().changed.connectScoped([this] {
+    active = -1;
+    for (auto& property : rows)
+      property.translateChoices();
+  })) {}
   LayoutEditor& editor;
   std::string source;
   std::string type;
@@ -160,6 +199,21 @@ struct LayoutProperties::Model {
   bool selected{};
   bool error{};
   bool missingText{};
+  int active = -1;
+  ScopedConnection languageChanged;
+
+  void finishChoice(Rect bounds) {
+    if (active < 0 || rows[active].combo->isPopupVisible())
+      return;
+    const int row = std::exchange(active, -1);
+    const auto& property = rows[row];
+    const auto key = choices(property.kind)[property.combo->currentIndex()];
+    if (key == property.value)
+      return;
+    const bool success = change(row, false, key);
+    sync(bounds, true);
+    error = !success;
+  }
 
   void arrange(Rect bounds) {
     area = bounds;
@@ -185,6 +239,7 @@ struct LayoutProperties::Model {
     editing = -1;
     error = false;
     missingText = false;
+    active = -1;
     rows.clear();
     type.clear();
     if (editor.isValid() && !path.empty()) {
@@ -197,15 +252,17 @@ struct LayoutProperties::Model {
         for (auto& property : describe(*node, type)) {
           if (property.kind == Kind::Group)
             hidden = collapsed.contains(property.key);
-          if (!hidden || property.kind == Kind::Group)
+          if (!hidden || property.kind == Kind::Group) {
+            property.translateChoices();
             rows.push_back(std::move(property));
+          }
         }
       }
     }
     arrange(bounds);
   }
 
-  bool change(int index, bool reset = false) {
+  bool change(int index, bool reset = false, std::string_view choice = {}) {
     if (!reset && editing == index && draft == rows[index].value)
       return true;
     auto document = Json::parse(source, nullptr, false);
@@ -241,24 +298,16 @@ struct LayoutProperties::Model {
         node->erase(key);
       else
         (*node)[key] = enabled;
-    } else if (property.kind == Kind::Horizontal || property.kind == Kind::Vertical) {
-      const bool horizontal = property.kind == Kind::Horizontal;
-      const auto* start = horizontal ? trKey("left") : trKey("top");
-      const auto* end = horizontal ? trKey("right") : trKey("bottom");
-      (*node)[key] = property.value == start ? trKey("center") : property.value == "center" ? end : start;
-    } else if (property.kind == Kind::DialStyle) {
-      const auto style = dialStyleFromName(property.value).value_or(DialStyle::Classic);
-      const auto next = static_cast<size_t>(style) + 1;
-      if (next == dialStyleNames.size())
+    } else if (property.combo) {
+      if (property.kind == Kind::CheckState) {
+        node->erase("checked");
+        if (choice == "partial")
+          (*node)["tristate"] = true;
+      }
+      if (property.kind == Kind::DialStyle && choice == "classic")
         node->erase(key);
       else
-        (*node)[key] = dialStyleNames[next];
-    } else if (property.kind == Kind::CheckState) {
-      node->erase("checked");
-      const bool partial = property.value == "unchecked";
-      if (partial)
-        (*node)["tristate"] = true;
-      (*node)[key] = partial ? trKey("partial") : property.value == "partial" ? trKey("checked") : trKey("unchecked");
+        (*node)[key] = choice;
     } else {
       (*node)[key] = draft;
     }
@@ -285,6 +334,20 @@ Rect LayoutProperties::propertyRect(std::string_view key) {
   return {};
 }
 
+bool LayoutProperties::isPopupVisible() const noexcept {
+  const auto& m = *m_model;
+  return m.active >= 0 && m.rows[m.active].combo->isPopupVisible();
+}
+
+void LayoutProperties::pollPopupEvents() {
+  auto& m = *m_model;
+  m.sync(geometry());
+  if (!isPopupVisible())
+    return;
+  m.rows[m.active].combo->pollPopupEvents();
+  m.finishChoice(geometry());
+}
+
 bool LayoutProperties::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
@@ -292,6 +355,13 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
   auto& m = *m_model;
   const auto bounds = geometry();
   m.sync(bounds);
+  if (isPopupVisible()) {
+    const bool consumed = m.rows[m.active].combo->handlePopupEvent(event);
+    m.finishChoice(bounds);
+    return consumed;
+  }
+  if (m.active >= 0 && (event.type == KeyEscape || event.type == FocusLost || event.type == MouseDown))
+    m.active = -1;
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp)
     m.pointer = point;
@@ -348,7 +418,9 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       m.sync(bounds, true);
     } else if (point.x >= m.area.right() - ResetWidth && property.specified) {
       commit(index, true);
-    } else if (property.kind != Kind::Number && property.kind != Kind::Text) {
+    } else if (property.combo) {
+      m.active = index;
+    } else if (property.kind == Kind::Boolean) {
       commit(index);
     } else {
       m.editing = index;
@@ -468,9 +540,16 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
       renderer.drawLine({x + width, rect.y + 4}, {x + width, rect.bottom() - 4}, p.accent, 1);
     }
     const auto color = editing || property.specified ? p.textPrimary : p.textSecondary;
-    if (value.empty() && !editing)
+    if (property.combo) {
+      auto& combo = *property.combo;
+      combo.setGeometry(field.inset({2, 1, 2, 1}));
+      combo.setHovered(hover && field.contains(m.pointer));
+      if (m.active == i && !combo.isPopupVisible())
+        combo.showPopup(renderer);
+      combo.render(renderer, theme);
+    } else if (value.empty() && !editing)
       renderer.drawText({x, rect.y + 3}, property.kind == Kind::Number ? tr("Auto") : tr("Empty"), color);
-    else if (property.kind == Kind::Boolean || property.kind == Kind::DialStyle || property.kind == Kind::CheckState || property.kind == Kind::Horizontal || property.kind == Kind::Vertical)
+    else if (property.kind == Kind::Boolean)
       renderer.drawText({x, rect.y + 3}, tr(value), color);
     else
       renderer.drawText({x, rect.y + 3}, value, color);
@@ -489,10 +568,13 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
   m.scroll.render(renderer, theme);
   if (m.missingText) {
     renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, tr("No text to translate"), p.warning);
+    renderer.popClipRect();
     return;
   }
   const auto hint = m.error ? tr("Invalid value") : m.editing >= 0 ? tr("Enter to apply · Esc to cancel") : tr("Click a value · Arrow to reset");
   renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, hint, m.error ? p.danger : p.textSecondary);
   renderer.popClipRect();
+  if (isPopupVisible())
+    m.rows[m.active].combo->renderPopup(renderer, theme);
 }
 } // namespace glacier

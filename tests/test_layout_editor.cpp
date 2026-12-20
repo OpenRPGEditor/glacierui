@@ -93,10 +93,25 @@ int main() {
     const auto center = util::rectCenter(dial()->geometry());
     for (const auto type : {MouseDown, MouseUp})
       assert(form.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+    render::RendererConfig config;
+    config.backend = render::BackendType::Null;
+    render::Renderer renderer(config);
+    const auto theme = Theme::glacier();
     for (const auto style : {Dial::Style::Volume, Dial::Style::Ring, Dial::Style::Segmented, Dial::Style::Needle, Dial::Style::Balance, Dial::Style::Orbit, Dial::Style::Classic}) {
       const auto row = properties.propertyRect("dialStyle");
       assert(row.width > 0);
       assert(properties.handleEvent({.type = MouseDown, .x = row.right() - 50, .y = row.y + 10, .button = 1}));
+      renderer.beginFrame(theme);
+      properties.render(renderer, theme);
+      renderer.endFrame();
+      assert(properties.isPopupVisible());
+      if (style == Dial::Style::Classic) {
+        for (int i = 0; i < 6; ++i)
+          assert(properties.handleEvent({.type = KeyUp}));
+      } else {
+        assert(properties.handleEvent({.type = KeyDown}));
+      }
+      assert(properties.handleEvent({.type = KeyEnter}) && !properties.isPopupVisible());
       assert(dial()->dialStyle() == style && dial()->value() == 37);
     }
     assert(!form.source().contains("dialStyle"));

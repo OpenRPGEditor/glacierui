@@ -440,6 +440,7 @@ int main(int argc, char** argv) {
     reload.setEnabled(exists);
     save.setEnabled(editor.isValid());
 
+    inspector.pollPopupEvents();
     exportDialog.poll();
     replaceSource.poll();
     render::InputEvent event{};
@@ -451,6 +452,8 @@ int main(int argc, char** argv) {
         confirmClose = true;
         continue;
       }
+      if (!propertyDock.isFloating() && inspector.isPopupVisible() && inspector.handleEvent(event))
+        continue;
       if (event.type == render::InputEventType::MouseDown || event.type == render::InputEventType::TextInput)
         confirmClose = false;
       if (resourceMode && (resources.modal() || event.type != render::InputEventType::MouseDown || event.y >= modes.geometry().bottom())) {
