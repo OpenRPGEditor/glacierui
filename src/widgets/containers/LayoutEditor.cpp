@@ -1241,7 +1241,7 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
       renderer.drawLine(b, b + Vec2{7 * back.x - side * back.y, 7 * back.y + side * back.x}, color, 2);
     if (badge.width) {
       renderer.drawRect(badge, p.surface, color, 8);
-      renderer.drawText({badge.x + 8, badge.y + 2}, label, p.textPrimary);
+      renderer.drawCenteredText(badge, label, p.textPrimary);
     }
   };
   const auto stops = FocusChain(*m_preview).controls();

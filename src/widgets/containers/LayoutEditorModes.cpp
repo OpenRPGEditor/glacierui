@@ -167,9 +167,8 @@ void LayoutEditor::paintFocusEdit(render::Renderer& renderer, const Theme& theme
     const auto stops = FocusChain(*m_preview).tabStops();
     const auto badge = [&](const Widget& widget, std::string text, bool assigned) {
       const auto bounds = numberBadge(*m_preview, widget);
-      const auto size = renderer.measureText(text);
       renderer.drawRect(bounds, assigned ? p.accent : p.surface, p.accent, 9);
-      renderer.drawText(util::centerTextInRect(bounds, size), text, assigned ? p.accentText : p.textPrimary);
+      renderer.drawCenteredText(bounds, text, assigned ? p.accentText : p.textPrimary);
     };
     for (size_t i = 0; i < stops.size(); ++i)
       badge(*stops[i], std::to_string(i + 1), i < m_nextTab);
