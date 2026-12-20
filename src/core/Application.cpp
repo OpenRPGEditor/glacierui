@@ -33,10 +33,10 @@ std::string preferredLocale() {
   return "en";
 }
 void loadTranslations(const std::string& name, const std::string& organization) {
-  SettingsManager settings(name, organization, "interface.ini");
+  SettingsManager settings(name, organization, "interface.json");
   settings.load();
-  translations().setPseudoTranslationEnabled(settings.settings().value("pseudo_translation") == "1");
-  const std::string requested(settings.settings().value("locale", preferredLocale()));
+  translations().setPseudoTranslationEnabled(settings.value("pseudo_translation") == "1");
+  const std::string requested(settings.value("locale", preferredLocale()));
   if (requested.find_first_of("/\\:") != std::string::npos || requested.empty())
     return;
   auto locale = requested.substr(0, requested.find_first_of(".@"));

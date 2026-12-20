@@ -132,17 +132,50 @@ SettingsManager::SettingsManager(std::string applicationName, std::string organi
 : m_configDirectory(resolveConfigDirectory(hostPlatform(), applicationName, organizationName))
 , m_fileName(std::move(fileName)) {}
 
-bool SettingsManager::load() { return m_settings.loadFromFile(settingsFilePath().string()); }
+SettingsManager& SettingsManager::instance() {
+  static SettingsManager manager;
+  return manager;
+}
 
-bool SettingsManager::save() const {
-  std::error_code ec;
-  if (!m_configDirectory.empty()) {
-    std::filesystem::create_directories(m_configDirectory, ec);
-    if (ec) {
-      return false;
-    }
-  }
-  return m_settings.saveToFile(settingsFilePath().string());
+bool SettingsManager::load(const std::filesystem::path& file) {
+  // Only attempt migration when the requested JSON file is missing. A broken
+  // JSON document must never silently roll the user back to an old INI.
+  std::error_code error;
+  auto source = file;
+  if (file.extension() == ".json" && !std::filesystem::exists(file, error) && !error)
+    source.replace_extension(".ini");
+  if (!loadFromFile(source))
+    return false;
+  m_savedFile = source;
+  return true;
+}
+
+bool SettingsManager::loadMerged(const std::filesystem::path& defaults, const std::filesystem::path& user) {
+  Settings merged;
+  Settings overrides;
+  if (!merged.loadFromFile(defaults) || !overrides.loadFromFile(user) || !merged.merge(overrides.getJson()))
+    return false;
+  settings() = std::move(merged);
+  m_dirty = false;
+  m_savedFile = user;
+  return true;
+}
+
+bool SettingsManager::save(const std::filesystem::path& file) const {
+  std::error_code error;
+  if (!isDirty() && file == m_savedFile && std::filesystem::is_regular_file(file, error))
+    return true;
+  return saveForce(file);
+}
+
+bool SettingsManager::saveForce(const std::filesystem::path& file) const {
+  std::error_code error;
+  if (file.has_parent_path())
+    std::filesystem::create_directories(file.parent_path(), error);
+  if (error || !saveToFile(file))
+    return false;
+  m_savedFile = file;
+  return true;
 }
 
 } // namespace glacier

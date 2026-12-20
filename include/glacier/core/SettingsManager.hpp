@@ -16,17 +16,17 @@ enum class ConfigPlatform : std::uint8_t {
   Linux,
 };
 
-// Manages INI-based application configuration stored strictly in the platform's
+// Manages JSON application configuration stored strictly in the platform's
 // established user config folder (never the Windows Registry):
 //   - Windows: %APPDATA%\<org>\<app> (fallback %LOCALAPPDATA%, %USERPROFILE%\AppData\Roaming)
 //   - macOS:   ~/Library/Application Support/<org>/<app>
 //   - Linux:   $XDG_CONFIG_HOME/<org>/<app> (fallback ~/.config/<org>/<app>)
-class SettingsManager {
+class SettingsManager : public Settings {
 public:
   using EnvLookup = std::function<std::string(std::string_view)>;
 
-  explicit SettingsManager(std::string fileName = "settings.ini");
-  SettingsManager(std::string applicationName, std::string organizationName, std::string fileName = "settings.ini");
+  explicit SettingsManager(std::string fileName = "settings.json");
+  SettingsManager(std::string applicationName, std::string organizationName, std::string fileName = "settings.json");
 
   [[nodiscard]] static ConfigPlatform hostPlatform() noexcept;
   [[nodiscard]] static std::filesystem::path resolveConfigDirectory(ConfigPlatform platform, std::string_view applicationName, std::string_view organizationName = {}, const EnvLookup& envLookup = {});
@@ -39,17 +39,25 @@ public:
 
   [[nodiscard]] std::string_view fileName() const noexcept { return m_fileName; }
 
-  [[nodiscard]] Settings& settings() noexcept { return m_settings; }
+  // Shared manager for applications that use one persistent settings tree.
+  // A plain Settings object can hold transient state without filesystem access.
+  [[nodiscard]] static SettingsManager& instance();
+  [[nodiscard]] Settings& settings() noexcept { return *this; }
+  [[nodiscard]] const Settings& settings() const noexcept { return *this; }
 
-  [[nodiscard]] const Settings& settings() const noexcept { return m_settings; }
-
-  bool load();
-  bool save() const;
+  bool load() { return load(settingsFilePath()); }
+  bool load(const std::filesystem::path& file);
+  bool loadMerged(const std::filesystem::path& defaults) { return loadMerged(defaults, settingsFilePath()); }
+  bool loadMerged(const std::filesystem::path& defaults, const std::filesystem::path& user);
+  bool save() const { return save(settingsFilePath()); }
+  bool save(const std::filesystem::path& file) const;
+  bool saveForce() const { return saveForce(settingsFilePath()); }
+  bool saveForce(const std::filesystem::path& file) const;
 
 private:
   std::filesystem::path m_configDirectory;
   std::string m_fileName;
-  Settings m_settings;
+  mutable std::filesystem::path m_savedFile;
 };
 
 } // namespace glacier

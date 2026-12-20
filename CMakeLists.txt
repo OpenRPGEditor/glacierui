@@ -303,6 +303,11 @@ if(GLACIER_BUILD_TESTS AND (GLACIER_HAVE_OPENGL OR GLACIER_HAVE_VULKAN OR WIN32 
 endif()
 
 if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_settings_tests tests/test_settings.cpp)
+  target_link_libraries(glacier_settings_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_settings_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_settings COMMAND glacier_settings_tests)
+
   add_executable(glacier_json_layout_tests tests/test_json_layout.cpp)
   target_link_libraries(glacier_json_layout_tests PRIVATE glacier_ui)
   target_compile_options(glacier_json_layout_tests PRIVATE ${GLACIER_ASSERTIONS})

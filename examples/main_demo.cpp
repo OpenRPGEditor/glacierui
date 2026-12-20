@@ -62,7 +62,7 @@ int main(int argc, char** argv) try {
     return 2;
   }
   Application app("GlacierUI Gallery", "GlacierUI", "0.5.0");
-  SettingsManager settingsManager("demo.ini");
+  SettingsManager settingsManager("demo.json");
   settingsManager.load();
 
   render::RendererConfig config{};
@@ -86,10 +86,10 @@ int main(int argc, char** argv) try {
   if (cli.has("--glfw"))
     config.provider = render::WindowProvider::GLFW;
   render::Renderer renderer(config);
-  bool systemColors = settingsManager.settings().value("theme") == "system";
-  bool darkMode = settingsManager.settings().value("theme", "dark") != "light";
-  bool animations = settingsManager.settings().value("animations", "1") != "0";
-  bool dropShadows = settingsManager.settings().value("drop_shadows", "1") != "0";
+  bool systemColors = settingsManager.value("theme") == "system";
+  bool darkMode = settingsManager.value("theme", "dark") != "light";
+  bool animations = settingsManager.value("animations", "1") != "0";
+  bool dropShadows = settingsManager.value("drop_shadows", "1") != "0";
 
   auto buildTheme = [&]() {
     Theme t = systemColors ? Theme::system() : darkMode ? Theme::glacier() : Theme::light();
@@ -165,7 +165,7 @@ int main(int argc, char** argv) try {
   auto animationConnection = animateAction->triggered.connectScoped([&](bool enabled) {
     animations = enabled;
     theme = buildTheme();
-    settingsManager.settings().setValue("animations", enabled ? "1" : "0");
+    settingsManager.setValue("animations", enabled);
     (void)settingsManager.save();
   });
   systemAction->setDecoration(aboutAction->icon());
@@ -194,12 +194,12 @@ int main(int argc, char** argv) try {
   auto* borderAction = rootShell.emplaceChild<Action>("System Dock Borders");
   borderAction->setText(tr("System Dock Borders"));
   borderAction->setCheckable(true);
-  borderAction->setChecked(settingsManager.settings().value("dock_borders", "1") != "0");
+  borderAction->setChecked(settingsManager.value("dock_borders", "1") != "0");
   dockManager.setFloatingWindowBorders(borderAction->isChecked());
   viewMenu->addAction(borderAction);
   auto borderConnection = borderAction->triggered.connectScoped([&](bool enabled) {
     dockManager.setFloatingWindowBorders(enabled);
-    settingsManager.settings().setValue("dock_borders", enabled ? "1" : "0");
+    settingsManager.setValue("dock_borders", enabled);
     (void)settingsManager.save();
   });
 
@@ -472,7 +472,7 @@ int main(int argc, char** argv) try {
     themeInfo->setText(systemColors ? tr("Active Theme: System colors")
                        : darkMode   ? tr("Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)")
                                     : tr("Active Theme: Snowfield Light (Frosted Slate & Cerulean)"));
-    settingsManager.settings().setValue("theme", systemColors ? "system" : darkMode ? "dark" : "light");
+    settingsManager.setValue("theme", systemColors ? "system" : darkMode ? "dark" : "light");
     (void)settingsManager.save();
     updateStatus();
   };
@@ -498,7 +498,7 @@ int main(int argc, char** argv) try {
     shadowAction->setChecked(dropShadows);
     theme = buildTheme();
     shadowInfo->setText(dropShadows ? tr("Drop Shadows: Enabled") : tr("Drop Shadows: Disabled"));
-    settingsManager.settings().setValue("drop_shadows", dropShadows ? "1" : "0");
+    settingsManager.setValue("drop_shadows", dropShadows);
     (void)settingsManager.save();
     updateStatus();
   };
