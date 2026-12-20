@@ -71,6 +71,26 @@ const Image& TableView::cellIcon(int row, int column) const noexcept {
   return m_rows[row].icons[column];
 }
 
+Color TableView::readableRunColor(Color ink, Color background) noexcept {
+  constexpr float minimum = 4.5f;
+  if (util::colorContrastRatio(ink, background) >= minimum)
+    return ink;
+  // Find the smallest tint or shade that reaches the contrast target.
+  const auto black = Color::fromHex(0, ink.a);
+  const auto white = Color::fromHex(0xffffff, ink.a);
+  const auto end = util::colorContrastRatio(black, background) > util::colorContrastRatio(white, background) ? black : white;
+  float low = 0;
+  float high = 1;
+  for (int i = 0; i < 8; ++i) {
+    const float middle = (low + high) * .5f;
+    if (util::colorContrastRatio(util::colorLerp(ink, end, middle), background) < minimum)
+      low = middle;
+    else
+      high = middle;
+  }
+  return util::colorLerp(ink, end, high);
+}
+
 void TableView::setCellRuns(int row, int column, std::vector<TextRun> runs) {
   if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
     return;
@@ -211,15 +231,17 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
   for (int r = start; r < end; ++r) {
     const float rowY = headerRect.bottom() + m_rowHeight * static_cast<float>(r - start);
     const Rect rowRect{g.x + 1.0f, rowY, util::max(0.0f, g.width - 2.0f), m_rowHeight};
+    auto background = theme.palette.base;
     Color textCol = theme.palette.viewText.value_or(theme.palette.textSecondary);
     if (isRowSelected(r)) {
-      detail::rowHighlight(renderer, rowRect, theme, true);
+      background = detail::rowHighlight(renderer, rowRect, theme, true);
       textCol = theme.palette.systemColors ? theme.palette.accentText : theme.palette.textPrimary;
     } else if (r == m_hoveredRow) {
-      detail::rowHighlight(renderer, rowRect, theme, false);
+      background = detail::rowHighlight(renderer, rowRect, theme, false);
       textCol = theme.palette.viewText.value_or(theme.palette.textPrimary);
     } else if (r % 2 == 1) {
-      renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), theme.palette.alternateBase.value_or(theme.palette.surface), theme.metrics.cornerRadius * .65f);
+      background = theme.palette.alternateBase.value_or(theme.palette.surface);
+      renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), background, theme.metrics.cornerRadius * .65f);
     }
     if (isDummyRow(r)) {
       const auto size = measure(m_dummyCaption);
@@ -257,7 +279,13 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
           if (x >= cellClip.right())
             break;
           const auto size = measure(run.text);
-          const auto color = isRowEnabled(r) && !isRowSelected(r) ? run.color.value_or(textCol) : textCol;
+          auto color = textCol;
+          if (isRowEnabled(r) && run.color) {
+            if (m_preserveRunColors)
+              color = readableRunColor(*run.color, background);
+            else if (!isRowSelected(r))
+              color = *run.color;
+          }
           draw({x, util::centerTextInRect(cellRect, size).y}, run.text, color);
           x += size.width;
         }
