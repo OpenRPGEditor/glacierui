@@ -80,7 +80,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
   std::lock_guard lock(m_svg->mutex);
   for (const auto& item : m_svg->cache) {
     if (item.width() == width && item.height() == height) {
-      return item;
+      return item.withFilter(m_filter);
     }
   }
   std::vector<std::uint32_t> argb(width * height);
@@ -109,7 +109,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
     m_svg->cache.erase(m_svg->cache.begin());
   }
   m_svg->cache.push_back(result);
-  return result;
+  return result.withFilter(m_filter);
 #else
   (void)width;
   (void)height;

@@ -198,6 +198,23 @@ int main() try {
     win.present();
   };
 
+  // Two sampling modes can share the same source image in a single frame.
+  {
+    const std::array<std::uint8_t, 8> pixels{255, 0, 0, 255, 0, 0, 255, 255};
+    const auto image = Image::fromRGBA8(2, 1, pixels);
+    const auto tiles = image.withFilter(render::TextureFilter::Nearest);
+    renderer.beginFrame(darkTheme);
+    renderer.drawImage({0, 0, 64, 16}, image);
+    renderer.drawImageRegion({0, 16, 64, 16}, tiles, {0, 0, 1, 1});
+    renderer.endFrame(false);
+    std::vector<std::uint8_t> output;
+    std::uint32_t width{}, height{};
+    readFrame(renderer.window(), output, width, height);
+    const auto red = [&](unsigned x, unsigned y) { return output[(y * width + x) * 4]; };
+    CHECK(red(31, 8) > 0 && red(31, 8) < 255);
+    CHECK(red(31, 24) == 255 && red(32, 24) == 0);
+  }
+
   // --- 1. Nested clip rect intersection & GPU culling ---
   renderer.beginFrame(darkTheme);
   renderer.pushClipRect({100.0f, 100.0f, 200.0f, 200.0f});
