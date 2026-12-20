@@ -787,9 +787,9 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
     const float intensity = fade.sample(grabbed || hover ? 1.f : 0.f, renderer.frameTime(), grabbed ? 0.f : renderer.transitionMs());
     const Color track = grabbed ? palette.accent : util::colorLerp(palette.windowBg, palette.accent, .55f * intensity);
     renderer.drawRectFilled(bar, track);
-    // Fade the two outer edges into the flat center, leaving the grip clear.
+    // Fade both edges toward the center without changing the divider bounds.
     const float span = vertical ? bar.width : bar.height;
-    const float edge = util::min(2.f, span * .25f);
+    const float edge = util::min(4.f, span * .5f);
     const int samples = util::max(1, int(std::round(edge / renderer.pixelSize())));
     const float step = edge / samples;
     for (int i = 0; i < samples; ++i) {
