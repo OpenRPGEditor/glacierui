@@ -10,6 +10,7 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/ListWidget.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,38 @@ void require(bool passed, std::source_location location = std::source_location::
   if (!passed) {
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
+  }
+}
+
+void checkTreePointer() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  DiagnosticBag diagnostics;
+  JsonLayout form;
+  require(form.load(R"([{"type":"TreeView","id":"tree","stretch":1}])", diagnostics));
+  form.setGeometry({20, 20, 300, 230});
+  auto* tree = dynamic_cast<TreeView*>(form.widget("tree"));
+  require(tree);
+  auto& project = tree->addRootItem("Root");
+  project.children = {{"One"}, {"Two"}};
+  const float x = tree->geometry().x + 72;
+  const float y = tree->rowRect(1).y + 10;
+  require(form.handleEvent({.type = MouseDown, .x = x, .y = y, .button = 1}));
+  require(tree->selectedRow() == 1);
+  tree->setDragDropEnabled(true);
+  std::optional<TreeView::Drop> moved;
+  tree->moveRequested.connect([&](auto target) { moved = target; });
+  for (const bool cancel : {true, false}) {
+    require(form.handleEvent({.type = MouseDown, .x = x, .y = y, .button = 1}));
+    form.handleEvent({.type = MouseMove, .x = x, .y = y + 20, .leftButtonHeld = true});
+    require(tree->isDragging());
+    if (cancel) {
+      require(form.handleEvent({.type = KeyEscape}));
+      require(!tree->isDragging() && !moved);
+    } else {
+      require(form.handleEvent({.type = MouseUp, .x = x, .y = y + 20, .button = 1}));
+      require(!tree->isDragging() && moved == TreeView::Drop{1, 2, TreeView::DropPosition::Into});
+    }
   }
 }
 
@@ -423,6 +456,7 @@ void checkGridColumns() {
 int main() {
   checkNumericWires();
   checkHeaderedGroup();
+  checkTreePointer();
   checkListWidget();
   checkPropertyWires();
   checkBaseClass();
