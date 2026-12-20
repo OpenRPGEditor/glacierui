@@ -2,6 +2,7 @@
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <epoxy/gl.h>
 
@@ -12,6 +13,8 @@ class OpenGL final : public Graphics {
   GLuint program = 0, vao = 0, buffers[4]{};
   unsigned width = 0, height = 0;
   uint64_t pixelRevision{};
+  size_t uniformStride{};
+  std::vector<std::byte> uniforms;
 
   void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
     auto shader = glCreateShader(type);
@@ -88,6 +91,9 @@ public:
       }
       fprintf(stderr, "GlacierUI GL %s (%s)\n", glGetString(GL_RENDERER), linked ? "cache" : specialize ? "SPIR-V" : "GLSL");
     }
+    GLint alignment = 1;
+    glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+    uniformStride = (sizeof(TextureInfo) + alignment - 1) / alignment * alignment;
     glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
     glGenBuffers(4, buffers);
@@ -127,10 +133,22 @@ public:
     if (f.pixelRevision != pixelRevision)
       glBufferData(GL_SHADER_STORAGE_BUFFER, f.pixels.size() * 4, f.pixels.data(), GL_STATIC_DRAW);
     pixelRevision = f.pixelRevision;
-    for (auto& b : f.batches) {
-      auto t = f.textures.at(b.texture);
-      glBindBufferBase(GL_UNIFORM_BUFFER, 1, buffers[3]);
-      glBufferData(GL_UNIFORM_BUFFER, sizeof(t), &t, GL_STREAM_DRAW);
+    if (f.batches.empty())
+      return;
+
+    // Pack the aligned uniform ranges once. A single upload avoids replacing
+    // the storage backing an in-flight draw for every texture change.
+    uniforms.resize(f.batches.size() * uniformStride);
+    for (size_t i = 0; i < f.batches.size(); ++i) {
+      const auto& info = f.textures.at(f.batches[i].texture);
+      std::memcpy(uniforms.data() + i * uniformStride, &info, sizeof(info));
+    }
+    glBindBuffer(GL_UNIFORM_BUFFER, buffers[3]);
+    glBufferData(GL_UNIFORM_BUFFER, uniforms.size(), uniforms.data(), GL_STREAM_DRAW);
+    size_t offset = 0;
+    for (const auto& b : f.batches) {
+      glBindBufferRange(GL_UNIFORM_BUFFER, 1, buffers[3], offset, sizeof(TextureInfo));
+      offset += uniformStride;
       glScissor(b.x, h - b.y - b.h, b.w, b.h);
       glDrawElements(GL_TRIANGLES, b.count, GL_UNSIGNED_INT, reinterpret_cast<void*>(size_t(b.first) * 4));
     }
