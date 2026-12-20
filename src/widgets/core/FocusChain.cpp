@@ -1,5 +1,8 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
+#include "glacier/widgets/display/Label.hpp"
+#include <algorithm>
+#include <limits>
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
@@ -18,7 +21,7 @@ std::vector<Widget*> FocusChain::controls() const {
     if (!w->isVisible() || !w->isEnabled()) {
       return;
     }
-    if (dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<ScriptEditor*>(w) ||
+    if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<ScriptEditor*>(w) ||
         dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
@@ -30,6 +33,15 @@ std::vector<Widget*> FocusChain::controls() const {
   };
   visit(visit, &m_root);
   return result;
+}
+
+std::vector<Widget*> FocusChain::tabStops() const {
+  auto items = controls();
+  std::erase_if(items, [](const Widget* widget) { return !widget->tabStop().value_or(true); });
+  std::ranges::stable_sort(items, {}, [](const Widget* widget) {
+    return widget->tabIndex() < 0 ? std::numeric_limits<int>::max() : widget->tabIndex();
+  });
+  return items;
 }
 
 Widget* FocusChain::current() const {
@@ -69,7 +81,7 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
     return false;
   }
-  auto items = controls();
+  auto items = key == KeyTab ? tabStops() : controls();
   if (items.empty()) {
     return false;
   }
@@ -87,6 +99,26 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
       }
       if (visible) {
         hit = w;
+      }
+    }
+    if (!hit) {
+      const auto buddy = [&](auto&& self, Widget& parent) -> uint64_t {
+        if (!parent.isVisible() || !parent.isEnabled())
+          return 0;
+        if (const auto* label = dynamic_cast<Label*>(&parent); label && label->geometry().contains({event.x, event.y}))
+          return label->buddyId();
+        for (const auto& child : parent.children())
+          if (auto* widget = dynamic_cast<Widget*>(child.get()))
+            if (const auto id = self(self, *widget))
+              return id;
+        return 0;
+      };
+      if (const auto id = buddy(buddy, m_root)) {
+        const auto it = std::ranges::find(items, id, &Widget::objectId);
+        if (it != items.end()) {
+          select(*it);
+          return true;
+        }
       }
     }
     select(hit);

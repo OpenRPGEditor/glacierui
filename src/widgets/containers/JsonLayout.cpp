@@ -1,6 +1,7 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
 #include "glacier/layout/HBoxLayout.hpp"
+#include "glacier/layout/Spring.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -29,6 +30,7 @@ WidgetFactory::WidgetFactory() {
   registerType<Slider>("Slider");
   registerType<Dial>("Dial");
   registerType<ProgressBar>("ProgressBar");
+  registerType<Spring>("Spring");
   registerType("Spacer", [](Widget& parent, const Properties&) {
     auto* spacer = parent.emplaceChild<Widget>();
     spacer->setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
@@ -88,15 +90,15 @@ private:
 bool positioned(const Json& node) { return node.contains("x") || node.contains("y"); }
 
 bool validProperty(std::string_view name, const Json& value) {
-  if (name == "type" || name == "id" || name == "action" || name == "text" || name == "placeholder" || name == "styleSheet")
+  if (name == "buddy" || name == "type" || name == "id" || name == "action" || name == "text" || name == "placeholder" || name == "styleSheet")
     return value.is_string();
-  if (name == "visible" || name == "enabled" || name == "checked" || name == "readOnly")
+  if (name == "tabStop" || name == "visible" || name == "enabled" || name == "checked" || name == "readOnly")
     return value.is_boolean();
   if (name == "children")
     return value.is_array();
   if (name == "x" || name == "y")
     return value.is_number() && value >= -100000 && value <= 100000;
-  if (name == "stretch")
+  if (name == "tabIndex" || name == "stretch")
     return value.is_number_integer() && value >= 0 && value <= 10000;
   if (name == "padding" || name == "spacing" || name == "width" || name == "height")
     return value.is_number() && value >= 0 && value <= 100000;
@@ -169,7 +171,7 @@ public:
         if (canvas)
           canvas->addWidget(item, {props.value("x", 0.f), props.value("y", 0.f)});
         else
-          box->addWidget(item, props.value("stretch", 0));
+          box->addWidget(item, props.value("stretch", dynamic_cast<Spring*>(item) ? 1 : 0));
       }
     } else if (properties.contains("children")) {
       m_diagnostics.error("{} cannot contain children of type {}", path, type);
@@ -199,6 +201,12 @@ public:
     }
 
     widget->setObjectName(id);
+    if (properties.contains("buddy"))
+      buddies.emplace_back(dynamic_cast<Label*>(widget), properties["buddy"].get<std::string>());
+    if (properties.contains("tabIndex"))
+      widget->setTabIndex(properties["tabIndex"].get<int>());
+    if (properties.contains("tabStop"))
+      widget->setTabStop(properties["tabStop"].get<bool>());
     widget->setEnabled(properties.value("enabled", true));
     widget->setVisible(properties.value("visible", true));
     if (properties.contains("width"))
@@ -213,6 +221,7 @@ public:
   }
 
   std::unordered_map<const Widget*, WidgetFactory::Control> controls;
+  std::vector<std::pair<Label*, std::string>> buddies;
   std::vector<std::pair<Widget*, std::string>> actions;
 
 private:
@@ -262,6 +271,15 @@ bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
   auto* root = builder.add(staging, document, "$");
   if (!root)
     return false;
+
+  for (auto& [label, name] : builder.buddies) {
+    auto* target = dynamic_cast<Widget*>(staging.findChild(name));
+    if (!label || name.empty() || !target || target == label) {
+      diagnostics.error("Invalid label buddy '{}'", name);
+      return false;
+    }
+    label->setBuddy(target);
+  }
 
   std::vector<Connection> connections;
   if (document.contains("connections")) {
@@ -501,7 +519,8 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
         active->setFocused(false);
       return false;
     }
-    focus.handleEvent(event);
+    if (focus.handleEvent(event))
+      return true;
     m_pressed = focus.current();
     if (!m_pressed)
       return false;

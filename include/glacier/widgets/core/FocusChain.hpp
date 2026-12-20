@@ -8,6 +8,7 @@ public:
   explicit FocusChain(Widget& root)
   : m_root(root) {}
 
+  [[nodiscard]] std::vector<Widget*> tabStops() const;
   Widget* current() const;
   bool handleEvent(const render::InputEvent& event) { return dispatch(nullptr, event); }
   bool handleEvent(render::Renderer& renderer, const render::InputEvent& event) { return dispatch(&renderer, event); }
