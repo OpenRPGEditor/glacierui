@@ -9,6 +9,7 @@
     {
       "translatable": true,
       "text": "Workspace name",
+      "toolTip": "Click to focus the workspace name field",
       "buddy": "name",
       "x": 56,
       "y": 96

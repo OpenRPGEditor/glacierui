@@ -307,6 +307,11 @@ public:
     if (proxy)
       instance->control = widget;
     widget->setObjectName(id);
+    if (!node.toolTip.empty()) {
+      widget->setToolTip(node.translatable ? tr(node.toolTip) : node.toolTip);
+      if (node.translatable)
+        bindText(*widget, String::tr(node.toolTip), [widget](std::string value) { widget->setToolTip(std::move(value)); });
+    }
     if (node.buddy)
       buddies.emplace_back(dynamic_cast<Label*>(widget), instance ? instance->qualify(*node.buddy) : *node.buddy);
     if (node.tabIndex)

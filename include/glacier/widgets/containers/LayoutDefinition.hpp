@@ -17,6 +17,7 @@ struct LayoutNode {
   std::optional<std::string> verticalTextAlignment{};
   std::string action{};
   std::string placeholder{};
+  std::string toolTip{};
   std::optional<std::string> buddy{};
   std::optional<std::string> styleSheet{};
   bool readOnly{};

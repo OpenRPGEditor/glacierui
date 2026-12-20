@@ -32,6 +32,7 @@ void compareTrees(const Widget* runtime, const Widget* compiled) {
   require(runtime && compiled);
   require(runtime->styleType() == compiled->styleType());
   require(runtime->objectName() == compiled->objectName());
+  require(runtime->toolTip() == compiled->toolTip());
   require(runtime->geometry() == compiled->geometry());
   require(runtime->tabIndex() == compiled->tabIndex() && runtime->tabStop() == compiled->tabStop());
   require(runtime->isEnabled() == compiled->isEnabled() && runtime->isVisible() == compiled->isVisible());
