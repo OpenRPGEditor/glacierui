@@ -3,6 +3,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/Dial.hpp"
@@ -19,6 +20,38 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkHeaderedGroup() {
+  using namespace glacier;
+  DiagnosticBag diagnostics;
+  JsonLayout form;
+  form.setGeometry({0, 0, 360, 120});
+  require(form.load(R"([
+    {"type":"HeaderedGroupBox","id":"filter","text":"Filter","checked":false,"padding":0,"stretch":1,
+     "children":[{"type":"LineEdit","id":"query","stretch":1}]},
+    {"type":"HeaderedGroupBox","id":"leaf","checked":true}
+  ])",
+                    diagnostics));
+  auto* group = dynamic_cast<HeaderedGroupBox*>(form.widget("filter"));
+  auto* leaf = dynamic_cast<HeaderedGroupBox*>(form.widget("leaf"));
+  auto* input = form.widget("query");
+  require(leaf && leaf->isChecked() && !leaf->layout());
+  require(group && group->isCheckable() && !group->isChecked() && group->title() == "Filter");
+  require(input && input->parentWidget() == group && !input->isEnabled());
+  group->setInlineHeaderWidth(80);
+  require(input->geometry().width > 0 && input->geometry().x >= group->geometry().x + 80);
+  group->setChecked(true);
+  require(input->isEnabled());
+  group->setChecked(false);
+  require(!input->isEnabled());
+
+  require(form.load(R"({"type":"HeaderedGroupBox","text":"Filter","checked":false,"children":[{"type":"LineEdit","id":"input"}]})", diagnostics));
+  require(form.childCount() == 1 && form.childAt(0) == form.widget("input") && !form.childAt(1));
+  require(!form.widget("input")->isEnabled());
+  for (auto type : {render::InputEventType::MouseDown, render::InputEventType::MouseUp})
+    require(form.handleEvent({.type = type, .x = 18, .y = 10, .button = 1}));
+  require(form.widget("input")->isEnabled());
 }
 
 void checkPropertyWires() {
@@ -370,6 +403,7 @@ void checkGridColumns() {
 
 int main() {
   checkNumericWires();
+  checkHeaderedGroup();
   checkPropertyWires();
   checkBaseClass();
   checkGridColumns();

@@ -15,7 +15,7 @@ using Json = nlohmann::json;
 inline constexpr unsigned MaxDepth = 32;
 inline constexpr std::size_t MaxWidgets = 4096;
 
-inline bool isContainerType(std::string_view type) { return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox"; }
+inline bool isContainerType(std::string_view type) { return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox" || type == "HeaderedGroupBox"; }
 
 inline bool isContainer(const LayoutNode& node) { return (node.type.empty() && !node.text) || isContainerType(node.type) || isContainerType(node.baseClass); }
 
