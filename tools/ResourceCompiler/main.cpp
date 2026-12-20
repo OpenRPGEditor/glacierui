@@ -15,7 +15,7 @@
 
 namespace {
 namespace fs = std::filesystem;
-using Json = nlohmann::json;
+using Json = nlohmann::ordered_json;
 
 bool fail(std::string_view message) {
   std::cerr << "grc " << message << '\n';

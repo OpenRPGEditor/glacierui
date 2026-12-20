@@ -197,6 +197,9 @@ void reconstruct() {
                             {.type = "PushButton", .id = "reset", .text = "Reset"}}},
       .connections = {{"reset", "clicked", "level", "setValue", "1.5"}, {"reset", "clicked", "", "notify", ""}}};
   const auto json = overrides.toJson();
+  require(json.find("\"type\"") < json.find("\"children\""));
+  require(json.find("\"children\"") < json.find("\"connections\""));
+  require(json.find("\"min\"") < json.find("\"max\""));
   require(json.contains("\"min\": -2,") && json.contains("\"max\": 2,") && json.contains("\"step\": 0.1,"));
   require(json.contains("\"checked\": false") && json.contains("\"tabStop\": false") && json.contains("\"stretch\": 0"));
   require(!json.contains("\"readOnly\"") && !json.contains("\"translatable\""));

@@ -4,15 +4,25 @@
 #include "LayoutDecoder.hpp"
 #include "LayoutFields.hpp"
 
-#include <cstdint>
+#include <charconv>
 #include <limits>
 #include <nlohmann/json.hpp>
 #include <type_traits>
 
 namespace glacier {
 namespace {
-// Keep layout numbers at their original precision so 0.1f prints as 0.1.
-using Json = nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, std::int64_t, std::uint64_t, float>;
+using Json = nlohmann::ordered_json;
+
+// Convert the shortest decimal form of the layout's float to the double
+// used by ordered_json. Direct promotion would print 0.1f as 0.10000000149…
+double layoutNumber(float value) {
+  char text[48];
+  const auto [end, error] = std::to_chars(text, text + sizeof(text), value);
+  double result{};
+  if (error == std::errc{} && std::from_chars(text, end, result).ec == std::errc{})
+    return result;
+  return value;
+}
 
 bool writeNode(Json& out, const LayoutNode& node, unsigned depth, std::size_t& count, bool shorthand) {
   if (depth > layout_detail::MaxDepth || ++count > layout_detail::MaxWidgets || !layout_detail::validProperties(node) || (!node.baseClass.empty() && node.type.empty()) ||
@@ -31,7 +41,7 @@ bool writeNode(Json& out, const LayoutNode& node, unsigned depth, std::size_t& c
       if (std::trunc(value) == value && double(value) >= std::numeric_limits<int>::min() && double(value) <= std::numeric_limits<int>::max())
         out[key] = static_cast<int>(value);
       else
-        out[key] = value;
+        out[key] = layoutNumber(value);
     } else
       out[key] = value;
   });

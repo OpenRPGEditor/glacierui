@@ -29,6 +29,7 @@ int main(int argc, char** argv) {
     return Json::parse(input, nullptr, false);
   };
   const auto nested = Json::parse(R"({
+    "zMetadata":{"z":1,"a":2},
     "prefix":"/ui",
     "project":"keep",
     "files":[{"prefix":"icons","files":["a.png",{"path":"b.svg","alias":"ok.svg","embed":false}]},
@@ -41,7 +42,7 @@ int main(int argc, char** argv) {
   ResourceEditor editor(renderer.window());
   check(editor.open(manifest));
   editor.layout({0, 0, 1000, 700});
-  check(editor.save() && read() == nested);
+  check(editor.save() && read().dump() == nested.dump());
   check(!editor.open(bad) && editor.file() == manifest);
   const auto click = [&](float x, float y) {
     editor.handle({.type = MouseMove, .x = x, .y = y});

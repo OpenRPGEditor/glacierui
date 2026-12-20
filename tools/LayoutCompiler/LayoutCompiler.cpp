@@ -200,7 +200,7 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
          << layout.connections.size() << "\n};\n";
 }
 
-bool containsNullByte(const nlohmann::json& value) {
+bool containsNullByte(const nlohmann::ordered_json& value) {
   if (value.is_string())
     return value.get_ref<const std::string&>().contains('\0');
   return value.is_structured() && std::ranges::any_of(value, containsNullByte);
@@ -218,7 +218,7 @@ bool parseLayout(glacier::LayoutDefinition& layout, std::string_view json, const
     error = std::format("Invalid layout symbol '{}'", symbol);
     return false;
   }
-  const auto document = nlohmann::json::parse(json, nullptr, false);
+  const auto document = nlohmann::ordered_json::parse(json, nullptr, false);
   if (document.is_discarded()) {
     error = "Invalid JSON";
     return false;
