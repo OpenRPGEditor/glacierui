@@ -834,6 +834,12 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
         visit(visit, *widget);
   };
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
+    if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
+      const bool cancel = key == KeyEscape && tree->isDragging();
+      tree->cancelDrag();
+      if (cancel)
+        return true;
+    }
     if (key != KeyEscape)
       clearHover(clearHover, *this);
     if (m_pressed)
@@ -844,6 +850,21 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     return false;
   }
   const Vec2 point{event.x, event.y};
+  if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == MouseUp) {
+    // The focused tree owns its pointer sequence, including a release
+    // outside the row. Other trees still need motion to clear hover.
+    for (auto* control : focus.controls()) {
+      auto* tree = dynamic_cast<TreeView*>(control);
+      if (!tree)
+        continue;
+      const bool captured = tree->isDragging();
+      if (key == MouseLeave)
+        tree->clearHover();
+      const bool handled = tree->handleEvent(event);
+      if (handled && (captured || key == MouseUp || key == MouseWheel))
+        return true;
+    }
+  }
   if (key == MouseMove || key == MouseLeave) {
     focus.handleEvent(event);
     clearHover(clearHover, *this);
@@ -873,6 +894,8 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     }
     if (focus.handleEvent(event))
       return true;
+    if (auto* tree = dynamic_cast<TreeView*>(focus.current()))
+      return tree->handleEvent(event);
     m_pressed = focus.current();
     if (!m_pressed)
       return false;
