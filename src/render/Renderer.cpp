@@ -679,13 +679,13 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
     const auto scale = m_activeWindow->displayMetrics().effectiveRenderScale();
     const auto w = std::ceil(bounds.width * scale.x / source.width);
     const auto h = std::ceil(bounds.height * scale.y / source.height);
-    // A pixel-aligned 2x icon lets the linear sampler average four SVG samples.
+    // Align the resolved SVG pixels to avoid a second filtering pass.
     // Preserve explicit sampling and atlas coordinates for pixel art and tiles.
-    if (image.filter() == TextureFilter::Linear && source.width == 1 && source.height == 1 && w >= 1 && h >= 1 && w <= 128 && h <= 128) {
+    if (image.filter() == TextureFilter::Linear && source.width == 1 && source.height == 1 && w >= 1 && h >= 1 && w <= 256 && h <= 256) {
       const float width = util::max(1.f, std::round(bounds.width * scale.x));
       const float height = util::max(1.f, std::round(bounds.height * scale.y));
       const Rect target{std::round(bounds.x * scale.x) / scale.x, std::round(bounds.y * scale.y) / scale.y, width / scale.x, height / scale.y};
-      drawImageRegion(target, image.rasterized(static_cast<unsigned>(2 * width), static_cast<unsigned>(2 * height)), source, opacity);
+      drawImageRegion(target, image.rasterized(static_cast<unsigned>(width), static_cast<unsigned>(height)), source, opacity);
       return;
     }
     if (w > 0 && h > 0 && w * h <= 4096.f * 4096.f) {
