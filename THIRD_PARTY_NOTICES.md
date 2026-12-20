@@ -9,6 +9,14 @@ The string hash uses FNV-1a by Glenn Fowler, Landon Curt Noll and Kiem-Phong Vo.
 The color conversions use Alvy Ray Smith's HSV model. Relative luminance and
 contrast follow the W3C WCAG definitions.
 
+## imgui-knobs
+
+Credit for the knob designs goes to Simon Altschuler and the contributors
+to [imgui-knobs](https://github.com/altschuler/imgui-knobs). GlacierUI draws
+the dials and handles their input with its own implementation.
+
+Copyright (c) 2022 Simon Altschuler. [MIT license](https://github.com/altschuler/imgui-knobs/blob/main/LICENSE).
+
 ## Dear ImGui
 
 - **Author:** Omar Cornut and every direct or indirect contributor to the GitHub repository

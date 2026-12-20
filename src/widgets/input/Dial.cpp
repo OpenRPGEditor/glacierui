@@ -6,6 +6,8 @@
 #include <numbers>
 
 namespace glacier {
+// Dial design credit goes to Simon Altschuler and the imgui-knobs contributors.
+// https://github.com/altschuler/imgui-knobs (MIT). See THIRD_PARTY_NOTICES.md.
 constexpr float sweep = std::numbers::pi_v<float> * .75f;
 
 void Dial::setValueFromPoint(Vec2 point) {

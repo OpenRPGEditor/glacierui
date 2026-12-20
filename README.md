@@ -330,6 +330,7 @@ or use the boolean `checked` property. Three-state controls send
 work with `form.setValue()` and the `setCheckState` slot. Binary checkboxes
 continue to send `toggled`.
 
+The dial designs draw on Simon Altschuler’s [imgui-knobs](https://github.com/altschuler/imgui-knobs).
 Run `build/glacier_editor --preview examples/layouts/Dials.json` and drag
 the slider to compare all seven dials at the same value. Existing dials use
 `classic`. Choose `volume`, `ring`, `segmented`, `needle`, `balance` or `orbit`
