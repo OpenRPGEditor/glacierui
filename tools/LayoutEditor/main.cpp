@@ -19,9 +19,9 @@ using namespace glacier;
 
 constexpr auto Example = R"([
   {"text":"Workspace","translatable":true},
-  {"type":"LineEdit","id":"name","placeholder":"Project name"},
-  {"type":"CheckBox","id":"autosave","text":"Save automatically"},
-  {"type":"PushButton","text":"Create workspace","action":"create"}
+  {"type":"LineEdit","id":"name","placeholder":"Project name","translatable":true},
+  {"type":"CheckBox","id":"autosave","text":"Save automatically","translatable":true},
+  {"type":"PushButton","text":"Create workspace","translatable":true,"action":"create"}
 ])";
 
 bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
@@ -109,32 +109,32 @@ int main(int argc, char** argv) {
   editor.setConnectionMode(connect);
   editor.setToolBarVisible(false);
   ToolBar modes;
-  Action designMode("Design");
-  Action connections("Connections");
-  Action preview("Preview");
+  Action designMode(trKey("Design"));
+  Action connections(trKey("Connections"));
+  Action preview(trKey("Preview"));
   ActionGroup exclusive;
   for (auto* mode : {&designMode, &connections, &preview}) {
     exclusive.addAction(mode);
     modes.addAction(mode);
   }
-  Action json("JSON");
-  Action snap("Snap");
-  Action widgets("Widgets");
-  Action vsync("VSync");
+  Action json(trKey("JSON"));
+  Action snap(trKey("Snap"));
+  Action widgets(trKey("Widgets"));
+  Action vsync(trKey("VSync"));
   for (auto* action : {&json, &snap, &widgets, &vsync})
     action->setCheckable(true);
   ToolBar tools;
-  Action undo("Undo");
-  Action redo("Redo");
-  Action spring("Spring");
-  Action remove("Remove");
+  Action undo(trKey("Undo"));
+  Action redo(trKey("Redo"));
+  Action spring(trKey("Spring"));
+  Action remove(trKey("Remove"));
   for (auto* action : {&undo, &redo, &snap, &spring, &remove, &widgets, &json})
     tools.addAction(action);
   ToolBar files;
-  Action exportC("Export C");
-  Action exportCpp("Export C++");
-  Action save("Save");
-  Action reload("Reload");
+  Action exportC(trKey("Export C"));
+  Action exportCpp(trKey("Export C++"));
+  Action save(trKey("Save"));
+  Action reload(trKey("Reload"));
   for (auto* action : {&exportC, &exportCpp, &vsync, &reload, &save})
     files.addAction(action);
   const std::array bars{&modes, &tools, &files};
@@ -164,11 +164,6 @@ int main(int argc, char** argv) {
         action->setText(tr(action->objectName()));
     propertyDock.setTitle(tr("Properties"));
     widgetDock.setTitle(tr("Widgets"));
-    exportC.setText(tr("Export C"));
-    exportCpp.setText(tr("Export C++"));
-    save.setText(tr("Save"));
-    reload.setText(tr("Reload"));
-    vsync.setText(tr("VSync"));
   };
   retranslate();
   auto translationChange = translations().changed.connectScoped(retranslate);

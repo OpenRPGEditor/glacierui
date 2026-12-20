@@ -43,6 +43,9 @@ private:
 };
 
 Translations& translations();
+// Mark a source string for extraction when translation is deferred until display.
+constexpr const char* trKey(const char* source) noexcept { return source; }
+
 inline std::string tr(std::string_view source) { return translations().translate(source); }
 template <typename... Args>
 std::string trFormat(std::string_view source, Args&&... args) {

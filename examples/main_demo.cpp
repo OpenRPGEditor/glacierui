@@ -19,9 +19,7 @@
 #include "glacier/Glacier.hpp"
 
 #include <algorithm>
-#include <iomanip>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -47,7 +45,7 @@ int main(int argc, char** argv) try {
   settingsManager.load();
 
   render::RendererConfig config{};
-  config.windowTitle = "GlacierUI — Standard Widget Gallery";
+  config.windowTitle = tr("GlacierUI — Standard Widget Gallery");
   config.initialWidth = 1280;
   config.initialHeight = 760;
 
@@ -94,30 +92,44 @@ int main(int argc, char** argv) try {
 
   // --- Root Chrome: MenuBar, ToolBar, StatusBar ---
   Window rootShell("GlacierUI Standard Widget Gallery", {0.0f, 0.0f, 1280.0f, 760.0f});
+  rootShell.setTitle(tr("GlacierUI Standard Widget Gallery"));
   auto* menuBar = rootShell.emplaceChild<MenuBar>();
   auto* fileMenu = menuBar->addMenu("&File");
+  fileMenu->setTitle(tr("&File"));
   auto* viewMenu = menuBar->addMenu("&View");
+  viewMenu->setTitle(tr("&View"));
   auto* toolsMenu = menuBar->addMenu("&Tools");
+  toolsMenu->setTitle(tr("&Tools"));
   auto* helpMenu = menuBar->addMenu("&Help");
+  helpMenu->setTitle(tr("&Help"));
 
   auto* applyAction = rootShell.emplaceChild<Action>("&Apply");
+  applyAction->setText(tr("&Apply"));
   auto* resetAction = rootShell.emplaceChild<Action>("&Reset");
+  resetAction->setText(tr("&Reset"));
   auto* systemAction = rootShell.emplaceChild<Action>("Use &System Colors");
+  systemAction->setText(tr("Use &System Colors"));
   auto* darkAction = rootShell.emplaceChild<Action>("Glacier");
+  darkAction->setText(tr("Glacier"));
   auto* lightAction = rootShell.emplaceChild<Action>("Snowfield");
+  lightAction->setText(tr("Snowfield"));
   ActionGroup palettes;
   for (auto* action : {darkAction, lightAction, systemAction}) {
     palettes.addAction(action);
   }
   (systemColors ? systemAction : darkMode ? darkAction : lightAction)->setChecked(true);
-  darkAction->setDecoration("Dark");
-  lightAction->setDecoration("Light");
+  darkAction->setDecoration(tr("Dark"));
+  lightAction->setDecoration(tr("Light"));
   auto* themeAction = rootShell.emplaceChild<Action>("Toggle &Theme");
+  themeAction->setText(tr("Toggle &Theme"));
   auto* shadowAction = rootShell.emplaceChild<Action>("Drop &Shadows");
+  shadowAction->setText(tr("Drop &Shadows"));
   shadowAction->setCheckable(true);
   shadowAction->setChecked(dropShadows);
   auto* floatAction = rootShell.emplaceChild<Action>("&Float Dock");
+  floatAction->setText(tr("&Float Dock"));
   auto* aboutAction = rootShell.emplaceChild<Action>("&About");
+  aboutAction->setText(tr("&About"));
 
   const auto galleryIcon = [](const std::string& name) {
     const auto base = "assets/icons/" + name;
@@ -135,6 +147,7 @@ int main(int argc, char** argv) try {
   viewMenu->addAction(systemAction);
   viewMenu->addAction(shadowAction);
   auto* animateAction = rootShell.emplaceChild<Action>("UI Animations");
+  animateAction->setText(tr("UI Animations"));
   animateAction->setCheckable(true);
   animateAction->setChecked(animations);
   viewMenu->addAction(animateAction);
@@ -161,13 +174,14 @@ int main(int argc, char** argv) try {
   toolBar->addAction(aboutAction);
 
   auto* statusBar = rootShell.emplaceChild<StatusBar>();
-  statusBar->showMessage("Ready");
+  statusBar->showMessage(tr("Ready"));
   statusBar->setSections({std::string(renderer.device().deviceName()), "Noto Sans", "HarfBuzz"});
 
   // --- Multi-Window & Multi-Zone Docking Manager ---
   dock::WindowManager windowManager(renderer.device());
   dock::DockManager dockManager(&windowManager);
   auto* borderAction = rootShell.emplaceChild<Action>("System Dock Borders");
+  borderAction->setText(tr("System Dock Borders"));
   borderAction->setCheckable(true);
   borderAction->setChecked(settingsManager.settings().value("dock_borders", "1") != "0");
   dockManager.setFloatingWindowBorders(borderAction->isChecked());
@@ -180,8 +194,9 @@ int main(int argc, char** argv) try {
 
   // Left Dock: Hierarchy TreeView
   dock::DockWidget hierarchyDock("Hierarchy");
+  hierarchyDock.setTitle(tr("Hierarchy"));
   auto* hierarchyTree = hierarchyDock.emplaceChild<TreeView>();
-  auto& sceneRoot = hierarchyTree->addRootItem("Scene");
+  auto& sceneRoot = hierarchyTree->addRootItem(tr("Scene"));
   sceneRoot.children.push_back(TreeNode{"GlacierHero", true, {}});
   sceneRoot.children.push_back(TreeNode{"MainCamera", true, {}});
   sceneRoot.children.push_back(TreeNode{"SunLight", true, {}});
@@ -191,13 +206,14 @@ int main(int argc, char** argv) try {
 
   // Right Dock: Inspector (detachable into floating secondary OS window)
   dock::DockWidget inspectorDock("Inspector");
+  inspectorDock.setTitle(tr("Inspector"));
   auto* inspectorBox = inspectorDock.emplaceChild<Widget>();
   auto* inspectorLayout = inspectorBox->setLayout<VBoxLayout>();
   inspectorLayout->setMargins(Margins::uniform(8.0f));
   inspectorLayout->setSpacing(6.0f);
-  auto* inspDevice = inspectorBox->emplaceChild<Label>("Device: " + std::string(renderer.device().deviceName()));
-  auto* inspFont = inspectorBox->emplaceChild<Label>("Font: Noto Sans");
-  auto* inspDockBtn = inspectorBox->emplaceChild<PushButton>("Detach / Redock");
+  auto* inspDevice = inspectorBox->emplaceChild<Label>(trFormat("Device: {}", renderer.device().deviceName()));
+  auto* inspFont = inspectorBox->emplaceChild<Label>(tr("Font: Noto Sans"));
+  auto* inspDockBtn = inspectorBox->emplaceChild<PushButton>(tr("Detach / Redock"));
   inspectorLayout->addWidget(inspDevice);
   inspectorLayout->addWidget(inspFont);
   inspectorLayout->addWidget(inspDockBtn);
@@ -206,7 +222,8 @@ int main(int argc, char** argv) try {
 
   // Bottom Dock: Console Log
   dock::DockWidget consoleDock("Console");
-  auto* consoleLog = consoleDock.emplaceChild<Label>("Ready");
+  consoleDock.setTitle(tr("Console"));
+  auto* consoleLog = consoleDock.emplaceChild<Label>(tr("Ready"));
   consoleDock.setContentWidget(consoleLog);
 
   // --- Central Area: Standard TabWidget Gallery ---
@@ -219,48 +236,48 @@ int main(int argc, char** argv) try {
   controlsLayout->setMargins(Margins::uniform(12.0f));
   controlsLayout->setSpacing(10.0f);
 
-  auto* formGroup = controlsPage->emplaceChild<GroupBox>("Entity Inspector");
+  auto* formGroup = controlsPage->emplaceChild<GroupBox>(tr("Entity Inspector"));
   auto* formGrid = formGroup->setLayout<GridLayout>();
   formGrid->setMargins(Margins::uniform(12.0f));
   formGrid->setSpacing(8.0f);
 
-  auto* nameLbl = formGroup->emplaceChild<Label>("Name:");
+  auto* nameLbl = formGroup->emplaceChild<Label>(tr("Name:"));
   auto* nameEdit = formGroup->emplaceChild<LineEdit>("GlacierHero");
-  nameEdit->setPlaceholderText("Enter entity name...");
+  nameEdit->setPlaceholderText(tr("Enter entity name..."));
 
-  auto* activeLbl = formGroup->emplaceChild<Label>("State:");
-  auto* activeCheck = formGroup->emplaceChild<CheckBox>("Active & Visible");
+  auto* activeLbl = formGroup->emplaceChild<Label>(tr("State:"));
+  auto* activeCheck = formGroup->emplaceChild<CheckBox>(tr("Active & Visible"));
   activeCheck->setChecked(true);
 
-  auto* scaleLbl = formGroup->emplaceChild<Label>("Scale:");
+  auto* scaleLbl = formGroup->emplaceChild<Label>(tr("Scale:"));
   auto* scaleSlider = formGroup->emplaceChild<Slider>(.75f, 2.5f, renderer.window().userScale());
 
   scaleSlider->setSingleStep(.05f);
-  auto* modeLbl = formGroup->emplaceChild<Label>("Physics:");
+  auto* modeLbl = formGroup->emplaceChild<Label>(tr("Physics:"));
   auto* modeCombo = formGroup->emplaceChild<ComboBox>();
-  modeCombo->addItem("Static");
-  modeCombo->addItem("Dynamic");
-  modeCombo->addItem("Kinematic");
+  modeCombo->addItem(tr("Static"));
+  modeCombo->addItem(tr("Dynamic"));
+  modeCombo->addItem(tr("Kinematic"));
   modeCombo->setCurrentIndex(1);
 
-  auto* countLbl = formGroup->emplaceChild<Label>("Instances:");
+  auto* countLbl = formGroup->emplaceChild<Label>(tr("Instances:"));
   auto* countSpin = formGroup->emplaceChild<SpinBox>(1, 100, 4);
 
-  auto* massLbl = formGroup->emplaceChild<Label>("Mass (kg):");
+  auto* massLbl = formGroup->emplaceChild<Label>(tr("Mass (kg):"));
   auto* massSpin = formGroup->emplaceChild<DoubleSpinBox>(0.1, 500.0, 12.5);
   massSpin->setSingleStep(0.5);
 
-  auto* loadLbl = formGroup->emplaceChild<Label>("Build Progress:");
+  auto* loadLbl = formGroup->emplaceChild<Label>(tr("Build Progress:"));
   auto* loadBar = formGroup->emplaceChild<ProgressBar>(0.0f, 100.0f, 68.0f);
 
-  auto* farsiLbl = formGroup->emplaceChild<Label>("Farsi (RTL):");
+  auto* farsiLbl = formGroup->emplaceChild<Label>(tr("Farsi (RTL):"));
   auto* farsiEdit = formGroup->emplaceChild<LineEdit>("سلام گلیشیر");
-  farsiEdit->setPlaceholderText("Farsi / Persian RTL text...");
+  farsiEdit->setPlaceholderText(tr("Farsi / Persian RTL text..."));
 
-  auto* jpLbl = formGroup->emplaceChild<Label>("Japanese:");
+  auto* jpLbl = formGroup->emplaceChild<Label>(tr("Japanese:"));
   auto* jpEdit = formGroup->emplaceChild<LineEdit>("こんにちは氷河UI");
-  jpEdit->setPlaceholderText("Japanese text...");
-  auto* sinhalaLabel = formGroup->emplaceChild<Label>("Sinhala:");
+  jpEdit->setPlaceholderText(tr("Japanese text..."));
+  auto* sinhalaLabel = formGroup->emplaceChild<Label>(tr("Sinhala:"));
   auto* sinhalaEdit = formGroup->emplaceChild<LineEdit>("ආයුබෝවන්! ශ්‍රී ලංකාව • සිංහල භාෂාව");
 
   formGrid->addWidget(nameLbl, 0, 0);
@@ -287,19 +304,19 @@ int main(int argc, char** argv) try {
   TextShaper shaper;
   const ShapedRun faRun = shaper.shape(farsiEdit->text(), theme.metrics.fontSize);
   const ShapedRun jpRun = shaper.shape(jpEdit->text(), theme.metrics.fontSize);
-  consoleLog->setText("Ready | Farsi=" + std::string(textDirectionName(faRun.direction)) + "/" + std::to_string(faRun.glyphs.size()) + "g | JP=" + std::string(textScriptName(jpRun.script)) + "/" +
-                      std::to_string(jpRun.glyphs.size()) + "g | HB=" + (TextShaper::isHarfBuzzAvailable() ? "ON" : "Fallback"));
+  consoleLog->setText(trFormat("Ready | Farsi={}/{}g | JP={}/{}g | HB={}", textDirectionName(faRun.direction), faRun.glyphs.size(), textScriptName(jpRun.script), jpRun.glyphs.size(),
+                               TextShaper::isHarfBuzzAvailable() ? tr("ON") : tr("Fallback")));
 
   auto* buttonBar = controlsPage->emplaceChild<Widget>();
   auto* buttonRow = buttonBar->setLayout<HBoxLayout>();
   buttonRow->setMargins(Margins::uniform(0.0f));
   buttonRow->setSpacing(8.0f);
 
-  auto* applyBtn = buttonBar->emplaceChild<PushButton>("Apply");
-  auto* resetBtn = buttonBar->emplaceChild<PushButton>("Reset");
-  auto* themeBtn = buttonBar->emplaceChild<PushButton>("Toggle Theme");
-  auto* shadowBtn = buttonBar->emplaceChild<PushButton>("Drop Shadows");
-  auto* dialogBtn = buttonBar->emplaceChild<PushButton>("About");
+  auto* applyBtn = buttonBar->emplaceChild<PushButton>(tr("Apply"));
+  auto* resetBtn = buttonBar->emplaceChild<PushButton>(tr("Reset"));
+  auto* themeBtn = buttonBar->emplaceChild<PushButton>(tr("Toggle Theme"));
+  auto* shadowBtn = buttonBar->emplaceChild<PushButton>(tr("Drop Shadows"));
+  auto* dialogBtn = buttonBar->emplaceChild<PushButton>(tr("About"));
   applyBtn->setIcon(applyAction->icon());
   resetBtn->setIcon(resetAction->icon());
   inspDockBtn->setIcon(floatAction->icon());
@@ -322,12 +339,12 @@ int main(int argc, char** argv) try {
 
   auto* dataSplitter = dataPage->emplaceChild<Splitter>(Orientation::Horizontal);
   auto* tableView = dataSplitter->emplaceChild<TableView>();
-  tableView->setHeaders({"Property", "Value"});
-  tableView->addRow({"Framework", "GlacierUI"});
-  tableView->addRow({"Renderer", std::string(renderer.device().backendName())});
-  tableView->addRow({"Flagship Font", "Noto Sans"});
-  tableView->addRow({"Corners", "Rounded (4px)"});
-  tableView->addRow({"Borders", "Thin Gradient (1px)"});
+  tableView->setHeaders({tr("Property"), tr("Value")});
+  tableView->addRow({tr("Framework"), "GlacierUI"});
+  tableView->addRow({tr("Renderer"), std::string(renderer.device().backendName())});
+  tableView->addRow({tr("Flagship Font"), "Noto Sans"});
+  tableView->addRow({tr("Corners"), tr("Rounded (4px)")});
+  tableView->addRow({tr("Borders"), tr("Thin Gradient (1px)")});
   tableView->setSelectedRow(0);
 
   auto* scrollArea = dataSplitter->emplaceChild<ScrollArea>();
@@ -338,7 +355,7 @@ int main(int argc, char** argv) try {
   std::vector<CheckBox*> layerCheckBoxes;
   layerCheckBoxes.reserve(8);
   for (int i = 1; i <= 8; ++i) {
-    auto* layerCb = scrollContent->emplaceChild<CheckBox>("Render Layer " + std::to_string(i));
+    auto* layerCb = scrollContent->emplaceChild<CheckBox>(trFormat("Render Layer {}", i));
     layerCb->setChecked(i % 2 == 1);
     scrollLayout->addWidget(layerCb);
     layerCheckBoxes.push_back(layerCb);
@@ -353,13 +370,13 @@ int main(int argc, char** argv) try {
   auto* themeLayout = themePage->setLayout<VBoxLayout>();
   themeLayout->setMargins(Margins::uniform(12.0f));
   themeLayout->setSpacing(8.0f);
-  auto* themeInfo = themePage->emplaceChild<Label>(systemColors ? "Active Theme: System colors"
-                                                   : darkMode   ? "Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)"
-                                                                : "Active Theme: Snowfield Light (Frosted Slate & Cerulean)");
-  auto* shadowInfo = themePage->emplaceChild<Label>(dropShadows ? "Drop Shadows: Enabled" : "Drop Shadows: Disabled");
-  auto* switchThemeBtn = themePage->emplaceChild<PushButton>("Switch Theme");
-  auto* toggleShadowBtn = themePage->emplaceChild<PushButton>("Toggle Drop Shadows");
-  auto* floatDockBtn = themePage->emplaceChild<PushButton>("Float / Redock Inspector");
+  auto* themeInfo = themePage->emplaceChild<Label>(systemColors ? tr("Active Theme: System colors")
+                                                   : darkMode   ? tr("Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)")
+                                                                : tr("Active Theme: Snowfield Light (Frosted Slate & Cerulean)"));
+  auto* shadowInfo = themePage->emplaceChild<Label>(dropShadows ? tr("Drop Shadows: Enabled") : tr("Drop Shadows: Disabled"));
+  auto* switchThemeBtn = themePage->emplaceChild<PushButton>(tr("Switch Theme"));
+  auto* toggleShadowBtn = themePage->emplaceChild<PushButton>(tr("Toggle Drop Shadows"));
+  auto* floatDockBtn = themePage->emplaceChild<PushButton>(tr("Float / Redock Inspector"));
   themeLayout->addWidget(themeInfo);
   themeLayout->addWidget(shadowInfo);
   themeLayout->addWidget(switchThemeBtn, 0, Alignment::Leading);
@@ -371,19 +388,19 @@ int main(int argc, char** argv) try {
   auto* audioLayout = audioPage->setLayout<VBoxLayout>();
   audioLayout->setMargins(Margins::uniform(18));
   audioLayout->setSpacing(10);
-  auto* stereo = audioPage->emplaceChild<RadioButton>("Stereo");
-  auto* mono = audioPage->emplaceChild<RadioButton>("Mono");
+  auto* stereo = audioPage->emplaceChild<RadioButton>(tr("Stereo"));
+  auto* mono = audioPage->emplaceChild<RadioButton>(tr("Mono"));
   stereo->setChecked(true);
   auto* volume = audioPage->emplaceChild<Dial>();
   auto* level = audioPage->emplaceChild<ScrollBar>(Orientation::Horizontal);
-  auto* volumeLabel = audioPage->emplaceChild<Label>("Volume");
+  auto* volumeLabel = audioPage->emplaceChild<Label>(tr("Volume"));
   auto volumeChanged = volume->valueChanged.connectScoped([&](float value) {
     level->setValue(value);
-    volumeLabel->setText("Volume   " + std::to_string(int(std::round(value))) + "%");
+    volumeLabel->setText(trFormat("Volume   {}%", int(std::round(value))));
   });
   auto levelChanged = level->valueChanged.connectScoped([&](float value) { volume->setValue(value); });
   volume->setValue(65);
-  audioLayout->addWidget(audioPage->emplaceChild<Label>("Output channels"));
+  audioLayout->addWidget(audioPage->emplaceChild<Label>(tr("Output channels")));
   audioLayout->addWidget(stereo, 0, Alignment::Leading);
   audioLayout->addWidget(mono, 0, Alignment::Leading);
   audioLayout->addWidget(volume, 0, Alignment::Center);
@@ -392,11 +409,11 @@ int main(int argc, char** argv) try {
   audioLayout->addStretch(1);
 
   controlsViewport->setContentWidget(controlsPage);
-  centralTabs->addTab(controlsViewport, "Controls");
-  centralTabs->addTab(dataPage, "Data & Views");
-  centralTabs->addTab(themePage, "Theme & Docks");
+  centralTabs->addTab(controlsViewport, tr("Controls"));
+  centralTabs->addTab(dataPage, tr("Data & Views"));
+  centralTabs->addTab(themePage, tr("Theme & Docks"));
 
-  centralTabs->addTab(audioPage, "Audio");
+  centralTabs->addTab(audioPage, tr("Audio"));
   dockManager.setCentralWidget(centralTabs);
   dockManager.addDockWidget(&hierarchyDock, dock::DockArea::Left);
   dockManager.addDockWidget(&inspectorDock, dock::DockArea::Right);
@@ -404,10 +421,11 @@ int main(int argc, char** argv) try {
 
   // About Dialog overlay
   Dialog aboutDialog("About GlacierUI", {420.0f, 240.0f, 440.0f, 200.0f});
+  aboutDialog.setTitle(tr("About GlacierUI"));
   aboutDialog.setOpen(false);
   DialogButtonBox aboutButtons;
-  auto* dlgText = aboutDialog.emplaceChild<Label>("GlacierUI — C++23 Qt-Style UI Framework");
-  auto* dlgClose = aboutDialog.emplaceChild<PushButton>("Close");
+  auto* dlgText = aboutDialog.emplaceChild<Label>(tr("GlacierUI — C++23 Qt-Style UI Framework"));
+  auto* dlgClose = aboutDialog.emplaceChild<PushButton>(tr("Close"));
 
   dockManager.restoreLayout(settingsManager.settings());
 
@@ -427,18 +445,19 @@ int main(int argc, char** argv) try {
 
   // --- Wire Signals ---
   auto updateStatus = [&]() {
-    std::ostringstream oss;
-    oss << std::fixed << std::setprecision(2) << "Entity=" << nameEdit->text() << " | Active=" << (activeCheck->isChecked() ? "Yes" : "No") << " | Scale=" << scaleSlider->value()
-        << " | Mode=" << modeCombo->currentText() << " | N=" << countSpin->value() << " | Shadows=" << (dropShadows ? "On" : "Off");
-    statusBar->showMessage(oss.str());
-    consoleLog->setText(oss.str());
+    const auto status = trFormat("Entity={} | Active={} | Scale={:.2f} | Mode={} | N={} | Shadows={}", nameEdit->text(), activeCheck->isChecked() ? tr("Yes") : tr("No"), scaleSlider->value(),
+                                 modeCombo->currentText(), countSpin->value(), dropShadows ? tr("On") : tr("Off"));
+    statusBar->showMessage(status);
+    consoleLog->setText(status);
   };
 
   auto changeTheme = [&](bool system) {
     systemColors = system;
     (system ? systemAction : darkMode ? darkAction : lightAction)->setChecked(true);
     theme = buildTheme();
-    themeInfo->setText(systemColors ? "Active Theme: System colors" : darkMode ? "Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)" : "Active Theme: Snowfield Light (Frosted Slate & Cerulean)");
+    themeInfo->setText(systemColors ? tr("Active Theme: System colors")
+                       : darkMode   ? tr("Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)")
+                                    : tr("Active Theme: Snowfield Light (Frosted Slate & Cerulean)"));
     settingsManager.settings().setValue("theme", systemColors ? "system" : darkMode ? "dark" : "light");
     (void)settingsManager.save();
     updateStatus();
@@ -464,7 +483,7 @@ int main(int argc, char** argv) try {
     dropShadows = !dropShadows;
     shadowAction->setChecked(dropShadows);
     theme = buildTheme();
-    shadowInfo->setText(dropShadows ? "Drop Shadows: Enabled" : "Drop Shadows: Disabled");
+    shadowInfo->setText(dropShadows ? tr("Drop Shadows: Enabled") : tr("Drop Shadows: Disabled"));
     settingsManager.settings().setValue("drop_shadows", dropShadows ? "1" : "0");
     (void)settingsManager.save();
     updateStatus();
@@ -516,7 +535,7 @@ int main(int argc, char** argv) try {
     }
   });
   auto c15 = tableView->rowSelected.connectScoped([&](int row) {
-    const std::string msg = "DataView row " + std::to_string(row) + ": " + std::string(tableView->cellText(row, 0)) + " = " + std::string(tableView->cellText(row, 1));
+    const auto msg = trFormat("DataView row {}: {} = {}", row, tableView->cellText(row, 0), tableView->cellText(row, 1));
     statusBar->showMessage(msg);
     consoleLog->setText(msg);
   });
@@ -722,7 +741,7 @@ int main(int argc, char** argv) try {
         updateStatus();
       } else {
         const ShapedRun r = shaper.shape(focusedEdit->text(), theme.metrics.fontSize);
-        consoleLog->setText("Shaped: dir=" + std::string(textDirectionName(r.direction)) + " script=" + std::string(textScriptName(r.script)) + " glyphs=" + std::to_string(r.glyphs.size()));
+        consoleLog->setText(trFormat("Shaped: dir={} script={} glyphs={}", textDirectionName(r.direction), textScriptName(r.script), r.glyphs.size()));
       }
       return;
     }

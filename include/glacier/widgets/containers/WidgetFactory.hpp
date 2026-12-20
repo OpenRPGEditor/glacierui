@@ -38,6 +38,7 @@ public:
     bool checkable{};
     bool numeric{};
     bool tristate{};
+    std::function<void(std::string)> setPlaceholder;
   };
 
   using Creator = std::function<Control(Widget&, const Properties&)>;
@@ -126,6 +127,8 @@ public:
   static Control describe(T& widget) {
     Control result;
     result.widget = &widget;
+    if constexpr (requires { widget.setPlaceholderText(std::string{}); })
+      result.setPlaceholder = [&widget](std::string placeholder) { widget.setPlaceholderText(std::move(placeholder)); };
     if constexpr (requires {
                     widget.setText(std::string{});
                     widget.text();

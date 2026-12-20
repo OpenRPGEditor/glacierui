@@ -24,6 +24,24 @@ constexpr size_t MaxHistory = 64;
 constexpr size_t MaxFileSize = 1024 * 1024;
 constexpr float Gap = 8;
 constexpr float Grid = 8;
+
+std::string paletteText(std::string_view name) {
+  constexpr std::array builtins{trKey("Display"), trKey("Buttons"), trKey("Input"), trKey("Layout"), trKey("Custom"), trKey("Label"), trKey("Slider"), trKey("Dial"), trKey("Spring"), trKey("Spacer")};
+  if (std::ranges::contains(builtins, name))
+    return tr(name);
+  if (name == "LineEdit")
+    return tr("Text field");
+  if (name == "ProgressBar")
+    return tr("Progress");
+  if (name == "RadioButton")
+    return tr("Radio");
+  if (name == "PushButton")
+    return tr("Button");
+  if (name == "CheckBox")
+    return tr("Check");
+  return std::string(name);
+}
+
 constexpr std::array<std::string_view, 4> Tools{"Label", "LineEdit", "CheckBox", "PushButton"};
 
 enum Edge : unsigned { Left = 1, Right = 2, Top = 4, Bottom = 8 };
@@ -98,26 +116,26 @@ LayoutEditor::LayoutEditor(Widget* parent)
     m_buttons.push_back(control);
     return control;
   };
-  constexpr std::array labels{"Label", "Text field", "Check box", "Button"};
+  constexpr std::array labels{trKey("Label"), trKey("Text field"), trKey("Check box"), trKey("Button")};
   for (size_t i = 0; i < Tools.size(); ++i)
     button(labels[i], [this, i] { insert(Tools[i]); });
-  m_undo = button("Undo", [this] { undo(); });
-  m_redo = button("Redo", [this] { redo(); });
+  m_undo = button(trKey("Undo"), [this] { undo(); });
+  m_redo = button(trKey("Redo"), [this] { redo(); });
 
-  m_design = button("Design", [this] { setDesignMode(m_design->isChecked()); });
+  m_design = button(trKey("Design"), [this] { setDesignMode(m_design->isChecked()); });
   m_design->setCheckable(true);
-  m_snap = button("Snap", [] {});
+  m_snap = button(trKey("Snap"), [] {});
   m_snap->setCheckable(true);
   m_snap->setChecked(true);
-  m_remove = button("Remove", [this] { removeSelection(); });
-  button("Spring", [this] { insert("Spring"); });
+  m_remove = button(trKey("Remove"), [this] { removeSelection(); });
+  button(trKey("Spring"), [this] { insert("Spring"); });
   m_filter.setPlaceholderText(tr("Filter widgets"));
-  m_paletteButton = button("Widgets", [this] { setGeometry(geometry()); });
+  m_paletteButton = button(trKey("Widgets"), [this] { setGeometry(geometry()); });
   m_paletteButton->setCheckable(true);
   m_paletteButton->setChecked(true);
-  m_connect = button("Connect", [this] { setConnectionMode(m_connect->isChecked()); });
+  m_connect = button(trKey("Connect"), [this] { setConnectionMode(m_connect->isChecked()); });
   m_connect->setCheckable(true);
-  m_json = button("JSON", [this] { setJsonVisible(!isJsonVisible()); });
+  m_json = button(trKey("JSON"), [this] { setJsonVisible(!isJsonVisible()); });
   m_json->setCheckable(true);
   setJsonVisible(false);
   setDesignMode(false);
@@ -137,6 +155,14 @@ LayoutEditor::LayoutEditor(Widget* parent)
       m_buttons[i]->setText(tr(captions[i]));
     m_design->setText(designMode() ? tr("Preview") : tr("Design"));
     m_filter.setPlaceholderText(tr("Filter widgets"));
+    for (const auto& sample : m_palette) {
+      if (auto* label = dynamic_cast<Label*>(sample.control))
+        label->setText(tr("Caption"));
+      else if (auto* button = dynamic_cast<AbstractButton*>(sample.control))
+        button->setText(sample.name == "PushButton" ? tr("Button") : tr("Option"));
+      else if (auto* field = dynamic_cast<LineEdit*>(sample.control))
+        field->setPlaceholderText(tr("Enter text"));
+    }
     setGeometry(geometry());
   });
   setSource("[]");
@@ -219,8 +245,8 @@ void LayoutEditor::arrangePalette(Rect area) {
       Widget* sample = nullptr;
       if (const auto* create = factory.find(name)) {
         WidgetFactory::Properties props;
-        props.text = name == "Label" ? "Caption" : name == "PushButton" ? "Button" : name == "LineEdit" ? "" : "Option";
-        props.placeholder = "Enter text";
+        props.text = name == "Label" ? tr("Caption") : name == "PushButton" ? tr("Button") : name == "LineEdit" ? "" : tr("Option");
+        props.placeholder = tr("Enter text");
         props.value = 58;
         sample = (*create)(m_samples, props).widget;
       } else if (factory.findLayout(name)) {
@@ -256,7 +282,7 @@ void LayoutEditor::arrangePalette(Rect area) {
   for (auto& group : m_groups) {
     group.row = {};
     for (auto& item : m_palette) {
-      if (item.category != group.title || (!matches(item.name) && !matches(group.title)))
+      if (item.category != group.title || (!matches(item.name) && !matches(group.title) && !matches(paletteText(item.name)) && !matches(paletteText(group.title))))
         continue;
       if (!group.row.width) {
         group.row = {area.x + 2, y, area.width - 4, 26};
@@ -397,10 +423,10 @@ void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
     const auto tip = center + (group.collapsed ? Vec2{2, 0} : Vec2{0, 2});
     for (float side : {-4.f, 4.f})
       renderer.drawLine(tip, center + (group.collapsed ? Vec2{-2, side} : Vec2{side, -2}), p.textPrimary);
-    renderer.drawText({r.x + 24, r.y + 3}, group.title, p.textPrimary);
+    renderer.drawText({r.x + 24, r.y + 3}, paletteText(group.title), p.textPrimary);
   }
   if (std::ranges::none_of(m_groups, [](const auto& group) { return group.row.width > 0; }))
-    renderer.drawText({area.x + 10, area.y + 48}, "No matching widgets", p.textSecondary);
+    renderer.drawText({area.x + 10, area.y + 48}, tr("No matching widgets"), p.textSecondary);
   for (const auto& sample : m_palette) {
     const auto row = sample.row;
     if (row.width <= 0 || row.height <= 0)
@@ -409,12 +435,7 @@ void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
     if (active)
       renderer.drawRect(row, p.surfaceHover, p.accent, 5);
     renderer.pushClipRect({row.x, row.y, 82, row.height});
-    const auto name = sample.name == "LineEdit"      ? "Text field"
-                      : sample.name == "ProgressBar" ? "Progress"
-                      : sample.name == "RadioButton" ? "Radio"
-                      : sample.name == "PushButton"  ? "Button"
-                      : sample.name == "CheckBox"    ? "Check"
-                                                     : sample.name;
+    const auto name = paletteText(sample.name);
     renderer.drawText({row.x + 6, row.y + row.height / 2 - 10}, name, active ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
     renderer.pushClipRect(row);
@@ -999,7 +1020,7 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
     if (const auto* label = dynamic_cast<Label*>(&widget); label && label->buddyId()) {
       const auto target = std::ranges::find(stops, label->buddyId(), &Widget::objectId);
       if (target != stops.end())
-        arrow(r, (*target)->geometry(), "Buddy", Color::fromHex(0x70e4bc));
+        arrow(r, (*target)->geometry(), tr("Buddy"), Color::fromHex(0x70e4bc));
     }
     for (const auto& node : widget.children())
       if (auto* child = dynamic_cast<Widget*>(node.get()))
@@ -1038,7 +1059,7 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
       const bool exists = std::ranges::any_of(m_preview->connections(), [&](const auto& link) {
         return link.sender == m_wire.source->objectName() && link.receiver == m_wire.target->objectName() && link.signal == m_wire.signal && link.slot == slot && !link.value;
       });
-      renderer.drawText({row.x + 8, row.y + 2}, exists ? "Remove " + std::string(slot) : std::string(slot), p.textPrimary);
+      renderer.drawText({row.x + 8, row.y + 2}, exists ? trFormat("Remove {}", slot) : std::string(slot), p.textPrimary);
       row.y += 24;
     }
   }
@@ -1077,12 +1098,12 @@ void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme
 bool LayoutEditor::load(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
   if (!file || file.tellg() < 0 || file.tellg() > std::streamoff(MaxFileSize)) {
-    m_error = "Cannot open layout or file exceeds 1 MiB";
+    m_error = tr("Cannot open layout or file exceeds 1 MiB");
     return false;
   }
   std::string text(static_cast<size_t>(file.tellg()), '\0');
   if (!file.seekg(0).read(text.data(), std::streamsize(text.size()))) {
-    m_error = "Could not read the layout";
+    m_error = tr("Could not read the layout");
     return false;
   }
   return setSource(std::move(text));
@@ -1092,7 +1113,7 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
   if (!m_valid)
     return false;
   if (source().size() > MaxFileSize) {
-    m_error = "Layout exceeds 1 MiB";
+    m_error = tr("Layout exceeds 1 MiB");
     return false;
   }
   // Stage on the same filesystem so a failed write leaves the original intact.
@@ -1100,7 +1121,7 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
   staging += ".saving";
   std::error_code ec;
   if (!std::filesystem::create_directory(staging, ec)) {
-    m_error = "Could not create a temporary directory beside the layout";
+    m_error = tr("Could not create a temporary directory beside the layout");
     return false;
   }
   const auto temporary = staging / "layout.json";
@@ -1112,7 +1133,7 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
   const bool saved = output && !ec;
   std::filesystem::remove(temporary, ec);
   std::filesystem::remove(staging, ec);
-  m_error = saved ? "" : "Could not save the layout";
+  m_error = saved ? "" : tr("Could not save the layout");
   return saved;
 }
 
@@ -1216,13 +1237,13 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto sourceRect = m_source->geometry();
   const auto previewRect = m_preview->geometry();
   if (m_internalTools && !paletteRequested())
-    renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
+    renderer.drawText({area.x, area.y + 4}, tr("Insert"), p.textSecondary);
   if (isJsonVisible())
-    renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
+    renderer.drawText({sourceRect.x, sourceRect.y - 25}, tr("Layout JSON"), p.textPrimary);
   if (!m_preview->isVisible())
     return;
   if (m_internalTools || isJsonVisible() || !m_valid)
-    renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? "Last valid preview" : designMode() ? "Design surface" : "Live preview", p.textPrimary);
+    renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? tr("Last valid preview") : designMode() ? tr("Design surface") : tr("Live preview"), p.textPrimary);
   renderer.drawRect(previewRect, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   if (designMode()) {
     if (snapToGrid() && m_valid) {
@@ -1233,7 +1254,7 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
         for (float x = Grid * 2; x < area.width; x += Grid * 2)
           renderer.drawRectFilled({area.x + x, area.y + y, 1.5f, 1.5f}, dot);
     }
-    std::string hint = connectionMode() ? "Drag from a control to its destination, or from a label to its buddy." : "Drag a control here or select one to move it.";
+    std::string hint = connectionMode() ? tr("Drag from a control to its destination, or from a label to its buddy.") : tr("Drag a control here or select one to move it.");
     if (auto* selected = m_preview->childAt(m_selected)) {
       const auto origin = m_preview->rootWidget()->contentsRect().pos();
       auto bounds = selected->geometry();
@@ -1241,26 +1262,26 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
       bounds.y -= origin.y;
       if (m_drag && m_drag->type.empty())
         bounds = m_drag->target;
-      hint = std::format("{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}", selected->styleType(), bounds.x, bounds.y, bounds.width, bounds.height);
+      hint = trFormat("{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}", selected->styleType(), bounds.x, bounds.y, bounds.width, bounds.height);
     }
     renderer.pushClipRect({previewRect.x, previewRect.bottom(), previewRect.width, 68});
     renderer.drawText({previewRect.x, previewRect.bottom() + 10}, hint, p.textPrimary);
-    renderer.drawText({previewRect.x, previewRect.bottom() + 36}, connectionMode() ? "Numbers show tab order. Repeat a connection to remove it." : "Arrows move by 1 px. Shift moves by 8 px.",
+    renderer.drawText({previewRect.x, previewRect.bottom() + 36}, connectionMode() ? tr("Numbers show tab order. Repeat a connection to remove it.") : tr("Arrows move by 1 px. Shift moves by 8 px."),
                       p.textSecondary);
     renderer.popClipRect();
   } else {
     const float y = previewRect.bottom() + 30;
     const Rect log{previewRect.x, y, previewRect.width, util::max(0.f, sourceRect.bottom() - y)};
-    renderer.drawText({log.x, y - 24}, "Events", p.textPrimary);
+    renderer.drawText({log.x, y - 24}, tr("Events"), p.textPrimary);
     renderer.drawRect(log, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
     renderer.pushClipRect(log.inset(Margins::uniform(3)));
     if (m_events.empty())
-      renderer.drawText({log.x + 10, y + 9}, "Interact with the preview to see events.", p.textSecondary);
+      renderer.drawText({log.x + 10, y + 9}, tr("Interact with the preview to see events."), p.textSecondary);
     for (size_t i = 0; i < m_events.size(); ++i)
       renderer.drawText({log.x + 10, y + 9 + i * 24}, m_events[i], i == 0 ? p.accent : p.textSecondary);
     renderer.popClipRect();
   }
-  renderer.drawText({area.x, area.bottom() - 21}, m_error.empty() ? "Layout valid" : m_error, m_error.empty() ? p.success : p.danger);
+  renderer.drawText({area.x, area.bottom() - 21}, m_error.empty() ? tr("Layout valid") : m_error, m_error.empty() ? p.success : p.danger);
 }
 LayoutPalette::LayoutPalette(LayoutEditor& editor)
 : m_editor(editor) {
