@@ -20,7 +20,8 @@ void checkWaylandPlacement(Renderer& renderer) {
   using namespace glacier::dock;
   WindowManager windows(renderer.device());
   DockManager manager(&windows);
-  DockWidget panel("Maps"), target("Events");
+  DockWidget panel("Maps");
+  DockWidget target("Events");
   manager.addDockWidget(&target, DockArea::Left);
   manager.addDockWidget(&panel, DockArea::Right);
   const auto& metrics = renderer.window().displayMetrics();
@@ -41,19 +42,19 @@ void checkWaylandPlacement(Renderer& renderer) {
 }
 
 void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) {
-  constexpr std::array scales{0.25f, 0.5f, 0.75f, 1.f, 1.25f, 1.5f, 1.75f, 2.f, 2.5f, 3.f, 4.f, 8.f};
   constexpr std::array modes{HiDpiMode::Auto, HiDpiMode::DisplayScaleOnly, HiDpiMode::PixelDensityOnly, HiDpiMode::PhysicalPixels};
   window.setHiDpiMode(modes[(frame / 12) % 4]);
+  constexpr std::array scales{0.25f, 0.5f, 0.75f, 1.f, 1.25f, 1.5f, 1.75f, 2.f, 2.5f, 3.f, 4.f, 8.f};
   window.setUserScale(scales[frame % 12]);
   InputEvent ev;
   while (window.pollEvent(ev)) {
     require(ev.type != InputEventType::Quit, "Unexpected window close");
   }
   const auto dm = window.displayMetrics();
-  const auto scale = dm.effectiveRenderScale();
-  const float w = dm.logicalViewportWidth(), h = dm.logicalViewportHeight();
   const auto theme = frame % 2 ? Theme::light() : Theme::dark();
   renderer.beginFrame(window, theme);
+  const float w = dm.logicalViewportWidth();
+  const float h = dm.logicalViewportHeight();
   require(renderer.currentClipRect() == Rect{0, 0, w, h}, "Incorrect logical viewport");
   renderer.drawRect({w * .05f, h * .05f, w * .9f, h * .9f}, theme.palette.base, theme.palette.border, 9.f, 1.f);
   renderer.pushClipRect({w * .1f, h * .1f, w * .8f, h * .55f});
@@ -67,9 +68,11 @@ void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) 
   renderer.drawRectFilled({0, 0, w, h}, Color::fromHex(0xFF00FF));
   renderer.popClipRect();
   renderer.endFrame(window, false);
+  const auto scale = dm.effectiveRenderScale();
   if (verify) {
     std::vector<std::uint8_t> pixels;
-    unsigned pw = 0, ph = 0;
+    unsigned pw = 0;
+    unsigned ph = 0;
     require(window.readPixelsRGBA8(pixels, pw, ph), "Readback failed");
     require(pw == dm.pixelWidth && ph == dm.pixelHeight, "Wrong backing size");
     const auto marker = [&](unsigned x, unsigned y) {

@@ -18,7 +18,8 @@ inline void check(HRESULT result) {
 }
 
 inline ComPtr<ID3DBlob> compile(const char* source, const char* profile) {
-  ComPtr<ID3DBlob> blob, errors;
+  ComPtr<ID3DBlob> blob;
+  ComPtr<ID3DBlob> errors;
   ShaderCache cache(profile, source);
   auto bytes = cache.load();
   if (!bytes.empty() && SUCCEEDED(D3DCreateBlob(bytes.size(), &blob))) {
@@ -36,7 +37,8 @@ inline ComPtr<ID3DBlob> compile(const char* source, const char* profile) {
 
 struct DirectX : Graphics {
   ComPtr<IDXGISwapChain3> chain;
-  unsigned width = 0, height = 0;
+  unsigned width = 0;
+  unsigned height = 0;
   bool vsync;
 
   explicit DirectX(bool sync)

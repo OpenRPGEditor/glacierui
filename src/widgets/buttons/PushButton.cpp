@@ -40,10 +40,10 @@ void PushButton::drawContent(render::Renderer& renderer, const Rect& bounds, std
   // Position the fitted icon and the label as one unit, then align each
   // caption line inside its share of the available width.
   iconSize = iconSize.boundedTo(bounds.size());
+  renderer.pushClipRect(bounds);
   const auto size = contentSize(text, icon, iconSize).boundedTo(bounds.size());
   const auto image = icon.fittedSize(iconSize);
   auto origin = alignedOrigin(bounds, size, horizontal, vertical);
-  renderer.pushClipRect(bounds);
   renderer.drawImage({std::round(origin.x), std::round(origin.y + (size.height - image.height) * .5f), image.width, image.height}, icon, enabled ? 1.f : .4f);
   origin.x += image.width + 6.f;
   drawCaption(renderer, {origin.x, origin.y, util::min(size.width - image.width - 6.f, bounds.right() - origin.x), size.height}, text, ink, horizontal, Alignment::Center);

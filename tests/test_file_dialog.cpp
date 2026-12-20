@@ -73,35 +73,8 @@ int main() {
     dialog.poll();
     require(dialog.isOpen() && !dialog.isNative() && dialog.selectedPath().empty());
   };
-  const auto accept = [&](const fs::path& path) {
-    const auto count = results.size();
-    send(KeyEnter);
-    require(results.size() == count + 1 && results.back() == DialogCode::Accepted);
-    require(dialog.selectedPath().filename() == path.filename());
-    require(fs::equivalent(dialog.selectedPath().parent_path(), path.parent_path(), error));
-    send(KeyEnter);
-    dialog.poll();
-    require(results.size() == count + 1);
-  };
-  const auto cancel = [&] {
-    const auto count = results.size();
-    send(KeyEscape);
-    require(results.size() == count + 1 && results.back() == DialogCode::Rejected);
-  };
 
   // Opening the filter popup by pointer must keep keyboard navigation inside it.
-  const auto openFilters = [&](std::string_view label) {
-    send(MouseMove);
-    const PushButton* button = nullptr;
-    for (const auto& child : dialog.children()) {
-      const auto* item = dynamic_cast<const PushButton*>(child.get());
-      if (item && item->text() == label)
-        button = item;
-    }
-    require(button && button->isVisible());
-    const auto point = util::rectCenter(button->geometry());
-    dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, {0, 0, 1000, 720});
-  };
   const FileDialog::Filter layout = "Layouts;*.json";
   const FileDialog::Filter cSource = "C source pair;*.h *.c";
   FileDialog::Options save;
@@ -114,6 +87,18 @@ int main() {
   dialog.poll();
   require(listed(dialog, "layout.json"));
   send(TextInput, "project.panel.json");
+  const auto openFilters = [&](std::string_view label) {
+    send(MouseMove);
+    const PushButton* button = nullptr;
+    for (const auto& child : dialog.children()) {
+      const auto* item = dynamic_cast<const PushButton*>(child.get());
+      if (item && item->text() == label)
+        button = item;
+    }
+    require(button && button->isVisible());
+    const auto point = util::rectCenter(button->geometry());
+    dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, {0, 0, 1000, 720});
+  };
   openFilters(layout.displayName());
   send(KeyDown);
   send(KeyEnter);
@@ -122,6 +107,16 @@ int main() {
   send(KeyDown);
   send(KeyEscape);
   require(dialog.isOpen());
+  const auto accept = [&](const fs::path& path) {
+    const auto count = results.size();
+    send(KeyEnter);
+    require(results.size() == count + 1 && results.back() == DialogCode::Accepted);
+    require(dialog.selectedPath().filename() == path.filename());
+    require(fs::equivalent(dialog.selectedPath().parent_path(), path.parent_path(), error));
+    send(KeyEnter);
+    dialog.poll();
+    require(results.size() == count + 1);
+  };
   accept(root / "project.panel.hpp");
 
   dialog.open(save);
@@ -156,6 +151,11 @@ int main() {
   open(OpenFile, "missing.json");
   send(KeyEnter);
   require(dialog.isOpen() && dialog.selectedPath().empty());
+  const auto cancel = [&] {
+    const auto count = results.size();
+    send(KeyEscape);
+    require(results.size() == count + 1 && results.back() == DialogCode::Rejected);
+  };
   cancel();
 
   open(Directory);

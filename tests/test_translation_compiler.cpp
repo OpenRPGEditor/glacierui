@@ -58,7 +58,8 @@ msgstr "Wrong"
 msgid "Pending"
 msgstr ""
 )";
-  std::string bytes, error;
+  std::string bytes;
+  std::string error;
   require(compile(source, "test.po", bytes, error));
   require(error.empty());
   require(bytes.starts_with("\xde\x12\x04\x95"));
@@ -68,14 +69,16 @@ msgstr ""
   require(bytes.contains("One line\n") && bytes.contains("multi\tAB\"\\\n"));
   require(!bytes.contains("Old") && !bytes.contains("Obsolete") && !bytes.contains("Pending"));
 
-  std::string ordered, reversed;
+  std::string ordered;
   require(compile("msgid \"A\"\nmsgstr \"一\"\nmsgid \"B\"\nmsgstr \"二\"", "test.po", ordered, error));
+  std::string reversed;
   require(compile(R"({"B":"二","A":"\u4e00"})", "test.json", reversed, error));
   require(ordered == reversed);
 }
 
 void checkDiagnostics() {
-  std::string bytes = "unchanged", error;
+  std::string bytes = "unchanged";
+  std::string error;
   const auto reject = [&](std::string_view text, size_t line, std::string_view filename = "broken.po") {
     require(!compile(text, filename, bytes, error));
     require(bytes == "unchanged");
@@ -104,9 +107,9 @@ void checkFileOutput() {
   const auto dir = fs::temp_directory_path(ec) / ("gmo-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   require(!ec && fs::create_directory(dir, ec));
   const auto input = dir / "test.po";
+  require(bool(std::ofstream(input) << "msgid \"Open\"\nmsgstr \"Öffnen\"\n"));
   const auto output = dir / "test.mo";
   std::string error;
-  require(bool(std::ofstream(input) << "msgid \"Open\"\nmsgstr \"Öffnen\"\n"));
   require(compileFile(input, {}, error) && !fs::exists(output, ec));
   require(compileFile(input, output, error));
   const auto bytes = readFile(output);

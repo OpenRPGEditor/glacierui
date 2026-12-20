@@ -8,13 +8,15 @@ int main(int argc, char** argv) try {
   if (argc < 3) {
     return 2;
   }
-  std::string_view api = argv[1], provider = argv[2];
+  std::string_view api = argv[1];
   RendererConfig c;
   c.backend = api == "gl" ? BackendType::OpenGL : api == "vk" ? BackendType::Vulkan : api == "dx11" ? BackendType::Direct3D11 : BackendType::Direct3D12;
+  std::string_view provider = argv[2];
   c.provider = provider == "glfw" ? WindowProvider::GLFW : provider == "sdl" ? WindowProvider::SDL3 : WindowProvider::Win32;
   auto device = createNativeDevice(c);
   auto window = device->createWindow({.title = "Glacier native test", .width = 640, .height = 360});
-  auto v = device->createBuffer({}), i = device->createBuffer({.type = BufferType::Index});
+  auto v = device->createBuffer({});
+  auto i = device->createBuffer({.type = BufferType::Index});
   auto pipeline = device->createPipeline({});
   auto texture = device->createTexture({.width = 2, .height = 2, .filter = TextureFilter::Nearest});
   std::array<unsigned, 4> colors = {0xff2266ee, 0xff99cc22, 0xffee9911, 0xffbbaabb};
@@ -33,14 +35,16 @@ int main(int argc, char** argv) try {
     while (window->pollEvent(e)) {}
     window->setUserScale(frame < 5 ? 1.f : 1.75f);
     window->beginPass(Color::rgba(0.05f, 0.1f, 0.2f, 1));
-    float w = window->displayMetrics().logicalViewportWidth(), h = window->displayMetrics().logicalViewportHeight();
+    float w = window->displayMetrics().logicalViewportWidth();
+    float h = window->displayMetrics().logicalViewportHeight();
     std::array<Vertex2D, 4> quad = {{{{0, 0}, {0, 0}}, {{w, 0}, {1, 0}}, {{w, h}, {1, 1}}, {{0, h}, {0, 1}}}};
     v->upload(std::as_bytes(std::span(quad)));
     device->drawIndexed(*pipeline, *v, *i, texture.get(), {0, 6, {w * .1f, h * .1f, w * .8f, h * .8f}});
     window->endPass();
     if (frame == 11) {
       std::vector<uint8_t> pixels;
-      unsigned x, y;
+      unsigned x;
+      unsigned y;
       if (!window->readPixelsRGBA8(pixels, x, y) || pixels.size() != size_t(x) * y * 4) {
         return 3;
       }

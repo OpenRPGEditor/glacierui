@@ -110,7 +110,8 @@ private:
     Rect bounds{};
     Rect divider{};
     Rect outerDivider{};
-    Transition<float> dividerHover, outerHover;
+    Transition<float> dividerHover;
+    Transition<float> outerHover;
     Node* find(DockWidget* dock);
     void erase(DockWidget* dock);
     bool visible(DockWidget* inserting = nullptr) const;
@@ -153,7 +154,8 @@ private:
   void resizeTo(Vec2 point);
   Node* m_resizing = nullptr;
   DockArea m_edge = DockArea::None;
-  Vec2 m_start{}, m_grab{};
+  Vec2 m_start{};
+  Vec2 m_grab{};
   bool m_dragging = false;
   bool m_floatingBorders = true;
   bool m_waitingForTarget = false;

@@ -47,13 +47,13 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
   const Rect header = headerRect(bounds);
   renderer.drawTitleBar(header, drawWindowFrame ? theme.metrics.cornerRadius : 0.f);
   const Size titleSize = renderer.measureText(m_title);
+  const bool canToggle = header.width >= 72.f && (isFloating() || areaAllowed(m_allowedAreas, DockArea::Floating));
+  const float reserved = canToggle ? 24.f : 0.f;
+  renderer.pushClipRect({header.x, header.y, header.width - reserved, header.height});
   const Vec2 titlePos{
       header.x + 8.0f,
       util::centerTextInRect(header, titleSize, 0.0f, 0.0f).y,
   };
-  const bool canToggle = header.width >= 72.f && (isFloating() || areaAllowed(m_allowedAreas, DockArea::Floating));
-  const float reserved = canToggle ? 24.f : 0.f;
-  renderer.pushClipRect({header.x, header.y, header.width - reserved, header.height});
   renderer.drawText(titlePos, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
 

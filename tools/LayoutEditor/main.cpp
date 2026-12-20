@@ -26,7 +26,8 @@ constexpr auto Example = R"([
 
 bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
   std::vector<uint8_t> pixels;
-  uint32_t width{}, height{};
+  uint32_t width{};
+  uint32_t height{};
   if (!window.readPixelsRGBA8(pixels, width, height))
     return false;
   std::ofstream output(file, std::ios::binary);
@@ -41,7 +42,8 @@ bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
 
 int main(int argc, char** argv) {
   using namespace glacier;
-  std::filesystem::path file, capture;
+  std::filesystem::path file;
+  std::filesystem::path capture;
   std::vector<std::filesystem::path> widgetFiles;
   bool profile = false;
   bool smoke = false;
@@ -77,12 +79,12 @@ int main(int argc, char** argv) {
   Application app("GlacierUI Layout Editor");
   render::Renderer renderer({.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")});
   auto& window = renderer.window();
-  const auto theme = Theme::glacier();
   LayoutEditor editor;
   using namespace glacier::dock;
   LayoutProperties inspector(editor);
   LayoutPalette palette(editor);
-  DockWidget propertyDock(tr("Properties")), widgetDock(tr("Widgets"));
+  DockWidget propertyDock(tr("Properties"));
+  DockWidget widgetDock(tr("Widgets"));
   propertyDock.setContentWidget(&inspector);
   widgetDock.setContentWidget(&palette);
   WindowManager windows(renderer.device());
@@ -91,15 +93,6 @@ int main(int argc, char** argv) {
   docks.addDockWidget(&propertyDock, DockArea::Right);
   docks.splitDockWidget(&propertyDock, &widgetDock, DockArea::Bottom, .53f);
   docks.setRightRatio(.28f);
-  const auto route = [&](DockWidget* source, const render::InputEvent& event) {
-    const auto active = [&](DockWidget& dock) { return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock); };
-    if (active(propertyDock) && inspector.handleEvent(event))
-      return;
-    if (active(widgetDock) && palette.handleEvent(event))
-      return;
-    if (!source || source == &widgetDock)
-      editor.handleEvent(event);
-  };
   DiagnosticBag diagnostics;
   for (const auto& path : widgetFiles) {
     auto name = path.stem();
@@ -114,20 +107,34 @@ int main(int argc, char** argv) {
   }
   editor.setDesignMode(design);
   editor.setConnectionMode(connect);
-  FileDialog exportDialog;
   editor.setToolBarVisible(false);
-  ToolBar modes, tools, files;
-  Action designMode("Design"), connections("Connections"), preview("Preview"), json("JSON"), undo("Undo"), redo("Redo"), snap("Snap"), spring("Spring"), remove("Remove"), widgets("Widgets"),
-      exportC("Export C"), exportCpp("Export C++"), save("Save"), reload("Reload"), vsync("VSync");
+  ToolBar modes;
+  Action designMode("Design");
+  Action connections("Connections");
+  Action preview("Preview");
   ActionGroup exclusive;
   for (auto* mode : {&designMode, &connections, &preview}) {
     exclusive.addAction(mode);
     modes.addAction(mode);
   }
+  Action json("JSON");
+  Action snap("Snap");
+  Action widgets("Widgets");
+  Action vsync("VSync");
   for (auto* action : {&json, &snap, &widgets, &vsync})
     action->setCheckable(true);
+  ToolBar tools;
+  Action undo("Undo");
+  Action redo("Redo");
+  Action spring("Spring");
+  Action remove("Remove");
   for (auto* action : {&undo, &redo, &snap, &spring, &remove, &widgets, &json})
     tools.addAction(action);
+  ToolBar files;
+  Action exportC("Export C");
+  Action exportCpp("Export C++");
+  Action save("Save");
+  Action reload("Reload");
   for (auto* action : {&exportC, &exportCpp, &vsync, &reload, &save})
     files.addAction(action);
   const std::array bars{&modes, &tools, &files};
@@ -195,8 +202,7 @@ int main(int argc, char** argv) {
     }
   });
 
-  std::filesystem::path pendingHeader;
-  FileDialog replaceSource;
+  FileDialog exportDialog;
   auto exportLayout = [&](bool cpp) {
     FileDialog::Options options;
     options.mode = FileDialog::Mode::SaveFile;
@@ -228,6 +234,8 @@ int main(int argc, char** argv) {
     if (compileLayoutPair(editor.source(), output, symbol, message))
       message = trFormat("Exported {} and {}", output.filename().string(), sourcePath(output).filename().string());
   };
+  std::filesystem::path pendingHeader;
+  FileDialog replaceSource;
   exportDialog.accepted.connect([&] {
     const auto& header = exportDialog.selectedPath();
     if (header.extension() != ".hpp" && header.extension() != ".h") {
@@ -280,7 +288,6 @@ int main(int argc, char** argv) {
     confirmReload = false;
   });
   using Clock = std::chrono::steady_clock;
-  constexpr int Warmup = 60;
   constexpr int Samples = 1000;
   std::array<std::vector<double>, 3> times;
   for (auto& series : times)
@@ -288,6 +295,17 @@ int main(int argc, char** argv) {
   constexpr auto translationInterval = std::chrono::milliseconds(500);
   auto nextTranslationCheck = Clock::now() + translationInterval;
   int frame = 0;
+  const auto theme = Theme::glacier();
+  const auto route = [&](DockWidget* source, const render::InputEvent& event) {
+    const auto active = [&](DockWidget& dock) { return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock); };
+    if (active(propertyDock) && inspector.handleEvent(event))
+      return;
+    if (active(widgetDock) && palette.handleEvent(event))
+      return;
+    if (!source || source == &widgetDock)
+      editor.handleEvent(event);
+  };
+  constexpr int Warmup = 60;
   do {
     const auto start = Clock::now();
     if (start >= nextTranslationCheck) {
@@ -295,8 +313,6 @@ int main(int argc, char** argv) {
       nextTranslationCheck = start + translationInterval;
     }
     const auto metrics = window.displayMetrics();
-    const auto width = metrics.logicalViewportWidth();
-    const auto height = metrics.logicalViewportHeight();
     propertyDock.setVisible(editor.designMode());
     widgetDock.setVisible(editor.paletteRequested());
     const auto caption = file.filename().string() + " — " + tr("GlacierUI Layout Editor") + (message.empty() ? "" : " — " + message);
@@ -313,7 +329,10 @@ int main(int argc, char** argv) {
     for (auto* action : {&snap, &widgets, &spring})
       action->setEnabled(editor.designMode() && editor.isValid());
     remove.setEnabled(editor.designMode() && editor.selectedIndex() >= 0);
-    float x = 0, y = 0;
+    float x = 0;
+    float y = 0;
+    const auto width = metrics.logicalViewportWidth();
+    const auto height = metrics.logicalViewportHeight();
     for (auto* bar : bars) {
       const auto size = bar->sizeHint();
       if (x > 0 && x + size.width > width) {

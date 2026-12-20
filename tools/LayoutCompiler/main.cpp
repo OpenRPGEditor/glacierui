@@ -18,16 +18,15 @@ int main(int argc, char** argv) {
     return guic::generateWidgets(argv[2], argv[3]) ? 0 : 1;
   }
   const auto* inputPath = argv[pair ? 2 : 1];
-  const std::filesystem::path header = argv[pair ? 3 : 2];
-  const auto* symbol = argv[pair ? 4 : 3];
   std::ifstream input(inputPath, std::ios::binary);
   if (!input) {
     std::cerr << "Cannot open " << inputPath << '\n';
     return 1;
   }
-  std::error_code ec;
+  const std::filesystem::path header = argv[pair ? 3 : 2];
   auto source = header;
   source.replace_extension(header.extension() == ".h" ? ".c" : ".cpp");
+  std::error_code ec;
   if (std::filesystem::equivalent(inputPath, header, ec) || (pair && std::filesystem::equivalent(inputPath, source, ec))) {
     std::cerr << "The input and output files must be different\n";
     return 1;
@@ -40,6 +39,7 @@ int main(int argc, char** argv) {
   }
   std::string error;
   const auto compile = pair ? glacier::compileLayoutPair : glacier::compileLayout;
+  const auto* symbol = argv[pair ? 4 : 3];
   if (!compile(json.view(), header, symbol, error)) {
     std::cerr << inputPath << ": " << error << '\n';
     return 1;

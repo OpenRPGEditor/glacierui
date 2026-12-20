@@ -86,7 +86,8 @@ Rect DockManager::Node::arrange(Rect rect, DockWidget* inserting) {
     }
     return inserting && selected(inserting) == inserting ? rect : Rect{};
   }
-  const bool a = children[0].visible(inserting), b = children[1].visible(inserting);
+  const bool a = children[0].visible(inserting);
+  const bool b = children[1].visible(inserting);
   if (!a || !b) {
     return children[a ? 0 : 1].arrange(rect, inserting);
   }
@@ -322,7 +323,6 @@ void DockManager::updateDrop(Vec2 point) {
   m_drop = {};
   const auto& w = m_lastWorkspaceBounds;
   const float unit = util::min(32.f, util::min(w.width, w.height) / 8.f);
-  const Vec2 center = util::rectCenter(w);
   const auto indicator = [&](Vec2 pos, Drop drop) {
     if (!allowed(m_pressed, drop.area)) {
       return;
@@ -333,6 +333,7 @@ void DockManager::updateDrop(Vec2 point) {
       m_drop = drop;
     }
   };
+  const Vec2 center = util::rectCenter(w);
   for (auto side : sides) {
     const float x = side == DockArea::Left ? w.x + unit : side == DockArea::Right ? w.right() - unit : center.x;
     const float y = side == DockArea::Top ? w.y + unit : side == DockArea::Bottom ? w.bottom() - unit : center.y;
@@ -479,7 +480,8 @@ bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* sourc
         return true;
       }
     } else {
-      const auto scale = metrics.effectiveRenderScale(), fb = metrics.framebufferScale();
+      const auto scale = metrics.effectiveRenderScale();
+      const auto fb = metrics.framebufferScale();
       const auto delta = win->position() - m_windowOrigin;
       p = util::mul(delta + Vec2{local.x * scale.x / fb.x, local.y * scale.y / fb.y}, m_units);
     }
@@ -620,10 +622,10 @@ void DockManager::renderIndicators(render::Renderer& renderer, const Theme& them
     const float elapsed = std::chrono::duration<float, std::milli>(renderer.frameTime() - m_previewStart).count();
     const float t = m_drop.area != DockArea::None && renderer.transitionMs() > 0 ? util::saturate(elapsed / renderer.transitionMs()) : 1.f;
     const float inset = (1.f - t) * (1.f - t) * util::min(10.f, .08f * util::min(m_preview.width, m_preview.height));
-    const auto box = util::rectInset(m_preview, Margins::uniform(inset));
     auto* content = m_pressed->contentWidget();
     const auto old = content ? content->geometry() : Rect{};
     renderer.beginLayer();
+    const auto box = util::rectInset(m_preview, Margins::uniform(inset));
     renderer.pushClipRect(box);
     m_pressed->renderInBounds(renderer, theme, box);
     renderer.popClipRect();
@@ -663,7 +665,8 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
   auto& win = renderer.window();
   m_windowOrigin = win.position();
   const auto& dm = win.displayMetrics();
-  const auto scale = dm.effectiveRenderScale(), fb = dm.framebufferScale();
+  const auto scale = dm.effectiveRenderScale();
+  const auto fb = dm.framebufferScale();
   m_units = {fb.x / scale.x, fb.y / scale.y};
   if (m_centralWidget) {
     m_centralWidget->render(renderer, theme);
@@ -684,7 +687,8 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
     const auto center = util::rectCenter(bar);
     const float length = util::min(36.f, (vertical ? bar.height : bar.width) * .5f);
     const float width = util::min(3.f, vertical ? bar.width : bar.height);
-    const float w = vertical ? width : length, h = vertical ? length : width;
+    const float w = vertical ? width : length;
+    const float h = vertical ? length : width;
     renderer.drawRectFilled({center.x - w * .5f, center.y - h * .5f, w, h}, grabbed ? palette.accentText : util::colorLerp(palette.border, palette.accent, intensity), width * .5f);
   };
   const auto paint = [&](auto&& self, Node& node) -> void {
@@ -711,12 +715,12 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
       for (unsigned i = 0; i < tabs.size(); ++i) {
         const auto box = tabRect(node.bounds, i, static_cast<unsigned>(tabs.size()));
         renderer.pushClipRect(box);
-        const auto title = tabs[i]->title();
         const bool selected = active == tabs[i];
         renderer.drawTitleBar(box, 0.f, selected);
         if (selected) {
           renderer.drawRectFilled({box.x, box.y, box.width, 2.f}, theme.palette.accent);
         }
+        const auto title = tabs[i]->title();
         renderer.drawText(util::centerTextInRect(box, renderer.measureText(title), 4.f), title, selected ? theme.palette.textPrimary : theme.palette.textSecondary);
         renderer.popClipRect();
       }
@@ -759,7 +763,6 @@ void DockManager::saveTree(Settings& settings) const {
 }
 
 void DockManager::restoreTree(const Settings& settings) {
-  Tree restored;
   const auto key = [](DockWidget* d) { return "dock.node." + std::string(d->objectName()); };
   const auto order = [&](DockWidget* d) {
     const auto str = settings.value(key(d) + ".order");
@@ -769,11 +772,11 @@ void DockManager::restoreTree(const Settings& settings) {
   };
   auto docks = m_docks;
   std::ranges::stable_sort(docks, {}, order);
+  Tree restored;
   for (auto* dock : docks) {
     if (!m_lastDockedAreas.contains(dock)) {
       continue;
     }
-    const auto area = m_lastDockedAreas.at(dock);
     if (!settings.contains(key(dock))) {
       return;
     }
@@ -781,6 +784,7 @@ void DockManager::restoreTree(const Settings& settings) {
     if (path.empty() && settings.value(key(dock) + ".active").empty()) {
       return;
     }
+    const auto area = m_lastDockedAreas.at(dock);
     auto* node = &restored[area];
     std::string_view remaining(path);
     for (unsigned depth = 0; !remaining.empty(); ++depth) {

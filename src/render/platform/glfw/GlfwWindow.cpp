@@ -12,7 +12,8 @@ using enum InputEventType;
 
 struct GlfwWindow final : Surface {
   GLFWwindow* win;
-  static inline unsigned count = 0, next = 1;
+  static inline unsigned count = 0;
+  static inline unsigned next = 1;
 
   static GlfwWindow& self(GLFWwindow* w) { return *static_cast<GlfwWindow*>(glfwGetWindowUserPointer(w)); }
 
@@ -69,7 +70,8 @@ struct GlfwWindow final : Surface {
     glfwSetCursorPosCallback(
         win, [](auto* w, double x, double y) { self(w).events.push_back({.type = MouseMove, .x = float(x), .y = float(y), .leftButtonHeld = glfwGetMouseButton(w, 0) == GLFW_PRESS}); });
     glfwSetMouseButtonCallback(win, [](auto* w, int b, int a, int) {
-      double x, y;
+      double x;
+      double y;
       glfwGetCursorPos(w, &x, &y);
       self(w).events.push_back({.type = a == GLFW_PRESS ? MouseDown : MouseUp, .x = float(x), .y = float(y), .button = b == 1 ? 3 : b == 2 ? 2 : b + 1});
     });
@@ -203,7 +205,8 @@ struct GlfwWindow final : Surface {
   void position(int x, int y) override { glfwSetWindowPos(win, x, y); }
 
   Vec2 position() override {
-    int x = 0, y = 0;
+    int x = 0;
+    int y = 0;
     glfwGetWindowPos(win, &x, &y);
     return {float(x), float(y)};
   }
@@ -213,10 +216,14 @@ struct GlfwWindow final : Surface {
   void title(const char* t) override { glfwSetWindowTitle(win, t); }
 
   DisplayMetrics metrics() override {
-    int w, h, p, q;
-    float s, t;
+    int w;
+    int h;
     glfwGetWindowSize(win, &w, &h);
+    int p;
+    int q;
     glfwGetFramebufferSize(win, &p, &q);
+    float s;
+    float t;
     glfwGetWindowContentScale(win, &s, &t);
     return DisplayMetrics::computeFromPlatform(w, h, p, q, w ? float(p) / w : 1, s, glfwGetPlatform() == GLFW_PLATFORM_WAYLAND ? PlatformKind::Wayland : PlatformKind::X11, HiDpiMode::Auto);
   }

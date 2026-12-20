@@ -6,8 +6,6 @@ CssToken CssLexer::next() {
   using enum CssKind;
   bool space = false;
   auto peek = [&](size_t ahead = 0) { return m_pos + ahead < m_source.size() ? m_source[m_pos + ahead] : '\0'; };
-  auto digit = [](char c) { return c >= '0' && c <= '9'; };
-  auto name = [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-' || c >= 128; };
   for (;;) {
     if (std::isspace(static_cast<unsigned char>(peek()))) {
       space = true;
@@ -31,6 +29,7 @@ CssToken CssLexer::next() {
     return token(End);
   }
   char c = m_source[m_pos++];
+  auto name = [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-' || c >= 128; };
   switch (c) {
   case '{':
     return token(OpenBrace);
@@ -71,6 +70,7 @@ CssToken CssLexer::next() {
     }
     return token(Invalid);
   }
+  auto digit = [](char c) { return c >= '0' && c <= '9'; };
   if (digit(c) || (c == '.' && digit(peek())) || ((c == '-' || c == '+') && (digit(peek()) || (peek() == '.' && digit(peek(1)))))) {
     while (digit(peek())) {
       ++m_pos;

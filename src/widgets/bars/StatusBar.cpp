@@ -7,7 +7,6 @@ namespace glacier {
 void StatusBar::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect& g = geometry();
   renderer.drawRect(g, theme.palette.surface, theme.palette.border, 0.0f, 1.0f);
-  Rect remaining = util::rectInset(g, Margins{4, 2, 4, 2});
   const auto& p = theme.palette;
   const float radius = util::min(6.f, theme.metrics.cornerRadius);
   const auto section = [&](Rect bounds, std::string_view text) {
@@ -28,6 +27,7 @@ void StatusBar::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawText({inner.x, util::centerTextInRect(inner, renderer.measureText(text)).y}, text, p.textSecondary);
     renderer.popClipRect();
   };
+  Rect remaining = util::rectInset(g, Margins{4, 2, 4, 2});
   for (auto it = m_sections.rbegin(); it != m_sections.rend(); ++it) {
     const float width = std::ceil(renderer.measureText(*it).width) + 16;
     if (width + 36 > remaining.width) {

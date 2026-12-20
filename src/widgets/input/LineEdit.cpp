@@ -36,17 +36,17 @@ void LineEdit::paint(render::Renderer& renderer, const Theme& theme) {
                                                   : theme.palette.border;
   const Rect& g = geometry();
 
-  const std::string_view display = m_text.empty() ? std::string_view(m_placeholder) : std::string_view(m_text);
   const Color textCol = (st == WidgetState::Disabled) ? theme.palette.textDisabled : (m_text.empty() ? theme.palette.textSecondary : theme.palette.viewText.value_or(theme.palette.textPrimary));
   const auto style = animatedStyle(renderer, theme, "LineEdit", {textCol, fill, border, theme.metrics.borderWidth * (focused ? 2.f : 1.f), theme.metrics.cornerRadius}, focused);
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   const Rect inner = util::rectInset(g, Margins{theme.metrics.framePaddingX, 2.0f, theme.metrics.framePaddingX, 2.0f});
+  const std::string_view display = m_text.empty() ? std::string_view(m_placeholder) : std::string_view(m_text);
   const Size textSize = renderer.measureText(display);
   const bool rtl = TextShaper::detectDirection(display) == TextDirection::RightToLeft;
   const float textX = rtl ? util::max(inner.x + 2.f, inner.right() - textSize.width) : inner.x;
-  const Vec2 textPos{textX, util::centerTextInRect(inner, textSize).y};
 
   renderer.pushClipRect(inner);
+  const Vec2 textPos{textX, util::centerTextInRect(inner, textSize).y};
   renderer.drawText(textPos, display, style.foreground);
   if (isFocused() && !m_readOnly && isEnabled()) {
     const float textW = m_text.empty() ? 0.0f : renderer.measureText(m_text).width;

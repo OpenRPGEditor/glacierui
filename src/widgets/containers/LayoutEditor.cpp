@@ -37,7 +37,8 @@ struct Handle {
 auto handles(Rect r) {
   using enum Cursor::Shape;
   constexpr auto box = [](float x, float y) { return Rect{x - 4, y - 4, 8, 8}; };
-  const float x = r.x + r.width / 2, y = r.y + r.height / 2;
+  const float x = r.x + r.width / 2;
+  const float y = r.y + r.height / 2;
   return std::array<Handle, 8>{{{box(r.x, r.y), Left | Top, ResizeNWSE},
                                 {box(r.right(), r.y), Right | Top, ResizeNESW},
                                 {box(r.x, r.bottom()), Left | Bottom, ResizeNESW},
@@ -171,9 +172,9 @@ void LayoutEditor::setGeometry(const Rect& rect) {
   const float top = m_internalTools ? y + 64 : y + ((isJsonVisible() || !m_valid) ? 28 : 0);
   const float height = util::max(0.f, area.bottom() - top - 30);
   const float paletteWidth = showPalette && !m_externalPalette ? 190.f : 0.f;
-  const float offset = paletteWidth ? paletteWidth + Gap : 0;
   if (!m_externalPalette)
     arrangePalette({area.right() - paletteWidth, top, paletteWidth, height});
+  const float offset = paletteWidth ? paletteWidth + Gap : 0;
   m_splitter->setGeometry({area.x, top, area.width - offset, height});
   arrangePreview();
 }
@@ -246,12 +247,12 @@ void LayoutEditor::arrangePalette(Rect area) {
   }
   m_filter.setGeometry({area.x + 5, area.y + 4, area.width - 10, 28});
   m_sampleArea = {area.x, area.y + 36, area.width, util::max(0.f, area.height - 38)};
+  for (auto& item : m_palette)
+    item.row = {};
   const auto matches = [&](std::string_view name) {
     return m_filter.text().empty() || !std::ranges::search(name, m_filter.text(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).empty();
   };
   float y = m_sampleArea.y;
-  for (auto& item : m_palette)
-    item.row = {};
   for (auto& group : m_groups) {
     group.row = {};
     for (auto& item : m_palette) {
@@ -301,11 +302,11 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove)
     m_pointer = point;
-  const auto thumb = paletteThumb();
   if (m_scrollDrag && (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false))) {
     m_scrollDrag.reset();
     return event.type != FocusLost;
   }
+  const auto thumb = paletteThumb();
   if (m_scrollDrag && event.type == MouseMove && thumb.height > 0 && thumb.height < m_sampleArea.height) {
     m_scroll = (point.y - m_sampleArea.y - *m_scrollDrag) * m_maxScroll / (m_sampleArea.height - thumb.height);
     arrangePalette(m_paletteArea);
@@ -331,11 +332,11 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
     }
   }
   if (m_filter.isFocused()) {
-    std::string text(m_filter.text());
     if (event.type == KeyEscape || event.type == KeyTab || event.type == KeyEnter) {
       m_filter.setFocused(false);
       return true;
     }
+    std::string text(m_filter.text());
     if (event.type == TextInput && text.size() < 128)
       text += event.text;
     else if (event.type == KeyBackspace && !text.empty()) {
@@ -637,13 +638,13 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
   auto root = Json::parse(source(), nullptr, false);
   if (root.is_discarded())
     return;
-  const auto area = m_preview->rootWidget()->contentsRect();
   const auto store = [](Json& node, Rect bounds, const Widget* previous = nullptr) {
     if (node.is_string())
       node = Json{{"text", node}};
     else if (node.is_array())
       node = Json{{"children", node}};
-    const auto x = int(std::round(bounds.x)), y = int(std::round(bounds.y));
+    const auto x = int(std::round(bounds.x));
+    const auto y = int(std::round(bounds.y));
     // At least one coordinate distinguishes a manual layout from a vertical one.
     if (x || !y)
       node["x"] = x;
@@ -673,6 +674,7 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
     root.erase("spacing");
   }
   auto& children = *items(root);
+  const auto area = m_preview->rootWidget()->contentsRect();
   if (!m_preview->isCanvas()) {
     for (int i = 0; i < m_preview->childCount(); ++i) {
       auto bounds = m_preview->childAt(i)->geometry();
@@ -697,7 +699,6 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   const auto area = m_preview->rootWidget()->contentsRect();
   const Vec2 pointer{event.x, event.y};
-  const Vec2 local = pointer - area.pos();
   auto* selected = m_preview->childAt(m_selected);
   if (event.type == KeyEscape || event.type == FocusLost || event.type == MouseLeave) {
     const bool active = m_drag.has_value();
@@ -729,6 +730,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   }
   if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp)
     m_pointer = pointer;
+  const Vec2 local = pointer - area.pos();
   if (event.type == MouseDown && event.button == 1) {
     for (size_t i = 0; i < Tools.size(); ++i) {
       if (m_buttons[i]->isVisible() && m_buttons[i]->geometry().contains(pointer)) {
@@ -771,7 +773,6 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   if (!m_drag || (event.type != MouseMove && (event.type != MouseUp || event.button != 1)))
     return false;
   auto& drag = *m_drag;
-  const auto snap = [&](float value) { return snapToGrid() ? std::round(value / Grid) * Grid : std::round(value); };
   const auto delta = local - drag.anchor;
   auto bounds = drag.original;
   if (!drag.type.empty()) {
@@ -781,15 +782,17 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     bounds.x += delta.x;
     bounds.y += delta.y;
   }
+  const auto snap = [&](float value) { return snapToGrid() ? std::round(value / Grid) * Grid : std::round(value); };
   if (!drag.edges) {
     bounds.x = util::clamp(snap(bounds.x), 0.f, util::max(0.f, area.width - bounds.width));
     bounds.y = util::clamp(snap(bounds.y), 0.f, util::max(0.f, area.height - bounds.height));
   } else {
-    const float right = bounds.right(), bottom = bounds.bottom();
+    const float right = bounds.right();
     if (drag.edges & Left) {
       bounds.x = util::clamp(snap(bounds.x + delta.x), 0.f, util::max(0.f, right - 16));
       bounds.width = right - bounds.x;
     }
+    const float bottom = bounds.bottom();
     if (drag.edges & Top) {
       bounds.y = util::clamp(snap(bounds.y + delta.y), 0.f, util::max(0.f, bottom - 16));
       bounds.height = bottom - bounds.y;
@@ -834,11 +837,11 @@ bool LayoutEditor::connectionMode() const noexcept { return m_connect->isChecked
 
 bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
-  const Vec2 point{event.x, event.y};
   if (event.type == KeyEscape || event.type == FocusLost) {
     m_wire = {};
     return event.type == KeyEscape;
   }
+  const Vec2 point{event.x, event.y};
   if (event.type == MouseMove) {
     m_wire.point = point;
     return m_wire.source != nullptr;
@@ -950,7 +953,8 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   renderer.pushClipRect(m_preview->geometry());
   const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color) {
-    auto a = util::rectCenter(from), b = util::rectCenter(to);
+    auto a = util::rectCenter(from);
+    auto b = util::rectCenter(to);
     const bool across = from.right() <= to.x || to.right() <= from.x;
     const float sign = (across ? a.x < b.x : a.y < b.y) ? 1.f : -1.f;
     if (across) {
@@ -1130,7 +1134,6 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
     m_source->setFocused(false);
     return true;
   }
-  const Vec2 pointer{event.x, event.y};
   if (event.type == FocusLost || event.type == MouseLeave) {
     m_splitter->handleMouseUp();
     m_splitter->setHovered(false);
@@ -1142,6 +1145,7 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
       control->setPressed(false);
     }
   }
+  const Vec2 pointer{event.x, event.y};
   if (event.type == MouseDown && event.button == 1 && m_splitter->handleMouseDown(pointer)) {
     arrangePreview();
     return true;
@@ -1160,13 +1164,13 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   }
   bool toolbar = false;
   for (auto* control : m_buttons) {
-    const bool inside = control->geometry().contains(pointer) && control->isEnabled();
     if (!control->isVisible())
       continue;
     if ((event.type == KeyEnter || event.type == KeySpace) && control->isFocused() && control->isEnabled()) {
       control->click();
       return true;
     }
+    const bool inside = control->geometry().contains(pointer) && control->isEnabled();
     if (event.type == MouseMove)
       control->setHovered(inside);
     if (event.type == MouseDown && event.button == 1) {

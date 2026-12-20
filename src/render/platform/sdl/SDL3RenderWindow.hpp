@@ -206,7 +206,8 @@ public:
   }
 
   bool beginLayer() override {
-    const int w = static_cast<int>(m_metrics.pixelWidth), h = static_cast<int>(m_metrics.pixelHeight);
+    const int w = static_cast<int>(m_metrics.pixelWidth);
+    const int h = static_cast<int>(m_metrics.pixelHeight);
     if (m_layer && (m_layer->w != w || m_layer->h != h)) {
       SDL_DestroyTexture(m_layer);
       m_layer = nullptr;
@@ -333,7 +334,8 @@ private:
   SDL_Texture* m_layer = nullptr;
   bool m_layerUsed = false;
   SDL_Texture* m_offscreenTarget = nullptr;
-  unsigned m_targetWidth = 0, m_targetHeight = 0;
+  unsigned m_targetWidth = 0;
+  unsigned m_targetHeight = 0;
 };
 
 } // namespace glacier::render::sdl

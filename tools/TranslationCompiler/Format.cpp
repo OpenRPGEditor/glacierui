@@ -128,7 +128,8 @@ bool percent(std::string_view text, Arguments& args) {
 bool matchingArguments(std::string_view source, std::string_view translated, Format format) {
   if (format == Format::Literal)
     return true;
-  Arguments original, target;
+  Arguments original;
+  Arguments target;
   if (format == Format::Braces || (format == Format::Detect && (source.find_first_of("{}") != source.npos || translated.find_first_of("{}") != translated.npos))) {
     if (braces(source, original))
       return braces(translated, target) && original.values == target.values;

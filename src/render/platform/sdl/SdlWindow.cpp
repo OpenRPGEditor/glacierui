@@ -106,7 +106,8 @@ struct SdlWindow final : Surface {
   void position(int x, int y) override { SDL_SetWindowPosition(win, x, y); }
 
   Vec2 position() override {
-    int x = 0, y = 0;
+    int x = 0;
+    int y = 0;
     SDL_GetWindowPosition(win, &x, &y);
     return {float(x), float(y)};
   }
@@ -118,8 +119,11 @@ struct SdlWindow final : Surface {
   void title(const char* t) override { SDL_SetWindowTitle(win, t); }
 
   DisplayMetrics metrics() override {
-    int w, h, p, q;
+    int w;
+    int h;
     SDL_GetWindowSize(win, &w, &h);
+    int p;
+    int q;
     SDL_GetWindowSizeInPixels(win, &p, &q);
     return DisplayMetrics::computeFromPlatform(w, h, p, q, SDL_GetWindowPixelDensity(win), SDL_GetWindowDisplayScale(win),
                                                std::string_view(SDL_GetCurrentVideoDriver()) == "wayland" ? PlatformKind::Wayland : PlatformKind::X11, HiDpiMode::Auto);

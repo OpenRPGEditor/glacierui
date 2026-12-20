@@ -10,7 +10,8 @@ Rect ScrollBar::thumbRect() const {
 }
 
 void ScrollBar::setValueFromPoint(Vec2 point) {
-  const auto g = geometry(), thumb = thumbRect();
+  const auto g = geometry();
+  const auto thumb = thumbRect();
   const float pos = m_vertical ? point.y - g.y : point.x - g.x;
   const float size = m_vertical ? thumb.height : thumb.width;
   const float span = (m_vertical ? g.height : g.width) - size;

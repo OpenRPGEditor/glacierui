@@ -121,8 +121,9 @@ void exerciseWidgets(JsonLayout& form, DiagnosticBag& diagnostics) {
 
 void checkCustomWidgets(std::string_view badge) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout runtime, compiled;
+  JsonLayout runtime;
   require(runtime.registerLayout("Badge", badge, diagnostics));
+  JsonLayout compiled;
   require(compiled.registerLayout("Badge", generated::Badge, diagnostics));
   exerciseWidgets(runtime, diagnostics);
   exerciseWidgets(compiled, diagnostics);
@@ -155,7 +156,8 @@ void benchmark(auto reloadJson, auto reloadCompiled) {
     return std::chrono::duration<double, std::micro>(Clock::now() - start).count();
   };
   constexpr size_t samples = 201;
-  std::array<double, samples> json{}, compiled{};
+  std::array<double, samples> json{};
+  std::array<double, samples> compiled{};
   for (size_t i = 0; i < samples; ++i) {
     if (i % 2 == 0)
       json[i] = measure(reloadJson);
@@ -175,17 +177,18 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "Usage: %s Workspace.json Badge.widget.json [--benchmark]\n", argv[0]);
     return EXIT_FAILURE;
   }
-  const auto json = readJson(argv[1]);
   checkCustomWidgets(readJson(argv[2]));
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout runtime, compiled;
+  JsonLayout compiled;
   compiled.setGeometry({0, 0, 320, 140});
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   require(compiled.load(generated::Tristate, diagnostics));
   require(compiled.value("source") == "partial" && compiled.value("target") == "false");
   require(compiled.setValue("source", "false"));
   require(compiled.handleEvent({.type = render::InputEventType::KeyTab}));
   require(compiled.handleEvent({.type = render::InputEventType::KeySpace}));
   require(compiled.value("source") == "partial" && compiled.value("target") == "partial");
+  const auto json = readJson(argv[1]);
+  JsonLayout runtime;
   auto reloadJson = [&] { require(runtime.load(json, diagnostics)); };
   auto reloadCompiled = [&] { require(compiled.load(generated::Workspace, diagnostics)); };
   for (int pass = 0; pass < 2; ++pass) {

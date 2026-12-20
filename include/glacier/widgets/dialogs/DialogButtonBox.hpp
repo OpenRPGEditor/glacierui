@@ -9,7 +9,9 @@ enum class DialogAlignment { Left, Center, Right, Split };
 enum class DialogRole { Accept, Reject, Apply };
 
 struct DialogButtonMetrics {
-  float width = 80, height = 28, spacing = 6;
+  float width = 80;
+  float height = 28;
+  float spacing = 6;
   DialogAlignment alignment = DialogAlignment::Right;
   std::array<DialogRole, 3> order{DialogRole::Accept, DialogRole::Reject, DialogRole::Apply};
   [[nodiscard]] static DialogButtonMetrics system();

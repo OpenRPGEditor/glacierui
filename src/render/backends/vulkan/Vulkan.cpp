@@ -35,7 +35,10 @@ class Vulkan final : public Graphics {
   std::vector<vk::UniqueImageView> views;
   vk::Extent2D extent;
   vk::SurfaceFormatKHR format;
-  Buffer vertex, index, pixels, capture;
+  Buffer vertex;
+  Buffer index;
+  Buffer pixels;
+  Buffer capture;
   unsigned slot = 0;
   bool pending = false;
 

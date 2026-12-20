@@ -76,7 +76,8 @@ private:
   [[nodiscard]] Size iconSize() const { return {m_buttonSize * .625f, m_buttonSize * .625f}; }
   bool m_iconOnly = false;
   bool m_movable = true;
-  Area m_area = Area::Top, m_target = Area::None;
+  Area m_area = Area::Top;
+  Area m_target = Area::None;
   Area m_allowed = Area::AllAreas;
   Rect m_workspace{};
   Rect strip(Area area) const;
@@ -84,7 +85,10 @@ private:
   Rect nextItem(float& cursor, const Action* action) const;
   int itemAt(Vec2 pos) const;
   bool m_dragging = false;
-  Vec2 m_press{}, m_offset{}, m_origin{}, m_units{1, 1};
+  Vec2 m_press{};
+  Vec2 m_offset{};
+  Vec2 m_origin{};
+  Vec2 m_units{1, 1};
   Rect m_preview{};
   bool m_paintPreview = false;
   void previewAt(Vec2 position);

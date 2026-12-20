@@ -34,7 +34,9 @@ Rect ToolBarManager::arrange(const std::vector<ToolBar*>& order, std::vector<Slo
   for (auto edge : edges) {
     const bool vertical = side(edge);
     const float length = vertical ? free.height : free.width;
-    float cursor = 0, offset = 0, thickness = 0;
+    float cursor = 0;
+    float offset = 0;
+    float thickness = 0;
     for (auto* bar : order) {
       if (!bar->isVisible() || (bar == moving ? target != edge : bar->isFloating() || bar->dockArea() != edge)) {
         continue;

@@ -64,11 +64,11 @@ CompiledShader compileShader(ShaderStageKind stage, ShaderTarget target) {
   std::lock_guard guard(lock);
   static Runtime runtime;
   const bool vertex = stage == ShaderStageKind::Vertex;
-  const bool gl = target == ShaderTarget::OpenGL;
   const std::string path = vertex ? "assets/shaders/ui.vert" : "assets/shaders/ui.frag";
   CompiledShader result;
   result.source = readSource(path);
   const auto version = std::to_string(GLSLANG_VERSION_MAJOR) + "." + std::to_string(GLSLANG_VERSION_MINOR) + "." + std::to_string(GLSLANG_VERSION_PATCH);
+  const bool gl = target == ShaderTarget::OpenGL;
   ShaderCache cache(gl ? "spirv-gl" : "spirv-vk", version + path + result.source);
   const auto bytes = cache.load();
   if (bytes.size() >= 20 && bytes.size() % 4 == 0) {

@@ -33,19 +33,31 @@ private:
 
   FileDialog& m_dialog;
   FileDialog::Options m_options;
-  std::filesystem::path m_directory, m_overwrite;
+  std::filesystem::path m_directory;
+  std::filesystem::path m_overwrite;
   std::vector<Entry> m_entries;
-  std::vector<std::filesystem::path> m_places, m_history;
-  int m_index = -1, m_filter = 0;
+  std::vector<std::filesystem::path> m_places;
+  std::vector<std::filesystem::path> m_history;
+  int m_index = -1;
+  int m_filter = 0;
   Focus m_focus = Focus::Name;
   bool m_replace = false;
   Vec2 m_pointer{};
   DialogButtonBox m_footer;
-  LineEdit *m_path, *m_name;
+  LineEdit* m_path;
+  LineEdit* m_name;
   TableView* m_files;
-  ListWidget *m_locations, *m_filters;
-  Label *m_message, *m_nameLabel;
-  PushButton *m_back, *m_forward, *m_up, *m_hidden, *m_type, *m_confirm, *m_cancel;
+  ListWidget* m_locations;
+  ListWidget* m_filters;
+  Label* m_message;
+  Label* m_nameLabel;
+  PushButton* m_back;
+  PushButton* m_forward;
+  PushButton* m_up;
+  PushButton* m_hidden;
+  PushButton* m_type;
+  PushButton* m_confirm;
+  PushButton* m_cancel;
 };
 } // namespace detail
 } // namespace glacier

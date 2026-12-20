@@ -80,16 +80,16 @@ void DoubleSpinBox::paint(render::Renderer& renderer, const Theme& theme) {
   std::ostringstream oss;
   oss << std::fixed << std::setprecision(2) << m_value;
   const std::string valStr = oss.str();
-  const Size valSize = renderer.measureText(valStr);
 
   const Rect minusRect = minusButtonRect();
-  const Rect plusRect = plusButtonRect();
   const float valueW = g.width - minusRect.width;
   const Rect valueZone = util::rectInset({g.x, g.y, valueW, g.height}, Margins{8.0f, 1.0f, 4.0f, 1.0f});
   renderer.pushClipRect(valueZone);
+  const Size valSize = renderer.measureText(valStr);
   renderer.drawText({valueZone.x, util::centerTextInRect(g, valSize).y}, valStr, style.foreground);
   renderer.popClipRect();
 
+  const Rect plusRect = plusButtonRect();
   detail::drawSpinButtons(renderer, theme, plusRect, minusRect, isEnabled() && isHovered() ? m_hoveredButton : 0, style.foreground);
 }
 

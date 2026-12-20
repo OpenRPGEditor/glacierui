@@ -32,10 +32,10 @@ void DiagnosticBag::add(Diagnostic::Severity severity, std::string message) {
 }
 
 const std::string& DiagnosticBag::lastError() const noexcept {
-  static const std::string empty;
   for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it)
     if (it->severity == Diagnostic::Severity::Error)
       return it->message;
+  static const std::string empty;
   return empty;
 }
 

@@ -22,7 +22,13 @@ struct Palette {
   Color warning;
   Color danger;
   Color base = windowBg;
-  std::optional<Color> buttonText{}, viewText{}, hoverBorder{}, focusBorder{}, alternateBase{}, titleBar{}, titleText{};
+  std::optional<Color> buttonText{};
+  std::optional<Color> viewText{};
+  std::optional<Color> hoverBorder{};
+  std::optional<Color> focusBorder{};
+  std::optional<Color> alternateBase{};
+  std::optional<Color> titleBar{};
+  std::optional<Color> titleText{};
   bool systemColors{};
 };
 

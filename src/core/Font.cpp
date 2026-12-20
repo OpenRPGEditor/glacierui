@@ -311,19 +311,20 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   unsigned count = 0;
   const auto* input = hb_buffer_get_glyph_infos(buf, &count);
   std::vector<FriBidiChar> chars(count);
-  std::vector<FriBidiStrIndex> visual(count);
-  std::vector<FriBidiLevel> levels(count);
   for (unsigned i = 0; i < count; ++i) {
     chars[i] = input[i].codepoint;
   }
   FriBidiParType base = options.direction == TextDirection::Auto ? FRIBIDI_PAR_ON : options.direction == TextDirection::RightToLeft ? FRIBIDI_PAR_RTL : FRIBIDI_PAR_LTR;
+  std::vector<FriBidiStrIndex> visual(count);
+  std::vector<FriBidiLevel> levels(count);
   if (!fribidi_log2vis(chars.data(), static_cast<int>(count), &base, nullptr, visual.data(), nullptr, levels.data())) {
     throw std::runtime_error("Bidi resolution failed");
   }
   result.direction = FRIBIDI_IS_RTL(base) ? TextDirection::RightToLeft : TextDirection::LeftToRight;
 
   struct Span {
-    unsigned start, end;
+    unsigned start;
+    unsigned end;
     Face* face;
     hb_script_t script;
     FriBidiLevel level;

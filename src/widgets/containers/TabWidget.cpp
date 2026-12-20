@@ -224,8 +224,6 @@ int TabWidget::tabAt(const Vec2& pos) const noexcept {
 bool TabWidget::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   const auto kind = event.type;
-  const auto bounds = strip();
-  const Vec2 pos{event.x, event.y};
   if (kind == FocusLost || kind == MouseLeave || kind == KeyEscape || !isVisible() || !isEnabled()) {
     const bool active = m_pressedAdd || m_pressedClose >= 0 || m_drag >= 0;
     m_pressedAdd = false;
@@ -236,6 +234,7 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
     return active && kind == KeyEscape;
   }
   const auto g = geometry();
+  const auto bounds = strip();
   const bool overflow = m_overflow && m_totalWidth > bounds.width;
   const Rect bar{g.x, g.y, g.width, kTabBarHeight};
   const auto scroll = [&](float amount) { m_scroll = util::clamp(m_scroll + amount, 0.f, m_totalWidth - bounds.width); };
@@ -243,9 +242,9 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
     scroll(-event.y * 72.f);
     return true;
   }
+  const Vec2 pos{event.x, event.y};
   if (kind == MouseDown || kind == MouseUp || kind == MouseMove)
     m_pointer = pos;
-  const bool dragged = std::abs(pos.x - m_pressX) >= 4.f;
   if (kind == MouseDown) {
     if (event.button != 1)
       return false;
@@ -275,6 +274,7 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
     }
     return true;
   }
+  const bool dragged = std::abs(pos.x - m_pressX) >= 4.f;
   if (kind == MouseMove) {
     if (event.leftButtonHeld == false) {
       m_pressedClose = m_drag = m_target = -1;
@@ -300,7 +300,8 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
       return true;
     }
     const int index = tabAt(pos);
-    const int close = m_pressedClose, drag = m_drag;
+    const int close = m_pressedClose;
+    const int drag = m_drag;
     m_pressedClose = m_drag = m_target = -1;
     if (close >= 0 && close == index && isTabClosable(close) && tabCloseRect(close).contains(pos))
       tabCloseRequested.emit(close);
@@ -358,9 +359,9 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   }
 
   const auto& palette = theme.palette;
+  renderer.pushClipRect(strip());
   const float radius = theme.metrics.cornerRadius;
   const float stroke = theme.metrics.borderWidth;
-  renderer.pushClipRect(strip());
   for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
     const Rect r = tabRect(i);
     if (r.right() < g.x || r.x >= strip().right())
@@ -369,8 +370,8 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     // Hide the lower arcs below the pane edge. Both states share one silhouette.
     const Rect cap{r.x, r.y, r.width, r.height + join};
     if (selected) {
-      const auto crest = util::colorLerp(palette.windowBg, palette.textPrimary, .16f * util::clamp(theme.metrics.headerGradientStrength, 0.f, 1.f));
       renderer.drawRectFilled(cap, palette.windowBg, radius);
+      const auto crest = util::colorLerp(palette.windowBg, palette.textPrimary, .16f * util::clamp(theme.metrics.headerGradientStrength, 0.f, 1.f));
       renderer.drawVerticalGradient(r, crest, palette.windowBg, radius);
     } else {
       renderer.drawRectFilled(cap, palette.surface, radius);
@@ -389,8 +390,8 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
       renderer.drawLine(cross.pos(), {cross.right(), cross.bottom()}, color);
       renderer.drawLine({cross.right(), cross.y}, {cross.x, cross.bottom()}, color);
     }
-    const auto pos = util::centerTextInRect(caption, renderer.measureText(title), 6.f, 2.f);
     renderer.pushClipRect(caption);
+    const auto pos = util::centerTextInRect(caption, renderer.measureText(title), 6.f, 2.f);
     renderer.drawText(pos, title, selected ? palette.textPrimary : palette.textSecondary);
     renderer.popClipRect();
   }
@@ -399,7 +400,6 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled({m_target > m_drag ? target.right() - 3 : target.x, target.y + 2, 3, target.height - 4}, palette.accent, 1);
   }
   renderer.popClipRect();
-  const auto bar = strip();
   if (m_addButton) {
     const Rect button = addButtonRect();
     const bool hover = button.contains(m_pointer);
@@ -410,6 +410,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.drawLine(center - Vec2{length, 0}, center + Vec2{length, 0}, color, 2);
     renderer.drawLine(center - Vec2{0, length}, center + Vec2{0, length}, color, 2);
   }
+  const auto bar = strip();
   if (m_scrollButtons) {
     for (int direction : {-1, 1}) {
       const Rect button = scrollButtonRect(direction > 0);

@@ -91,7 +91,8 @@ void testMathUtilities() {
   CHECK(util::clamp(15, 0, 10) == 10);
   CHECK(util::clamp(-4, 0, 10) == 0);
   CHECK(util::abs(-9) == 9);
-  int sa = 1, sb = 2;
+  int sa = 1;
+  int sb = 2;
   util::swap(sa, sb);
   CHECK(sa == 2 && sb == 1);
   CHECK(approx(util::saturate(-0.5f), 0.0f));
@@ -146,9 +147,13 @@ void testMathUtilities() {
 
   // Color math
   const Color c = Color::fromHex(0x5CC8F2, 1.0f);
-  float h = 0.0f, s = 0.0f, v = 0.0f;
+  float h = 0.0f;
+  float s = 0.0f;
+  float v = 0.0f;
   util::colorRGBtoHSV(c.r, c.g, c.b, h, s, v);
-  float rr = 0.0f, gg = 0.0f, bb = 0.0f;
+  float rr = 0.0f;
+  float gg = 0.0f;
+  float bb = 0.0f;
   util::colorHSVtoRGB(h, s, v, rr, gg, bb);
   CHECK(approx(c.r, rr, 1e-2f) && approx(c.g, gg, 1e-2f) && approx(c.b, bb, 1e-2f));
   CHECK(util::colorContrastRatio(Color::fromHex(0xFFFFFF), Color::fromHex(0x000000)) > 20.0f);
@@ -226,7 +231,8 @@ int main() try {
     renderer.drawImageRegion({0, 16, 64, 16}, tiles, {0, 0, 1, 1});
     renderer.endFrame(false);
     std::vector<std::uint8_t> output;
-    std::uint32_t width{}, height{};
+    std::uint32_t width{};
+    std::uint32_t height{};
     readFrame(renderer.window(), output, width, height);
     const auto red = [&](unsigned x, unsigned y) { return output[(y * width + x) * 4]; };
     CHECK(red(31, 8) > 0 && red(31, 8) < 255);
@@ -249,7 +255,8 @@ int main() try {
   renderer.endFrame(false);
 
   std::vector<std::uint8_t> clipFrame;
-  std::uint32_t cw = 0, ch = 0;
+  std::uint32_t cw = 0;
+  std::uint32_t ch = 0;
   readFrame(renderer.window(), clipFrame, cw, ch);
   CHECK(countNonBgPixels(clipFrame, darkTheme.palette.windowBg) > 100);
 
@@ -386,9 +393,10 @@ int main() try {
     renderer.endFrame(false);
   };
 
-  std::vector<std::uint8_t> frameA, frameB;
-  std::uint32_t fw = 0, fh = 0;
   renderShell(darkTheme);
+  std::vector<std::uint8_t> frameA;
+  std::uint32_t fw = 0;
+  std::uint32_t fh = 0;
   readFrame(renderer.window(), frameA, fw, fh);
   CHECK(countNonBgPixels(frameA, darkTheme.palette.windowBg) > 20000);
 
@@ -401,6 +409,7 @@ int main() try {
   tabs->setCurrentIndex(1);
 
   renderShell(darkTheme);
+  std::vector<std::uint8_t> frameB;
   readFrame(renderer.window(), frameB, fw, fh);
   saveScreenshotIfRequested("01_widgets_dark", frameB, fw, fh);
   CHECK(countDifferentPixelsInRect(frameA, frameB, fw, fh, check->geometry()) > 20);
@@ -419,8 +428,8 @@ int main() try {
   menuBar->closeMenus();
 
   // Theme switch (dark -> light) updates framebuffer substantially.
-  std::vector<std::uint8_t> lightFrame;
   renderShell(lightTheme);
+  std::vector<std::uint8_t> lightFrame;
   readFrame(renderer.window(), lightFrame, fw, fh);
   saveScreenshotIfRequested("03_widgets_light", lightFrame, fw, fh);
   CHECK(countDifferentPixels(frameB, lightFrame) > fw * fh / 2);
@@ -484,10 +493,10 @@ int main() try {
     saveScreenshotIfRequested(name, pixels, fw, fh);
     return pixels;
   };
-  const Rect edge{leftDock.geometry().right(), 0, 5, leftDock.geometry().height};
   const auto idleGrip = dividerFrame("22_grip_idle");
   render::InputEvent gripEvent{};
   gripEvent.type = render::InputEventType::MouseMove;
+  const Rect edge{leftDock.geometry().right(), 0, 5, leftDock.geometry().height};
   gripEvent.x = edge.x + 1;
   gripEvent.y = edge.height * .5f;
   dockMgr.handleEvent(gripEvent);
@@ -561,7 +570,7 @@ int main() try {
   CHECK(inspectorWin->graphicsDriverName() == renderer.window().graphicsDriverName());
 
   // Verify floating dock is NOT drawn as a software overlay in the main window!
-  std::vector<std::uint8_t> mainWithFloat, mainWithHidden;
+  std::vector<std::uint8_t> mainWithFloat;
   renderer.beginFrame(darkTheme);
   dockMgr.render(renderer, darkTheme);
   renderer.endFrame(false);
@@ -572,6 +581,7 @@ int main() try {
   renderer.beginFrame(darkTheme);
   dockMgr.render(renderer, darkTheme);
   renderer.endFrame(false);
+  std::vector<std::uint8_t> mainWithHidden;
   readFrame(renderer.window(), mainWithHidden, fw, fh);
   rightDock.setVisible(true);
   CHECK(countDifferentPixelsInRect(mainWithFloat, mainWithHidden, fw, fh, floatBounds) == 0);
@@ -579,7 +589,8 @@ int main() try {
   // Render floating dock into its OWN native OS window and verify real GPU pixels (incl. font glyphs)!
   CHECK(dockMgr.renderFloatingWindow(&rightDock, renderer, darkTheme, false));
   std::vector<std::uint8_t> secPixels;
-  std::uint32_t sw = 0, sh = 0;
+  std::uint32_t sw = 0;
+  std::uint32_t sh = 0;
   readFrame(*inspectorWin, secPixels, sw, sh);
   saveScreenshotIfRequested("06_dock_floating_native_inspector", secPixels, sw, sh);
   CHECK(sw == 360 && sh == 260);
@@ -597,7 +608,8 @@ int main() try {
   CHECK(hierarchyWin->nativeWindowId() != inspectorWin->nativeWindowId());
   CHECK(dockMgr.renderFloatingWindow(&leftDock, renderer, darkTheme, false));
   std::vector<std::uint8_t> hierPixels;
-  std::uint32_t hw = 0, hh = 0;
+  std::uint32_t hw = 0;
+  std::uint32_t hh = 0;
   readFrame(*hierarchyWin, hierPixels, hw, hh);
   saveScreenshotIfRequested("07_dock_floating_native_hierarchy", hierPixels, hw, hh);
   CHECK(hw == 280 && hh == 220);
@@ -630,7 +642,10 @@ int main() try {
 
   const auto icon = Image::loadPNG("assets/icons/apply.png");
   CHECK(!icon.isNull());
-  PushButton plain("Apply"), combined("Apply"), imageOnly, disabled;
+  PushButton plain("Apply");
+  PushButton combined("Apply");
+  PushButton imageOnly;
+  PushButton disabled;
   combined.setIcon(icon);
   imageOnly.setIcon(icon);
   disabled.setIcon(icon);
@@ -650,7 +665,8 @@ int main() try {
   CHECK(green(240, 56) > green(282, 56) && green(282, 56) > green(300, 56));
   saveScreenshotIfRequested("13_buttons", buttons, fw, fh);
 
-  Action buildAction("Build"), runAction("Run");
+  Action buildAction("Build");
+  Action runAction("Run");
   saveAct.setIcon(icon);
   toolBar->addAction(&buildAction);
   toolBar->addAction(&runAction);
@@ -714,7 +730,8 @@ int main() try {
 
   motionBar.setValue(50);
   const auto splitLabel = sample(160, "34_progress_contrast");
-  unsigned darkInk = 0, lightInk = 0;
+  unsigned darkInk = 0;
+  unsigned lightInk = 0;
   for (unsigned y = 55; y < 71; ++y) {
     for (unsigned x = 120; x < 152; ++x) {
       const auto greenChannel = splitLabel.at(4 * (y * fw + x) + 1);

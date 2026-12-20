@@ -42,9 +42,10 @@ void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto ink = !isEnabled() ? p.textDisabled : isPressed() || isHovered() ? p.accentHover : p.accent;
   const auto style = animatedStyle(renderer, theme, "Slider", {ink, p.base, p.border, 1.f, 3.f});
-  const auto track = trackRect(), knob = knobRect();
-  const auto center = util::rectCenter(knob);
+  const auto track = trackRect();
+  const auto knob = knobRect();
   renderer.drawRect(track, style.background, style.border, style.radius, style.borderWidth);
+  const auto center = util::rectCenter(knob);
   renderer.drawRectFilled({track.x, track.y, center.x - track.x, track.height}, style.foreground, style.radius);
   detail::valueMarker(renderer, center, knob.width * .5f, style.foreground, style.background);
 }

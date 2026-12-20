@@ -64,7 +64,6 @@ void DialogButtonBox::layout(Rect bounds, Buttons buttons, std::initializer_list
   }
   const float gap = util::clamp(style.spacing, 0.f, util::max(0.f, bounds.width / (count * 2)));
   const float width = util::max(0.f, util::min(style.width, (bounds.width - gap * (count - 1)) / count));
-  const float height = util::max(0.f, util::min(style.height, bounds.height));
   const float slack = util::max(0.f, bounds.width - width * count - gap * (count - 1));
   float x = bounds.x;
   if (style.alignment == DialogAlignment::Right || style.alignment == DialogAlignment::Split) {
@@ -73,6 +72,7 @@ void DialogButtonBox::layout(Rect bounds, Buttons buttons, std::initializer_list
   if (style.alignment == DialogAlignment::Center) {
     x += slack / 2;
   }
+  const float height = util::max(0.f, util::min(style.height, bounds.height));
   for (auto role : style.order) {
     const auto index = static_cast<size_t>(role);
     if (index >= buttons.size()) {

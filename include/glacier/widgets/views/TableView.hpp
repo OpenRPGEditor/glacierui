@@ -114,7 +114,8 @@ private:
     std::vector<std::vector<TextRun>> runs;
   };
   std::vector<Row> m_rows;
-  int m_selectionFirst = -1, m_selectionLast = -1;
+  int m_selectionFirst = -1;
+  int m_selectionLast = -1;
   int m_firstRow = 0;
   int m_selectedRow = -1;
   int m_hoveredRow = -1;

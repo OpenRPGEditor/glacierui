@@ -108,6 +108,9 @@ int main() {
   editor->setDesignMode(true);
   assert(editor->designMode() && editor->snapToGrid());
   const auto area = editor->preview().geometry();
+  assert(editor->isPaletteVisible());
+  const auto sample = editor->paletteItem("Label");
+  assert(sample.width > 0);
   const auto drag = [&](Vec2 start, Vec2 end) {
     const std::string before(editor->source());
     assert(editor->handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}));
@@ -115,12 +118,9 @@ int main() {
     assert(editor->source() == before);
     assert(editor->handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}));
   };
-  const auto position = [&](int i) { return editor->preview().childAt(i)->geometry().pos() - area.pos(); };
-  assert(editor->isPaletteVisible());
-  const auto sample = editor->paletteItem("Label");
-  assert(sample.width > 0);
   drag(sample.pos() + Vec2{10, 10}, area.pos() + Vec2{51, 162});
   assert(editor->isValid() && editor->preview().isCanvas());
+  const auto position = [&](int i) { return editor->preview().childAt(i)->geometry().pos() - area.pos(); };
   assert(editor->selectedIndex() == 2 && (position(2) == Vec2{48, 160}));
   assert(editor->undo() && editor->source() == layout && !editor->preview().isCanvas());
   assert(editor->redo() && editor->preview().childCount() == 3);
@@ -212,22 +212,22 @@ int main() {
     assert(!captions.findChild("translatable"));
     LayoutProperties inspector(captions);
     inspector.setGeometry({1080, 0, 320, 720});
-    auto mark = [&] {
-      auto rect = inspector.propertyRect("translatable");
-      assert(rect.width > 0);
-      assert(inspector.handleEvent({.type = MouseDown, .x = rect.right() - 50, .y = rect.y + 10, .button = 1}));
-    };
+    constexpr auto original = R"([{"type":"HBox","children":["Name",{"type":"Slider","id":"level"}]}])";
+    assert(captions.setSource(original));
+    const auto label = [&]() { return dynamic_cast<Label*>(captions.preview().childAt(0)->children()[0].get()); };
     auto press = [&](const Widget& target) {
       const auto center = util::rectCenter(target.geometry());
       for (const auto type : {MouseDown, MouseUp})
         assert(captions.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
     };
-    constexpr auto original = R"([{"type":"HBox","children":["Name",{"type":"Slider","id":"level"}]}])";
-    assert(captions.setSource(original));
-    const auto label = [&]() { return dynamic_cast<Label*>(captions.preview().childAt(0)->children()[0].get()); };
     press(*label());
     assert((captions.selectedPath() == std::vector<size_t>{0, 0}));
 
+    auto mark = [&] {
+      auto rect = inspector.propertyRect("translatable");
+      assert(rect.width > 0);
+      assert(inspector.handleEvent({.type = MouseDown, .x = rect.right() - 50, .y = rect.y + 10, .button = 1}));
+    };
     mark();
     assert(captions.source().contains("translatable"));
     const auto marked = std::string(captions.source());

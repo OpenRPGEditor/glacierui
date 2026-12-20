@@ -246,6 +246,8 @@ bool Catalog::parseJson(std::string_view text) {
     text.remove_prefix(1);
     return true;
   };
+  if (!consume('{'))
+    return fail(line, "expected a JSON object of source and translated strings");
   const auto string = [&](std::string& out) {
     whitespace();
     if (!text.starts_with('"'))
@@ -264,8 +266,6 @@ bool Catalog::parseJson(std::string_view text) {
     }
     return false;
   };
-  if (!consume('{'))
-    return fail(line, "expected a JSON object of source and translated strings");
   if (!consume('}')) {
     do {
       whitespace();

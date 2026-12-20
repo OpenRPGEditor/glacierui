@@ -83,13 +83,16 @@ struct Renderer::FontAtlas {
   struct Page {
     std::unique_ptr<Texture2D> texture;
     std::vector<std::byte> pixels = std::vector<std::byte>(extent * extent * 4);
-    unsigned x = 1, y = 1, row = 0;
+    unsigned x = 1;
+    unsigned y = 1;
+    unsigned row = 0;
     bool dirty = false;
   };
 
   struct Entry {
     Rect bounds;
-    Vec2 uv0, uv1;
+    Vec2 uv0;
+    Vec2 uv1;
     std::uint64_t handle = 0;
   };
 
@@ -130,11 +133,11 @@ struct Renderer::FontAtlas {
     auto& page = pages.back();
     for (unsigned y = 0; y < bitmap.height; ++y) {
       for (unsigned x = 0; x < bitmap.width; ++x) {
-        const auto index = 4 * ((page.y + y) * extent + page.x + x);
         auto alpha = bitmap.coverage[y * bitmap.width + x];
         if (!font.subpixelAA) {
           alpha = alpha >= 128 ? 255 : 0;
         }
+        const auto index = 4 * ((page.y + y) * extent + page.x + x);
         page.pixels[index] = page.pixels[index + 1] = page.pixels[index + 2] = std::byte{255};
         page.pixels[index + 3] = std::byte{alpha};
       }
@@ -466,10 +469,6 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
   const float aa = radius > 0 ? util::min(pixelSize(), half) : 0.f;
   const float outer = aa * .5f;
   const float inner = border ? util::min(thickness, half) : 0.f;
-  const float core = border ? util::min(outer, inner * .5f) : outer;
-  const float opacity = border && aa > 0 ? util::saturate(inner / aa) : 1.f;
-  const unsigned segments = radius + blur > 0 ? static_cast<unsigned>(util::clamp(std::ceil(1.6f * std::sqrt((radius + blur) / pixelSize())), 3.f, 64.f)) : 1;
-  constexpr std::array<Vec2, 4> axes{{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}};
   // Cubic approximation of a quarter circle with matching endpoint tangents.
   constexpr float k = 0.55228475f;
   const auto offset = static_cast<unsigned>(m_drawList.indices.size());
@@ -480,8 +479,13 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
   const auto first = static_cast<unsigned>(m_drawList.vertices.size());
   const unsigned stride = blur > 0 ? 6 : border ? 4 : 2;
   unsigned prev = first;
+  const float core = border ? util::min(outer, inner * .5f) : outer;
+  const float opacity = border && aa > 0 ? util::saturate(inner / aa) : 1.f;
+  const unsigned segments = radius + blur > 0 ? static_cast<unsigned>(util::clamp(std::ceil(1.6f * std::sqrt((radius + blur) / pixelSize())), 3.f, 64.f)) : 1;
+  constexpr std::array<Vec2, 4> axes{{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}};
   for (unsigned i = 0; i < 4; ++i) {
-    const Vec2 a = axes[i], b = axes[(i + 1) % 4];
+    const Vec2 a = axes[i];
+    const Vec2 b = axes[(i + 1) % 4];
     const Vec2 sign = a + b;
     const Vec2 corner{sign.x > 0 ? rect.right() : rect.x, sign.y > 0 ? rect.bottom() : rect.y};
     for (unsigned j = 0; j <= segments; ++j) {
@@ -636,15 +640,15 @@ void Renderer::drawTitleBar(const Rect& bounds, float rounding, bool selected) {
     return;
   }
   const auto& palette = m_activeTheme.palette;
-  const Color fill = palette.titleBar.value_or(palette.systemColors ? palette.surface : selected ? util::colorLerp(palette.surfaceHover, palette.accent, .07f) : palette.surface);
   const float strength = util::clamp(m_activeTheme.metrics.headerGradientStrength, 0.f, 1.f);
-  const Color rim = util::colorLerp(palette.border, palette.accent, .36f * strength);
-  const Color edge = util::colorLerp(palette.border, palette.base, .42f * strength);
-  const float line = util::max(pixelSize(), m_activeTheme.metrics.borderWidth);
   // Clip the lower corners flush with the panel and keep the upper corners rounded.
   const Rect cap{bounds.x, bounds.y, bounds.width, bounds.height + rounding};
   pushClipRect(bounds);
+  const Color fill = palette.titleBar.value_or(palette.systemColors ? palette.surface : selected ? util::colorLerp(palette.surfaceHover, palette.accent, .07f) : palette.surface);
   drawRectFilled(cap, fill, rounding);
+  const Color rim = util::colorLerp(palette.border, palette.accent, .36f * strength);
+  const Color edge = util::colorLerp(palette.border, palette.base, .42f * strength);
+  const float line = util::max(pixelSize(), m_activeTheme.metrics.borderWidth);
   drawRectBorderGradient(cap, rim, edge, line, rounding);
   drawRectFilled({bounds.x, bounds.bottom() - line * 2, bounds.width, line}, util::colorLerp(fill, rim, .55f));
   drawRectFilled({bounds.x, bounds.bottom() - line, bounds.width, line}, edge);
@@ -678,7 +682,8 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
   }
   if (image.isScalable()) {
     const auto scale = m_activeWindow->displayMetrics().effectiveRenderScale();
-    const auto w = std::ceil(bounds.width * scale.x / source.width), h = std::ceil(bounds.height * scale.y / source.height);
+    const auto w = std::ceil(bounds.width * scale.x / source.width);
+    const auto h = std::ceil(bounds.height * scale.y / source.height);
     if (w > 0 && h > 0 && w * h <= 4096.f * 4096.f) {
       drawImageRegion(bounds, image.rasterized(static_cast<unsigned>(w), static_cast<unsigned>(h)), source, opacity);
     }

@@ -64,11 +64,10 @@ void ComboBox::showPopup(render::Renderer& renderer) {
     return;
   }
   const auto& dm = renderer.window().displayMetrics();
-  const auto scale = dm.effectiveRenderScale(), fb = dm.framebufferScale();
   const auto& g = geometry();
+  m_rows = util::min(8, static_cast<int>(m_items.size()));
   const float below = dm.logicalViewportHeight() - g.bottom() - 2.f;
   const float above = g.y - 2.f;
-  m_rows = util::min(8, static_cast<int>(m_items.size()));
   const bool flip = below < rowHeight * m_rows + 4 && above > below;
   m_rows = util::clamp(static_cast<int>(((flip ? above : below) - 4) / rowHeight), 1, m_rows);
   const float h = m_rows * rowHeight + 4.f;
@@ -78,6 +77,8 @@ void ComboBox::showPopup(render::Renderer& renderer) {
   m_first = util::max(0, m_highlight - m_rows + 1);
   setPressed(true);
   if (renderer.window().isNativeWindow()) {
+    const auto scale = dm.effectiveRenderScale();
+    const auto fb = dm.framebufferScale();
     render::RenderWindowDesc desc;
     desc.title = "Choices";
     desc.x = static_cast<int>(util::round(m_popupRect.x * scale.x / fb.x));
@@ -102,7 +103,6 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
   if (!isPopupVisible()) {
     return false;
   }
-  const int last = static_cast<int>(m_items.size()) - 1;
   if (!isVisible() || !isEnabled() || e.type == KeyEscape || e.type == Quit || (native && e.type == FocusLost)) {
     hidePopup();
     return true;
@@ -111,13 +111,14 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
     hidePopup();
     return false;
   }
-  bool accept = e.type == KeyEnter;
+  const int last = static_cast<int>(m_items.size()) - 1;
   if (e.type == KeyDown || e.type == KeyUp) {
     m_highlight = util::clamp(m_highlight + (e.type == KeyDown ? 1 : -1), 0, last);
   }
   if (e.type == MouseWheel && e.y != 0) {
     m_highlight = util::clamp(m_highlight + (e.y < 0 ? 1 : -1), 0, last);
   }
+  bool accept = e.type == KeyEnter;
   if (e.type == MouseMove || e.type == MouseDown) {
     const Vec2 point{e.x, e.y};
     if (!native && (m_popup || !m_popupRect.contains(point))) {
@@ -210,9 +211,9 @@ void ComboBox::paint(render::Renderer& renderer, const Theme& theme) {
   const auto [textZone, arrowZone] = util::rectSplitHorizontal(g, textZoneW, 0.0f);
 
   const std::string_view text = currentText();
-  const Size textSize = renderer.measureText(text);
   const Rect textClip = util::rectInset(textZone, Margins{theme.metrics.framePaddingX, 1.0f, 2.0f, 1.0f});
   renderer.pushClipRect(textClip);
+  const Size textSize = renderer.measureText(text);
   renderer.drawText({textClip.x, util::centerTextInRect(g, textSize).y}, text, style.foreground);
   renderer.popClipRect();
 

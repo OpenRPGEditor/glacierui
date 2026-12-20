@@ -38,9 +38,9 @@ void ProgressBar::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect inner = util::rectInset(g, Margins::uniform(1.0f));
   const float pct = m_fill.sample(progress(), renderer.frameTime(), renderer.transitionMs());
   const std::string text = std::to_string(static_cast<int>(util::round(pct * 100.f))) + "%";
-  const auto position = util::centerTextInRect(inner, renderer.measureText(text));
   const auto& palette = theme.palette;
   renderer.pushClipRect(inner);
+  const auto position = util::centerTextInRect(inner, renderer.measureText(text));
   renderer.drawText(position, text, render::Renderer::ensureReadableText(palette.textPrimary, palette.surface));
 
   // The same clip cuts the fill and its label, including partial glyphs.
