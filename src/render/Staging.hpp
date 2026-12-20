@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/render/RenderDevice.hpp"
+#include "glacier/render/ShaderCompiler.hpp"
 #include <cstring>
 #include <stdexcept>
 
@@ -58,13 +59,36 @@ private:
 
 class StagedShaderProgram final : public ShaderProgram {
 public:
-  StagedShaderProgram(std::uint64_t handle, const ShaderProgramDesc& desc)
+  StagedShaderProgram(std::uint64_t handle, const ShaderProgramDesc& desc, BackendType backend = BackendType::Null)
   : m_handle(handle)
-  , m_name(desc.debugName)
-  , m_linked(!desc.stages.empty()) {
-    if (!m_linked) {
-      m_lastError = "ShaderProgram requires at least one shader stage.";
+  , m_name(desc.debugName) {
+    if (desc.builtInUI && desc.stages.empty()) {
+      m_linked = true;
+      return;
     }
+    if (desc.stages.empty()) {
+      m_lastError = "Shader program requires a stage";
+      return;
+    }
+    for (const auto& input : desc.stages) {
+      if (binary(input.stage)) {
+        m_lastError = "Duplicate shader stage";
+        return;
+      }
+      auto stage = compileShader(input, backend);
+      if (!stage) {
+        m_lastError = std::move(stage.error);
+        return;
+      }
+      m_stages.emplace_back(input.stage, std::move(stage));
+    }
+    m_linked = true;
+  }
+  const ShaderBinary* binary(ShaderStage stage) const noexcept override {
+    for (const auto& [kind, compiled] : m_stages)
+      if (kind == stage)
+        return &compiled;
+    return nullptr;
   }
 
   std::uint64_t handle() const noexcept override { return m_handle; }
@@ -91,6 +115,7 @@ private:
   std::uint64_t m_handle;
   std::string m_name;
   std::string m_lastError;
+  std::vector<std::pair<ShaderStage, ShaderBinary>> m_stages;
   bool m_linked = false;
 };
 

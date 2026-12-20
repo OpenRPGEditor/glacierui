@@ -38,32 +38,6 @@ void RenderWindow::runJobs(Renderer& renderer, RenderStage stage) {
 
 namespace {
 
-constexpr std::string_view kDefaultVertexShader = R"(
-#version 450
-layout(location = 0) in vec2 aPos;
-layout(location = 1) in vec2 aUV;
-layout(location = 2) in vec4 aColor;
-uniform mat4 uProjection;
-out vec2 vUV;
-out vec4 vColor;
-void main() {
-  vUV = aUV;
-  vColor = aColor;
-  gl_Position = uProjection * vec4(aPos, 0.0, 1.0);
-}
-)";
-
-constexpr std::string_view kDefaultFragmentShader = R"(
-#version 450
-in vec2 vUV;
-in vec4 vColor;
-uniform sampler2D uTexture;
-out vec4 FragColor;
-void main() {
-  FragColor = vColor * texture(uTexture, vUV);
-}
-)";
-
 Vec2 cubicBezier(Vec2 a, Vec2 b, Vec2 c, Vec2 d, float t) {
   const float u = 1.f - t;
   return util::mul(a, u * u * u) + util::mul(b, 3 * u * u * t) + util::mul(c, 3 * u * t * t) + util::mul(d, t * t * t);
@@ -222,11 +196,8 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
 
   m_uiShader = m_device->createShaderProgram(ShaderProgramDesc{
       .debugName = "GlacierUI.Basic2DShader",
-      .stages =
-          {
-              ShaderSource{ShaderStage::Vertex, std::string(kDefaultVertexShader), "main"},
-              ShaderSource{ShaderStage::Fragment, std::string(kDefaultFragmentShader), "main"},
-          },
+      .stages = {},
+      .builtInUI = true,
   });
 
   m_uiPipeline = m_device->createPipeline(PipelineDesc{

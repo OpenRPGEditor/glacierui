@@ -196,7 +196,7 @@ struct Device final : RenderDevice {
 
   std::unique_ptr<RenderPipeline> createPipeline(const PipelineDesc& d) override { return std::make_unique<StagedPipeline>(next++, d); }
 
-  std::unique_ptr<ShaderProgram> createShaderProgram(const ShaderProgramDesc& d) override { return std::make_unique<StagedShaderProgram>(next++, d); }
+  std::unique_ptr<ShaderProgram> createShaderProgram(const ShaderProgramDesc& d) override { return std::make_unique<StagedShaderProgram>(next++, d, backendType()); }
 
   const RenderStats& stats() const noexcept override { return counters; }
 
