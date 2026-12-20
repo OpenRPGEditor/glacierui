@@ -2,6 +2,10 @@
 
 int main() {
   using namespace glacier;
+  for (const auto* path : {":/test/gallery/icons/reset.svg", ":/test/gallery/icons/ok.svg", ":/test/gallery/source/shaders/ui.vert", ":/test/float.svg"}) {
+    if (!Resource::exists(path))
+      return 10;
+  }
   if (Resource::mount({}) || Resource::read(":/missing") || !Resource::exists(":/direct/apply.png")) {
     return 6;
   }
