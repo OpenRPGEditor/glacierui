@@ -84,6 +84,17 @@ int main() {
   assert(redo && redo->type == KeyRedo && redo->control && redo->shift);
   assert(alternate && alternate->type == KeyRedo && alternate->control && !alternate->shift);
   assert(decode(SDLK_LEFT, command)->control);
+  const auto partner = decode(SDLK_LEFT, SDL_KMOD_RALT | SDL_KMOD_LSHIFT);
+  assert(partner && partner->shift && partner->alt && !partner->control);
+  const auto savedMods = SDL_GetModState();
+  render::InputEvent pointer;
+  SDL_SetModState(SDL_KMOD_LALT | SDL_KMOD_RSHIFT);
+  render::sdl::pointerModifiers(pointer);
+  assert(pointer.alt && pointer.shift && !pointer.control);
+  SDL_SetModState(SDL_KMOD_NONE);
+  render::sdl::pointerModifiers(pointer);
+  assert(!pointer.alt && !pointer.shift);
+  SDL_SetModState(savedMods);
   assert(!decode(SDLK_F3, command) && !decode(SDLK_F3, SDL_KMOD_LALT));
   const auto next = decode(SDLK_F3, SDL_KMOD_NONE);
   const auto previous = decode(SDLK_F3, SDL_KMOD_RSHIFT);

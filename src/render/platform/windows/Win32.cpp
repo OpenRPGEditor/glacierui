@@ -56,6 +56,7 @@ struct Win32 final : Surface {
     case WM_MOUSEWHEEL:
       e.type = MouseWheel;
       e.control = (wp & MK_CONTROL) != 0;
+      e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = (wp & MK_SHIFT) != 0;
       e.y = float(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA;
       break;
@@ -65,6 +66,7 @@ struct Win32 final : Surface {
       e.button = 3;
       e.x = GET_X_LPARAM(lp);
       e.y = GET_Y_LPARAM(lp);
+      e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = (wp & MK_SHIFT) != 0;
       e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
@@ -82,11 +84,13 @@ struct Win32 final : Surface {
       e.button = 1;
       e.x = GET_X_LPARAM(lp);
       e.y = GET_Y_LPARAM(lp);
+      e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = (wp & MK_SHIFT) != 0;
       e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
       break;
     case WM_KEYDOWN:
+      e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = GetKeyState(VK_SHIFT) < 0;
       e.control = GetKeyState(VK_CONTROL) < 0;
       switch (wp) {

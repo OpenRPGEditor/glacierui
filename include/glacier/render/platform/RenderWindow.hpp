@@ -87,6 +87,7 @@ struct InputEvent {
   std::optional<bool> leftButtonHeld{};
   bool shift = false;
   bool control = false;
+  bool alt = false;
 };
 
 // Separate GPU/OS primitive representing a presentable window surface & event source.
