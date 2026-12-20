@@ -14,8 +14,12 @@ void StatusBar::paint(render::Renderer& renderer, const Theme& theme) {
     if (bounds.width <= 0 || bounds.height <= 0) {
       return;
     }
-    renderer.drawRectFilled(bounds, util::colorLerp(p.surface, p.base, .55f), radius);
-    renderer.drawRectBorderGradient(bounds, util::colorLerp(p.base, Color::fromHex(0), .24f), util::colorLerp(p.surface, p.textPrimary, .27f), renderer.pixelSize(), radius);
+    if (p.systemColors) {
+      renderer.drawRect(bounds, p.base, p.border, radius, renderer.pixelSize());
+    } else {
+      renderer.drawRectFilled(bounds, util::colorLerp(p.surface, p.base, .55f), radius);
+      renderer.drawRectBorderGradient(bounds, util::colorLerp(p.base, Color::fromHex(0), .24f), util::colorLerp(p.surface, p.textPrimary, .27f), renderer.pixelSize(), radius);
+    }
     const auto inner = util::rectInset(bounds, Margins{7, 0, 7, 0});
     if (inner.width <= 0) {
       return;

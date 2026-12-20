@@ -30,7 +30,8 @@ protected:
 private:
   friend class ToolBar;
   static Size contentSize(std::string_view text, const Image& icon, Size iconSize);
-  static void drawContent(render::Renderer& renderer, const Rect& bounds, std::string_view text, const Image& icon, Size iconSize, Color ink, bool enabled);
+  static void drawContent(render::Renderer& renderer, const Rect& bounds, std::string_view text, const Image& icon, Size iconSize, Color ink, bool enabled, Alignment horizontal = Alignment::Center,
+                          Alignment vertical = Alignment::Center);
   Image m_icon;
   Size m_iconSize{16, 16};
 };

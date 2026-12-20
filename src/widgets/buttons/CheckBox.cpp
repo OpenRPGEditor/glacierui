@@ -1,7 +1,23 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/util/Utilities.hpp"
 
+#include <cmath>
 namespace glacier {
+namespace {
+constexpr float IndicatorSize = 18.f;
+}
+void CheckBox::setIndicatorScale(float scale) {
+  if (!std::isfinite(scale) || scale <= 0 || scale > 4 || m_indicatorScale == scale)
+    return;
+  m_indicatorScale = scale;
+  updateGeometry();
+}
+
+Rect CheckBox::indicatorRect() const noexcept {
+  const auto& bounds = geometry();
+  const float size = IndicatorSize * m_indicatorScale;
+  return {bounds.x, util::rectCenter(bounds).y - size * .5f, size, size};
+}
 
 CheckBox::CheckBox(std::string text, Widget* parent)
 : AbstractButton(std::move(text), parent, true) {
@@ -9,24 +25,68 @@ CheckBox::CheckBox(std::string text, Widget* parent)
   setSizePolicy(policy);
 }
 
+void CheckBox::setTristate(bool enabled) {
+  m_tristate = enabled;
+  if (!enabled && m_partial)
+    setChecked(true);
+}
+
+CheckState CheckBox::checkState() const noexcept {
+  if (m_partial)
+    return CheckState::PartiallyChecked;
+  return isChecked() ? CheckState::Checked : CheckState::Unchecked;
+}
+
+void CheckBox::setCheckState(CheckState state) {
+  if (!isCheckable() || state == checkState())
+    return;
+  m_partial = state == CheckState::PartiallyChecked;
+  if (m_partial)
+    m_tristate = true;
+  AbstractButton::setChecked(state != CheckState::Unchecked);
+  // A toggled handler can change the state again before it returns.
+  if (state == checkState())
+    checkStateChanged.emit(state);
+}
+
+void CheckBox::setChecked(bool checked) { setCheckState(checked ? CheckState::Checked : CheckState::Unchecked); }
+
+void CheckBox::nextCheckState() {
+  if (!m_tristate) {
+    AbstractButton::nextCheckState();
+    return;
+  }
+  switch (checkState()) {
+  case CheckState::Unchecked:
+    setCheckState(CheckState::PartiallyChecked);
+    break;
+  case CheckState::PartiallyChecked:
+    setCheckState(CheckState::Checked);
+    break;
+  case CheckState::Checked:
+    setCheckState(CheckState::Unchecked);
+    break;
+  }
+}
+
 Size CheckBox::sizeHint() const {
-  const Size textSize = measureDefaultText(m_text);
-  const float preferredW = util::max(textSize.width + 32.0f, 28.0f);
-  const float preferredH = util::max(textSize.height + 2.0f, 24.0f);
+  const Size textSize = captionSize(m_text);
+  const float preferredW = util::max(textSize.width + (IndicatorSize + 8.f) * m_indicatorScale + 6.f, 28.0f);
+  const float preferredH = util::max(textSize.height + 2.0f, util::max(24.f, IndicatorSize * m_indicatorScale + 6.f));
   return Size{preferredW, preferredH}.expandedTo(minimumSize()).boundedTo(maximumSize());
 }
 
 void CheckBox::paintFocus(render::Renderer& renderer, const Theme& theme) {
-  const auto g = geometry();
-  renderer.drawRectBorder({g.x - 2, util::rectCenter(g).y - 11, 22, 22}, theme.palette.accent, 1.5f, theme.metrics.cornerRadius);
+  const auto box = indicatorRect();
+  const float gap = 2.f * m_indicatorScale;
+  renderer.drawRectBorder({box.x - gap, box.y - gap, box.width + 2 * gap, box.height + 2 * gap}, theme.palette.focusBorder.value_or(theme.palette.accent), 1.5f * m_indicatorScale,
+                          theme.metrics.cornerRadius * m_indicatorScale);
 }
 
 void CheckBox::paint(render::Renderer& renderer, const Theme& theme) {
   const WidgetState st = interactionState();
   const Rect& g = geometry();
-  constexpr float kBoxSize = 18.0f;
-  const float boxY = util::floor(util::rectCenter(g).y - kBoxSize * 0.5f);
-  const Rect box{g.x, boxY, kBoxSize, kBoxSize};
+  const auto box = indicatorRect();
 
   Color fill = m_checked ? theme.palette.accent : theme.palette.base;
   Color border = m_checked ? theme.palette.accent : theme.palette.border;
@@ -43,22 +103,27 @@ void CheckBox::paint(render::Renderer& renderer, const Theme& theme) {
     textCol = theme.palette.textDisabled;
   }
 
-  const auto style = animatedStyle(renderer, theme, "CheckBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius * .75f}, false, m_checked);
+  const auto style = animatedStyle(renderer, theme, "CheckBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius * .75f * m_indicatorScale}, false, m_checked);
   renderer.drawRect(box, style.background, style.border, style.radius, style.borderWidth);
 
-  const float opacity = m_mark.sample(m_checked ? 1.f : 0.f, renderer.frameTime(), renderer.transitionMs());
-  if (opacity > 0.f) {
-    Color markCol = (st == WidgetState::Disabled) ? theme.palette.textDisabled : render::Renderer::ensureReadableText(theme.palette.accentText, style.background);
-    markCol.a *= opacity;
-    renderer.drawCheckmark(box, markCol, 2.2f);
+  const float check = m_mark.sample(checkState() == CheckState::Checked ? 1.f : 0.f, renderer.frameTime(), renderer.transitionMs());
+  const float dash = m_dash.sample(m_partial ? 1.f : 0.f, renderer.frameTime(), renderer.transitionMs());
+  const auto ink = st == WidgetState::Disabled ? theme.palette.textDisabled : render::Renderer::ensureReadableText(theme.palette.accentText, style.background);
+  if (check > 0.f) {
+    auto color = ink;
+    color.a *= check;
+    renderer.drawCheckmark(box, color, 2.2f * m_indicatorScale);
+  }
+  if (dash > 0.f) {
+    auto color = ink;
+    color.a *= dash;
+    const auto center = util::rectCenter(box);
+    const float r = 1.25f * m_indicatorScale;
+    renderer.drawRectFilled({center.x - 4 * r, center.y - r, 8 * r, 2 * r}, color, r);
   }
 
-  const Size textSize = renderer.measureText(m_text);
-  const float textX = box.right() + 8.0f;
-  const float textY = util::centerTextInRect(g, textSize).y;
-  renderer.pushClipRect(util::rectFromMinMax({textX, g.y}, {g.right(), g.bottom()}));
-  renderer.drawText({textX, textY}, m_text, style.foreground);
-  renderer.popClipRect();
+  const float textX = box.right() + 8.f * m_indicatorScale;
+  drawCaption(renderer, util::rectFromMinMax({textX, g.y}, {g.right(), g.bottom()}), m_text, style.foreground, horizontalTextAlignment(), verticalTextAlignment());
 }
 
 } // namespace glacier

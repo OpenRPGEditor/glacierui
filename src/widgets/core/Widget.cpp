@@ -7,6 +7,18 @@ Widget::Widget(Widget* parent, std::string name)
 
 Widget* Widget::parentWidget() const noexcept { return dynamic_cast<Widget*>(parent()); }
 
+bool Widget::isEnabled() const noexcept {
+  for (auto* child = this; child;) {
+    if (!child->m_enabled)
+      return false;
+    auto* owner = child->parentWidget();
+    if (owner && !owner->allowsChildInput(*child))
+      return false;
+    child = owner;
+  }
+  return true;
+}
+
 void Widget::setVisible(bool visible) noexcept {
   if (m_visible != visible) {
     m_visible = visible;

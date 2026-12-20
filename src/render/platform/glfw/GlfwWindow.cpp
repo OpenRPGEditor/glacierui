@@ -1,7 +1,9 @@
 #include "../Surface.hpp"
 #include "GlfwCursor.hpp"
 
+#ifdef GLACIER_HAVE_VULKAN
 #define GLFW_INCLUDE_VULKAN
+#endif
 #include <GLFW/glfw3.h>
 
 namespace glacier::render {
@@ -20,11 +22,13 @@ struct GlfwWindow final : Surface {
     }
     glfwDefaultWindowHints();
     glfwWindowHint(GLFW_CLIENT_API, gl ? GLFW_OPENGL_API : GLFW_NO_API);
+#ifdef GLACIER_HAVE_OPENGL
     if (gl) {
       glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
       glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
       glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     }
+#endif
     glfwWindowHint(GLFW_DECORATED, d.bordered && !d.popupMenu);
     win = glfwCreateWindow(d.width, d.height, d.title.c_str(), nullptr, nullptr);
     if (!win) {
@@ -34,10 +38,12 @@ struct GlfwWindow final : Surface {
     }
     ++count;
     id = next++;
+#ifdef GLACIER_HAVE_OPENGL
     if (gl) {
       current();
       glfwSwapInterval(d.vsync);
     }
+#endif
     if (d.hasPosition) {
       position(d.x, d.y);
     }
@@ -67,7 +73,14 @@ struct GlfwWindow final : Surface {
       glfwGetCursorPos(w, &x, &y);
       self(w).events.push_back({.type = a == GLFW_PRESS ? MouseDown : MouseUp, .x = float(x), .y = float(y), .button = b == 1 ? 3 : b == 2 ? 2 : b + 1});
     });
-    glfwSetScrollCallback(win, [](auto* w, double x, double y) { self(w).events.push_back({.type = MouseWheel, .x = float(x), .y = float(y)}); });
+    glfwSetScrollCallback(win, [](auto* w, double x, double y) {
+      auto& event = self(w).events.emplace_back();
+      event.type = MouseWheel;
+      event.x = float(x);
+      event.y = float(y);
+      event.shift = glfwGetKey(w, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(w, GLFW_KEY_RIGHT_SHIFT);
+      event.control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL);
+    });
     glfwSetCharCallback(win, [](auto* w, unsigned c) {
       char t[5]{};
       const auto length = c <= 0x7f ? 1 : c <= 0x7ff ? 2 : c <= 0xffff ? 3 : 4;
@@ -85,7 +98,18 @@ struct GlfwWindow final : Surface {
       }
       InputEvent e;
       e.shift = mods & GLFW_MOD_SHIFT;
+#ifdef __APPLE__
+      e.control = (mods & GLFW_MOD_SUPER) != 0;
+#else
+      e.control = (mods & GLFW_MOD_CONTROL) != 0;
+#endif
       switch (k) {
+      case GLFW_KEY_Z:
+      case GLFW_KEY_Y:
+        if (!e.control || (mods & GLFW_MOD_ALT) || (k == GLFW_KEY_Y && e.shift))
+          return;
+        e.type = k == GLFW_KEY_Y || e.shift ? KeyRedo : KeyUndo;
+        break;
       case GLFW_KEY_F10:
         e.type = KeyMenu;
         break;
@@ -143,6 +167,7 @@ struct GlfwWindow final : Surface {
     }
   }
 
+#ifdef GLACIER_HAVE_OPENGL
   void current() override { glfwMakeContextCurrent(win); }
 
   bool setSwapInterval(bool enabled) override {
@@ -153,6 +178,7 @@ struct GlfwWindow final : Surface {
   }
 
   void swap() override { glfwSwapBuffers(win); }
+#endif
 
   void pump() override { glfwPollEvents(); }
 
@@ -187,6 +213,7 @@ struct GlfwWindow final : Surface {
     return DisplayMetrics::computeFromPlatform(w, h, p, q, w ? float(p) / w : 1, s, glfwGetPlatform() == GLFW_PLATFORM_WAYLAND ? PlatformKind::Wayland : PlatformKind::X11, HiDpiMode::Auto);
   }
 
+#ifdef GLACIER_HAVE_VULKAN
   std::vector<const char*> extensions() override {
     unsigned n;
     auto a = glfwGetRequiredInstanceExtensions(&n);
@@ -203,6 +230,7 @@ struct GlfwWindow final : Surface {
     }
     return uint64_t(s);
   }
+#endif
 };
 
 } // namespace

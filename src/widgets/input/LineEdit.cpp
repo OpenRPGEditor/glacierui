@@ -31,11 +31,13 @@ void LineEdit::paint(render::Renderer& renderer, const Theme& theme) {
   const WidgetState st = interactionState();
   const bool focused = isFocused() && isEnabled();
   const Color fill = isEnabled() ? theme.palette.base : theme.palette.windowBg;
-  const Color border = focused ? theme.palette.accent : st == WidgetState::Hover ? theme.palette.accentHover : theme.palette.border;
+  const Color border = focused                    ? theme.palette.focusBorder.value_or(theme.palette.accent)
+                       : st == WidgetState::Hover ? theme.palette.hoverBorder.value_or(theme.palette.accentHover)
+                                                  : theme.palette.border;
   const Rect& g = geometry();
 
   const std::string_view display = m_text.empty() ? std::string_view(m_placeholder) : std::string_view(m_text);
-  const Color textCol = (st == WidgetState::Disabled) ? theme.palette.textDisabled : (m_text.empty() ? theme.palette.textSecondary : theme.palette.textPrimary);
+  const Color textCol = (st == WidgetState::Disabled) ? theme.palette.textDisabled : (m_text.empty() ? theme.palette.textSecondary : theme.palette.viewText.value_or(theme.palette.textPrimary));
   const auto style = animatedStyle(renderer, theme, "LineEdit", {textCol, fill, border, theme.metrics.borderWidth * (focused ? 2.f : 1.f), theme.metrics.cornerRadius}, focused);
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   const Rect inner = util::rectInset(g, Margins{theme.metrics.framePaddingX, 2.0f, theme.metrics.framePaddingX, 2.0f});

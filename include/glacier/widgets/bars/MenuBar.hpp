@@ -21,6 +21,10 @@ class Menu : public Object {
 public:
   explicit Menu(std::string title, Object* parent = nullptr);
 
+  void setTitle(std::string title) {
+    m_title = std::move(title);
+    m_accel = parseAccelerator(m_title);
+  }
   [[nodiscard]] std::string_view title() const noexcept { return m_title; }
 
   [[nodiscard]] std::string_view displayTitle() const noexcept { return m_accel.displayText; }

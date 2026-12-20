@@ -166,6 +166,7 @@ void GridLayout::setGeometry(const Rect& bounds) {
 
   std::vector<float> colWidths(static_cast<std::size_t>(cols), 0.0f);
   std::vector<float> rowHeights(static_cast<std::size_t>(rows), 0.0f);
+  std::vector<float> colMin(cols), rowMin(rows);
   std::vector<int> colStretch(static_cast<std::size_t>(cols), 0);
   std::vector<int> rowStretch(static_cast<std::size_t>(rows), 0);
   std::vector<bool> colExpand(static_cast<std::size_t>(cols), false);
@@ -190,11 +191,13 @@ void GridLayout::setGeometry(const Rect& bounds) {
     }
     const Size hint = cell.widget->sizeHint();
     const SizePolicy policy = cell.widget->sizePolicy();
+    const auto minimum = cell.widget->minimumSize();
     const float w = hint.width / static_cast<float>(cell.columnSpan);
     const float h = hint.height / static_cast<float>(cell.rowSpan);
     for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
       const auto idx = static_cast<std::size_t>(c);
-      colWidths[idx] = util::max(colWidths[idx], w);
+      colMin[idx] = util::max(colMin[idx], minimum.width / cell.columnSpan);
+      colWidths[idx] = util::max(colWidths[idx], util::max(w, colMin[idx]));
       colExpand[idx] = colExpand[idx] || policy.wantsToExpand(Orientation::Horizontal);
       colGrow[idx] = colGrow[idx] || policy.canGrow(Orientation::Horizontal);
       if (colStretch[idx] == 0 && policy.horizontalStretch() > 0) {
@@ -203,7 +206,8 @@ void GridLayout::setGeometry(const Rect& bounds) {
     }
     for (int r = cell.row; r < cell.row + cell.rowSpan; ++r) {
       const auto idx = static_cast<std::size_t>(r);
-      rowHeights[idx] = util::max(rowHeights[idx], h);
+      rowMin[idx] = util::max(rowMin[idx], minimum.height / cell.rowSpan);
+      rowHeights[idx] = util::max(rowHeights[idx], util::max(h, rowMin[idx]));
       rowExpand[idx] = rowExpand[idx] || policy.wantsToExpand(Orientation::Vertical);
       rowGrow[idx] = rowGrow[idx] || policy.canGrow(Orientation::Vertical);
       if (rowStretch[idx] == 0 && policy.verticalStretch() > 0) {
@@ -250,29 +254,28 @@ void GridLayout::setGeometry(const Rect& bounds) {
   const float usedW = std::accumulate(colWidths.begin(), colWidths.end(), 0.0f) + colGap;
   const float usedH = std::accumulate(rowHeights.begin(), rowHeights.end(), 0.0f) + rowGap;
 
-  const auto fitShrink = [](std::vector<float>& sizes, float deficit) {
-    if (deficit <= 0.0f) {
+  // Only shrink the part of each track above its explicit minimum. Otherwise
+  // a fixed widget extends into the next column or row in a narrow viewport.
+  const auto fitShrink = [](std::vector<float>& sizes, const std::vector<float>& minimum, float deficit) {
+    float shrinkable = 0;
+    for (size_t i = 0; i < sizes.size(); ++i)
+      shrinkable += sizes[i] - minimum[i];
+    if (shrinkable <= 0)
       return;
-    }
-    const float total = std::accumulate(sizes.begin(), sizes.end(), 0.0f);
-    if (total <= 0.0f) {
-      return;
-    }
-    const float scale = util::max(0.0f, (total - deficit) / total);
-    for (float& s : sizes) {
-      s *= scale;
-    }
+    const float fraction = util::min(1.f, deficit / shrinkable);
+    for (size_t i = 0; i < sizes.size(); ++i)
+      sizes[i] -= (sizes[i] - minimum[i]) * fraction;
   };
 
   if (inner.width >= usedW) {
     distributeExtra(colWidths, colStretch, colExpand, colGrow, inner.width - usedW);
   } else {
-    fitShrink(colWidths, usedW - inner.width);
+    fitShrink(colWidths, colMin, usedW - inner.width);
   }
   if (inner.height >= usedH) {
     distributeExtra(rowHeights, rowStretch, rowExpand, rowGrow, inner.height - usedH);
   } else {
-    fitShrink(rowHeights, usedH - inner.height);
+    fitShrink(rowHeights, rowMin, usedH - inner.height);
   }
 
   std::vector<float> colX(static_cast<std::size_t>(cols), inner.x);
@@ -301,10 +304,12 @@ void GridLayout::setGeometry(const Rect& bounds) {
 
     const Size hint = cell.widget->sizeHint();
     const SizePolicy policy = cell.widget->sizePolicy();
+    const auto minimum = cell.widget->minimumSize();
     const float w = (cell.hAlign == Alignment::Stretch && policy.canGrow(Orientation::Horizontal)) ? cellW : util::min(hint.width, cellW);
     const float h = (cell.vAlign == Alignment::Stretch && policy.canGrow(Orientation::Vertical)) ? cellH : util::min(hint.height, cellH);
 
-    cell.widget->setGeometry({cellX, cellY, w, h});
+    const auto size = Size{w, h}.expandedTo(minimum).boundedTo(cell.widget->maximumSize());
+    cell.widget->setGeometry({cellX, cellY, size.width, size.height});
   }
 
   markClean();

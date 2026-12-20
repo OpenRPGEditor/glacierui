@@ -93,7 +93,7 @@ struct Renderer::FontAtlas {
     std::uint64_t handle = 0;
   };
 
-  using Key = std::tuple<std::uint32_t, std::uint32_t, int, FontHinting, bool>;
+  using Key = std::tuple<std::uint32_t, std::uint32_t, int, FontHinting, bool, FontWeight, bool>;
   std::map<Key, Entry> entries;
   std::vector<Page> pages;
   RenderDevice& device;
@@ -109,7 +109,7 @@ struct Renderer::FontAtlas {
   }
 
   const Entry& lookup(const ShapedGlyph& glyph, const FontDescriptor& font) {
-    const Key key{glyph.faceId, glyph.glyphId, static_cast<int>(std::round(font.pointSize)), font.hinting, font.subpixelAA};
+    const Key key{glyph.faceId, glyph.glyphId, static_cast<int>(std::round(font.pointSize * 2)), font.hinting, font.subpixelAA, font.weight, font.supersample};
     if (auto it = entries.find(key); it != entries.end()) {
       return it->second;
     }
@@ -528,6 +528,10 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
 }
 
 void Renderer::drawRectBorder(const Rect& rect, const Color& border, float thickness, float rounding) {
+  if (m_activeTheme.palette.systemColors) {
+    drawRectBorderGradient(rect, border, border, thickness, rounding);
+    return;
+  }
   const Color start = util::colorLerp(border, m_activeTheme.palette.accent, 0.35f);
   const Color end = util::colorLerp(border, Color::rgba(0.0f, 0.0f, 0.0f, border.a), 0.25f);
   drawRectBorderGradient(rect, start, end, thickness, rounding);
@@ -632,9 +636,10 @@ void Renderer::drawTitleBar(const Rect& bounds, float rounding, bool selected) {
     return;
   }
   const auto& palette = m_activeTheme.palette;
-  const Color fill = selected ? util::colorLerp(palette.surfaceHover, palette.accent, .07f) : palette.surface;
-  const Color rim = util::colorLerp(palette.border, palette.accent, .36f);
-  const Color edge = util::colorLerp(palette.border, palette.base, .42f);
+  const Color fill = palette.titleBar.value_or(palette.systemColors ? palette.surface : selected ? util::colorLerp(palette.surfaceHover, palette.accent, .07f) : palette.surface);
+  const float strength = util::clamp(m_activeTheme.metrics.headerGradientStrength, 0.f, 1.f);
+  const Color rim = util::colorLerp(palette.border, palette.accent, .36f * strength);
+  const Color edge = util::colorLerp(palette.border, palette.base, .42f * strength);
   const float line = util::max(pixelSize(), m_activeTheme.metrics.borderWidth);
   // Clip the lower corners flush with the panel and keep the upper corners rounded.
   const Rect cap{bounds.x, bounds.y, bounds.width, bounds.height + rounding};
@@ -746,7 +751,7 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
     return;
   }
   Color ink = color;
-  if (m_activeTheme.metrics.autoTextContrast) {
+  if (m_activeTheme.metrics.autoTextContrast && !m_activeTheme.palette.systemColors) {
     const auto clip = currentClipRect();
     const auto point = util::rectClampPoint(clip, {pos.x + run.totalAdvance * .5f, pos.y + run.height * .5f});
     Color background = m_activeTheme.palette.windowBg;
@@ -761,7 +766,11 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
   const float scale = 1.f / pixelSize();
   auto physical = font;
   physical.pointSize = util::clamp(font.pointSize * scale, 1.f, 256.f);
-  const float rasterScale = std::round(physical.pointSize) / std::round(font.pointSize);
+  // Cache device sizes on demand. At 2x each half pixel is a full sample.
+  const float density = physical.supersample && physical.pointSize <= 128.f ? 2.f : 1.f;
+  physical.pointSize = std::round(physical.pointSize * density) / density;
+  // A bitmap texel must cover one physical pixel, including at fractional DPI.
+  const float rasterScale = scale;
   Vec2 pen{pos.x, pos.y + run.ascent};
   for (const auto& glyph : run.glyphs) {
     const auto& entry = m_atlas->lookup(glyph, physical);

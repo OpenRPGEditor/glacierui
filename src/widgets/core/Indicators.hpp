@@ -15,7 +15,7 @@ inline void valueMarker(render::Renderer& renderer, Vec2 center, float radius, C
 inline void rowHighlight(render::Renderer& renderer, Rect bounds, const Theme& theme, bool selected) {
   const auto& p = theme.palette;
   const auto inner = util::rectInset(bounds, Margins::uniform(1));
-  renderer.drawRectFilled(inner, selected ? p.surfaceActive : p.surfaceHover, theme.metrics.cornerRadius * .75f);
+  renderer.drawRectFilled(inner, selected ? (p.systemColors ? p.accent : p.surfaceActive) : p.surfaceHover, theme.metrics.cornerRadius * .75f);
   if (selected) {
     renderer.drawRectFilled({inner.x + 1, inner.y + 3, 3, inner.height - 6}, p.accent, 1.5f);
   }

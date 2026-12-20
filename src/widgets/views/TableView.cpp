@@ -7,7 +7,16 @@ namespace glacier {
 TableView::TableView(Widget* parent)
 : Widget(parent, "TableView") {}
 
-int TableView::visibleRowCount() const noexcept { return util::max(1, int((geometry().height - headerHeight()) / kRowHeight)); }
+bool TableView::setFont(const FontDescriptor& font) {
+  auto& manager = FontManager::current();
+  if (!manager.findFont(font.family, font.weight, font.italic) || !(font.pointSize >= 1 && font.pointSize <= 256))
+    return false;
+  m_font = font;
+  m_rowHeight = util::max(16.f, manager.metrics(font).lineHeight + 3);
+  scrollToRow(m_selectedRow);
+  return true;
+}
+int TableView::visibleRowCount() const noexcept { return util::max(1, int((geometry().height - headerHeight()) / m_rowHeight)); }
 
 int TableView::firstVisibleRow() const noexcept { return util::clamp(m_firstRow, 0, util::max(0, rowCount() - visibleRowCount())); }
 
@@ -26,12 +35,23 @@ bool TableView::handleWheel(float delta, Vec2 position) {
   const int old = firstVisibleRow();
   int steps = int(util::clamp(delta, -100.f, 100.f) * 3);
   m_firstRow = util::clamp(old - (steps ? steps : (delta > 0 ? 1 : -1)), 0, util::max(0, rowCount() - visibleRowCount()));
-  m_hoveredRow = rowAt(position);
+  setHoveredRow(rowAt(position));
   return old != m_firstRow;
 }
 
+void TableView::setCellRuns(int row, int column, std::vector<TextRun> runs) {
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
+    return;
+  auto& item = m_rows[row];
+  item.runs.resize(item.cells.size());
+  auto& text = item.cells[column];
+  text.clear();
+  for (const auto& run : runs)
+    text += run.text;
+  item.runs[column] = std::move(runs);
+}
 void TableView::setSelectedRow(int row) {
-  if (row >= -1 && row < rowCount() && m_selectedRow != row) {
+  if ((row == -1 || isRowEnabled(row)) && m_selectedRow != row) {
     scrollToRow(row);
     m_selectedRow = row;
     rowSelected.emit(m_selectedRow);
@@ -39,7 +59,7 @@ void TableView::setSelectedRow(int row) {
 }
 
 void TableView::setHoveredRow(int row) noexcept {
-  if (row >= -1 && row < rowCount()) {
+  if ((row == -1 || isRowEnabled(row))) {
     m_hoveredRow = row;
   } else {
     m_hoveredRow = -1;
@@ -54,7 +74,7 @@ int TableView::rowAt(const Vec2& p) const noexcept {
   if (localY < 0.0f) {
     return -1;
   }
-  const int row = firstVisibleRow() + static_cast<int>(util::floor(localY / kRowHeight));
+  const int row = firstVisibleRow() + static_cast<int>(util::floor(localY / m_rowHeight));
   if (row >= 0 && row < rowCount()) {
     return row;
   }
@@ -63,7 +83,7 @@ int TableView::rowAt(const Vec2& p) const noexcept {
 
 bool TableView::handleClick(const Vec2& p) {
   const int row = rowAt(p);
-  if (row >= 0) {
+  if (isRowEnabled(row)) {
     setSelectedRow(row);
     return true;
   }
@@ -78,7 +98,7 @@ bool TableView::handleMouseMove(const Vec2& p) {
   }
   const bool inside = util::rectContainsPoint(geometry(), p);
   setHovered(inside);
-  m_hoveredRow = inside ? rowAt(p) : -1;
+  setHoveredRow(inside ? rowAt(p) : -1);
   return inside;
 }
 
@@ -86,7 +106,7 @@ std::string_view TableView::cellText(int row, int col) const noexcept {
   if (row < 0 || row >= rowCount() || col < 0) {
     return {};
   }
-  const auto& r = m_rows[static_cast<std::size_t>(row)];
+  const auto& r = m_rows[row].cells;
   if (static_cast<std::size_t>(col) >= r.size()) {
     return {};
   }
@@ -97,47 +117,89 @@ Size TableView::sizeHint() const { return {320.0f, 160.0f}; }
 
 void TableView::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect& g = geometry();
-  const Color border = isHovered() ? theme.palette.accent : theme.palette.border;
+  const Color border = isHovered() ? theme.palette.hoverBorder.value_or(theme.palette.accent) : theme.palette.border;
   renderer.drawRect(g, theme.palette.base, border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   renderer.pushClipRect(util::rectInset(g, Margins::uniform(theme.metrics.borderWidth)));
 
+  const auto measure = [&](std::string_view text) { return m_font ? renderer.measureText(text, *m_font) : renderer.measureText(text); };
+  const auto draw = [&](Vec2 pos, std::string_view text, Color color) {
+    if (m_font)
+      renderer.drawText(pos, text, color, *m_font);
+    else
+      renderer.drawText(pos, text, color);
+  };
   const int numCols = util::max(1, columnCount());
-  const float colW = g.width / static_cast<float>(numCols);
+  const float first = numCols > 1 && m_firstColumnWidth > 0 ? util::min(g.width, m_firstColumnWidth) : g.width / numCols;
+  const float rest = numCols > 1 ? (g.width - first) / (numCols - 1) : 0;
+  const auto cell = [&](int column, float y, float height) { return Rect{column ? g.x + first + (column - 1) * rest : g.x, y, column ? rest : first, height}; };
+  const auto alignedX = [this](int column, const Rect& area, float width) {
+    const auto extra = util::max(0.f, area.width - width);
+    switch (columnAlignment(column)) {
+    case Alignment::Center:
+      return area.x + .5f * extra;
+    case Alignment::Trailing:
+      return area.x + extra;
+    default:
+      return area.x;
+    }
+  };
   const auto [headerRect, bodyRect] = util::rectSplitVertical(g, headerHeight(), 0.0f);
   if (m_headerVisible) {
 
     renderer.drawRectFilled(headerRect, theme.palette.surfaceHover, theme.metrics.cornerRadius - 1);
     renderer.drawRectFilled({headerRect.x, util::max(headerRect.y, headerRect.bottom() - 1.0f), headerRect.width, 1.0f}, theme.palette.border);
     for (int c = 0; c < columnCount(); ++c) {
-      const Rect cellRect{headerRect.x + colW * static_cast<float>(c), headerRect.y, colW, headerRect.height};
+      const Rect cellRect = cell(c, headerRect.y, headerRect.height);
       const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
       const std::string& hdr = m_headers[static_cast<std::size_t>(c)];
       renderer.pushClipRect(cellClip);
-      renderer.drawText({cellClip.x, util::centerTextInRect(cellRect, renderer.measureText(hdr)).y}, hdr, theme.palette.textPrimary);
+      const auto size = measure(hdr);
+      draw({alignedX(c, cellClip, size.width), util::centerTextInRect(cellRect, size).y}, hdr, theme.palette.textPrimary);
       renderer.popClipRect();
     }
   }
   const int start = firstVisibleRow();
   const int end = util::min(rowCount(), start + visibleRowCount() + 1);
   for (int r = start; r < end; ++r) {
-    const float rowY = headerRect.bottom() + kRowHeight * static_cast<float>(r - start);
-    const Rect rowRect{g.x + 1.0f, rowY, util::max(0.0f, g.width - 2.0f), kRowHeight};
-    Color textCol = theme.palette.textSecondary;
-    if (r == m_selectedRow) {
+    const float rowY = headerRect.bottom() + m_rowHeight * static_cast<float>(r - start);
+    const Rect rowRect{g.x + 1.0f, rowY, util::max(0.0f, g.width - 2.0f), m_rowHeight};
+    Color textCol = theme.palette.viewText.value_or(theme.palette.textSecondary);
+    if (isRowSelected(r)) {
       detail::rowHighlight(renderer, rowRect, theme, true);
-      textCol = theme.palette.textPrimary;
+      textCol = theme.palette.systemColors ? theme.palette.accentText : theme.palette.textPrimary;
     } else if (r == m_hoveredRow) {
       detail::rowHighlight(renderer, rowRect, theme, false);
-      textCol = theme.palette.textPrimary;
+      textCol = theme.palette.viewText.value_or(theme.palette.textPrimary);
     } else if (r % 2 == 1) {
-      renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), theme.palette.surface, theme.metrics.cornerRadius * .65f);
+      renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), theme.palette.alternateBase.value_or(theme.palette.surface), theme.metrics.cornerRadius * .65f);
     }
-    const auto& rowData = m_rows[static_cast<std::size_t>(r)];
+    if (!isRowEnabled(r))
+      textCol = theme.palette.textDisabled;
+    const auto& rowData = m_rows[r].cells;
     for (std::size_t c = 0; c < rowData.size() && static_cast<int>(c) < columnCount(); ++c) {
-      const Rect cellRect{g.x + colW * static_cast<float>(c), rowY, colW, kRowHeight};
+      const Rect cellRect = cell(static_cast<int>(c), rowY, m_rowHeight);
       const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
       renderer.pushClipRect(cellClip);
-      renderer.drawText({cellClip.x, util::centerTextInRect(cellRect, renderer.measureText(rowData[c])).y}, rowData[c], textCol);
+      const auto& runs = m_rows[r].runs;
+      if (c < runs.size() && !runs[c].empty()) {
+        float width = 0;
+        if (columnAlignment(int(c)) != Alignment::Leading)
+          for (const auto& run : runs[c])
+            width += util::max(0.f, run.leadingSpace) + measure(run.text).width;
+        float x = alignedX(int(c), cellClip, width);
+        for (const auto& run : runs[c]) {
+          x += util::max(0.f, run.leadingSpace);
+          if (x >= cellClip.right())
+            break;
+          const auto size = measure(run.text);
+          const auto color = isRowEnabled(r) && !isRowSelected(r) ? run.color.value_or(textCol) : textCol;
+          draw({x, util::centerTextInRect(cellRect, size).y}, run.text, color);
+          x += size.width;
+        }
+      } else {
+        const auto size = measure(rowData[c]);
+        draw({alignedX(int(c), cellClip, size.width), util::centerTextInRect(cellRect, size).y}, rowData[c], textCol);
+      }
       renderer.popClipRect();
     }
   }

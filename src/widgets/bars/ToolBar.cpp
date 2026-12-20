@@ -58,11 +58,11 @@ Rect ToolBar::strip(Area area) const {
   if (w.width <= 0) {
     return area == m_area ? m_docked : Rect{};
   }
-  const float height = util::min(32.f, w.height);
+  const float height = util::min(m_buttonSize + 6.f, w.height);
   if (area == Area::Top || area == Area::Bottom) {
     return {w.x, area == Area::Top ? w.y : w.bottom() - height, w.width, height};
   }
-  float width = 36.f;
+  float width = m_buttonSize + 6.f;
   for (auto* item : m_items) {
     if (item && item->icon().isNull()) {
       width = util::max(width, measureDefaultText(parseAccelerator(item->text()).displayText).width + 22.f);
@@ -93,12 +93,31 @@ Rect ToolBar::layoutIn(Rect workspace) {
   return workspace;
 }
 
+void ToolBar::setButtonSize(float size) noexcept {
+  const float next = util::clamp(size, 20.f, 64.f);
+  if (m_buttonSize == next)
+    return;
+  m_buttonSize = next;
+  if (m_window) {
+    const auto& metrics = m_window->displayMetrics();
+    const float scale = metrics.effectiveRenderScale().x / metrics.framebufferScale().x;
+    m_window->resize(unsigned(std::ceil((sizeHint().width + 24.f) * scale)), unsigned(std::ceil(sizeHint().height * scale)));
+  }
+}
+
+float ToolBar::buttonWidth(const Action& action) const {
+  const auto text = parseAccelerator(action.text()).displayText;
+  if (!action.icon().isNull() && (m_iconOnly || text.empty()))
+    return m_buttonSize;
+  return PushButton::contentSize(text, action.icon(), iconSize()).width + 16.f;
+}
+
 Size ToolBar::sizeHint() const {
   float width = m_movable ? 20.f : 10.f;
   for (auto* action : m_items) {
-    width += action ? PushButton::contentSize(m_iconOnly && !action->icon().isNull() ? std::string{} : parseAccelerator(action->text()).displayText, action->icon(), {16, 16}).width + 22.f : 12.f;
+    width += action ? buttonWidth(*action) + 6.f : 12.f;
   }
-  return {util::max(80.f, width), 32.f};
+  return {util::max(80.f, width), m_buttonSize + 6.f};
 }
 
 void ToolBar::setGeometry(const Rect& rect) {
@@ -220,7 +239,7 @@ bool ToolBar::handleEvent(render::Renderer& renderer, const render::InputEvent& 
     }
     m_dragging = true;
     if (e.clicks >= 2) {
-      m_preview = {pos.x, pos.y + 24, sizeHint().width, 32};
+      m_preview = {pos.x, pos.y + 24, sizeHint().width, sizeHint().height};
       releaseDrag(renderer);
     }
     return true;
@@ -350,11 +369,11 @@ Rect ToolBar::nextItem(float& cursor, const Action* action) const {
     return vertical() ? Rect{g.x + 5, g.y + at, g.width - 10, 1} : Rect{g.x + at, g.y + 5, 1, g.height - 10};
   }
   if (vertical()) {
-    const Rect r{g.x + 3, g.y + cursor, g.width - 6, 26};
-    cursor += 32;
+    const Rect r{g.x + 3, g.y + cursor, g.width - 6, m_buttonSize};
+    cursor += m_buttonSize + 6.f;
     return r;
   }
-  const float width = PushButton::contentSize(m_iconOnly && !action->icon().isNull() ? std::string{} : parseAccelerator(action->text()).displayText, action->icon(), {16, 16}).width + 16.f;
+  const float width = buttonWidth(*action);
   const Rect r{g.x + cursor, g.y + 3, width, g.height - 6};
   cursor += width + 6;
   return r;
@@ -418,7 +437,7 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
     const Color border = hovered ? theme.palette.accent : theme.palette.border;
     const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     renderer.drawRect(btnRect, fill, border, theme.metrics.cornerRadius * .9f, 1.0f);
-    PushButton::drawContent(renderer, btnRect, (vertical() || m_iconOnly) && !act->icon().isNull() ? std::string_view{} : accel.displayText, act->icon(), {16, 16}, fg, act->isEnabled());
+    PushButton::drawContent(renderer, btnRect, (vertical() || m_iconOnly) && !act->icon().isNull() ? std::string_view{} : accel.displayText, act->icon(), iconSize(), fg, act->isEnabled());
   }
   renderer.popClipRect();
 }
