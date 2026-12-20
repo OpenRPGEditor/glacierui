@@ -10,6 +10,7 @@
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
@@ -182,6 +183,8 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   };
   auto index = [&](int start, int count) { return key == KeyHome ? 0 : key == KeyEnd ? count - 1 : util::clamp(start + step, 0, util::max(0, count - 1)); };
   if (auto* slider = dynamic_cast<AbstractSlider*>(w)) {
+    if (dynamic_cast<ScrollBar*>(w) && (key == KeyDown || key == KeyUp))
+      step = -step;
     slider->setValue(key == KeyHome ? slider->minimum() : key == KeyEnd ? slider->maximum() : slider->value() + step * slider->singleStep());
   } else if (auto* tabs = dynamic_cast<TabWidget*>(w)) {
     tabs->setCurrentIndex(index(tabs->currentIndex(), tabs->count()));

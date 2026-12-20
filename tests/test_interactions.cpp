@@ -116,6 +116,77 @@ void barInput() {
   check(!tools.handleMouseMove({30, 16}) && !tools.handleClick({30, 16}) && !tools.isHovered());
 }
 
+void choiceInput() {
+  RendererConfig config;
+  config.backend = BackendType::Null;
+  Renderer renderer(config);
+  ComboBox combo;
+  combo.setItems({"A", "B", "C"});
+  combo.setGeometry({12, 12, 200, 32});
+  FocusChain focus(combo);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(focus.handleEvent(renderer, {.type = KeySpace}) && combo.isPopupVisible());
+  check(combo.handlePopupEvent({.type = KeyDown}));
+  check(combo.handlePopupEvent({.type = KeyEscape}) && !combo.isPopupVisible() && combo.currentIndex() == 0);
+  check(focus.handleEvent(renderer, {.type = KeyEnter}));
+  check(combo.handlePopupEvent({.type = MouseWheel, .y = -1}));
+  check(combo.handlePopupEvent({.type = KeyEnter}) && !combo.isPopupVisible() && combo.currentIndex() == 1);
+  combo.setEnabled(false);
+  check(!focus.handleEvent(renderer, {.type = KeySpace}) && !combo.isPopupVisible());
+
+  Widget panel;
+  auto* first = panel.emplaceChild<RadioButton>("One");
+  auto* disabled = panel.emplaceChild<RadioButton>("Two");
+  auto* last = panel.emplaceChild<RadioButton>("Three");
+  disabled->setEnabled(false);
+  FocusChain group(panel);
+  check(group.handleEvent({.type = KeyTab}) && first->isFocused());
+  check(group.handleEvent({.type = KeySpace}) && first->isChecked());
+  check(group.handleEvent({.type = KeyRight}) && last->isFocused() && last->isChecked() && !first->isChecked());
+  check(group.handleEvent({.type = KeyTab, .shift = true}) && first->isFocused());
+  ListWidget list;
+  list.setGeometry({0, 0, 220, 100});
+  list.addItem("One");
+  list.addItem("Two");
+  check(list.handleClick({24, 10}) && list.currentText() == "One");
+  check(FocusChain(list).handleEvent({.type = KeyTab}));
+  check(FocusChain(list).handleEvent({.type = KeyDown}) && list.currentText() == "Two");
+}
+
+void rangeInput() {
+  ScrollBar bar;
+  bar.setGeometry({20, 10, 16, 200});
+  FocusChain keys(bar);
+  check(keys.handleEvent({.type = KeyTab}));
+  check(keys.handleEvent({.type = KeyDown}) && bar.value() > 0);
+  check(keys.handleEvent({.type = KeyUp}) && bar.value() == 0);
+  bar.setRange(0, 0);
+  check(!bar.isVisible() && !keys.handleEvent({.type = KeyTab}));
+  Widget content;
+  content.setMinimumSize({200, 600});
+  ScrollArea area;
+  area.setGeometry({0, 0, 200, 100});
+  area.setContentWidget(&content);
+  check(!area.handleWheel(-1, {240, 60}));
+  check(area.handleWheel(-1, {60, 60}) && area.scrollOffsetY() > 0);
+  area.setEnabled(false);
+  check(!area.handleWheel(1, {60, 60}) && area.scrollOffsetY() > 0);
+  JsonLayout form;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  check(form.load(R"({"type":"Canvas","children":[{"type":"Dial","id":"pan","width":100,"height":100}]})", diagnostics));
+  form.setGeometry({0, 0, 120, 120});
+  auto* dial = dynamic_cast<Dial*>(form.widget("pan"));
+  check(dial != nullptr);
+  check(form.handleEvent({.type = MouseDown, .x = 12, .y = 50, .button = 1}));
+  check(dial->value() < 40);
+  check(form.handleEvent({.type = MouseMove, .x = 92, .y = 50, .leftButtonHeld = true}));
+  check(dial->value() > 60);
+  form.handleEvent({.type = FocusLost});
+  const auto value = dial->value();
+  form.handleEvent({.type = MouseMove, .x = 12, .y = 50, .leftButtonHeld = true});
+  check(!dial->isPressed() && dial->value() == value);
+}
+
 void formInput(bool native) {
   JsonLayout form;
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
@@ -209,5 +280,7 @@ int main(int argc, char** argv) {
   wizardInput();
   viewInput();
   barInput();
+  choiceInput();
+  rangeInput();
   formInput(argc == 2 && std::string_view(argv[1]) == "--native");
 }
