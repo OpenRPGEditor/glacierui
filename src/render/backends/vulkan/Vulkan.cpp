@@ -17,6 +17,7 @@ class Vulkan final : public Graphics {
   vk::PhysicalDevice physical;
   vk::UniqueDevice device;
   unsigned family = 0;
+  uint64_t pixelRevision{};
   vk::Queue queue;
   vk::UniqueCommandPool pool;
   vk::UniqueCommandBuffer command;
@@ -209,7 +210,9 @@ public:
     }
     allocate(vertex, vk::BufferUsageFlagBits::eVertexBuffer, f.vertices.size() * sizeof(Vertex2D), f.vertices.data());
     allocate(index, vk::BufferUsageFlagBits::eIndexBuffer, f.indices.size(), f.indices.data());
-    allocate(pixels, vk::BufferUsageFlagBits::eStorageBuffer, f.pixels.size() * 4, f.pixels.data());
+    if (f.pixelRevision != pixelRevision || !pixels.buffer)
+      allocate(pixels, vk::BufferUsageFlagBits::eStorageBuffer, f.pixels.size() * 4, f.pixels.data());
+    pixelRevision = f.pixelRevision;
     allocate(capture, vk::BufferUsageFlagBits::eTransferDst, extent.width * extent.height * 4);
     vk::DescriptorBufferInfo db(*pixels.buffer, 0, f.pixels.size() * 4);
     device->updateDescriptorSets(vk::WriteDescriptorSet(set, 0, 0, vk::DescriptorType::eStorageBuffer, {}, db), {});

@@ -141,11 +141,14 @@ struct Window final : RenderWindow {
     frame.vertices.clear();
     frame.batches.clear();
     frame.indices = {};
-    frame.pixels.assign(1, ~0u);
+    frame.used = 1;
+    frame.rangeCount = 0;
     frame.textures.clear();
   }
 
   void endPass() override {
+    frame.ranges.resize(frame.rangeCount);
+    frame.pixels.resize(frame.used);
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
     active = nullptr;
   }
@@ -222,9 +225,18 @@ struct Device final : RenderDevice {
     if (!f.textures.contains(texture)) {
       TextureInfo info{0, 1, 1, 0};
       if (texture && !texture->pixels.empty()) {
-        info = {int(f.pixels.size()), int(texture->width()), int(texture->height()), int(texture->filter == TextureFilter::Linear)};
-        f.pixels.resize(f.pixels.size() + texture->pixels.size() / 4);
-        memcpy(f.pixels.data() + info.offset, texture->pixels.data(), texture->pixels.size());
+        info = {int(f.used), int(texture->width()), int(texture->height()), int(texture->filter == TextureFilter::Linear)};
+        const Frame::Range range{texture->handle(), texture->revision, f.used};
+        f.used += texture->pixels.size() / 4;
+        if (f.rangeCount == f.ranges.size() || f.ranges[f.rangeCount] != range) {
+          f.ranges.resize(f.rangeCount + 1);
+          f.ranges[f.rangeCount] = range;
+          if (f.used > f.pixels.size())
+            f.pixels.resize(f.used);
+          memcpy(f.pixels.data() + range.offset, texture->pixels.data(), texture->pixels.size());
+          ++f.pixelRevision;
+        }
+        ++f.rangeCount;
       }
       f.textures.emplace(texture, info);
     }

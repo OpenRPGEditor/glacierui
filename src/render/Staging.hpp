@@ -111,6 +111,7 @@ public:
 
   std::string_view debugName() const noexcept override { return m_name; }
 
+  uint64_t revision{};
   TextureFilter filter;
   std::vector<std::byte> pixels;
 
@@ -119,6 +120,7 @@ public:
       throw std::invalid_argument("Invalid texture size");
     }
     pixels.assign(bytes.begin(), bytes.end());
+    ++revision;
     m_width = width;
     m_height = height;
   }
