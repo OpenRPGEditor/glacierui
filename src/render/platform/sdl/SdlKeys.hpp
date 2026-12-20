@@ -3,6 +3,12 @@
 #include <SDL3/SDL.h>
 
 namespace glacier::render::sdl {
+inline void pointerModifiers(InputEvent& event) {
+  const auto mods = SDL_GetModState();
+  event.shift = (mods & SDL_KMOD_SHIFT) != 0;
+  event.control = (mods & SDL_KMOD_CTRL) != 0;
+}
+
 // The SDL renderer and native SDL windows share the same keyboard mapping.
 inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
   out.shift = (key.mod & SDL_KMOD_SHIFT) != 0;

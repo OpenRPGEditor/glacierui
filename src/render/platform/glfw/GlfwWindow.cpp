@@ -67,13 +67,26 @@ struct GlfwWindow final : Surface {
         self(w).events.push_back({.type = MouseLeave});
       }
     });
-    glfwSetCursorPosCallback(
-        win, [](auto* w, double x, double y) { self(w).events.push_back({.type = MouseMove, .x = float(x), .y = float(y), .leftButtonHeld = glfwGetMouseButton(w, 0) == GLFW_PRESS}); });
-    glfwSetMouseButtonCallback(win, [](auto* w, int b, int a, int) {
+    glfwSetCursorPosCallback(win, [](auto* w, double x, double y) {
+      self(w).events.push_back({.type = MouseMove,
+                                .x = float(x),
+                                .y = float(y),
+                                .leftButtonHeld = glfwGetMouseButton(w, 0) == GLFW_PRESS,
+                                .shift = glfwGetKey(w, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(w, GLFW_KEY_RIGHT_SHIFT),
+                                .control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL)});
+    });
+    glfwSetMouseButtonCallback(win, [](auto* w, int b, int a, int mods) {
       double x;
       double y;
       glfwGetCursorPos(w, &x, &y);
-      self(w).events.push_back({.type = a == GLFW_PRESS ? MouseDown : MouseUp, .x = float(x), .y = float(y), .button = b == 1 ? 3 : b == 2 ? 2 : b + 1});
+      self(w).events.push_back({.type = a == GLFW_PRESS ? MouseDown : MouseUp,
+                                .x = float(x),
+                                .y = float(y),
+                                .button = b == 1   ? 3
+                                          : b == 2 ? 2
+                                                   : b + 1,
+                                .shift = bool(mods & GLFW_MOD_SHIFT),
+                                .control = bool(mods & GLFW_MOD_CONTROL)});
     });
     glfwSetScrollCallback(win, [](auto* w, double x, double y) {
       auto& event = self(w).events.emplace_back();

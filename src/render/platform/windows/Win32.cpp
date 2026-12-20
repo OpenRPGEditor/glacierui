@@ -63,6 +63,8 @@ struct Win32 final : Surface {
       e.button = 3;
       e.x = GET_X_LPARAM(lp);
       e.y = GET_Y_LPARAM(lp);
+      e.shift = (wp & MK_SHIFT) != 0;
+      e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
       break;
     case WM_LBUTTONDOWN:
@@ -78,6 +80,8 @@ struct Win32 final : Surface {
       e.button = 1;
       e.x = GET_X_LPARAM(lp);
       e.y = GET_Y_LPARAM(lp);
+      e.shift = (wp & MK_SHIFT) != 0;
+      e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
       break;
     case WM_KEYDOWN:

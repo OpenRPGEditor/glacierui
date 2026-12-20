@@ -192,6 +192,7 @@ struct SdlWindow final : Surface {
         e.type = MouseMove;
         e.x = v.motion.x;
         e.y = v.motion.y;
+        sdl::pointerModifiers(e);
         e.leftButtonHeld = bool(v.motion.state & SDL_BUTTON_LMASK);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -199,13 +200,13 @@ struct SdlWindow final : Surface {
         e.type = v.type == SDL_EVENT_MOUSE_BUTTON_UP ? MouseUp : MouseDown;
         e.x = v.button.x;
         e.y = v.button.y;
+        sdl::pointerModifiers(e);
         e.button = v.button.button;
         e.clicks = v.button.clicks;
         break;
       case SDL_EVENT_MOUSE_WHEEL:
         e.type = MouseWheel;
-        e.control = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
-        e.shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+        sdl::pointerModifiers(e);
         e.x = v.wheel.x;
         e.y = v.wheel.y;
         break;
