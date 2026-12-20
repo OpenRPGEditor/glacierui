@@ -22,8 +22,16 @@ DialogButtonMetrics DialogButtonBox::metrics() const {
 
 void DialogButtonBox::layout(Rect bounds, Buttons buttons) const { layout(bounds, buttons, {}); }
 
-void DialogButtonBox::layout(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading) const {
-  auto style = metrics();
+void DialogButtonBox::layout(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading) const { arrange(bounds, buttons, leading, metrics()); }
+
+void DialogButtonBox::previewAlignment(Rect bounds, Buttons buttons, std::optional<DialogAlignment> alignment) const {
+  auto style = m_metrics;
+  if (alignment)
+    style.alignment = *alignment;
+  arrange(bounds, buttons, {}, style);
+}
+
+void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading, DialogButtonMetrics style) {
   int count = 0;
   for (auto* button : buttons) {
     if (button && button->isVisible()) {
