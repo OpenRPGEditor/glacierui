@@ -12,6 +12,13 @@
 
 namespace glacier::render {
 
+bool RenderWindow::setIcon(const Image& icon) {
+  if (icon.isNull() || icon.width() != icon.height() || !isNativeWindow())
+    return false;
+  const auto bitmap = icon.rasterized(256, 256);
+  return !bitmap.rgba8().empty() && applyIcon(bitmap);
+}
+
 void RenderWindow::schedule(RenderJob job) {
   if (!job.run) {
     return;

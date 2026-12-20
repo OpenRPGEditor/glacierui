@@ -1,5 +1,6 @@
 #include "../Surface.hpp"
 #include "SdlCursor.hpp"
+#include "SdlIcon.hpp"
 #include "SdlKeys.hpp"
 #include "SdlMoveRegion.hpp"
 
@@ -116,6 +117,7 @@ struct SdlWindow final : Surface {
 
   void border(bool v) override { SDL_SetWindowBordered(win, v); }
 
+  bool setIcon(const Image& icon) override { return setSdlIcon(win, icon); }
   void title(const char* t) override { SDL_SetWindowTitle(win, t); }
 
   DisplayMetrics metrics() override {

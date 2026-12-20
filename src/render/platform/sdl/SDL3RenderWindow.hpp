@@ -1,6 +1,7 @@
 #pragma once
 #include "../../backends/sdl/SDL3SharedState.hpp"
 #include "SdlCursor.hpp"
+#include "SdlIcon.hpp"
 #include "SdlMoveRegion.hpp"
 namespace glacier::render::sdl {
 class SDL3RenderWindow final : public RenderWindow {
@@ -112,6 +113,8 @@ public:
       m_visible = visible;
     }
   }
+
+  bool applyIcon(const Image& icon) override { return setSdlIcon(m_window, icon); }
 
   void setTitle(std::string title) override {
     m_title = std::move(title);

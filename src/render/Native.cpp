@@ -94,6 +94,8 @@ struct Window final : RenderWindow {
 
   bool isBordered() const noexcept override { return desc.bordered; }
 
+  bool applyIcon(const Image& icon) override { return surface->setIcon(icon); }
+
   void setTitle(std::string v) override {
     surface->title(v.c_str());
     desc.title = std::move(v);

@@ -1,0 +1,12 @@
+GlacierUI application icons
+
+“Ice shelf” (glacier.svg) and “Story crystal” (designer.svg) by the
+GlacierUI contributors are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0).
+
+https://creativecommons.org/licenses/by/4.0/
+
+This license also covers the PNG, ICO and ICNS exports of these two icons.
+The exports rasterize the original vector artwork at platform icon sizes.
+When redistributing the icons, credit the GlacierUI contributors, include
+the license link, and indicate any changes.

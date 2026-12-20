@@ -1,3 +1,4 @@
+#include "glacier/core/Image.hpp"
 #include "Native.hpp"
 #include <array>
 #include <cstdio>
@@ -15,6 +16,14 @@ int main(int argc, char** argv) try {
   c.provider = provider == "glfw" ? WindowProvider::GLFW : provider == "sdl" ? WindowProvider::SDL3 : WindowProvider::Win32;
   auto device = createNativeDevice(c);
   auto window = device->createWindow({.title = "Glacier native test", .width = 640, .height = 360});
+  const std::array<uint8_t, 8> pixels{240, 100, 50, 255, 50, 100, 240, 255};
+  if (window->setIcon({}) || window->setIcon(Image::fromRGBA8(2, 1, pixels)))
+    return 12;
+  const auto icon = Image::loadPNG("assets/icons/glacier.png");
+  if (icon.isNull())
+    return 13;
+  if (!window->setIcon(icon) && (window->displayMetrics().platform == PlatformKind::X11 || window->displayMetrics().platform == PlatformKind::Windows))
+    return 14;
   auto custom = device->createShaderProgram({.debugName = "Test", .stages = {{ShaderStage::Vertex, "float4 main(float4 p:POSITION):SV_Position{return p;}", "main", ShaderLanguage::HLSL}}});
   if (!custom->isLinked() || !custom->binary(ShaderStage::Vertex))
     return 10;

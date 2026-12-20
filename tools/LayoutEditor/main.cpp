@@ -68,6 +68,8 @@ int main(int argc, char** argv) {
   Application app("GlacierUI Layout Editor");
   render::Renderer renderer({.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")});
   auto& window = renderer.window();
+  const auto icon = Image::loadSVG("assets/icons/designer.svg");
+  window.setIcon(icon.isNull() ? Image::loadPNG("assets/icons/designer.png") : icon);
 
   DesignerWindow designer(window);
   for (const auto& name : cli.values("--help-page")) {
