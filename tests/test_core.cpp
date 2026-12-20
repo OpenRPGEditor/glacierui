@@ -7,6 +7,22 @@
 int main() try {
   useHeadlessDefaults();
   using namespace glacier;
+
+  {
+    Cursor cursor;
+    cursor.setShape(Cursor::Shape::Text);
+    cursor.request(Cursor::Shape::Pointer);
+    cursor.pushOverride(Cursor::Shape::Move);
+    cursor.pushOverride(Cursor::Shape::Wait);
+    CHECK(cursor.shape() == Cursor::Shape::Wait);
+    cursor.popOverride();
+    CHECK(cursor.shape() == Cursor::Shape::Move);
+    cursor.popOverride();
+    CHECK(cursor.shape() == Cursor::Shape::Pointer);
+    cursor.beginFrame();
+    cursor.popOverride();
+    CHECK(cursor.shape() == Cursor::Shape::Text);
+  }
   {
     std::vector<Diagnostic> output;
     DiagnosticBag bag([&](const Diagnostic& entry) { output.push_back(entry); });

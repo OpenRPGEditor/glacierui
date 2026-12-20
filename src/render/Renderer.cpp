@@ -272,6 +272,7 @@ void Renderer::endFrame(bool presentFrame) { endFrame(*m_window, presentFrame); 
 void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameClock::time_point time) {
   m_frameTime = time;
   m_activeWindow = &targetWindow;
+  targetWindow.cursor().beginFrame();
   m_activeTheme = theme;
   const auto scale = targetWindow.displayMetrics().effectiveRenderScale();
   if (targetWindow.m_previousScale != scale) {
@@ -297,6 +298,7 @@ void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameC
 
 void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
   targetWindow.runJobs(*this, RenderStage::Overlay);
+  targetWindow.applyCursor(targetWindow.cursor().shape());
   if (!m_drawList.vertices.empty() && !m_drawList.indices.empty()) {
     m_atlas->upload();
     m_vertexBuffer->upload(std::as_bytes(std::span<const Vertex2D>(m_drawList.vertices)));

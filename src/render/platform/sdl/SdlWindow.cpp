@@ -1,4 +1,5 @@
 #include "../Surface.hpp"
+#include "SdlCursor.hpp"
 #include "SdlMoveRegion.hpp"
 
 #include <SDL3/SDL.h>
@@ -57,7 +58,11 @@ struct SdlWindow final : Surface {
     SDL_StartTextInput(win);
   }
 
+  SdlCursor m_pointer;
+  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(win, shape); }
+
   ~SdlWindow() {
+    m_pointer.release();
     windows.erase(id);
     if (ctx) {
       SDL_GL_DestroyContext(ctx);
