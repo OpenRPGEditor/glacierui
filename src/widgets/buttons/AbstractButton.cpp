@@ -52,7 +52,10 @@ void AbstractButton::drawCaption(render::Renderer& renderer, Rect bounds, std::s
     return;
   renderer.pushClipRect(bounds);
   if (!text.contains('\n')) {
-    renderer.drawText(alignedOrigin(bounds, renderer.measureText(text), horizontal, vertical), text, color);
+    if (horizontal == Alignment::Center && vertical == Alignment::Center)
+      renderer.drawCenteredText(bounds, text, color);
+    else
+      renderer.drawText(alignedOrigin(bounds, renderer.measureText(text), horizontal, vertical), text, color);
   } else {
     float y = alignedOrigin(bounds, captionSize(text), horizontal, vertical).y;
     captionLines(text, [&](std::string_view line, Size size) {
