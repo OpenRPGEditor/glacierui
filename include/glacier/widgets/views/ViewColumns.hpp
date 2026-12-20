@@ -37,7 +37,23 @@ public:
     cancel();
   }
   bool resizable() const { return m_enabled; }
-  bool highlighted(int column) const { return column == (m_drag >= 0 ? m_drag : m_hover); }
+  void paintDivider(render::Renderer& renderer, const Theme& theme, int column, float x, Rect bounds, Color border) const {
+    const auto& palette = theme.palette;
+    const auto stripe = [&](float width, Color color) {
+      const auto pixel = renderer.pixelSize();
+      const float left = std::round((x - width * .5f) / pixel) * pixel;
+      renderer.drawRectFilled({left, bounds.y, width, bounds.height}, color);
+    };
+    if (m_drag == column) {
+      stripe(6.f, palette.focusBorder.value_or(palette.accent));
+      stripe(2.f, palette.accentText);
+    } else if (m_hover == column) {
+      stripe(3.f, palette.hoverBorder.value_or(palette.accentHover));
+    } else {
+      const auto ink = palette.systemColors ? border : util::colorLerp(border, palette.textPrimary, .32f);
+      stripe(2.f, ink);
+    }
+  }
   void cancel() { m_drag = m_hover = m_fit = -1; }
   template <class Measure>
   void fit(Measure measure) {
