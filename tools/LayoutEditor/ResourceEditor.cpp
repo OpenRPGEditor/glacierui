@@ -1,6 +1,8 @@
 #include "ResourceEditor.hpp"
 
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 
 #include <algorithm>
@@ -15,10 +17,28 @@ namespace {
 namespace fs = std::filesystem;
 using Json = nlohmann::ordered_json;
 
+enum class Embed { Drop, Dev, Always };
+Embed mode(const Json& node) {
+  if (!node.contains("embed"))
+    return Embed::Always;
+  const auto& value = node["embed"];
+  if (value == false || value == "drop")
+    return Embed::Drop;
+  return value == "dev" ? Embed::Dev : Embed::Always;
+}
+
+std::string modeName(Embed value) {
+  if (value == Embed::Drop)
+    return tr("Drop");
+  if (value == Embed::Dev)
+    return tr("Dev");
+  return tr("Embed");
+}
+
 bool validEntry(const Json& node, int depth) {
   if (node.is_string())
     return depth && !node.get_ref<const std::string&>().empty();
-  if (!node.is_object() || depth > 64 || (node.contains("embed") && !node["embed"].is_boolean()))
+  if (!node.is_object() || depth > 64 || (node.contains("embed") && !node["embed"].is_boolean() && node["embed"] != "embed" && node["embed"] != "drop" && node["embed"] != "dev"))
     return false;
   for (auto key : {"path", "alias", "prefix"})
     if (node.contains(key) && !node[key].is_string())
@@ -37,10 +57,8 @@ std::string nameOf(const Json& node) {
   return node.value("alias", pathOf(node));
 }
 
-bool embedded(const Json& node) { return node.is_string() || node.value("embed", true); }
-
 bool validNames(const Json& node, std::string prefix, std::set<std::string>& paths, bool root = true) {
-  if (!root && !embedded(node))
+  if (!root && mode(node) == Embed::Drop)
     return true;
   auto name = root ? node.value("prefix", "") : nameOf(node);
   if (root && name.starts_with('/'))
@@ -108,7 +126,7 @@ ResourceEditor::ResourceEditor(render::RenderWindow& window)
   if (!m_form.load(R"([
     {"type":"Label","id":"caption"},
     {"type":"LineEdit","id":"alias"},
-    {"type":"CheckBox","id":"embed","text":"Embed in application","translatable":true}
+    {"type":"CheckBox","id":"embed","tristate":true}
   ])",
                    diagnostics))
     m_message = diagnostics.lastError();
@@ -289,17 +307,18 @@ void ResourceEditor::rebuild(const Index& selection) {
   // TreeView reports visible row numbers. Keep manifest indices independent of expansion.
   std::vector<Index> rows;
   int selected = 0;
-  const auto fill = [&](auto&& visit, TreeNode& item, const Json& node, Index index, bool visible, bool parentEnabled) -> void {
+  const auto fill = [&](auto&& visit, TreeNode& item, const Json& node, Index index, bool visible, Embed inherited) -> void {
     if (visible) {
       if (index == selection)
         selected = int(rows.size());
       rows.push_back(index);
     }
     const bool group = node.contains("files");
-    const bool enabled = index.empty() || embedded(node);
+    const auto own = index.empty() ? Embed::Always : mode(node);
+    const auto effective = util::min(own, inherited);
     const auto name = index.empty() ? node.value("prefix", "") : nameOf(node);
     item.label = index.empty() ? ":/" + (name.starts_with('/') ? name.substr(1) : name) : name.empty() ? tr("(unnamed)") : name;
-    item.columns = {index.empty() ? m_file.filename().string() : pathOf(node), index.empty() ? "" : !enabled ? tr("No") : parentEnabled ? tr("Yes") : tr("Excluded")};
+    item.columns = {index.empty() ? m_file.filename().string() : pathOf(node), index.empty() ? "" : own == effective ? modeName(own) : trFormat("{} (parent)", modeName(effective))};
     if (!group) {
       item.children.clear();
       return;
@@ -309,12 +328,12 @@ void ResourceEditor::rebuild(const Index& selection) {
     item.children.resize(node["files"].size());
     for (std::size_t i = 0; i < item.children.size(); ++i) {
       index.push_back(i);
-      visit(visit, item.children[i], node["files"][i], index, visible && item.expanded, parentEnabled && enabled);
+      visit(visit, item.children[i], node["files"][i], index, visible && item.expanded, effective);
       index.pop_back();
     }
   };
   m_tree.roots().resize(1);
-  fill(fill, m_tree.roots().front(), m_root, {}, true, true);
+  fill(fill, m_tree.roots().front(), m_root, {}, true, Embed::Always);
   m_rows = std::move(rows);
   if (selected != m_tree.selectedRow())
     m_tree.setSelectedRow(selected);
@@ -331,7 +350,9 @@ void ResourceEditor::inspect(int row) {
   m_form.setValue("caption", node.contains("files") ? tr("Prefix") : tr("Alias"));
   m_form.setValue("alias", m_selected.empty() ? node.value("prefix", "") : nameOf(node));
   m_form.widget("embed")->setEnabled(!m_selected.empty());
-  m_form.setValue("embed", m_selected.empty() || embedded(node) ? "true" : "false");
+  const auto selected = m_selected.empty() ? Embed::Always : mode(node);
+  m_form.setValue("embed", selected == Embed::Dev ? "partial" : selected == Embed::Drop ? "false" : "true");
+  static_cast<CheckBox*>(m_form.widget("embed"))->setText(modeName(selected));
   m_image = {};
   if (node.contains("files"))
     return;
@@ -348,9 +369,10 @@ void ResourceEditor::edit(const JsonLayoutEvent& event) {
   auto& node = entry(m_selected);
   if (node.is_string())
     node = Json{{"path", pathOf(node)}};
-  if (event.id == "embed" && !m_selected.empty())
-    node["embed"] = event.value == "true";
-  else if (event.id == "alias") {
+  if (event.id == "embed" && !m_selected.empty()) {
+    node["embed"] = event.value == "partial" ? "dev" : event.value == "false" ? "drop" : "embed";
+    static_cast<CheckBox*>(m_form.widget("embed"))->setText(modeName(mode(node)));
+  } else if (event.id == "alias") {
     const bool prefix = node.contains("files") && (m_selected.empty() || node.contains("prefix") || !node.contains("alias"));
     node[prefix ? "prefix" : "alias"] = event.value;
   } else
@@ -367,7 +389,7 @@ void ResourceEditor::layout(Rect viewport) {
   const float split = viewport.width * .63f;
   const auto height = util::max(0.f, viewport.bottom() - top - 38);
   m_tree.setGeometry({viewport.x + 10, top, split - 16, height});
-  m_tree.setColumnWidth(2, 96);
+  m_tree.setColumnWidth(2, 126);
   m_form.setGeometry({viewport.x + split + 8, top, viewport.width - split - 18, 110});
   m_preview = {m_form.geometry().x, top + 126, m_form.geometry().width, util::max(0.f, height - 126)};
   for (auto* action : {&m_save, &m_add, &m_group})
