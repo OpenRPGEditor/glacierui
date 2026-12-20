@@ -14,6 +14,10 @@ public:
   [[nodiscard]] std::string_view styleType() const noexcept override { return "ListWidget"; }
 
   void addItem(std::string text) { addRow({std::move(text)}); }
+  void addItem(std::string text, Image icon) {
+    addItem(std::move(text));
+    setCellIcon(count() - 1, 0, std::move(icon));
+  }
   void clear() { clearRows(); }
   [[nodiscard]] int count() const noexcept { return rowCount(); }
   [[nodiscard]] int currentRow() const noexcept { return selectedRow(); }
