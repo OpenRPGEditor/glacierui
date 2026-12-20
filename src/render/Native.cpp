@@ -20,10 +20,12 @@ struct Window final : RenderWindow {
   , root(main)
   , parent(main ? main->nativeWindowId() : 0) {
     switch (cfg.backend) {
-#ifdef GLACIER_GL_VK
+#ifdef GLACIER_HAVE_OPENGL
     case BackendType::OpenGL:
       gpu = createGL(*surface);
       break;
+#endif
+#ifdef GLACIER_HAVE_VULKAN
     case BackendType::Vulkan:
       gpu = createVulkan(*surface);
       gpu->setVSync(d.vsync);
