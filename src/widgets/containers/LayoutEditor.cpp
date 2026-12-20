@@ -6,6 +6,7 @@
 #include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 
 #include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/Spring.hpp"
@@ -107,6 +108,12 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_preview = m_splitter->emplaceChild<JsonLayout>();
   m_splitter->setWidgets(m_source, m_preview);
   m_splitter->setRatio(.32f);
+  m_horizontal = emplaceChild<ScrollBar>(Orientation::Horizontal);
+  m_vertical = emplaceChild<ScrollBar>(Orientation::Vertical);
+  for (auto* bar : {m_horizontal, m_vertical}) {
+    bar->setTabStop(false);
+    bar->valueChanged.connect([this](float) { positionPreview(); });
+  }
 
   std::vector<std::string> captions;
   const auto button = [&](std::string text, auto callback) {
@@ -477,8 +484,99 @@ void LayoutEditor::arrangePreview() {
   const auto handle = m_splitter->handleRect();
   const auto area = m_splitter->geometry();
   const float logHeight = util::min(designMode() ? 68.f : 146.f, area.height * .4f);
-  m_preview->setGeometry({handle.right() + Gap, area.y, util::max(0.f, area.right() - handle.right() - Gap), area.height - logHeight});
+  Rect viewport{handle.right() + Gap, area.y, util::max(0.f, area.right() - handle.right() - Gap), area.height - logHeight};
+  const auto content = !designMode() && m_preview->isVisible() ? m_preview->sizeHint() : Size{};
+  constexpr float thickness = 16;
+  // A scrollbar on one axis can cause overflow on the other.
+  const bool vertical = content.height > viewport.height - (content.width > viewport.width ? thickness : 0);
+  if (vertical)
+    viewport.width = util::max(0.f, viewport.width - thickness);
+  if (content.width > viewport.width)
+    viewport.height = util::max(0.f, viewport.height - thickness);
+  m_preview->setGeometry(viewport);
+  m_horizontal->setGeometry({viewport.x, viewport.bottom(), viewport.width, thickness});
+  m_vertical->setGeometry({viewport.right(), viewport.y, thickness, viewport.height});
+  m_horizontal->setPageStep(viewport.width);
+  m_vertical->setPageStep(viewport.height);
+  m_horizontal->setRange(0, content.width - viewport.width);
+  m_vertical->setRange(0, content.height - viewport.height);
+  if (designMode()) {
+    m_horizontal->setPressed(false);
+    m_vertical->setPressed(false);
+  }
+  positionPreview();
   m_source->setGeometry({area.x, area.y, util::max(0.f, handle.x - area.x - Gap), area.height});
+}
+
+void LayoutEditor::positionPreview() {
+  if (designMode() || !m_preview->rootWidget())
+    return;
+  auto bounds = m_preview->contentsRect();
+  bounds.x -= m_horizontal->value();
+  bounds.y -= m_vertical->value();
+  bounds.width += m_horizontal->maximum();
+  bounds.height += m_vertical->maximum();
+  m_preview->rootWidget()->setGeometry(bounds);
+}
+
+void LayoutEditor::revealFocus() {
+  if (designMode())
+    return;
+  auto* focused = FocusChain(*m_preview).current();
+  if (!focused)
+    return;
+  const auto bounds = focused->geometry();
+  const auto view = m_preview->contentsRect();
+  m_horizontal->setValue(m_horizontal->value() + util::min(0.f, bounds.x - view.x) + util::max(0.f, bounds.right() - view.right()));
+  m_vertical->setValue(m_vertical->value() + util::min(0.f, bounds.y - view.y) + util::max(0.f, bounds.bottom() - view.bottom()));
+}
+
+bool LayoutEditor::scrollPreview(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  const Vec2 pointer{event.x, event.y};
+  if (event.type == MouseMove || event.type == MouseDown)
+    m_pointer = pointer;
+  if (event.type == MouseLeave || event.type == FocusLost)
+    m_pointer.reset();
+  const auto over = [this](const Widget* widget) { return m_pointer && widget->isVisible() && widget->geometry().contains(*m_pointer); };
+  if (event.type == MouseWheel && (over(m_preview) || over(m_vertical) || over(m_horizontal))) {
+    if (!event.shift && over(m_preview) && m_preview->handleEvent(event))
+      return true;
+    auto* bar = event.shift || !m_vertical->isVisible() || over(m_horizontal) ? m_horizontal : m_vertical;
+    if (bar->isVisible()) {
+      bar->setValue(bar->value() - event.y * 34);
+      return true;
+    }
+  }
+  for (auto* bar : {m_horizontal, m_vertical}) {
+    if (event.type == FocusLost || event.type == MouseLeave || !bar->isVisible()) {
+      bar->setHovered(false);
+      bar->setPressed(false);
+      continue;
+    }
+    if (event.type == MouseUp && bar->isPressed()) {
+      bar->setPressed(false);
+      return true;
+    }
+    if (event.type == MouseMove)
+      bar->setHovered(bar->geometry().contains(pointer));
+    if (event.type == MouseDown && event.button == 1 && bar->geometry().contains(pointer)) {
+      const auto thumb = bar->thumbRect();
+      m_grabOffset = thumb.contains(pointer) ? pointer - util::rectCenter(thumb) : Vec2{};
+      bar->setPressed(true);
+      bar->setValueFromPoint(pointer - m_grabOffset);
+      return true;
+    }
+    if (event.type == MouseMove && bar->isPressed()) {
+      if (event.leftButtonHeld == false) {
+        bar->setPressed(false);
+        return true;
+      }
+      bar->setValueFromPoint(pointer - m_grabOffset);
+      return true;
+    }
+  }
+  return false;
 }
 
 bool LayoutEditor::setSource(std::string source) {
@@ -512,6 +610,7 @@ void LayoutEditor::refresh(std::string_view source) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   m_wire = {};
   m_valid = m_preview->load(source, diagnostics);
+  arrangePreview();
   if (m_knownTypes != m_preview->factory().types().size())
     arrangePalette(m_paletteArea);
   m_error = diagnostics.lastError();
@@ -1161,8 +1260,11 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
     return true;
   if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && (connectionMode() ? connectionEvent(event) : designEvent(event)))
     return true;
-  if (event.type == KeyTab && (!m_source->isFocused() || event.shift))
-    return FocusChain(*this).handleEvent(event);
+  if (event.type == KeyTab && (!m_source->isFocused() || event.shift)) {
+    const bool handled = FocusChain(*this).handleEvent(event);
+    revealFocus();
+    return handled;
+  }
   if (event.type == KeyEscape && m_source->isFocused()) {
     m_source->setFocused(false);
     return true;
@@ -1195,6 +1297,8 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
       return true;
     }
   }
+  if (!designMode() && scrollPreview(event))
+    return true;
   bool toolbar = false;
   for (auto* control : m_buttons) {
     if (!control->isVisible())
@@ -1247,7 +1351,11 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto area = geometry().inset(Margins::uniform(Gap));
   const auto sourceRect = m_source->geometry();
-  const auto previewRect = m_preview->geometry();
+  auto previewRect = m_preview->geometry();
+  if (m_horizontal->isVisible())
+    previewRect.height += m_horizontal->geometry().height;
+  if (m_vertical->isVisible())
+    previewRect.width += m_vertical->geometry().width;
   if (m_internalTools && !paletteRequested())
     renderer.drawText({area.x, area.y + 4}, tr("Insert"), p.textSecondary);
   if (isJsonVisible())

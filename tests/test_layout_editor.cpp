@@ -1,4 +1,5 @@
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
@@ -50,6 +51,32 @@ int main() {
   assert(alternate && alternate->type == KeyRedo && alternate->control && !alternate->shift);
   assert(decode(SDLK_LEFT, command)->control);
 #endif
+
+  {
+    LayoutEditor small;
+    small.setGeometry({0, 0, 760, 520});
+    assert(small.setSource(R"([{"type":"LineEdit","id":"name","x":10,"y":12},{"type":"PushButton","id":"apply","x":1100,"y":920,"text":"Apply"}])"));
+    auto* name = small.preview().widget("name");
+    auto* apply = small.preview().widget("apply");
+    assert(name && apply);
+    const auto area = small.preview().geometry();
+    const auto visible = [&](const Widget* widget) { return area.contains(util::rectCenter(widget->geometry())); };
+    assert(visible(name) && !visible(apply));
+    name->setFocused(true);
+    assert(small.handleEvent({.type = KeyTab}) && apply->isFocused());
+    assert(!visible(name) && visible(apply));
+    const auto point = util::rectCenter(apply->geometry());
+    std::string clicked;
+    small.action.connect([&](const auto& e) { clicked = e.id; });
+    small.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1});
+    small.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
+    assert(clicked == "apply");
+    assert(small.handleEvent({.type = MouseWheel, .y = 100}));
+    assert(small.handleEvent({.type = MouseWheel, .y = 100, .shift = true}));
+    assert(visible(name) && !visible(apply));
+    small.setGeometry({0, 0, 1450, 1400});
+    assert(small.preview().geometry().contains(util::rectCenter(apply->geometry())));
+  }
 
   Widget panel;
   auto* editor = panel.emplaceChild<LayoutEditor>();
