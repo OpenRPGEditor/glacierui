@@ -126,6 +126,18 @@ void exerciseWidgets(JsonLayout& form, DiagnosticBag& diagnostics) {
 
 void checkCustomWidgets(std::string_view badge) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  const auto& caption = generated::Badge.root.children.front();
+  require(caption.type == "CustomLabel" && caption.baseClass == "Label");
+  JsonLayout preview;
+  require(preview.load(generated::Badge, diagnostics));
+  require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
+  require(preview.load(badge, diagnostics));
+  require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
+  require(generated::registerWidgets(preview.factory()));
+  require(preview.load(badge, diagnostics));
+  require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
+  require(preview.load(generated::Badge, diagnostics));
+  require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
   JsonLayout runtime;
   require(runtime.registerLayout("Badge", badge, diagnostics));
   JsonLayout compiled;

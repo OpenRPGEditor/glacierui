@@ -15,9 +15,9 @@ using Json = nlohmann::json;
 inline constexpr unsigned MaxDepth = 32;
 inline constexpr std::size_t MaxWidgets = 4096;
 
-inline bool isContainer(const LayoutNode& node) {
-  return (node.type.empty() && !node.text) || node.type == "Canvas" || node.type == "VBox" || node.type == "Grid" || node.type == "HBox" || node.type == "GroupBox";
-}
+inline bool isContainerType(std::string_view type) { return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox"; }
+
+inline bool isContainer(const LayoutNode& node) { return (node.type.empty() && !node.text) || isContainerType(node.type) || isContainerType(node.baseClass); }
 
 inline bool validProperties(const LayoutNode& node) {
   if (node.dialStyle && !dialStyleFromName(*node.dialStyle))
@@ -40,6 +40,8 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
     const auto& text = value.get_ref<const std::string&>();
     if (key == "type")
       node.type = text;
+    else if (key == "baseClass" && !text.empty())
+      node.baseClass = text;
     else if (key == "id")
       node.id = text;
     else if (key == "text")
@@ -159,11 +161,15 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
     error = layout_detail::layoutMessage(translate, "{} must be a widget, a layout or a label", path);
     return false;
   }
-  if (node.dialStyle && node.type != "Dial") {
+  if (!node.baseClass.empty() && node.type.empty()) {
+    error = layout_detail::layoutMessage(translate, "{}.baseClass requires a widget type", path);
+    return false;
+  }
+  if (node.dialStyle && node.type != "Dial" && node.baseClass != "Dial") {
     error = layout_detail::layoutMessage(translate, "{}.dialStyle requires a Dial", path);
     return false;
   }
-  if (node.columns && node.type != "Grid") {
+  if (node.columns && node.type != "Grid" && node.baseClass != "Grid") {
     error = layout_detail::layoutMessage(translate, "{}.columns requires a Grid", path);
     return false;
   }

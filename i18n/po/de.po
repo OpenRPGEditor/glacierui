@@ -1050,6 +1050,22 @@ msgstr "Diese Datei ist bereits vorhanden. Ersetzen?"
 msgid "Replace"
 msgstr "Ersetzen"
 
+#: src/widgets/display/Toasts.cpp
+msgid "Success"
+msgstr "Erfolg"
+
+#: src/widgets/display/Toasts.cpp
+msgid "Warning"
+msgstr "Warnung"
+
+#: src/widgets/display/Toasts.cpp
+msgid "Error"
+msgstr "Fehler"
+
+#: src/widgets/display/Toasts.cpp
+msgid "Information"
+msgstr "Information"
+
 #: src/widgets/input/ComboBox.cpp
 msgid "Choices"
 msgstr ""

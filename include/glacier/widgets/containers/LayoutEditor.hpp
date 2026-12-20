@@ -72,6 +72,7 @@ protected:
 private:
   void refresh(std::string_view source);
   void insert(std::string_view type);
+  [[nodiscard]] std::string_view baseClass(std::string_view type) const;
   void arrangePreview();
   void positionPreview();
   bool scrollPreview(const render::InputEvent& event);

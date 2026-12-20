@@ -249,7 +249,8 @@ struct LayoutProperties::Model {
           *node = Json{{"text", *node}};
         type = typeName(*node);
         bool hidden = false;
-        for (auto& property : describe(*node, type)) {
+        const auto base = node->is_object() ? node->value("baseClass", type) : type;
+        for (auto& property : describe(*node, base)) {
           if (property.kind == Kind::Group)
             hidden = collapsed.contains(property.key);
           if (!hidden || property.kind == Kind::Group) {

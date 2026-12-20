@@ -71,10 +71,12 @@ auto handles(Rect r) {
                                 {box(x, r.bottom()), Bottom, ResizeVertical}}};
 }
 
-Json newNode(std::string_view type) {
+Json newNode(std::string_view type, std::string_view baseClass) {
   if (type == "Label")
     return "Label";
   Json node{{"type", type}};
+  if (!baseClass.empty())
+    node["baseClass"] = baseClass;
   if (type == "LineEdit")
     node["placeholder"] = "Text";
   else if (type == "PushButton" || type == "CheckBox" || type == "RadioButton")
@@ -241,6 +243,11 @@ Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
     if (item.name == type)
       return item.row;
   return {};
+}
+
+std::string_view LayoutEditor::baseClass(std::string_view type) const {
+  const auto item = std::ranges::find(m_palette, type, &Sample::name);
+  return m_preview->factory().baseClass(type, item == m_palette.end() ? nullptr : item->control);
 }
 
 Size LayoutEditor::placementSize(std::string_view type) const {
@@ -712,7 +719,7 @@ void LayoutEditor::insert(std::string_view type) {
     place({16, offset, size.width, size.height}, type);
     return;
   }
-  auto node = newNode(type);
+  auto node = newNode(type, baseClass(type));
   if (type == "Spring" && m_selected >= 0 && items(root) && size_t(m_selected) < items(root)->size()) {
     auto& children = *items(root);
     children.insert(children.begin() + m_selected + 1, std::move(node));
@@ -868,7 +875,7 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
           break;
         ++index;
       }
-      children.insert(children.begin() + index, newNode(type));
+      children.insert(children.begin() + index, newNode(type, baseClass(type)));
       m_source->setText(formatLayout(root));
       if (m_valid)
         select(index);
@@ -896,7 +903,7 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
   }
   const int index = type.empty() ? m_selected : int(children.size());
   if (!type.empty())
-    children.push_back(newNode(type));
+    children.push_back(newNode(type, baseClass(type)));
   if (size_t(index) >= children.size())
     return;
   store(children[index], rect, m_preview->childAt(index));
