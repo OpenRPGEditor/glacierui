@@ -57,8 +57,14 @@ int main(int argc, char** argv) {
   check(editor.dirty() && editor.save());
   const auto edited = read();
   const auto& file = edited["files"][0]["files"][0];
-  check(file.is_object() && file.value("alias", "") == "a.png.backup" && !file.value("embed", true));
+  check(file.is_object() && file.value("alias", "") == "a.png.backup" && file["embed"] == "drop");
   check(edited["project"] == "keep" && edited["files"][0]["files"][1] == nested["files"][0]["files"][1]);
+  for (const auto* value : {"dev", "embed", "drop"}) {
+    editor.handle({.type = KeySpace});
+    check(editor.save());
+    check(read()["files"][0]["files"][0]["embed"] == value);
+  }
+  check(read() == edited);
   editor.addGroup();
   check(editor.addFile(icon) && editor.hasPreview());
   check(editor.save());

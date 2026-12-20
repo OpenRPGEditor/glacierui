@@ -143,7 +143,7 @@ the group a different name in the resource tree, or `alias` to rename a file.
   "prefix": "/app",
   "files": [
     "about.txt",
-    {"path": "designer.ui.json", "embed": false},
+    {"path": "designer.ui.json", "embed": "dev"},
     {"path": "icons", "prefix": "toolbar", "files": [
       "save.svg",
       {"path": "tools", "files": [{"path": "brush.svg", "alias": "paint.svg"}]}
@@ -153,17 +153,25 @@ the group a different name in the resource tree, or `alias` to rename a file.
 ```
 
 This mounts `icons/tools/brush.svg` at `:/app/toolbar/tools/paint.svg`.
-Set `"embed": false` on a file or group to keep it in the manifest while
-excluding it from the binary. The compiler skips the whole group, including
-its dependencies. Omit the flag to embed the entry as usual.
+Choose how each file or group ships with the application.
+
+| Embed setting | Manifest value | Included in |
+| --- | --- | --- |
+| Embed | `"embed"` or `true` | All builds (default) |
+| Dev | `"dev"` | Debug builds only |
+| Drop | `"drop"` or `false` | No builds |
+
+A child can further restrict its parent’s setting. For example, a file
+marked **Embed** inside a **Dev** group only ships in Debug builds.
+Skipped files stay in the manifest and are omitted from build dependencies.
 See the gallery’s [JSON manifest](assets/glacier.grc).
 
 Open a manifest with `glacier_editor assets/glacier.grc` or switch to
 **Resources** in the layout editor. Select a group before adding files.
 Edit its prefix or a file’s alias in the right pane, where you can preview
-PNG images and, with SVG support enabled, vector images. Clearing **Embed
-in application** keeps the entry in the manifest. Children of an unchecked
-group show **Excluded** until you enable the group again.
+PNG images and, with SVG support enabled, vector images.
+Click the checkbox or press Space to cycle through the three settings.
+The tree shows the effective setting and marks inherited restrictions.
 
 ## Build a small panel
 
