@@ -75,7 +75,10 @@ int main() {
     assert(editor->handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}));
   };
   const auto position = [&](int i) { return editor->preview().childAt(i)->geometry().pos() - area.pos(); };
-  drag({96, 56}, area.pos() + Vec2{51, 162});
+  assert(editor->isPaletteVisible());
+  const auto sample = editor->paletteItem("Label");
+  assert(sample.width > 0);
+  drag(sample.pos() + Vec2{10, 10}, area.pos() + Vec2{51, 162});
   assert(editor->isValid() && editor->preview().isCanvas());
   assert(editor->selectedIndex() == 2 && (position(2) == Vec2{48, 160}));
   assert(editor->undo() && editor->source() == layout && !editor->preview().isCanvas());
@@ -113,4 +116,12 @@ int main() {
   assert(editor->source().contains("buddy"));
   assert(editor->undo() && !editor->source().contains("buddy"));
   assert(editor->undo() && editor->preview().connections().empty());
+  editor->setConnectionMode(false);
+  const auto check = editor->paletteItem("CheckBox");
+  assert(check.width > 0);
+  drag(check.pos() + Vec2{120, 14}, area.pos() + Vec2{80, 200});
+  assert(editor->preview().childAt(3)->styleType() == "CheckBox");
+  assert(editor->undo() && editor->preview().childCount() == 3);
+  editor->setPaletteVisible(false);
+  assert(!editor->isPaletteVisible() && editor->preview().geometry().width > area.width);
 }

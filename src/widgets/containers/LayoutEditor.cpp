@@ -51,7 +51,7 @@ Json newNode(std::string_view type) {
   Json node{{"type", type}};
   if (type == "LineEdit")
     node["placeholder"] = "Text";
-  else
+  else if (type == "PushButton" || type == "CheckBox" || type == "RadioButton")
     node["text"] = type == "PushButton" ? "Button" : "Option";
   return node;
 }
@@ -105,6 +105,9 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_snap->setChecked(true);
   m_remove = button("Remove", [this] { removeSelection(); });
   button("Spring", [this] { insert("Spring"); });
+  m_paletteButton = button("Widgets", [this] { setGeometry(geometry()); });
+  m_paletteButton->setCheckable(true);
+  m_paletteButton->setChecked(true);
   m_connect = button("Connect", [this] { setConnectionMode(m_connect->isChecked()); });
   m_connect->setCheckable(true);
   m_json = button("JSON", [this] { setJsonVisible(!isJsonVisible()); });
@@ -128,7 +131,10 @@ LayoutEditor::LayoutEditor(Widget* parent)
 void LayoutEditor::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
   const auto area = rect.inset(Margins::uniform(Gap));
-  float x = area.x + 56;
+  const bool showPalette = designMode() && m_paletteButton->isChecked() && area.width >= 460;
+  for (size_t i = 0; i < Tools.size(); ++i)
+    m_buttons[i]->setVisible(!showPalette);
+  float x = area.x + (showPalette ? 0 : 56);
   float y = area.y;
   for (auto* control : m_buttons) {
     if (!control->isVisible())
@@ -142,8 +148,139 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     x += width + Gap;
   }
   const float top = y + 64;
-  m_splitter->setGeometry({area.x, top, area.width, util::max(0.f, area.bottom() - top - 30)});
+  const float height = util::max(0.f, area.bottom() - top - 30);
+  const float paletteWidth = showPalette ? 190.f : 0.f;
+  const float offset = paletteWidth ? paletteWidth + Gap : 0;
+  arrangePalette({area.x, top, paletteWidth, height});
+  m_splitter->setGeometry({area.x + offset, top, area.width - offset, height});
   arrangePreview();
+}
+
+void LayoutEditor::setPaletteVisible(bool visible) {
+  m_paletteButton->setChecked(visible);
+  setGeometry(geometry());
+}
+
+bool LayoutEditor::isPaletteVisible() const noexcept { return m_paletteArea.width > 0 && m_paletteArea.height > 0; }
+
+Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
+  for (const auto& item : m_palette)
+    if (item.name == type)
+      return item.row;
+  return {};
+}
+
+void LayoutEditor::arrangePalette(Rect area) {
+  m_paletteArea = area;
+  if (!isPaletteVisible())
+    return;
+  const auto& factory = m_preview->factory();
+  while (m_knownTypes < factory.types().size()) {
+    const auto& name = factory.types()[m_knownTypes++];
+    WidgetFactory::Properties props;
+    props.text = name == "Label" ? "Caption" : name == "PushButton" ? "Button" : name == "LineEdit" ? "" : "Option";
+    props.placeholder = "Enter text";
+    props.value = 58;
+    auto sample = (*factory.find(name))(m_samples, props);
+    if (sample.widget)
+      m_palette.push_back({name, sample.widget});
+  }
+  m_capacity = size_t(util::max(1.f, std::floor((area.height - 34) / 45)));
+  const float height = (area.height - 34) / float(m_capacity);
+  m_firstSample = util::min(m_firstSample, m_palette.size() > m_capacity ? m_palette.size() - m_capacity : size_t{});
+  m_previous = {area.x + 4, area.bottom() - 30, 44, 26};
+  m_next = {area.right() - 48, m_previous.y, 44, 26};
+  for (size_t i = 0; i < m_palette.size(); ++i) {
+    auto& item = m_palette[i];
+    item.row = {};
+    if (i < m_firstSample || i >= m_firstSample + m_capacity)
+      continue;
+    item.row = {area.x + 3, area.y + (i - m_firstSample) * height + 2, area.width - 6, height - 4};
+    auto preview = item.row.inset(Margins::uniform(4));
+    preview.x += 80;
+    preview.width -= 80;
+    const auto h = util::min(preview.height, item.name == "Dial" ? 44.f : 28.f);
+    preview.y += (preview.height - h) / 2;
+    preview.height = h;
+    if (item.name == "Dial") {
+      preview.x += (preview.width - h) / 2;
+      preview.width = h;
+    }
+    item.control->setGeometry(preview);
+  }
+}
+
+bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  const Vec2 point{event.x, event.y};
+  if (event.type == MouseMove)
+    m_pointer = point;
+  const bool wheel = event.type == MouseWheel && m_pointer && m_paletteArea.contains(*m_pointer);
+  if (!wheel && (event.type != MouseDown || event.button != 1 || !m_paletteArea.contains(point)))
+    return false;
+  if (wheel || m_next.contains(point) || m_previous.contains(point)) {
+    const bool next = wheel ? event.y < 0 : m_next.contains(point);
+    const auto step = wheel ? size_t{1} : m_capacity;
+    m_firstSample = next ? m_firstSample + step : m_firstSample - util::min(m_firstSample, step);
+    arrangePalette(m_paletteArea);
+    return true;
+  }
+  if (m_valid && m_preview->isVisible()) {
+    for (const auto& item : m_palette) {
+      if (!item.row.contains(point))
+        continue;
+      setConnectionMode(false);
+      m_source->setFocused(false);
+      m_drag = Drag{item.name, {}, {}, point - m_preview->rootWidget()->contentsRect().pos()};
+      break;
+    }
+  }
+  return true;
+}
+
+void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
+  const auto& p = theme.palette;
+  const auto area = m_paletteArea;
+  renderer.drawText({area.x, area.y - 25}, "Widgets", p.textPrimary);
+  renderer.drawRect(area, p.surface, p.border, theme.metrics.cornerRadius);
+  renderer.pushClipRect(area);
+  for (const auto& sample : m_palette) {
+    const auto row = sample.row;
+    if (row.width <= 0 || row.height <= 0)
+      continue;
+    const bool active = (m_pointer && row.contains(*m_pointer)) || (m_drag && m_drag->type == sample.name);
+    if (active)
+      renderer.drawRect(row, p.surfaceHover, p.accent, 5);
+    renderer.pushClipRect({row.x, row.y, 82, row.height});
+    const auto name = sample.name == "LineEdit"      ? "Text field"
+                      : sample.name == "ProgressBar" ? "Progress"
+                      : sample.name == "RadioButton" ? "Radio"
+                      : sample.name == "PushButton"  ? "Button"
+                      : sample.name == "CheckBox"    ? "Check"
+                                                     : sample.name;
+    renderer.drawText({row.x + 6, row.y + row.height / 2 - 10}, name, active ? p.textPrimary : p.textSecondary);
+    renderer.popClipRect();
+    renderer.pushClipRect(row);
+    sample.control->render(renderer, theme);
+    if (sample.name == "Spring" || sample.name == "Spacer") {
+      const auto rect = sample.control->geometry();
+      const auto center = util::rectCenter(rect);
+      Vec2 previous{rect.x, center.y};
+      for (int i = 1; i <= 12; ++i) {
+        const float delta = i == 12 || sample.name == "Spacer" ? 0.f : i % 2 ? 4.f : -4.f;
+        const Vec2 end{rect.x + i * rect.width / 12, center.y + delta};
+        renderer.drawLine(previous, end, p.accent);
+        previous = end;
+      }
+    }
+    renderer.popClipRect();
+  }
+  if (m_capacity < m_palette.size()) {
+    renderer.drawText({m_previous.x + 12, m_previous.y}, "‹", m_firstSample ? p.accent : p.textDisabled);
+    renderer.drawText({m_next.x + 19, m_next.y}, "›", m_firstSample + m_capacity < m_palette.size() ? p.accent : p.textDisabled);
+    renderer.drawText({area.x + 58, m_next.y}, std::format("{}–{} / {}", m_firstSample + 1, m_firstSample + m_capacity, m_palette.size()), p.textSecondary);
+  }
+  renderer.popClipRect();
 }
 
 void LayoutEditor::setJsonVisible(bool visible) {
@@ -228,7 +365,7 @@ void LayoutEditor::insert(std::string_view type) {
     return;
   if (designMode() && type != "Spring") {
     const float offset = 16 + 32 * (m_preview->childCount() % 7);
-    place({16, offset, 144, 32}, type);
+    place(type == "Dial" ? Rect{16, offset, 80, 80} : Rect{16, offset, 144, 32}, type);
     return;
   }
   auto node = type == "Spring" ? Json{{"type", "Spring"}} : newNode(type);
@@ -244,6 +381,7 @@ void LayoutEditor::insert(std::string_view type) {
 void LayoutEditor::setDesignMode(bool enabled) {
   m_design->setChecked(enabled);
   m_design->setText(enabled ? "Preview" : "Design");
+  m_paletteButton->setVisible(enabled);
   m_connect->setVisible(enabled);
   setConnectionMode(false);
   m_snap->setVisible(enabled);
@@ -388,7 +526,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     m_pointer = pointer;
   if (event.type == MouseDown && event.button == 1) {
     for (size_t i = 0; i < Tools.size(); ++i) {
-      if (m_buttons[i]->geometry().contains(pointer)) {
+      if (m_buttons[i]->isVisible() && m_buttons[i]->geometry().contains(pointer)) {
         m_buttons[i]->setPressed(true);
         m_source->setFocused(false);
         m_drag = Drag{Tools[i], {}, {}, local};
@@ -422,7 +560,9 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   const auto delta = local - drag.anchor;
   auto bounds = drag.original;
   if (!drag.type.empty()) {
-    bounds = {local.x, local.y, util::min(144.f, area.width), util::min(32.f, area.height)};
+    const float w = drag.type == "Dial" ? 80 : 144;
+    const float h = drag.type == "Dial" ? 80 : 32;
+    bounds = {local.x, local.y, util::min(w, area.width), util::min(h, area.height)};
   } else if (!drag.edges) {
     bounds.x += delta.x;
     bounds.y += delta.y;
@@ -451,10 +591,14 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     m_drag.reset();
     for (size_t i = 0; i < Tools.size(); ++i) {
       m_buttons[i]->setPressed(false);
-      if (type == Tools[i] && m_buttons[i]->geometry().contains(pointer)) {
+      if (type == Tools[i] && m_buttons[i]->isVisible() && m_buttons[i]->geometry().contains(pointer)) {
         insert(type);
         return true;
       }
+    }
+    if (!type.empty() && isPaletteVisible() && paletteItem(type).contains(pointer)) {
+      insert(type);
+      return true;
     }
     const bool commit = type.empty() ? delta != Vec2{} : area.contains(pointer);
     if (commit)
@@ -758,6 +902,8 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
     return false;
+  if (isPaletteVisible() && !m_drag && !m_wire.source && !m_splitter->isDragging() && paletteEvent(event))
+    return true;
   if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && (connectionMode() ? connectionEvent(event) : designEvent(event)))
     return true;
   if (event.type == KeyTab && (!m_source->isFocused() || event.shift))
@@ -828,6 +974,8 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
     return;
   renderer.pushClipRect(geometry());
   Widget::render(renderer, theme);
+  if (isPaletteVisible())
+    drawPalette(renderer, theme);
   if (designMode() && m_preview->isVisible() && m_valid) {
     paintLinks(renderer, theme);
     paintSelection(renderer, theme);
@@ -842,7 +990,8 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto area = geometry().inset(Margins::uniform(Gap));
   const auto sourceRect = m_source->geometry();
   const auto previewRect = m_preview->geometry();
-  renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
+  if (!isPaletteVisible())
+    renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
   if (isJsonVisible())
     renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
   if (!m_preview->isVisible())

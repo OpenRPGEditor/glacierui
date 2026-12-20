@@ -37,8 +37,13 @@ public:
 
   WidgetFactory();
   bool registerType(std::string name, Creator creator) {
-    return !name.empty() && creator && m_creators.try_emplace(std::move(name), std::move(creator)).second;
+    if (name.empty() || !creator || !m_creators.try_emplace(name, std::move(creator)).second)
+      return false;
+    m_types.push_back(std::move(name));
+    return true;
   }
+
+  [[nodiscard]] const auto& types() const noexcept { return m_types; }
 
   [[nodiscard]] const Creator* find(const std::string& name) const {
     const auto it = m_creators.find(name);
@@ -51,17 +56,26 @@ public:
       auto* widget = parent.emplaceChild<T>();
       if constexpr (requires { widget->setText(p.text); })
         widget->setText(p.text);
-      if constexpr (requires { widget->setPlaceholderText(p.placeholder); widget->setReadOnly(false); }) {
+      if constexpr (requires {
+                      widget->setPlaceholderText(p.placeholder);
+                      widget->setReadOnly(false);
+                    }) {
         widget->setPlaceholderText(p.placeholder);
         widget->setReadOnly(p.readOnly);
       }
-      if constexpr (requires { widget->setChecked(false); widget->setCheckable(true); }) {
+      if constexpr (requires {
+                      widget->setChecked(false);
+                      widget->setCheckable(true);
+                    }) {
         if (p.checked) {
           widget->setCheckable(true);
           widget->setChecked(*p.checked);
         }
       }
-      if constexpr (requires { widget->setRange(p.minimum, p.maximum); widget->setValue(p.value); }) {
+      if constexpr (requires {
+                      widget->setRange(p.minimum, p.maximum);
+                      widget->setValue(p.value);
+                    }) {
         if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0)
           return Control{};
         widget->setRange(p.minimum, p.maximum);
@@ -77,7 +91,10 @@ public:
   static Control describe(T& widget) {
     Control result;
     result.widget = &widget;
-    if constexpr (requires { widget.setText(std::string{}); widget.text(); }) {
+    if constexpr (requires {
+                    widget.setText(std::string{});
+                    widget.text();
+                  }) {
       result.setText = [&widget](std::string text) { widget.setText(std::move(text)); };
       result.read = [&widget] { return std::string(widget.text()); };
       result.write = [&widget](std::string_view text) {
@@ -85,7 +102,12 @@ public:
         return true;
       };
     }
-    if constexpr (requires { widget.isCheckable(); widget.toggled; widget.setChecked(false); widget.isChecked(); }) {
+    if constexpr (requires {
+                    widget.isCheckable();
+                    widget.toggled;
+                    widget.setChecked(false);
+                    widget.isChecked();
+                  }) {
       if (widget.isCheckable()) {
         result.checkable = true;
         result.signal = "toggled";
@@ -106,7 +128,11 @@ public:
     } else if constexpr (requires { widget.textChanged; }) {
       result.signal = "textChanged";
       result.subscribe = [&widget](auto send) { widget.textChanged.connect([send](auto&&...) { send(); }); };
-    } else if constexpr (requires { widget.valueChanged; widget.value(); widget.setValue(0.f); }) {
+    } else if constexpr (requires {
+                           widget.valueChanged;
+                           widget.value();
+                           widget.setValue(0.f);
+                         }) {
       result.numeric = true;
       result.signal = "valueChanged";
       result.subscribe = [&widget](auto send) { widget.valueChanged.connect([send](auto&&...) { send(); }); };
@@ -126,6 +152,7 @@ public:
   }
 
 private:
+  std::vector<std::string> m_types;
   std::unordered_map<std::string, Creator> m_creators;
 };
 } // namespace glacier

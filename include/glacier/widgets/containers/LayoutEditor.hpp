@@ -27,6 +27,9 @@ public:
   [[nodiscard]] std::string_view error() const noexcept { return m_error; }
   [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
 
+  void setPaletteVisible(bool visible);
+  [[nodiscard]] bool isPaletteVisible() const noexcept;
+  [[nodiscard]] Rect paletteItem(std::string_view type) const noexcept;
   void setConnectionMode(bool enabled);
   [[nodiscard]] bool connectionMode() const noexcept;
   void setJsonVisible(bool visible);
@@ -58,6 +61,22 @@ private:
   void paintSelection(render::Renderer& renderer, const Theme& theme);
   bool designEvent(const render::InputEvent& event);
 
+  struct Sample {
+    std::string name;
+    Widget* control;
+    Rect row{};
+  };
+  // Samples belong to a detached tree so focus, shortcuts and pointer
+  // dispatch cannot activate them or leak into the live layout.
+  Widget m_samples;
+  std::deque<Sample> m_palette;
+  PushButton* m_paletteButton{};
+  Rect m_paletteArea{}, m_previous{}, m_next{};
+  size_t m_firstSample{}, m_capacity{};
+  size_t m_knownTypes{};
+  void arrangePalette(Rect area);
+  void drawPalette(render::Renderer& renderer, const Theme& theme);
+  bool paletteEvent(const render::InputEvent& event);
   bool connectionEvent(const render::InputEvent& event);
   void toggleConnection(std::string_view slot);
   void paintLinks(render::Renderer& renderer, const Theme& theme);
