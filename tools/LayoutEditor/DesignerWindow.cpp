@@ -13,6 +13,7 @@
 
 #include "EditorPrompt.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
+#include "HelpBrowser.hpp"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -101,6 +102,7 @@ struct DesignerWindow::Impl {
   ToolTip tips;
   MenuBar menu;
   EditorPrompt prompt;
+  HelpBrowser browser;
   FileDialog documentDialog, exportDialog, replaceSource;
   fs::path file, currentHeader, pendingHeader;
   SourcePair pair{fs::path{}};
@@ -131,7 +133,7 @@ struct DesignerWindow::Impl {
   Action reload{trKey("Reload")};
 
   Action newLayout{trKey("New layout")}, openLayout{trKey("Open layout...")}, saveAs{trKey("Save as...")}, quit{trKey("Close designer")};
-  Action help{trKey("Using the designer")}, about{trKey("About GlacierUI Designer")};
+  Action help{trKey("Search help...")}, about{trKey("About GlacierUI Designer")};
   ActionGroup exclusive;
   std::array<ToolBar*, 3> bars{&modes, &tools, &files};
   ScopedConnection translationChange;
@@ -236,12 +238,7 @@ struct DesignerWindow::Impl {
     about.triggered.connect([this](bool) {
       prompt.inform(tr("GlacierUI Designer"), tr("Build forms with GlacierUI widgets, connect their properties and try them in Preview. Save a JSON layout or export a C or C++ source pair."));
     });
-    help.triggered.connect([this](bool) {
-      prompt.inform(tr("Using the designer"),
-                    tr("Design\nDrag a widget from the palette. Select it to change its properties. The arrow beside a field restores its default.\n\nConnections\nDrag between widgets and choose the "
-                       "signal and slot. Connect the reverse direction to keep two properties in sync. Repeat a wire to remove it. Shift-drag a label to connect its text.\n\nPreview\nTry your "
-                       "controls. Switching modes keeps the current values. Reload explicitly to restore the saved layout."));
-    });
+    help.triggered.connect([this](bool) { browser.open(); });
     vsync.triggered.connect([&](bool) {
       if (!window.setVSync(vsync.isChecked())) {
         vsync.setChecked(!vsync.isChecked());
@@ -481,7 +478,7 @@ struct DesignerWindow::Impl {
                                 : tr("This layout contains errors. Cancel to correct them or discard the changes."),
                std::move(saveChanges), std::move(next));
   }
-  bool modal() const { return documentDialog.isOpen() || prompt.isOpen() || exportDialog.isOpen() || replaceSource.isOpen() || resources.modal(); }
+  bool modal() const { return browser.isOpen() || documentDialog.isOpen() || prompt.isOpen() || exportDialog.isOpen() || replaceSource.isOpen() || resources.modal(); }
   void requestClose() {
     if (modal() || finished)
       return;
@@ -507,6 +504,10 @@ struct DesignerWindow::Impl {
     tips.handleEvent(event);
     if (event.type == Quit) {
       requestClose();
+      return;
+    }
+    if (browser.isOpen()) {
+      browser.handle(event, viewport);
       return;
     }
     if (prompt.isOpen()) {
@@ -680,6 +681,7 @@ struct DesignerWindow::Impl {
     exportDialog.render(renderer, theme);
     replaceSource.render(renderer, theme);
     prompt.render(renderer, theme, viewport);
+    browser.render(renderer, theme, viewport);
     if (!modal() && menu.openMenuIndex() < 0) {
       if (resourceMode) {
         tips.track(modes);
@@ -737,6 +739,7 @@ void DesignerWindow::setDocument(std::string source) {
   d.message = tr("New layout");
   d.refreshPair();
 }
+void DesignerWindow::addHelpPage(std::string id, std::string markdown) { m_impl->browser.addPage(std::move(id), std::move(markdown)); }
 void DesignerWindow::markClean() {
   m_impl->saved = m_impl->editor.source();
   m_impl->message.clear();
