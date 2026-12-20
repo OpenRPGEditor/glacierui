@@ -122,6 +122,8 @@ struct Archive {
       throw std::runtime_error("Expected a files array under " + prefix);
     }
     for (const auto& entry : entries) {
+      if (entry.is_object() && !entry.value("embed", true))
+        continue;
       if (entry.is_string()) {
         const auto path = entry.get<std::string>();
         add(base / path, prefix, path);

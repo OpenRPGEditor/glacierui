@@ -1,10 +1,53 @@
 {
   "prefix": "/test",
   "files": [
-    {"path": "../assets", "prefix": "gallery", "files": [
-      {"path": "icons", "files": ["reset.svg", {"path": "apply.svg", "alias": "ok.svg"}]},
-      {"prefix": "source", "files": ["shaders/ui.vert"]}
-    ]},
-    {"path": "../assets/icons/detach.svg", "alias": "float.svg"}
+    {
+      "path": "../assets",
+      "prefix": "gallery",
+      "files": [
+        {
+          "path": "icons",
+          "files": [
+            "reset.svg",
+            {
+              "path": "apply.svg",
+              "alias": "ok.svg"
+            },
+            {
+              "path": "detach.svg",
+              "alias": "excluded.svg",
+              "embed": false
+            }
+          ]
+        },
+        {
+          "prefix": "source",
+          "files": [
+            "shaders/ui.vert"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "../assets/icons/detach.svg",
+      "alias": "float.svg",
+      "embed": true
+    },
+    {
+      "path": "../assets/icons",
+      "prefix": "unused",
+      "embed": false,
+      "files": [
+        "reset.svg",
+        {
+          "path": "apply.svg",
+          "embed": true
+        }
+      ]
+    },
+    {
+      "path": "missing.ui.json",
+      "embed": false
+    }
   ]
 }
