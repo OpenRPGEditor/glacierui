@@ -124,4 +124,22 @@ int main() {
   assert(editor->undo() && editor->preview().childCount() == 3);
   editor->setPaletteVisible(false);
   assert(!editor->isPaletteVisible() && editor->preview().geometry().width > area.width);
+  editor->setPaletteVisible(true);
+  const auto labelItem = editor->paletteItem("Label");
+  const Vec2 title = labelItem.pos() + Vec2{10, -12};
+  assert(editor->handleEvent({.type = MouseDown, .x = title.x, .y = title.y, .button = 1}));
+  assert(editor->paletteItem("Label").width == 0);
+  assert(editor->handleEvent({.type = MouseDown, .x = title.x, .y = title.y, .button = 1}));
+  assert(editor->paletteItem("Label").width > 0);
+  const auto filter = labelItem.pos() + Vec2{20, -42};
+  assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
+  assert(editor->handleEvent({.type = TextInput, .text = "dIaL"}));
+  assert(editor->paletteItem("Dial").width > 0 && editor->paletteItem("Label").width == 0);
+  for (int i = 0; i < 4; ++i)
+    assert(editor->handleEvent({.type = KeyBackspace}));
+  editor->setGeometry({0, 0, 800, 360});
+  const auto startY = editor->paletteItem("Dial").y;
+  editor->handleEvent({.type = MouseMove, .x = 70, .y = 180});
+  assert(editor->handleEvent({.type = MouseWheel, .y = -3}));
+  assert(editor->paletteItem("Dial").y < startY);
 }

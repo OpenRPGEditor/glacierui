@@ -2,6 +2,7 @@
 
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <deque>
 #include <filesystem>
 #include <optional>
@@ -63,6 +64,7 @@ private:
 
   struct Sample {
     std::string name;
+    std::string category;
     Widget* control;
     Rect row{};
   };
@@ -71,8 +73,17 @@ private:
   Widget m_samples;
   std::deque<Sample> m_palette;
   PushButton* m_paletteButton{};
-  Rect m_paletteArea{}, m_previous{}, m_next{};
-  size_t m_firstSample{}, m_capacity{};
+  struct PaletteGroup {
+    std::string title;
+    Rect row{};
+    bool collapsed{};
+  };
+  std::vector<PaletteGroup> m_groups;
+  LineEdit m_filter;
+  Rect m_paletteArea{}, m_sampleArea{};
+  float m_scroll{}, m_maxScroll{};
+  std::optional<float> m_scrollDrag;
+  [[nodiscard]] Rect paletteThumb() const noexcept;
   size_t m_knownTypes{};
   void arrangePalette(Rect area);
   void drawPalette(render::Renderer& renderer, const Theme& theme);

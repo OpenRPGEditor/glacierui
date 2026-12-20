@@ -36,12 +36,17 @@ public:
   using Creator = std::function<Control(Widget&, const Properties&)>;
 
   WidgetFactory();
-  bool registerType(std::string name, Creator creator) {
+  bool registerType(std::string name, Creator creator, std::string category = "Custom") {
     if (name.empty() || !creator || !m_creators.try_emplace(name, std::move(creator)).second)
       return false;
-    m_types.push_back(std::move(name));
+    m_types.push_back({std::move(name), std::move(category)});
     return true;
   }
+
+  struct Entry {
+    std::string name;
+    std::string category;
+  };
 
   [[nodiscard]] const auto& types() const noexcept { return m_types; }
 
@@ -51,40 +56,43 @@ public:
   }
 
   template <typename T>
-  bool registerType(std::string name) {
-    return registerType(std::move(name), [](Widget& parent, const Properties& p) {
-      auto* widget = parent.emplaceChild<T>();
-      if constexpr (requires { widget->setText(p.text); })
-        widget->setText(p.text);
-      if constexpr (requires {
-                      widget->setPlaceholderText(p.placeholder);
-                      widget->setReadOnly(false);
-                    }) {
-        widget->setPlaceholderText(p.placeholder);
-        widget->setReadOnly(p.readOnly);
-      }
-      if constexpr (requires {
-                      widget->setChecked(false);
-                      widget->setCheckable(true);
-                    }) {
-        if (p.checked) {
-          widget->setCheckable(true);
-          widget->setChecked(*p.checked);
-        }
-      }
-      if constexpr (requires {
-                      widget->setRange(p.minimum, p.maximum);
-                      widget->setValue(p.value);
-                    }) {
-        if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0)
-          return Control{};
-        widget->setRange(p.minimum, p.maximum);
-        widget->setValue(p.value);
-        if constexpr (requires { widget->setSingleStep(p.step); })
-          widget->setSingleStep(p.step);
-      }
-      return describe(*widget);
-    });
+  bool registerType(std::string name, std::string category = "Custom") {
+    return registerType(
+        std::move(name),
+        [](Widget& parent, const Properties& p) {
+          auto* widget = parent.emplaceChild<T>();
+          if constexpr (requires { widget->setText(p.text); })
+            widget->setText(p.text);
+          if constexpr (requires {
+                          widget->setPlaceholderText(p.placeholder);
+                          widget->setReadOnly(false);
+                        }) {
+            widget->setPlaceholderText(p.placeholder);
+            widget->setReadOnly(p.readOnly);
+          }
+          if constexpr (requires {
+                          widget->setChecked(false);
+                          widget->setCheckable(true);
+                        }) {
+            if (p.checked) {
+              widget->setCheckable(true);
+              widget->setChecked(*p.checked);
+            }
+          }
+          if constexpr (requires {
+                          widget->setRange(p.minimum, p.maximum);
+                          widget->setValue(p.value);
+                        }) {
+            if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0)
+              return Control{};
+            widget->setRange(p.minimum, p.maximum);
+            widget->setValue(p.value);
+            if constexpr (requires { widget->setSingleStep(p.step); })
+              widget->setSingleStep(p.step);
+          }
+          return describe(*widget);
+        },
+        std::move(category));
   }
 
   template <typename T>
@@ -152,7 +160,7 @@ public:
   }
 
 private:
-  std::vector<std::string> m_types;
+  std::vector<Entry> m_types;
   std::unordered_map<std::string, Creator> m_creators;
 };
 } // namespace glacier

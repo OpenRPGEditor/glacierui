@@ -10,6 +10,7 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -105,6 +106,7 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_snap->setChecked(true);
   m_remove = button("Remove", [this] { removeSelection(); });
   button("Spring", [this] { insert("Spring"); });
+  m_filter.setPlaceholderText("Filter widgets");
   m_paletteButton = button("Widgets", [this] { setGeometry(geometry()); });
   m_paletteButton->setCheckable(true);
   m_paletteButton->setChecked(true);
@@ -176,38 +178,64 @@ void LayoutEditor::arrangePalette(Rect area) {
     return;
   const auto& factory = m_preview->factory();
   while (m_knownTypes < factory.types().size()) {
-    const auto& name = factory.types()[m_knownTypes++];
+    const auto& [name, category] = factory.types()[m_knownTypes++];
+    if (std::ranges::find(m_groups, category, &PaletteGroup::title) == m_groups.end())
+      m_groups.push_back({category});
     WidgetFactory::Properties props;
     props.text = name == "Label" ? "Caption" : name == "PushButton" ? "Button" : name == "LineEdit" ? "" : "Option";
     props.placeholder = "Enter text";
     props.value = 58;
     auto sample = (*factory.find(name))(m_samples, props);
     if (sample.widget)
-      m_palette.push_back({name, sample.widget});
+      m_palette.push_back({name, category, sample.widget});
   }
-  m_capacity = size_t(util::max(1.f, std::floor((area.height - 34) / 45)));
-  const float height = (area.height - 34) / float(m_capacity);
-  m_firstSample = util::min(m_firstSample, m_palette.size() > m_capacity ? m_palette.size() - m_capacity : size_t{});
-  m_previous = {area.x + 4, area.bottom() - 30, 44, 26};
-  m_next = {area.right() - 48, m_previous.y, 44, 26};
-  for (size_t i = 0; i < m_palette.size(); ++i) {
-    auto& item = m_palette[i];
+  m_filter.setGeometry({area.x + 5, area.y + 4, area.width - 10, 28});
+  m_sampleArea = {area.x, area.y + 36, area.width, util::max(0.f, area.height - 38)};
+  const auto matches = [&](std::string_view name) {
+    return m_filter.text().empty() || !std::ranges::search(name, m_filter.text(), [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).empty();
+  };
+  float y = m_sampleArea.y;
+  for (auto& item : m_palette)
     item.row = {};
-    if (i < m_firstSample || i >= m_firstSample + m_capacity)
+  for (auto& group : m_groups) {
+    group.row = {};
+    for (auto& item : m_palette) {
+      if (item.category != group.title || (!matches(item.name) && !matches(group.title)))
+        continue;
+      if (!group.row.width) {
+        group.row = {area.x + 2, y, area.width - 4, 26};
+        y += 26;
+      }
+      if (group.collapsed)
+        continue;
+      item.row = {area.x + 3, y, area.width - 9, 34};
+      y += 34;
+    }
+  }
+  m_maxScroll = util::max(0.f, y - m_sampleArea.bottom());
+  m_scroll = util::clamp(m_scroll, 0.f, m_maxScroll);
+  for (auto& group : m_groups)
+    group.row.y -= m_scroll;
+  for (auto& item : m_palette) {
+    if (!item.row.width)
       continue;
-    item.row = {area.x + 3, area.y + (i - m_firstSample) * height + 2, area.width - 6, height - 4};
-    auto preview = item.row.inset(Margins::uniform(4));
+    item.row.y -= m_scroll;
+    auto preview = item.row.inset(Margins::uniform(3));
     preview.x += 80;
     preview.width -= 80;
-    const auto h = util::min(preview.height, item.name == "Dial" ? 44.f : 28.f);
-    preview.y += (preview.height - h) / 2;
-    preview.height = h;
     if (item.name == "Dial") {
-      preview.x += (preview.width - h) / 2;
-      preview.width = h;
+      preview.x += (preview.width - preview.height) / 2;
+      preview.width = preview.height;
     }
     item.control->setGeometry(preview);
   }
+}
+
+Rect LayoutEditor::paletteThumb() const noexcept {
+  if (m_maxScroll <= 0 || m_sampleArea.height < 24)
+    return {};
+  const float height = util::max(20.f, m_sampleArea.height * m_sampleArea.height / (m_sampleArea.height + m_maxScroll));
+  return {m_sampleArea.right() - 8, m_sampleArea.y + m_scroll / m_maxScroll * (m_sampleArea.height - height), 6, height};
 }
 
 bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
@@ -215,15 +243,69 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
   const Vec2 point{event.x, event.y};
   if (event.type == MouseMove)
     m_pointer = point;
-  const bool wheel = event.type == MouseWheel && m_pointer && m_paletteArea.contains(*m_pointer);
-  if (!wheel && (event.type != MouseDown || event.button != 1 || !m_paletteArea.contains(point)))
-    return false;
-  if (wheel || m_next.contains(point) || m_previous.contains(point)) {
-    const bool next = wheel ? event.y < 0 : m_next.contains(point);
-    const auto step = wheel ? size_t{1} : m_capacity;
-    m_firstSample = next ? m_firstSample + step : m_firstSample - util::min(m_firstSample, step);
+  const auto thumb = paletteThumb();
+  if (m_scrollDrag && (event.type == MouseUp || event.type == FocusLost || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false))) {
+    m_scrollDrag.reset();
+    return event.type != FocusLost;
+  }
+  if (m_scrollDrag && event.type == MouseMove && thumb.height > 0 && thumb.height < m_sampleArea.height) {
+    m_scroll = (point.y - m_sampleArea.y - *m_scrollDrag) * m_maxScroll / (m_sampleArea.height - thumb.height);
     arrangePalette(m_paletteArea);
     return true;
+  }
+  if (event.type == MouseDown && event.button == 1 && thumb.width && point.x >= thumb.x - 3 && m_sampleArea.contains(point)) {
+    if (thumb.contains(point))
+      m_scrollDrag = point.y - thumb.y;
+    else
+      m_scroll += point.y < thumb.y ? -m_sampleArea.height : m_sampleArea.height;
+    arrangePalette(m_paletteArea);
+    return true;
+  }
+  if (event.type == FocusLost)
+    m_filter.setFocused(false);
+  if (event.type == MouseDown) {
+    m_filter.setFocused(m_filter.geometry().contains(point));
+    if (m_filter.isFocused()) {
+      m_source->setFocused(false);
+      for (auto* button : m_buttons)
+        button->setFocused(false);
+      return true;
+    }
+  }
+  if (m_filter.isFocused()) {
+    std::string text(m_filter.text());
+    if (event.type == KeyEscape || event.type == KeyTab || event.type == KeyEnter) {
+      m_filter.setFocused(false);
+      return true;
+    }
+    if (event.type == TextInput && text.size() < 128)
+      text += event.text;
+    else if (event.type == KeyBackspace && !text.empty()) {
+      size_t start = text.size() - 1;
+      while (start && (static_cast<unsigned char>(text[start]) & 0xc0) == 0x80)
+        --start;
+      text.erase(start);
+    }
+    if (text != m_filter.text()) {
+      m_filter.setText(std::move(text));
+      m_scroll = 0;
+      arrangePalette(m_paletteArea);
+      return true;
+    }
+  }
+  if (event.type == MouseWheel && m_pointer && m_paletteArea.contains(*m_pointer)) {
+    m_scroll -= event.y * 34;
+    arrangePalette(m_paletteArea);
+    return true;
+  }
+  if (event.type != MouseDown || event.button != 1 || !m_sampleArea.contains(point))
+    return false;
+  for (auto& group : m_groups) {
+    if (group.row.width > 0 && group.row.contains(point)) {
+      group.collapsed = !group.collapsed;
+      arrangePalette(m_paletteArea);
+      return true;
+    }
   }
   if (m_valid && m_preview->isVisible()) {
     for (const auto& item : m_palette) {
@@ -244,6 +326,21 @@ void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
   renderer.drawText({area.x, area.y - 25}, "Widgets", p.textPrimary);
   renderer.drawRect(area, p.surface, p.border, theme.metrics.cornerRadius);
   renderer.pushClipRect(area);
+  m_filter.render(renderer, theme);
+  renderer.pushClipRect(m_sampleArea);
+  for (const auto& group : m_groups) {
+    const auto r = group.row;
+    if (!r.width)
+      continue;
+    renderer.drawRectFilled(r, p.surfaceHover, 3);
+    const Vec2 center{r.x + 12, r.y + 13};
+    const auto tip = center + (group.collapsed ? Vec2{2, 0} : Vec2{0, 2});
+    for (float side : {-4.f, 4.f})
+      renderer.drawLine(tip, center + (group.collapsed ? Vec2{-2, side} : Vec2{side, -2}), p.textPrimary);
+    renderer.drawText({r.x + 24, r.y + 3}, group.title, p.textPrimary);
+  }
+  if (std::ranges::none_of(m_groups, [](const auto& group) { return group.row.width > 0; }))
+    renderer.drawText({area.x + 10, area.y + 48}, "No matching widgets", p.textSecondary);
   for (const auto& sample : m_palette) {
     const auto row = sample.row;
     if (row.width <= 0 || row.height <= 0)
@@ -275,11 +372,9 @@ void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
     }
     renderer.popClipRect();
   }
-  if (m_capacity < m_palette.size()) {
-    renderer.drawText({m_previous.x + 12, m_previous.y}, "‹", m_firstSample ? p.accent : p.textDisabled);
-    renderer.drawText({m_next.x + 19, m_next.y}, "›", m_firstSample + m_capacity < m_palette.size() ? p.accent : p.textDisabled);
-    renderer.drawText({area.x + 58, m_next.y}, std::format("{}–{} / {}", m_firstSample + 1, m_firstSample + m_capacity, m_palette.size()), p.textSecondary);
-  }
+  if (const auto thumb = paletteThumb(); thumb.width)
+    renderer.drawRectFilled(thumb, m_scrollDrag || (m_pointer && thumb.contains(*m_pointer)) ? p.accent : p.textSecondary, 3);
+  renderer.popClipRect();
   renderer.popClipRect();
 }
 
