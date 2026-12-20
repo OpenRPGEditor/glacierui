@@ -5,26 +5,30 @@
 #include <fstream>
 
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  render::RendererConfig config;
-  config.backend = render::BackendType::Null;
-  render::Renderer renderer(config);
-  const auto theme = Theme::glacier();
-  HelpBrowser help;
-  Rect viewport{0, 0, 1200, 800};
+  using enum glacier::render::InputEventType;
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
+  glacier::render::Renderer renderer(config);
+  const auto theme = glacier::Theme::glacier();
+  glacier::HelpBrowser help;
+  glacier::Rect viewport{0, 0, 1200, 800};
   auto draw = [&] {
     renderer.beginFrame(theme);
     help.render(renderer, theme, viewport);
     renderer.endFrame();
   };
-  auto key = [&](render::InputEventType type) { help.handle({.type = type}, viewport); };
+
+  auto key = [&](glacier::render::InputEventType type) {
+    help.handle({.type = type}, viewport);
+  };
+
   auto search = [&](std::string text) {
     key(KeyDelete);
     help.handle({.type = TextInput, .text = text}, viewport);
     key(KeyEnter);
     draw();
   };
+
   assert(!help.isOpen());
   help.open();
   draw();
@@ -50,21 +54,24 @@ int main() {
   assert(help.currentPage() == "export" && help.currentSection() == "generate-a-pair");
   draw();
   auto click = [&](float x, float y) {
-    for (auto type : {MouseMove, MouseDown, MouseUp})
+    for (auto type : {MouseMove, MouseDown, MouseUp}) {
       help.handle({.type = type, .x = x, .y = y, .button = 1}, viewport);
+    }
   };
+
   click(210, 191);
   assert(help.currentPage() == "start");
   draw();
   help.addPage("spacing", "# Wide spacing\n[A                    B](start)");
   help.open();
   search("wide spacing");
-  auto pointer = [&](render::InputEventType type, float x) {
+  auto pointer = [&](glacier::render::InputEventType type, float x) {
     help.handle({.type = type, .x = x, .y = 207, .button = 1}, viewport);
     draw();
   };
+
   pointer(MouseMove, 470);
-  assert(renderer.window().cursor().shape() == Cursor::Shape::Pointer);
+  assert(renderer.window().cursor().shape() == glacier::Cursor::Shape::Pointer);
   pointer(MouseDown, 470);
   pointer(MouseUp, 800);
   assert(help.currentPage() == "spacing");
@@ -98,6 +105,7 @@ int main() {
     key(KeyEnd);
     help.handle({.type = TextInput, .text = " revised"}, viewport);
   };
+
   edit();
   click(185, 130);
   draw();

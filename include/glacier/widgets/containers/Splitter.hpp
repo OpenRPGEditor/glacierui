@@ -8,9 +8,14 @@ namespace glacier {
 
 class Splitter : public Widget {
 public:
-  enum class Side { First, Second };
+  enum class Side {
+    First,
+    Second
+  };
 
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Splitter"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Splitter";
+  }
 
   explicit Splitter(Orientation orientation = Orientation::Horizontal, Widget* parent = nullptr);
 
@@ -19,18 +24,32 @@ public:
 
   // Collapsing keeps the expanded ratio and restores the pane's prior visibility.
   void setCollapsed(Side side, bool collapsed = true) noexcept;
-  void toggle(Side side) noexcept { setCollapsed(side, !isCollapsed(side)); }
+
+  void toggle(Side side) noexcept {
+    setCollapsed(side, !isCollapsed(side));
+  }
+
   void restore() noexcept;
-  [[nodiscard]] bool isCollapsed(Side side) const noexcept { return m_collapsed == side; }
+
+  [[nodiscard]] bool isCollapsed(Side side) const noexcept {
+    return m_collapsed == side;
+  }
+
   [[nodiscard]] Rect gripRect(Side side) const noexcept;
 
-  [[nodiscard]] float ratio() const noexcept { return m_ratio; }
+  [[nodiscard]] float ratio() const noexcept {
+    return m_ratio;
+  }
 
-  [[nodiscard]] Orientation orientation() const noexcept { return m_orientation; }
+  [[nodiscard]] Orientation orientation() const noexcept {
+    return m_orientation;
+  }
 
   [[nodiscard]] Rect handleRect() const noexcept;
 
-  [[nodiscard]] bool isDragging() const noexcept { return m_dragging; }
+  [[nodiscard]] bool isDragging() const noexcept {
+    return m_dragging;
+  }
 
   bool handleMouseDown(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
@@ -42,7 +61,11 @@ public:
 private:
   static constexpr float kHandleSize = 10.0f;
   [[nodiscard]] std::optional<Side> gripAt(const Vec2& point) const noexcept;
-  [[nodiscard]] Widget* pane(Side side) const noexcept { return side == Side::First ? m_first : m_second; }
+
+  [[nodiscard]] Widget* pane(Side side) const noexcept {
+    return side == Side::First ? m_first : m_second;
+  }
+
   float m_dragOffset = 0.0f;
   std::optional<Side> m_collapsed;
   std::optional<Side> m_hotGrip;

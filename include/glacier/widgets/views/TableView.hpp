@@ -13,35 +13,69 @@ namespace glacier {
 
 class TableView : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "TableView"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "TableView";
+  }
 
   explicit TableView(Widget* parent = nullptr);
 
   bool setFont(const FontDescriptor& font);
+
   void resetFont() {
     m_font.reset();
     m_rowHeight = 22;
   }
-  [[nodiscard]] float rowHeight() const noexcept { return m_rowHeight; }
-  void setColumnAlignment(int column, Alignment alignment) {
-    if (column >= 0 && column < columnCount())
-      m_columns.setAlignment(column, alignment);
+
+  [[nodiscard]] float rowHeight() const noexcept {
+    return m_rowHeight;
   }
-  [[nodiscard]] Alignment columnAlignment(int column) const noexcept { return column < columnCount() ? m_columns.alignment(column) : Alignment::Leading; }
-  void setFirstColumnWidth(float width) { m_columns.setWidth(0, width); }
+
+  void setColumnAlignment(int column, Alignment alignment) {
+    if (column >= 0 && column < columnCount()) {
+      m_columns.setAlignment(column, alignment);
+    }
+  }
+
+  [[nodiscard]] Alignment columnAlignment(int column) const noexcept {
+    return column < columnCount() ? m_columns.alignment(column) : Alignment::Leading;
+  }
+
+  void setFirstColumnWidth(float width) {
+    m_columns.setWidth(0, width);
+  }
+
   // Zero assigns an equal share of the remaining space.
   void setColumnWidth(int column, float width) {
-    if (column >= 0 && column < columnCount())
+    if (column >= 0 && column < columnCount()) {
       m_columns.setWidth(column, width);
+    }
   }
-  [[nodiscard]] float columnWidth(int column) const noexcept { return m_columns.width(column, columnCount(), geometry().width); }
-  void setColumnsResizable(bool on) { m_columns.setResizable(on); }
-  [[nodiscard]] bool columnsResizable() const { return m_columns.resizable(); }
-  void setHeaderVisible(bool visible) noexcept { m_headerVisible = visible; }
-  [[nodiscard]] bool isHeaderVisible() const noexcept { return m_headerVisible; }
+
+  [[nodiscard]] float columnWidth(int column) const noexcept {
+    return m_columns.width(column, columnCount(), geometry().width);
+  }
+
+  void setColumnsResizable(bool on) {
+    m_columns.setResizable(on);
+  }
+
+  [[nodiscard]] bool columnsResizable() const {
+    return m_columns.resizable();
+  }
+
+  void setHeaderVisible(bool visible) noexcept {
+    m_headerVisible = visible;
+  }
+
+  [[nodiscard]] bool isHeaderVisible() const noexcept {
+    return m_headerVisible;
+  }
+
   void setHeaders(std::vector<std::string> headers) {
-    if (headers.size() != m_headers.size())
+    if (headers.size() != m_headers.size()) {
       m_columns.cancel();
+    }
+
     m_headers = std::move(headers);
   }
 
@@ -50,26 +84,41 @@ public:
     std::optional<Color> color;
     float leadingSpace = 0.f;
   };
+
   void setCellIcon(int row, int column, Image icon);
   [[nodiscard]] const Image& cellIcon(int row, int column) const noexcept;
+
   // Retain semantic colors on hover and selection while keeping text legible.
-  void setPreserveRunColors(bool enabled) noexcept { m_preserveRunColors = enabled; }
+  void setPreserveRunColors(bool enabled) noexcept {
+    m_preserveRunColors = enabled;
+  }
+
   [[nodiscard]] static Color readableRunColor(Color ink, Color background) noexcept;
   void setCellRuns(int row, int column, std::vector<TextRun> runs);
+
   void setSelectionRange(int first, int last) noexcept {
     m_selectionFirst = first;
     m_selectionLast = last;
   }
+
   [[nodiscard]] bool isRowSelected(int row) const noexcept {
     return row >= 0 && row < rowCount() && (row == m_selectedRow || (m_selectionFirst >= 0 && row >= m_selectionFirst && row <= m_selectionLast));
   }
-  void addRow(std::vector<std::string> row, bool enabled = true) { m_rows.push_back({std::move(row), enabled, {}, {}}); }
-  [[nodiscard]] bool isRowEnabled(int row) const noexcept { return row >= 0 && row < rowCount() && m_rows[row].enabled; }
+
+  void addRow(std::vector<std::string> row, bool enabled = true) {
+    m_rows.push_back({std::move(row), enabled, {}, {}});
+  }
+
+  [[nodiscard]] bool isRowEnabled(int row) const noexcept {
+    return row >= 0 && row < rowCount() && m_rows[row].enabled;
+  }
+
   void setCellText(int row, int column, std::string text) {
     if (row >= 0 && row < rowCount() && column >= 0 && column < int(m_rows[row].cells.size())) {
       m_rows[row].cells[column] = std::move(text);
-      if (column < int(m_rows[row].runs.size()))
+      if (column < int(m_rows[row].runs.size())) {
         m_rows[row].runs[column].clear();
+      }
     }
   }
 
@@ -81,13 +130,21 @@ public:
     setSelectedRow(-1);
   }
 
-  [[nodiscard]] int rowCount() const noexcept { return static_cast<int>(m_rows.size()); }
+  [[nodiscard]] int rowCount() const noexcept {
+    return static_cast<int>(m_rows.size());
+  }
 
-  [[nodiscard]] int columnCount() const noexcept { return static_cast<int>(m_headers.size()); }
+  [[nodiscard]] int columnCount() const noexcept {
+    return static_cast<int>(m_headers.size());
+  }
 
-  [[nodiscard]] int selectedRow() const noexcept { return m_selectedRow; }
+  [[nodiscard]] int selectedRow() const noexcept {
+    return m_selectedRow;
+  }
 
-  [[nodiscard]] int hoveredRow() const noexcept { return m_hoveredRow; }
+  [[nodiscard]] int hoveredRow() const noexcept {
+    return m_hoveredRow;
+  }
 
   [[nodiscard]] int visibleRowCount() const noexcept;
   [[nodiscard]] int firstVisibleRow() const noexcept;
@@ -106,13 +163,29 @@ public:
     const auto r = geometry();
     return {r.x, r.y + headerHeight() + (row - firstVisibleRow()) * m_rowHeight, r.width, m_rowHeight};
   }
+
   [[nodiscard]] int rowAt(const Vec2& p) const noexcept;
-  enum class DummyRowMode { Disabled, Click, DoubleClick };
+  enum class DummyRowMode {
+    Disabled,
+    Click,
+    DoubleClick
+  };
+
   // This trailing affordance has no model index and never becomes the selection.
   void setDummyRow(DummyRowMode mode, std::string caption = {});
-  [[nodiscard]] DummyRowMode dummyRowMode() const noexcept { return m_dummyMode; }
-  [[nodiscard]] bool isDummyRow(int row) const noexcept { return row == rowCount() && m_dummyMode != DummyRowMode::Disabled; }
-  [[nodiscard]] int displayRowCount() const noexcept { return rowCount() + int(m_dummyMode != DummyRowMode::Disabled); }
+
+  [[nodiscard]] DummyRowMode dummyRowMode() const noexcept {
+    return m_dummyMode;
+  }
+
+  [[nodiscard]] bool isDummyRow(int row) const noexcept {
+    return row == rowCount() && m_dummyMode != DummyRowMode::Disabled;
+  }
+
+  [[nodiscard]] int displayRowCount() const noexcept {
+    return rowCount() + int(m_dummyMode != DummyRowMode::Disabled);
+  }
+
   Signal<> dummyRowActivated;
   bool handleClick(const Vec2& p, int clicks = 1);
   bool handleMouseMove(const Vec2& p);
@@ -129,24 +202,34 @@ private:
   std::string m_dummyCaption;
   bool m_headerVisible = true;
   bool m_preserveRunColors{};
-  [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f; }
+
+  [[nodiscard]] float headerHeight() const noexcept {
+    return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f;
+  }
+
   float m_rowHeight = 22;
   std::optional<FontDescriptor> m_font;
 
   std::vector<std::string> m_headers;
   detail::ViewColumns m_columns;
   std::vector<float> m_edges;
+
   struct Row {
     std::vector<std::string> cells;
     bool enabled;
     std::vector<std::vector<TextRun>> runs;
     std::vector<Image> icons;
   };
+
   std::vector<Row> m_rows;
   int m_selectionFirst = -1;
   int m_selectionLast = -1;
   detail::ViewScrollBar m_scroll;
-  detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), displayRowCount(), visibleRowCount()); }
+
+  detail::ViewScrollBar::Track scrollTrack() const {
+    return detail::ViewScrollBar::track(geometry(), headerHeight(), displayRowCount(), visibleRowCount());
+  }
+
   int m_firstRow = 0;
   int m_selectedRow = -1;
   int m_hoveredRow = -1;

@@ -11,8 +11,14 @@ public:
   explicit LayoutProperties(LayoutEditor& editor);
   ~LayoutProperties() override;
 
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "LayoutProperties"; }
-  [[nodiscard]] Size sizeHint() const override { return {300, 480}; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "LayoutProperties";
+  }
+
+  [[nodiscard]] Size sizeHint() const override {
+    return {300, 480};
+  }
+
   void setGeometry(const Rect& rect) override;
   void render(render::Renderer& renderer, const Theme& theme) override;
   [[nodiscard]] bool isPopupVisible() const noexcept;

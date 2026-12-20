@@ -10,16 +10,22 @@ namespace glacier {
 
 class ComboBox : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ComboBox"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ComboBox";
+  }
 
   explicit ComboBox(Widget* parent = nullptr);
 
   void addItem(std::string item);
   void setItems(std::vector<std::string> items);
 
-  [[nodiscard]] const std::vector<std::string>& items() const noexcept { return m_items; }
+  [[nodiscard]] const std::vector<std::string>& items() const noexcept {
+    return m_items;
+  }
 
-  [[nodiscard]] int currentIndex() const noexcept { return m_currentIndex; }
+  [[nodiscard]] int currentIndex() const noexcept {
+    return m_currentIndex;
+  }
 
   void setCurrentIndex(int index);
 
@@ -29,9 +35,13 @@ public:
   void showPopup(render::Renderer& renderer);
   void hidePopup();
 
-  [[nodiscard]] bool isPopupVisible() const noexcept { return m_highlight >= 0; }
+  [[nodiscard]] bool isPopupVisible() const noexcept {
+    return m_highlight >= 0;
+  }
 
-  [[nodiscard]] render::RenderWindow* popupWindow() const noexcept { return m_popup.get(); }
+  [[nodiscard]] render::RenderWindow* popupWindow() const noexcept {
+    return m_popup.get();
+  }
 
   bool handlePopupEvent(const render::InputEvent& event);
   void pollPopupEvents();

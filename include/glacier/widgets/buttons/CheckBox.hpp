@@ -7,19 +7,32 @@
 
 namespace glacier {
 
-enum class CheckState { Unchecked, PartiallyChecked, Checked };
+enum class CheckState {
+  Unchecked,
+  PartiallyChecked,
+  Checked
+};
 
 class CheckBox : public AbstractButton {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "CheckBox"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "CheckBox";
+  }
 
   explicit CheckBox(std::string text = {}, Widget* parent = nullptr);
 
   void setIndicatorScale(float scale);
-  [[nodiscard]] float indicatorScale() const noexcept { return m_indicatorScale; }
+
+  [[nodiscard]] float indicatorScale() const noexcept {
+    return m_indicatorScale;
+  }
+
   [[nodiscard]] Rect indicatorRect() const noexcept;
   void setTristate(bool enabled = true);
-  [[nodiscard]] bool isTristate() const noexcept { return m_tristate; }
+
+  [[nodiscard]] bool isTristate() const noexcept {
+    return m_tristate;
+  }
 
   // Partial and full checks both report true through the binary button API.
   [[nodiscard]] CheckState checkState() const noexcept;

@@ -9,6 +9,7 @@
 #if GLACIER_WITH_SDL3
 #include "../../platform/sdl/SDL3RenderWindow.hpp"
 #include "SDL3Resources.hpp"
+
 namespace glacier::render::sdl {
 void SDL3SharedState::unregisterRenderer(SDL_Renderer* destroyedRenderer) {
   for (SDL3Texture2D* tex : textures) {
@@ -25,9 +26,8 @@ namespace glacier::render {
 
 #if GLACIER_WITH_SDL3
 
-using namespace sdl;
 struct SDL3RenderDevice::Impl {
-  SDL3SharedState state;
+  sdl::SDL3SharedState state;
   std::vector<SDL_Vertex> vertices;
   bool videoInitialized = false;
 };
@@ -39,6 +39,7 @@ SDL3RenderDevice::SDL3RenderDevice()
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     SDL_CreateWindowAndRenderer("GlacierUI", 1280, 720, flags, &m_impl->state.window, &m_impl->state.renderer);
   }
+
   if (m_impl->state.window && m_impl->state.renderer) {
     m_nativeActive = true;
     m_impl->state.primaryWindowId = SDL_GetWindowID(m_impl->state.window);
@@ -57,10 +58,12 @@ SDL3RenderDevice::~SDL3RenderDevice() {
       SDL_DestroyRenderer(m_impl->state.renderer);
       m_impl->state.renderer = nullptr;
     }
+
     if (m_impl->state.window) {
       SDL_DestroyWindow(m_impl->state.window);
       m_impl->state.window = nullptr;
     }
+
     if (m_impl->videoInitialized) {
       SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
@@ -71,11 +74,13 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
   if (m_fallbackDevice) {
     return {};
   }
+
   if (!m_impl->state.primaryWindowClaimed) {
     m_impl->state.primaryWindowClaimed = true;
     m_impl->state.activeRenderer = m_impl->state.renderer;
-    return std::make_unique<SDL3RenderWindow>(m_impl->state, m_impl->state.window, m_impl->state.renderer, desc, false);
+    return std::make_unique<sdl::SDL3RenderWindow>(m_impl->state, m_impl->state.window, m_impl->state.renderer, desc, false);
   }
+
   SDL_Window* parent = m_impl->state.window;
   SDL_Window* secWindow = nullptr;
   const int w = static_cast<int>(util::max(1u, desc.width));
@@ -91,6 +96,7 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
       m_diagnostics.error("SDL3 window properties failed: {}", SDL_GetError());
       return nullptr;
     }
+
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_UTILITY_BOOLEAN, true);
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, !desc.bordered);
@@ -102,24 +108,29 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
     secWindow = SDL_CreateWindowWithProperties(props);
     SDL_DestroyProperties(props);
   }
+
   SDL_Renderer* secRenderer = secWindow ? SDL_CreateRenderer(secWindow, nullptr) : nullptr;
   if (!secWindow || !secRenderer) {
     m_diagnostics.error("SDL3 window creation failed: {}", SDL_GetError());
     if (secRenderer) {
       SDL_DestroyRenderer(secRenderer);
     }
+
     if (secWindow) {
       SDL_DestroyWindow(secWindow);
     }
+
     return nullptr;
   }
-  return std::make_unique<SDL3RenderWindow>(m_impl->state, secWindow, secRenderer, desc, true);
+
+  return std::make_unique<sdl::SDL3RenderWindow>(m_impl->state, secWindow, secRenderer, desc, true);
 }
 
 std::unique_ptr<GpuBuffer> SDL3RenderDevice::createBuffer(const BufferDesc& desc) {
   if (m_fallbackDevice) {
     return m_fallbackDevice->createBuffer(desc);
   }
+
   return StagedBuffer::create(m_impl->state.nextHandle++, desc, m_stats, m_diagnostics);
 }
 
@@ -127,21 +138,24 @@ std::unique_ptr<ShaderProgram> SDL3RenderDevice::createShaderProgram(const Shade
   if (m_fallbackDevice) {
     return m_fallbackDevice->createShaderProgram(desc);
   }
-  return std::make_unique<SDL3ShaderProgram>(m_impl->state.nextHandle++, desc);
+
+  return std::make_unique<sdl::SDL3ShaderProgram>(m_impl->state.nextHandle++, desc);
 }
 
 std::unique_ptr<Texture2D> SDL3RenderDevice::createTexture(const TextureDesc& desc) {
   if (m_fallbackDevice) {
     return m_fallbackDevice->createTexture(desc);
   }
-  return std::make_unique<SDL3Texture2D>(m_impl->state, m_impl->state.nextHandle++, desc);
+
+  return std::make_unique<sdl::SDL3Texture2D>(m_impl->state, m_impl->state.nextHandle++, desc);
 }
 
 std::unique_ptr<RenderPipeline> SDL3RenderDevice::createPipeline(const PipelineDesc& desc) {
   if (m_fallbackDevice) {
     return m_fallbackDevice->createPipeline(desc);
   }
-  return std::make_unique<SDL3Pipeline>(m_impl->state.nextHandle++, desc);
+
+  return std::make_unique<sdl::SDL3Pipeline>(m_impl->state.nextHandle++, desc);
 }
 
 void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBuffer, GpuBuffer& indexBuffer, Texture2D* texture, const DrawCommand& command) {
@@ -150,18 +164,21 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
     m_stats = m_fallbackDevice->stats();
     return;
   }
+
   if (command.indexCount == 0 || command.clipRect.width <= 0.0f || command.clipRect.height <= 0.0f) {
     return;
   }
+
   pipeline.bind();
 
   auto* vb = dynamic_cast<StagedBuffer*>(&vertexBuffer);
   auto* ib = dynamic_cast<StagedBuffer*>(&indexBuffer);
-  auto* image = dynamic_cast<SDL3Texture2D*>(texture);
+  auto* image = dynamic_cast<sdl::SDL3Texture2D*>(texture);
   if (!vb || !ib || (texture && !image)) {
     m_diagnostics.error("Incompatible SDL draw resources");
     return;
   }
+
   const auto vBytes = vb->data();
   const auto iBytes = ib->data();
   const auto count = iBytes.size() / sizeof(uint32_t);
@@ -177,6 +194,7 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
       static_cast<int>(util::max(1.0f, flooredClip.width)),
       static_cast<int>(util::max(1.0f, flooredClip.height)),
   };
+
   SDL_Renderer* targetRenderer = m_impl->state.activeRenderer ? m_impl->state.activeRenderer : m_impl->state.renderer;
   SDL_SetRenderClipRect(targetRenderer, &clip);
 
@@ -191,6 +209,7 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
       m_diagnostics.error("Invalid SDL vertex index");
       return;
     }
+
     const auto& v = vertices[index];
     const Color c = util::unpackColorABGR32(v.colorABGR);
     sdlVerts.push_back(SDL_Vertex{{v.position.x, v.position.y}, {c.r, c.g, c.b, c.a}, {v.uv.x, v.uv.y}});
@@ -198,8 +217,10 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
 
   // Ensure every secondary native window's SDL_Renderer receives its own synced GPU texture.
   SDL_Texture* nativeTex = image ? image->nativeTextureFor(targetRenderer) : nullptr;
-  if (image && !nativeTex)
+  if (image && !nativeTex) {
     return;
+  }
+
   if (nativeTex) {
     SDL_BlendMode mode = SDL_BLENDMODE_BLEND;
     switch (command.blendMode) {
@@ -218,9 +239,12 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
       mode = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_REV_SUBTRACT, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_REV_SUBTRACT);
       break;
     }
-    if (!SDL_SetTextureBlendMode(nativeTex, mode))
+
+    if (!SDL_SetTextureBlendMode(nativeTex, mode)) {
       return;
+    }
   }
+
   SDL_RenderGeometry(targetRenderer, nativeTex, sdlVerts.data(), static_cast<int>(sdlVerts.size()), nullptr, 0);
 
   ++m_stats.drawCalls;
@@ -240,15 +264,25 @@ SDL3RenderDevice::SDL3RenderDevice()
 
 SDL3RenderDevice::~SDL3RenderDevice() = default;
 
-std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowDesc&) { return {}; }
+std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowDesc&) {
+  return {};
+}
 
-std::unique_ptr<GpuBuffer> SDL3RenderDevice::createBuffer(const BufferDesc& desc) { return m_fallbackDevice->createBuffer(desc); }
+std::unique_ptr<GpuBuffer> SDL3RenderDevice::createBuffer(const BufferDesc& desc) {
+  return m_fallbackDevice->createBuffer(desc);
+}
 
-std::unique_ptr<ShaderProgram> SDL3RenderDevice::createShaderProgram(const ShaderProgramDesc& desc) { return m_fallbackDevice->createShaderProgram(desc); }
+std::unique_ptr<ShaderProgram> SDL3RenderDevice::createShaderProgram(const ShaderProgramDesc& desc) {
+  return m_fallbackDevice->createShaderProgram(desc);
+}
 
-std::unique_ptr<Texture2D> SDL3RenderDevice::createTexture(const TextureDesc& desc) { return m_fallbackDevice->createTexture(desc); }
+std::unique_ptr<Texture2D> SDL3RenderDevice::createTexture(const TextureDesc& desc) {
+  return m_fallbackDevice->createTexture(desc);
+}
 
-std::unique_ptr<RenderPipeline> SDL3RenderDevice::createPipeline(const PipelineDesc& desc) { return m_fallbackDevice->createPipeline(desc); }
+std::unique_ptr<RenderPipeline> SDL3RenderDevice::createPipeline(const PipelineDesc& desc) {
+  return m_fallbackDevice->createPipeline(desc);
+}
 
 void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBuffer, GpuBuffer& indexBuffer, Texture2D* texture, const DrawCommand& command) {
   m_fallbackDevice->drawIndexed(pipeline, vertexBuffer, indexBuffer, texture, command);

@@ -8,9 +8,8 @@
 #include <thread>
 
 namespace {
-using namespace glacier;
-using namespace glacier::render;
-using enum InputEventType;
+using enum glacier::render::InputEventType;
+
 void check(bool passed, std::source_location line = std::source_location::current()) {
   if (!passed) {
     std::fprintf(stderr, "Interaction check failed on line %u\n", line.line());
@@ -21,8 +20,8 @@ void check(bool passed, std::source_location line = std::source_location::curren
 template <typename T>
 void spinInput(T& spin) {
   spin.setGeometry({30, 20, 200, 36});
-  const auto up = util::rectCenter(spin.plusButtonRect());
-  const auto down = util::rectCenter(spin.minusButtonRect());
+  const auto up = glacier::util::rectCenter(spin.plusButtonRect());
+  const auto down = glacier::util::rectCenter(spin.minusButtonRect());
   check(spin.handleMouseMove(up) && spin.isHovered());
   check(spin.handleClick(up) && spin.value() == spin.singleStep());
   check(spin.handleClick(down) && spin.value() == 0);
@@ -33,7 +32,7 @@ void spinInput(T& spin) {
   spin.setWrapping(true);
   check(spin.handleWheel(-1, up) && spin.value() == spin.maximum());
   check(spin.handleWheel(1, up) && spin.value() == 0);
-  FocusChain focus(spin);
+  glacier::FocusChain focus(spin);
   check(focus.handleEvent({.type = KeyTab}));
   check(focus.handleEvent({.type = KeyEnd}) && spin.value() == spin.maximum());
   check(focus.handleEvent({.type = KeyHome}) && spin.value() == 0);
@@ -46,17 +45,17 @@ void spinInput(T& spin) {
 }
 
 void wizardInput() {
-  JsonLayout page;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::JsonLayout page;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   check(page.load(R"([{"type":"DoubleSpinBox","id":"amount","step":0.25}])", diagnostics));
-  Wizard wizard("Options");
+  glacier::Wizard wizard("Options");
   check(wizard.addPage("Details", &page) == 0);
   wizard.open();
-  const Rect screen{0, 0, 960, 640};
+  const glacier::Rect screen{0, 0, 960, 640};
   wizard.layoutIn(screen);
-  auto* spin = dynamic_cast<DoubleSpinBox*>(page.widget("amount"));
+  auto* spin = dynamic_cast<glacier::DoubleSpinBox*>(page.widget("amount"));
   check(spin != nullptr);
-  auto p = util::rectCenter(spin->geometry());
+  auto p = glacier::util::rectCenter(spin->geometry());
   wizard.handle({.type = MouseMove, .x = p.x, .y = p.y}, screen);
   wizard.handle({.type = MouseWheel, .y = 2}, screen);
   check(spin->value() == .5);
@@ -66,11 +65,13 @@ void wizardInput() {
 }
 
 void viewInput() {
-  TableView table;
+  glacier::TableView table;
   table.setGeometry({0, 0, 220, 140});
-  for (int i = 0; i < 50; ++i)
+  for (int i = 0; i < 50; ++i) {
     table.addRow({std::to_string(i)}, i != 1 && i != 49);
-  FocusChain focus(table);
+  }
+
+  glacier::FocusChain focus(table);
   check(focus.handleEvent({.type = KeyTab}));
   check(focus.handleEvent({.type = KeyHome}) && table.selectedRow() == 0);
   check(focus.handleEvent({.type = KeyDown}) && table.selectedRow() == 2);
@@ -85,11 +86,11 @@ void viewInput() {
   table.handleScrollBarEvent({.type = MouseMove, .x = 216, .y = 36, .leftButtonHeld = false});
   check(table.firstVisibleRow() == scrolled);
 
-  TreeView tree;
+  glacier::TreeView tree;
   tree.setGeometry({0, 0, 220, 140});
   auto& project = tree.addRootItem("Project");
   project.children.push_back({"Map"});
-  FocusChain treeFocus(tree);
+  glacier::FocusChain treeFocus(tree);
   check(treeFocus.handleEvent({.type = KeyTab}) && tree.isFocused());
   check(treeFocus.handleEvent({.type = KeyHome}));
   check(treeFocus.handleEvent({.type = KeyLeft}) && !project.expanded);
@@ -100,21 +101,30 @@ void viewInput() {
   project.draggable = false;
   check(!tree.dragDropEnabled());
   tree.setDragDropEnabled(true);
-  std::vector<TreeView::Drop> requests;
-  tree.moveRequested.connect([&](TreeView::Drop drop) { requests.push_back(drop); });
-  tree.setDropValidator([](TreeView::Drop drop) { return drop.target != 0 || drop.position == TreeView::DropPosition::Into; });
+  std::vector<glacier::TreeView::Drop> requests;
+  tree.moveRequested.connect([&](glacier::TreeView::Drop drop) {
+    requests.push_back(drop);
+  });
+
+  tree.setDropValidator([](glacier::TreeView::Drop drop) {
+    return drop.target != 0 || drop.position == glacier::TreeView::DropPosition::Into;
+  });
+
   const auto drag = [&](float target, bool cancel = false) {
     check(tree.handleEvent({.type = MouseDown, .x = 62, .y = 54, .button = 1}));
     check(tree.handleEvent({.type = MouseMove, .x = 64, .y = 55, .leftButtonHeld = true}));
     check(!tree.isDragging() && tree.selectedRow() == 1);
     check(tree.handleEvent({.type = MouseMove, .x = 62, .y = target, .leftButtonHeld = true}));
     check(tree.isDragging());
-    if (cancel)
+    if (cancel) {
       check(tree.handleEvent({.type = KeyEscape}));
-    else
+    } else {
       check(tree.handleEvent({.type = MouseUp, .x = 62, .y = target, .button = 1}));
+    }
+
     check(!tree.isDragging() && !tree.dropTarget() && tree.selectedRow() == 1);
   };
+
   drag(34, true);
   drag(5);
   drag(225);
@@ -123,44 +133,51 @@ void viewInput() {
   drag(34);
   drag(43);
   drag(14);
-  using enum TreeView::DropPosition;
-  check(requests == std::vector<TreeView::Drop>{{2, 1, Before}, {2, 1, Into}, {2, 1, After}, {2, 0, Into}});
+  using enum glacier::TreeView::DropPosition;
+  check(requests == std::vector<glacier::TreeView::Drop>{{2, 1, Before}, {2, 1, Into}, {2, 1, After}, {2, 0, Into}});
   check(tree.handleClick({62, 54}) && tree.selectedRow() == 2);
   check(tree.handleEvent({.type = MouseDown, .x = 62, .y = 54, .button = 1}));
   check(tree.handleEvent({.type = MouseMove, .x = 62, .y = 22, .leftButtonHeld = false}));
   check(!tree.isDragging() && requests.size() == 4);
-  for (int i = 0; i < 15; ++i)
+  for (int i = 0; i < 15; ++i) {
     project.children.push_back({"Test"});
+  }
+
   tree.centerRow(11);
   check(tree.firstVisibleRow() == 8);
   tree.centerRow(1);
   check(tree.firstVisibleRow() == 0);
 
-  DiffView difference;
+  glacier::DiffView difference;
   difference.setGeometry({0, 0, 520, 260});
   difference.setTexts("abc\nkeep\nold", "new\nkeep\ncurrent");
   check(difference.currentChange() == 0 && difference.changeCount() == 2);
   difference.setFocused(true);
   int selected = -1;
-  difference.currentChanged.connect([&](int change) { selected = change; });
+  difference.currentChanged.connect([&](int change) {
+    selected = change;
+  });
+
   check(difference.handleEvent({.type = KeyFindNext}) && selected == 1);
   check(difference.handleEvent({.type = KeyFindNext, .shift = true}) && selected == 0);
   check(difference.handleEvent({.type = KeyUp}) && selected == 1);
   check(difference.handleEvent({.type = MouseDown, .x = 68, .y = 38, .button = 1}) && selected == 0);
-  using Side = LineDiff::Side;
+  using Side = glacier::LineDiff::Side;
   check(!difference.changeActionsVisible());
   int decisions = 0;
   difference.changeRequested.connect([&](int index, Side side) {
     ++decisions;
     difference.setResolution(index, side);
   });
+
   difference.setChangeActionsVisible(true);
-  auto send = [&](render::InputEventType type, Side side, bool accept) {
+  auto send = [&](glacier::render::InputEventType type, Side side, bool accept) {
     const auto box = difference.changeActionRect(1, side, accept);
     check(box.width > 0);
-    const auto p = util::rectCenter(box);
+    const auto p = glacier::util::rectCenter(box);
     return difference.handleEvent({.type = type, .x = p.x, .y = p.y, .button = 1});
   };
+
   check(send(MouseDown, Side::Left, true));
   check(send(MouseUp, Side::Right, true) && !decisions);
   for (auto side : {Side::Left, Side::Right}) {
@@ -169,6 +186,7 @@ void viewInput() {
     check(send(MouseDown, side, false) && send(MouseUp, side, false));
     check(difference.resolution(1) != side);
   }
+
   check(decisions == 4 && !difference.resolution(0));
   check(difference.handleEvent({.type = KeyRight, .control = true}) && difference.resolution(1) == Side::Right);
   difference.setResolution(1, std::nullopt);
@@ -184,10 +202,12 @@ void viewInput() {
   difference.setTexts("start\nleft\nremoved\nkeep\nafter\n", "start\nkeep\nnew\n");
   check(difference.changeCount() == 2);
   auto navigate = [&](bool next) {
-    auto center = util::rectCenter(difference.navigationButtonRect(next));
-    for (auto type : {MouseDown, MouseUp})
+    auto center = glacier::util::rectCenter(difference.navigationButtonRect(next));
+    for (auto type : {MouseDown, MouseUp}) {
       check(difference.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+    }
   };
+
   navigate(true);
   check(difference.currentChange() == 1);
   navigate(false);
@@ -210,21 +230,27 @@ void viewInput() {
 }
 
 void barInput() {
-  MenuBar menu;
+  glacier::MenuBar menu;
   menu.setGeometry({0, 0, 420, 32});
-  Action build("&Build");
+  glacier::Action build("&Build");
   build.setCheckable(true);
   menu.addMenu("&File")->addAction(&build);
-  const auto header = util::rectCenter(menu.menuHeaderRect(0));
+  const auto header = glacier::util::rectCenter(menu.menuHeaderRect(0));
   const auto row = menu.actionRect(0, 0);
-  const Vec2 marker{row.x + 14, util::rectCenter(row).y};
+  const glacier::Vec2 marker{row.x + 14, glacier::util::rectCenter(row).y};
   int triggers = 0;
   build.triggered.connect([&](bool checked) {
     ++triggers;
     check(checked == build.isChecked());
   });
-  const auto press = [&](Vec2 point) { check(menu.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1})); };
-  const auto release = [&](Vec2 point) { check(menu.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1})); };
+
+  const auto press = [&](glacier::Vec2 point) {
+    check(menu.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}));
+  };
+
+  const auto release = [&](glacier::Vec2 point) {
+    check(menu.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}));
+  };
 
   // Hold the header, drag down into the check column and release.
   press(header);
@@ -237,9 +263,9 @@ void barInput() {
   press(header);
   release(header);
   check(menu.openMenuIndex() == 0);
-  press(util::rectCenter(row));
+  press(glacier::util::rectCenter(row));
   check(menu.openMenuIndex() == 0 && build.isChecked() && triggers == 1);
-  release(util::rectCenter(row));
+  release(glacier::util::rectCenter(row));
   check(menu.openMenuIndex() == -1 && !build.isChecked() && triggers == 2);
 
   build.setEnabled(false);
@@ -262,7 +288,7 @@ void barInput() {
   check(menu.handleKey({.type = KeyEnter}) && build.isChecked());
   menu.setEnabled(false);
   check(!menu.handleMouseMove(header) && !menu.handleClick(header) && !menu.handleAccelerator('f') && menu.openMenuIndex() == -1);
-  ToolBar tools;
+  glacier::ToolBar tools;
   tools.setGeometry({0, 0, 420, 40});
   tools.addAction(&build);
   check(tools.handleMouseMove({30, 16}) && tools.isHovered());
@@ -271,13 +297,13 @@ void barInput() {
 }
 
 void choiceInput() {
-  RendererConfig config;
-  config.backend = BackendType::Null;
-  Renderer renderer(config);
-  ComboBox combo;
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
+  glacier::render::Renderer renderer(config);
+  glacier::ComboBox combo;
   combo.setItems({"A", "B", "C"});
   combo.setGeometry({12, 12, 200, 32});
-  FocusChain focus(combo);
+  glacier::FocusChain focus(combo);
   check(focus.handleEvent({.type = KeyTab}));
   check(focus.handleEvent(renderer, {.type = KeySpace}) && combo.isPopupVisible());
   check(combo.handlePopupEvent({.type = KeyDown}));
@@ -288,48 +314,48 @@ void choiceInput() {
   combo.setEnabled(false);
   check(!focus.handleEvent(renderer, {.type = KeySpace}) && !combo.isPopupVisible());
 
-  Widget panel;
-  auto* first = panel.emplaceChild<RadioButton>("One");
-  auto* disabled = panel.emplaceChild<RadioButton>("Two");
-  auto* last = panel.emplaceChild<RadioButton>("Three");
+  glacier::Widget panel;
+  auto* first = panel.emplaceChild<glacier::RadioButton>("One");
+  auto* disabled = panel.emplaceChild<glacier::RadioButton>("Two");
+  auto* last = panel.emplaceChild<glacier::RadioButton>("Three");
   disabled->setEnabled(false);
-  FocusChain group(panel);
+  glacier::FocusChain group(panel);
   check(group.handleEvent({.type = KeyTab}) && first->isFocused());
   check(group.handleEvent({.type = KeySpace}) && first->isChecked());
   check(group.handleEvent({.type = KeyRight}) && last->isFocused() && last->isChecked() && !first->isChecked());
   check(group.handleEvent({.type = KeyTab, .shift = true}) && first->isFocused());
-  ListWidget list;
+  glacier::ListWidget list;
   list.setGeometry({0, 0, 220, 100});
   list.addItem("One");
   list.addItem("Two");
   check(list.handleClick({24, 10}) && list.currentText() == "One");
-  check(FocusChain(list).handleEvent({.type = KeyTab}));
-  check(FocusChain(list).handleEvent({.type = KeyDown}) && list.currentText() == "Two");
+  check(glacier::FocusChain(list).handleEvent({.type = KeyTab}));
+  check(glacier::FocusChain(list).handleEvent({.type = KeyDown}) && list.currentText() == "Two");
 }
 
 void rangeInput() {
-  ScrollBar bar;
+  glacier::ScrollBar bar;
   bar.setGeometry({20, 10, 16, 200});
-  FocusChain keys(bar);
+  glacier::FocusChain keys(bar);
   check(keys.handleEvent({.type = KeyTab}));
   check(keys.handleEvent({.type = KeyDown}) && bar.value() > 0);
   check(keys.handleEvent({.type = KeyUp}) && bar.value() == 0);
   bar.setRange(0, 0);
   check(!bar.isVisible() && !keys.handleEvent({.type = KeyTab}));
-  Widget content;
+  glacier::Widget content;
   content.setMinimumSize({200, 600});
-  ScrollArea area;
+  glacier::ScrollArea area;
   area.setGeometry({0, 0, 200, 100});
   area.setContentWidget(&content);
   check(!area.handleWheel(-1, {240, 60}));
   check(area.handleWheel(-1, {60, 60}) && area.scrollOffsetY() > 0);
   area.setEnabled(false);
   check(!area.handleWheel(1, {60, 60}) && area.scrollOffsetY() > 0);
-  JsonLayout form;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   check(form.load(R"({"type":"Canvas","children":[{"type":"Dial","id":"pan","width":100,"height":100}]})", diagnostics));
   form.setGeometry({0, 0, 120, 120});
-  auto* dial = dynamic_cast<Dial*>(form.widget("pan"));
+  auto* dial = dynamic_cast<glacier::Dial*>(form.widget("pan"));
   check(dial != nullptr);
   check(form.handleEvent({.type = MouseDown, .x = 12, .y = 50, .button = 1}));
   check(dial->value() < 40);
@@ -342,7 +368,7 @@ void rangeInput() {
 }
 
 void dialOutline() {
-  LayoutEditor editor;
+  glacier::LayoutEditor editor;
   editor.setToolBarVisible(false);
   editor.setPaletteVisible(false);
   editor.setGeometry({0, 0, 1100, 760});
@@ -353,8 +379,8 @@ void dialOutline() {
   check(dial != nullptr);
   const auto bounds = dial->geometry();
   check(bounds.width == 320 && bounds.height == 320);
-  const auto start = util::rectCenter(bounds);
-  const auto end = start + Vec2{376, 88};
+  const auto start = glacier::util::rectCenter(bounds);
+  const auto end = start + glacier::Vec2{376, 88};
   for (auto cancel : {KeyEscape, FocusLost, MouseLeave}) {
     check(editor.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}));
     check(editor.handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}));
@@ -367,7 +393,7 @@ void dialOutline() {
 }
 
 void previewInput() {
-  LayoutEditor editor;
+  glacier::LayoutEditor editor;
   editor.setToolBarVisible(false);
   constexpr auto source = R"({"type":"Canvas","children":[
     {"type":"LineEdit","id":"name","tabIndex":1,"x":10,"y":12,"width":180,"height":30},
@@ -384,24 +410,31 @@ void previewInput() {
       ["copy","textChanged","name","setText"],["run","clicked","name","clear"]]})";
   auto& form = editor.preview();
   int clicks = 0;
-  editor.action.connect([&](const JsonLayoutEvent& event) {
+  editor.action.connect([&](const glacier::JsonLayoutEvent& event) {
     check(event.id != "off");
-    if (event.id == "run")
+    if (event.id == "run") {
       ++clicks;
+    }
   });
+
   const auto point = [&](std::string_view id, float x = .5f) {
     auto* item = form.widget(id);
     check(item != nullptr);
     const auto g = item->geometry();
-    return Vec2{g.x + g.width * x, g.y + g.height * .5f};
+    return glacier::Vec2{g.x + g.width * x, g.y + g.height * .5f};
   };
-  const auto mouse = [&](InputEventType type, Vec2 p, bool held = false) { editor.handleEvent({.type = type, .x = p.x, .y = p.y, .button = 1, .leftButtonHeld = held}); };
+
+  const auto mouse = [&](glacier::render::InputEventType type, glacier::Vec2 p, bool held = false) {
+    editor.handleEvent({.type = type, .x = p.x, .y = p.y, .button = 1, .leftButtonHeld = held});
+  };
+
   const auto click = [&](std::string_view id) {
     const auto p = point(id);
     mouse(MouseMove, p);
     mouse(MouseDown, p, true);
     mouse(MouseUp, p);
   };
+
   for (int pass = 0; pass < 500; ++pass) {
     editor.setDesignMode(false);
     editor.setGeometry({float(pass % 19), float(pass % 11), float(680 + pass % 600), float(520 + pass % 300)});
@@ -434,6 +467,7 @@ void previewInput() {
       editor.handleEvent({.type = MouseWheel, .y = 1});
       check(form.value(id) == after);
     }
+
     for (auto id : {"zoom", "pan"}) {
       mouse(MouseDown, point(id, .2f), true);
       auto before = form.value(id);
@@ -451,6 +485,7 @@ void previewInput() {
       mouse(MouseMove, point(id, .2f), true);
       check(form.value(id) == before);
     }
+
     mouse(MouseDown, point("run"), true);
     editor.setEnabled(false);
     mouse(MouseUp, point("run"));
@@ -461,8 +496,8 @@ void previewInput() {
 }
 
 void formInput(bool native) {
-  JsonLayout form;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   check(form.load(R"({"type":"Canvas","children":[
     {"type":"LineEdit","id":"name","x":20,"y":20,"width":180,"height":32},
     {"type":"CheckBox","id":"save","text":"Save","x":20,"y":70,"width":180,"height":32},
@@ -473,43 +508,56 @@ void formInput(bool native) {
   ]})",
                   diagnostics));
   form.setGeometry({0, 0, 420, 360});
-  auto* zoom = dynamic_cast<Slider*>(form.widget("zoom"));
-  auto* apply = dynamic_cast<PushButton*>(form.widget("apply"));
-  auto* off = dynamic_cast<PushButton*>(form.widget("off"));
+  auto* zoom = dynamic_cast<glacier::Slider*>(form.widget("zoom"));
+  auto* apply = dynamic_cast<glacier::PushButton*>(form.widget("apply"));
+  auto* off = dynamic_cast<glacier::PushButton*>(form.widget("off"));
   check(zoom && apply && off);
   int clicks = 0;
   int disabled = 0;
-  apply->clicked.connect([&] { ++clicks; });
-  off->clicked.connect([&] { ++disabled; });
+  apply->clicked.connect([&] {
+    ++clicks;
+  });
+
+  off->clicked.connect([&] {
+    ++disabled;
+  });
+
   if (native) {
-    RendererConfig cfg;
-    cfg.backend = BackendType::SDL3;
+    glacier::render::RendererConfig cfg;
+    cfg.backend = glacier::render::BackendType::SDL3;
     cfg.initialWidth = 420;
     cfg.initialHeight = 360;
     cfg.windowTitle = "Glacier interaction test";
-    Renderer renderer(cfg);
+    glacier::render::Renderer renderer(cfg);
     renderer.window().setBordered(false);
-    const auto theme = Theme::glacier();
+    const auto theme = glacier::Theme::glacier();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
     while (!clicks && std::chrono::steady_clock::now() < deadline) {
-      InputEvent event;
-      while (renderer.window().pollEvent(event))
+      glacier::render::InputEvent event;
+      while (renderer.window().pollEvent(event)) {
         form.handleEvent(event);
+      }
+
       renderer.beginFrame(theme);
       form.render(renderer, theme);
-      renderer.drawRectFilled({0, 0, 8, 8}, Color::fromHex(0xff0198));
+      renderer.drawRectFilled({0, 0, 8, 8}, glacier::Color::fromHex(0xff0198));
       renderer.endFrame();
       std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
+
     std::fprintf(stderr, "Name %s, save %s, zoom %.1f, count %s, clicks %d, disabled %d\n", form.value("name").c_str(), form.value("save").c_str(), double(zoom->value()), form.value("count").c_str(),
                  clicks, disabled);
   } else {
-    const auto pointer = [&](InputEventType type, float x, float y, bool held = false) { form.handleEvent({.type = type, .x = x, .y = y, .button = 1, .leftButtonHeld = held}); };
+    const auto pointer = [&](glacier::render::InputEventType type, float x, float y, bool held = false) {
+      form.handleEvent({.type = type, .x = x, .y = y, .button = 1, .leftButtonHeld = held});
+    };
+
     const auto click = [&](float y) {
       pointer(MouseMove, 64, y);
       pointer(MouseDown, 64, y, true);
       pointer(MouseUp, 64, y);
     };
+
     click(36);
     check(form.handleEvent({.type = TextInput, .text = "abc"}));
     check(form.handleEvent({.type = KeyTab}) && form.widget("save")->isFocused());
@@ -536,6 +584,7 @@ void formInput(bool native) {
     check(!apply->isPressed() && !clicks);
     click(296);
   }
+
   check(form.value("name") == "abc");
   check(form.value("save") == "true");
   check(zoom->value() > 80);
@@ -545,8 +594,8 @@ void formInput(bool native) {
 } // namespace
 
 int main(int argc, char** argv) {
-  SpinBox quantity;
-  DoubleSpinBox ratio;
+  glacier::SpinBox quantity;
+  glacier::DoubleSpinBox ratio;
   ratio.setSingleStep(.25);
   spinInput(quantity);
   spinInput(ratio);

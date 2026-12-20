@@ -23,9 +23,11 @@ public:
   [[nodiscard]] const std::filesystem::path& file() const;
   // False when the host may release this window.
   bool update(render::Renderer& renderer, const Theme& theme, bool present = true);
+
   struct Timing {
     std::chrono::steady_clock::time_point ready, drawn;
   };
+
   [[nodiscard]] Timing timing() const;
   Signal<std::filesystem::path> saved;
 

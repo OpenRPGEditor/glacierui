@@ -21,26 +21,38 @@ public:
     m_elapsed = 0.0;
   }
 
-  void setInterval(double seconds) noexcept { m_interval = seconds; }
+  void setInterval(double seconds) noexcept {
+    m_interval = seconds;
+  }
 
-  [[nodiscard]] double interval() const noexcept { return m_interval; }
+  [[nodiscard]] double interval() const noexcept {
+    return m_interval;
+  }
 
-  void setSingleShot(bool singleShot) noexcept { m_singleShot = singleShot; }
+  void setSingleShot(bool singleShot) noexcept {
+    m_singleShot = singleShot;
+  }
 
-  [[nodiscard]] bool isSingleShot() const noexcept { return m_singleShot; }
+  [[nodiscard]] bool isSingleShot() const noexcept {
+    return m_singleShot;
+  }
 
-  [[nodiscard]] bool isActive() const noexcept { return m_active; }
+  [[nodiscard]] bool isActive() const noexcept {
+    return m_active;
+  }
 
   void tick(double deltaSeconds) {
     if (!m_active || deltaSeconds <= 0.0) {
       return;
     }
+
     m_elapsed += deltaSeconds;
     if (m_elapsed >= m_interval) {
       m_elapsed -= m_interval;
       if (m_singleShot) {
         m_active = false;
       }
+
       timeout.emit();
     }
   }

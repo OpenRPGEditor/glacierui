@@ -14,8 +14,10 @@
 namespace glacier::render {
 
 bool RenderWindow::setIcon(const Image& icon) {
-  if (icon.isNull() || icon.width() != icon.height() || !isNativeWindow())
+  if (icon.isNull() || icon.width() != icon.height() || !isNativeWindow()) {
     return false;
+  }
+
   const auto bitmap = icon.rasterized(256, 256);
   return !bitmap.rgba8().empty() && applyIcon(bitmap);
 }
@@ -24,6 +26,7 @@ void RenderWindow::schedule(RenderJob job) {
   if (!job.run) {
     return;
   }
+
   std::lock_guard lock(m_jobMutex);
   m_jobs.emplace_back(std::move(job));
 }
@@ -37,8 +40,12 @@ void RenderWindow::runJobs(Renderer& renderer, RenderStage stage) {
         pending.emplace_back(std::move(job));
       }
     }
-    std::erase_if(m_jobs, [stage](const RenderJob& job) { return job.stage == stage; });
+
+    std::erase_if(m_jobs, [stage](const RenderJob& job) {
+      return job.stage == stage;
+    });
   }
+
   for (auto& job : pending) {
     job.run(renderer, *this);
   }
@@ -90,8 +97,10 @@ struct Renderer::FontAtlas {
 
   bool addPage() {
     auto texture = device.createTexture({.width = extent, .height = extent, .filter = TextureFilter::Nearest, .debugName = "GlacierUI.Glyphs"});
-    if (!texture)
+    if (!texture) {
       return false;
+    }
+
     pages.emplace_back().texture = std::move(texture);
     return true;
   }
@@ -101,19 +110,24 @@ struct Renderer::FontAtlas {
     if (auto it = entries.find(key); it != entries.end()) {
       return it->second;
     }
+
     const auto bitmap = FontManager::current().rasterize(glyph, font);
     auto& entry = entries[key];
     if (!bitmap.width || !bitmap.height || bitmap.width >= extent - 1 || bitmap.height >= extent - 1) {
       return entry;
     }
+
     auto& last = pages.back();
     if (last.x + bitmap.width >= extent) {
       last.x = 1;
       last.y += last.row + 2;
       last.row = 0;
     }
-    if (last.y + bitmap.height >= extent && !addPage())
+
+    if (last.y + bitmap.height >= extent && !addPage()) {
       return entry;
+    }
+
     auto& page = pages.back();
     for (unsigned y = 0; y < bitmap.height; ++y) {
       for (unsigned x = 0; x < bitmap.width; ++x) {
@@ -121,11 +135,13 @@ struct Renderer::FontAtlas {
         if (!font.subpixelAA) {
           alpha = alpha >= 128 ? 255 : 0;
         }
+
         const auto index = 4 * ((page.y + y) * extent + page.x + x);
         page.pixels[index] = page.pixels[index + 1] = page.pixels[index + 2] = std::byte{255};
         page.pixels[index + 3] = std::byte{alpha};
       }
     }
+
     constexpr float unit = 1.f / extent;
     entry = {{static_cast<float>(bitmap.left), -static_cast<float>(bitmap.top), static_cast<float>(bitmap.width), static_cast<float>(bitmap.height)},
              {static_cast<float>(page.x) * unit, static_cast<float>(page.y) * unit},
@@ -149,7 +165,9 @@ struct Renderer::FontAtlas {
 
 Renderer::~Renderer() = default;
 
-Texture2D& Renderer::fontPage() noexcept { return *m_atlas->pages.front().texture; }
+Texture2D& Renderer::fontPage() noexcept {
+  return *m_atlas->pages.front().texture;
+}
 
 Renderer::Renderer(const RendererConfig& config)
 : m_device(BackendRegistry::instance().createDevice(config, m_diagnostics)) {
@@ -162,14 +180,18 @@ Renderer::Renderer(std::unique_ptr<RenderDevice> device, const RendererConfig& c
 }
 
 void Renderer::initialize(const RendererConfig& config) {
-  if (m_device && !m_device->diagnostics().hasErrors() && initializePrimitives(config))
+  if (m_device && !m_device->diagnostics().hasErrors() && initializePrimitives(config)) {
     return;
-  if (!m_diagnostics.hasErrors()) {
-    if (m_device && m_device->diagnostics().hasErrors())
-      m_diagnostics = m_device->diagnostics();
-    else
-      m_diagnostics.error("Renderer initialization failed: {}", m_device ? "incomplete device resources" : "missing render device");
   }
+
+  if (!m_diagnostics.hasErrors()) {
+    if (m_device && m_device->diagnostics().hasErrors()) {
+      m_diagnostics = m_device->diagnostics();
+    } else {
+      m_diagnostics.error("Renderer initialization failed: {}", m_device ? "incomplete device resources" : "missing render device");
+    }
+  }
+
   // Release children before the owning backend, including on partial setup.
   m_atlas.reset();
   m_whiteTexture.reset();
@@ -183,6 +205,7 @@ void Renderer::initialize(const RendererConfig& config) {
   initializePrimitives({.backend = BackendType::Null, .initialWidth = config.initialWidth, .initialHeight = config.initialHeight, .windowTitle = config.windowTitle});
   m_window->close();
 }
+
 bool Renderer::initializePrimitives(const RendererConfig& config) {
   std::string effectiveDeviceName = config.deviceName;
   std::string effectiveTitle = config.windowTitle;
@@ -190,10 +213,12 @@ bool Renderer::initializePrimitives(const RendererConfig& config) {
     if (effectiveDeviceName.empty()) {
       effectiveDeviceName = app->deviceName();
     }
+
     if (effectiveTitle == "GlacierUI" && !app->applicationName().empty()) {
       effectiveTitle = std::string(app->applicationName());
     }
   }
+
   if (!effectiveDeviceName.empty()) {
     m_device->setDeviceName(std::move(effectiveDeviceName));
   }
@@ -205,8 +230,10 @@ bool Renderer::initializePrimitives(const RendererConfig& config) {
       .vsync = config.vsync,
   });
 
-  if (!m_window || !m_window->isOpen())
+  if (!m_window || !m_window->isOpen()) {
     return false;
+  }
+
   m_vertexBuffer = m_device->createBuffer(BufferDesc{
       .type = BufferType::Vertex,
       .usage = BufferUsage::Stream,
@@ -234,12 +261,15 @@ bool Renderer::initializePrimitives(const RendererConfig& config) {
       .builtInUI = true,
   });
 
-  if (!m_vertexBuffer || !m_indexBuffer || !m_uniformBuffer || !m_uiShader)
+  if (!m_vertexBuffer || !m_indexBuffer || !m_uniformBuffer || !m_uiShader) {
     return false;
+  }
+
   if (!m_uiShader->isLinked()) {
     m_diagnostics.error("UI shader link failed: {}", m_uiShader->lastError());
     return false;
   }
+
   m_uiPipeline = m_device->createPipeline(PipelineDesc{
       .debugName = "GlacierUI.Basic2DPipeline",
       .shaderProgram = m_uiShader.get(),
@@ -256,18 +286,24 @@ bool Renderer::initializePrimitives(const RendererConfig& config) {
       .wrap = TextureWrap::ClampToEdge,
       .debugName = "GlacierUI.WhitePixel",
   });
-  if (!m_whiteTexture || !m_uiPipeline)
+
+  if (!m_whiteTexture || !m_uiPipeline) {
     return false;
+  }
+
   const std::array<std::byte, 4> whitePixel{
       std::byte{0xFF},
       std::byte{0xFF},
       std::byte{0xFF},
       std::byte{0xFF},
   };
+
   m_whiteTexture->uploadRGBA8(whitePixel, 1, 1);
 
-  if (m_whiteTexture->diagnostics().hasErrors())
+  if (m_whiteTexture->diagnostics().hasErrors()) {
     return false;
+  }
+
   m_atlas = std::make_unique<FontAtlas>(*m_device);
   return !m_atlas->pages.empty() && !m_device->diagnostics().hasErrors();
 }
@@ -279,13 +315,18 @@ void Renderer::updateProjectionUniform() {
   const std::array<float, 16> ortho{
       2.0f / w, 0.0f, 0.0f, 0.0f, 0.0f, -2.0f / h, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f,
   };
+
   m_uniformBuffer->upload(std::as_bytes(std::span<const float>(ortho)));
   m_uiShader->setUniformMat4("uProjection", ortho);
 }
 
-void Renderer::beginFrame(const Theme& theme) { beginFrame(*m_window, theme); }
+void Renderer::beginFrame(const Theme& theme) {
+  beginFrame(*m_window, theme);
+}
 
-void Renderer::endFrame(bool presentFrame) { endFrame(*m_window, presentFrame); }
+void Renderer::endFrame(bool presentFrame) {
+  endFrame(*m_window, presentFrame);
+}
 
 void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameClock::time_point time) {
   m_frameTime = time;
@@ -296,11 +337,15 @@ void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameC
   if (targetWindow.m_previousScale != scale) {
     m_activeTheme.metrics.transitionMs = 0.f;
   }
+
   targetWindow.m_previousScale = scale;
   m_backgrounds.clear();
   m_device->resetStats();
   m_drawList.clear();
-  std::erase_if(m_images, [](const ImageTexture& item) { return item.pixels.expired(); });
+  std::erase_if(m_images, [](const ImageTexture& item) {
+    return item.pixels.expired();
+  });
+
   m_clipStack.clear();
   m_clipStack.push_back(Rect{
       0.0f,
@@ -332,8 +377,10 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
           continue;
         }
       }
+
       commands[count++] = cmd;
     }
+
     commands.resize(count);
     m_atlas->upload();
     m_vertexBuffer->upload(std::as_bytes(std::span<const Vertex2D>(m_drawList.vertices)));
@@ -344,6 +391,7 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
       if (cmd.beginLayer) {
         inLayer = targetWindow.beginLayer();
       }
+
       Texture2D* tex = m_whiteTexture.get();
       if (cmd.textureHandle != tex->handle()) {
         for (const auto& page : m_atlas->pages) {
@@ -353,6 +401,7 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
           }
         }
       }
+
       if (tex->handle() != cmd.textureHandle) {
         for (const auto& image : m_images) {
           if (image.texture->handle() == cmd.textureHandle) {
@@ -361,6 +410,7 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
           }
         }
       }
+
       m_device->drawIndexed(*m_uiPipeline, *m_vertexBuffer, *m_indexBuffer, tex, cmd);
       if (inLayer && cmd.endLayerOpacity >= 0.f) {
         targetWindow.endLayer(cmd.endLayerOpacity);
@@ -368,12 +418,14 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
       }
     }
   }
+
   targetWindow.endPass();
   m_activeWindow = nullptr;
   if (presentFrame) {
     targetWindow.present();
     targetWindow.runJobs(*this, RenderStage::AfterPresent);
   }
+
   targetWindow.runJobs(*this, RenderStage::AfterFrame);
 }
 
@@ -406,6 +458,7 @@ Rect Renderer::currentClipRect() const noexcept {
     const RenderWindow& activeWin = m_activeWindow ? *m_activeWindow : *m_window;
     return {0.0f, 0.0f, activeWin.displayMetrics().logicalViewportWidth(), activeWin.displayMetrics().logicalViewportHeight()};
   }
+
   return m_clipStack.back();
 }
 
@@ -417,6 +470,7 @@ void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& u
   if (rect.width <= 0.0f || rect.height <= 0.0f) {
     return;
   }
+
   const Rect clip = currentClipRect();
   if (clip.width <= 0.0f || clip.height <= 0.0f || !util::rectOverlaps(rect, clip)) {
     return;
@@ -451,6 +505,7 @@ void Renderer::drawVerticalGradient(const Rect& rect, const Color& top, const Co
   if (rect.width <= 0 || rect.height <= 0 || !util::rectOverlaps(rect, currentClipRect())) {
     return;
   }
+
   const float radius = util::clamp(rounding, 0.f, util::min(rect.width, rect.height) * .5f);
   drawRoundedMesh(rect, radius, top, bottom, 0);
 }
@@ -459,13 +514,16 @@ void Renderer::drawRectFilled(const Rect& rect, const Color& fill, float roundin
   if (rect.width <= 0.0f || rect.height <= 0.0f) {
     return;
   }
+
   const Rect clip = currentClipRect();
   if (clip.width <= 0.0f || clip.height <= 0.0f || !util::rectOverlaps(rect, clip)) {
     return;
   }
+
   if (fill.a >= .85f && rect.width >= 12.f && rect.height >= 10.f) {
     m_backgrounds.emplace_back(util::rectClipWith(rect, clip), fill);
   }
+
   const float r = util::clamp(rounding, 0.0f, util::min(rect.width, rect.height) * 0.5f);
   if (r <= 0.5f) {
     appendQuad(rect, {0.0f, 0.0f}, {1.0f, 1.0f}, fill, m_whiteTexture->handle());
@@ -493,6 +551,7 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
   if (!border) {
     m_drawList.vertices.push_back({util::rectCenter(rect), {.5f, .5f}, util::colorLerp(start, end, .5f).toABGR32()});
   }
+
   const auto first = static_cast<unsigned>(m_drawList.vertices.size());
   const unsigned stride = blur > 0 ? 6 : border ? 4 : 2;
   unsigned prev = first;
@@ -518,6 +577,7 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
         c.a *= alpha;
         m_drawList.vertices.push_back({p, {.5f, .5f}, c.toABGR32()});
       };
+
       if (blur > 0) {
         // A single feathered perimeter avoids stacking translucent fills.
         for (unsigned ring = 0; ring < stride; ++ring) {
@@ -532,19 +592,23 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
           emit(inner + outer, 0);
         }
       }
+
       if (current != first) {
         joinSections(m_drawList, prev, current, stride);
         if (!border) {
           m_drawList.indices.insert(m_drawList.indices.end(), {center, prev + stride - 1, current + stride - 1});
         }
       }
+
       prev = current;
     }
   }
+
   joinSections(m_drawList, prev, first, stride);
   if (!border) {
     m_drawList.indices.insert(m_drawList.indices.end(), {center, prev + stride - 1, first + stride - 1});
   }
+
   m_drawList.commands.push_back({offset, static_cast<unsigned>(m_drawList.indices.size()) - offset, currentClipRect(), m_whiteTexture->handle()});
 }
 
@@ -553,6 +617,7 @@ void Renderer::drawRectBorder(const Rect& rect, const Color& border, float thick
     drawRectBorderGradient(rect, border, border, thickness, rounding);
     return;
   }
+
   const Color start = util::colorLerp(border, m_activeTheme.palette.accent, 0.35f);
   const Color end = util::colorLerp(border, Color::rgba(0.0f, 0.0f, 0.0f, border.a), 0.25f);
   drawRectBorderGradient(rect, start, end, thickness, rounding);
@@ -562,10 +627,12 @@ void Renderer::drawRectBorderGradient(const Rect& rect, const Color& borderStart
   if (thickness <= 0.0f || rect.width <= 0.0f || rect.height <= 0.0f) {
     return;
   }
+
   const Rect clip = currentClipRect();
   if (clip.width <= 0.0f || clip.height <= 0.0f || !util::rectOverlaps(rect, clip)) {
     return;
   }
+
   const float halfMin = util::min(rect.width, rect.height) * .5f;
   drawRoundedMesh(rect, util::clamp(rounding, 0.f, halfMin), borderStart, borderEnd, thickness);
 }
@@ -575,10 +642,12 @@ void Renderer::drawDropShadow(const Rect& rect, float rounding) {
   if (!m.enableDropShadows || m.shadowOpacity <= 0.0f || m.shadowBlur <= 0.0f) {
     return;
   }
+
   const Rect shadow = util::rectTranslate(rect, {m.shadowOffsetX, m.shadowOffsetY});
   if (rect.width <= 0 || rect.height <= 0 || !util::rectOverlaps(util::rectExpandVec2(shadow, {m.shadowBlur, m.shadowBlur}), currentClipRect())) {
     return;
   }
+
   const auto ink = Color::rgba(0.f, .02f, .05f, util::saturate(m.shadowOpacity));
   const float radius = util::clamp(rounding, 0.f, util::min(rect.width, rect.height) * .5f);
   drawRoundedMesh(shadow, radius, ink, ink, 0.f, m.shadowBlur);
@@ -601,6 +670,7 @@ void Renderer::drawStroke(std::span<const Vec2> path, const Color& color, float 
   if (thickness <= 0 || path.size() < 2 || clip.width <= 0 || clip.height <= 0) {
     return;
   }
+
   const float aa = pixelSize();
   const float outer = (thickness + aa) * .5f;
   const float core = util::max(0.f, (thickness - aa) * .5f);
@@ -613,6 +683,7 @@ void Renderer::drawStroke(std::span<const Vec2> path, const Color& color, float 
     if (delta == Vec2{}) {
       continue;
     }
+
     auto normal = util::mul(Vec2{-delta.y, delta.x}, util::invLength(delta));
     if (i > 0 && i + 1 < path.size()) {
       // Intersect the offset edges so coverage stays constant through the join.
@@ -625,14 +696,17 @@ void Renderer::drawStroke(std::span<const Vec2> path, const Color& color, float 
         normal = util::mul(Vec2{-a.y - b.y, a.x + b.x}, 1.f / denominator);
       }
     }
+
     const auto index = static_cast<unsigned>(m_drawList.vertices.size());
     for (const float d : {-outer, -core, core, outer}) {
       m_drawList.vertices.push_back({path[i] + util::mul(normal, d), {.5f, .5f}, util::abs(d) == outer ? clear : ink});
     }
+
     if (index > first) {
       joinSections(m_drawList, index - 4, index, 4);
     }
   }
+
   if (m_drawList.indices.size() > offset) {
     m_drawList.commands.push_back({offset, static_cast<unsigned>(m_drawList.indices.size()) - offset, clip, m_whiteTexture->handle()});
   }
@@ -645,6 +719,7 @@ void Renderer::drawBezier(const Vec2& start, const Vec2& control1, const Vec2& c
   for (int i = 0; i <= steps; ++i) {
     path.push_back(cubicBezier(start, control1, control2, end, static_cast<float>(i) / static_cast<float>(steps)));
   }
+
   drawStroke(path, color, thickness);
 }
 
@@ -656,6 +731,7 @@ void Renderer::drawTitleBar(const Rect& bounds, float rounding, bool selected) {
   if (bounds.width <= 0 || bounds.height <= 0) {
     return;
   }
+
   const auto& palette = m_activeTheme.palette;
   const float strength = util::clamp(m_activeTheme.metrics.headerGradientStrength, 0.f, 1.f);
   // Clip the lower corners flush with the panel and keep the upper corners rounded.
@@ -672,39 +748,59 @@ void Renderer::drawTitleBar(const Rect& bounds, float rounding, bool selected) {
   popClipRect();
 }
 
-void Renderer::drawImage(const Rect& bounds, const Image& image, float opacity) { drawImageRegion(bounds, image, {0, 0, 1, 1}, opacity); }
+void Renderer::drawImage(const Rect& bounds, const Image& image, float opacity) {
+  drawImageRegion(bounds, image, {0, 0, 1, 1}, opacity);
+}
 
 Image Renderer::rasterizeAtlas(const Image& image, unsigned columns, unsigned rows, float logicalCellSize) const {
   if (!columns || !rows || !m_activeWindow || !(logicalCellSize > 0)) {
     return {};
   }
+
   if (!image.isScalable()) {
     return image;
   }
+
   const auto scale = m_activeWindow->displayMetrics().effectiveRenderScale();
   const auto pixels = std::ceil(logicalCellSize * util::max(scale.x, scale.y));
   if (!(pixels >= 1 && pixels * columns * rows * pixels <= 4096.f * 4096.f)) {
     return {};
   }
+
   const auto cell = static_cast<unsigned>(pixels);
   return image.rasterized(columns * cell, rows * cell);
 }
 
 bool Renderer::drawImageQuad(const std::array<Vertex2D, 4>& corners, const Image& image, BlendMode blend) {
-  if (image.isScalable())
+  if (image.isScalable()) {
     return false;
+  }
+
   // Negative U is reserved for encoded atlas patches in the UI shader.
-  for (const auto& v : corners)
-    if (!std::isfinite(v.position.x) || !std::isfinite(v.position.y) || !(v.uv.x >= 0 && v.uv.x <= 1 && v.uv.y >= 0 && v.uv.y <= 1))
+  for (const auto& v : corners) {
+    if (!std::isfinite(v.position.x) || !std::isfinite(v.position.y) || !(v.uv.x >= 0 && v.uv.x <= 1 && v.uv.y >= 0 && v.uv.y <= 1)) {
       return false;
+    }
+  }
+
   const auto clip = currentClipRect();
-  const auto [left, right] = std::ranges::minmax_element(corners, {}, [](const auto& v) { return v.position.x; });
-  const auto [top, bottom] = std::ranges::minmax_element(corners, {}, [](const auto& v) { return v.position.y; });
-  if (clip.width <= 0 || clip.height <= 0 || left->position.x >= clip.right() || right->position.x <= clip.x || top->position.y >= clip.bottom() || bottom->position.y <= clip.y)
+  const auto [left, right] = std::ranges::minmax_element(corners, {}, [](const auto& v) {
+    return v.position.x;
+  });
+
+  const auto [top, bottom] = std::ranges::minmax_element(corners, {}, [](const auto& v) {
+    return v.position.y;
+  });
+
+  if (clip.width <= 0 || clip.height <= 0 || left->position.x >= clip.right() || right->position.x <= clip.x || top->position.y >= clip.bottom() || bottom->position.y <= clip.y) {
     return true;
+  }
+
   auto* texture = image.isNull() ? m_whiteTexture.get() : imageTexture(image);
-  if (!texture)
+  if (!texture) {
     return false;
+  }
+
   const auto base = static_cast<uint32_t>(m_drawList.vertices.size());
   const auto offset = static_cast<uint32_t>(m_drawList.indices.size());
   m_drawList.vertices.insert(m_drawList.vertices.end(), corners.begin(), corners.end());
@@ -717,9 +813,11 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
   if (!(source.x >= 0 && source.y >= 0 && source.width > 0 && source.height > 0 && source.right() <= 1.000001f && source.bottom() <= 1.000001f)) {
     return;
   }
+
   if (image.isNull() || opacity <= 0.f || bounds.width <= 0 || bounds.height <= 0 || !util::rectOverlaps(bounds, currentClipRect())) {
     return;
   }
+
   if (image.isScalable()) {
     const auto scale = m_activeWindow->displayMetrics().effectiveRenderScale();
     const auto w = std::ceil(bounds.width * scale.x / source.width);
@@ -733,47 +831,65 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
       drawImageRegion(target, image.rasterized(static_cast<unsigned>(width), static_cast<unsigned>(height)), source, opacity);
       return;
     }
+
     if (w > 0 && h > 0 && w * h <= 4096.f * 4096.f) {
       drawImageRegion(bounds, image.rasterized(static_cast<unsigned>(w), static_cast<unsigned>(h)), source, opacity);
     }
+
     return;
   }
-  if (auto* texture = imageTexture(image))
+
+  if (auto* texture = imageTexture(image)) {
     appendQuad(bounds, {source.x, source.y}, {source.right(), source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), texture->handle());
+  }
 }
 
 Texture2D* Renderer::imageTexture(const Image& image) {
-  auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) { return item.filter == image.filter() && item.pixels.lock() == image.m_pixels; });
+  auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) {
+    return item.filter == image.filter() && item.pixels.lock() == image.m_pixels;
+  });
+
   if (it == m_images.end()) {
     auto texture = m_device->createTexture({.width = image.width(), .height = image.height(), .filter = image.filter(), .debugName = "GlacierUI.Image"});
     if (!texture) {
       return nullptr;
     }
+
     texture->uploadRGBA8(std::as_bytes(std::span(*image.m_pixels)), image.width(), image.height());
     m_images.push_back({image.m_pixels, std::move(texture), image.filter()});
     it = std::prev(m_images.end());
   }
+
   return it->texture.get();
 }
 
 bool Renderer::drawAtlasPatches(Rect bounds, const Image& image, int x, int y, int size, const std::array<std::array<int, 2>, 4>& patches) {
   const auto backend = m_device->backendType();
-  if (backend != BackendType::OpenGL && backend != BackendType::Vulkan && backend != BackendType::Direct3D11 && backend != BackendType::Direct3D12)
+  if (backend != BackendType::OpenGL && backend != BackendType::Vulkan && backend != BackendType::Direct3D11 && backend != BackendType::Direct3D12) {
     return false;
-  if (image.isNull() || image.isScalable() || x < 0 || y < 0 || x > 32767 || y > 32767 || size <= 0 || size > 255)
+  }
+
+  if (image.isNull() || image.isScalable() || x < 0 || y < 0 || x > 32767 || y > 32767 || size <= 0 || size > 255) {
     return false;
+  }
+
   // Six bits per source cell and eight for its side length. All vertices
   // carry the same data so the shader can select a quadrant per fragment.
   uint32_t packed = uint32_t(size) << 24;
   for (size_t i = 0; i < patches.size(); ++i) {
     const auto [column, row] = patches[i];
-    if (column < 0 || column > 7 || row < 0 || row > 7 || x + (column + 1) * size > int(image.width()) || y + (row + 1) * size > int(image.height()))
+    if (column < 0 || column > 7 || row < 0 || row > 7 || x + (column + 1) * size > int(image.width()) || y + (row + 1) * size > int(image.height())) {
       return false;
+    }
+
     packed |= uint32_t(column + row * 8) << (6 * i);
   }
+
   auto* texture = imageTexture(image);
-  if (!texture)
+  if (!texture) {
     return false;
+  }
+
   // Ordinary UVs are nonnegative. A negative U identifies a patch quad.
   const Vec2 origin{float(-2 * x - 2), float(2 * y)};
   appendPackedQuad(bounds, origin, origin + Vec2{-1, 1}, packed, texture->handle());
@@ -785,6 +901,7 @@ void Renderer::drawCheckmark(const Rect& box, const Color& color, float thicknes
   if (side <= 0.0f) {
     return;
   }
+
   const Vec2 center = util::rectCenter(box);
   const Vec2 joint{center.x - side * 0.08f, center.y + side * 0.21f};
   drawLine({center.x - side * 0.29f, center.y}, joint, color, thickness);
@@ -795,6 +912,7 @@ Color Renderer::ensureReadableText(const Color& fg, const Color& bg, float minCo
   if (util::colorContrastRatio(fg, bg) >= minContrast) {
     return fg;
   }
+
   const auto dark = Color::fromHex(0x0A141F, fg.a);
   const auto light = Color::fromHex(0xF8FCFF, fg.a);
   return util::colorContrastRatio(dark, bg) >= util::colorContrastRatio(light, bg) ? dark : light;
@@ -804,6 +922,7 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
   if (run.glyphs.empty()) {
     return;
   }
+
   Color ink = color;
   if (m_activeTheme.metrics.autoTextContrast && !m_activeTheme.palette.systemColors) {
     const auto clip = currentClipRect();
@@ -815,8 +934,10 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
         break;
       }
     }
+
     ink = ensureReadableText(color, background);
   }
+
   const float scale = 1.f / pixelSize();
   auto physical = font;
   physical.pointSize = util::clamp(font.pointSize * scale, 1.f, 256.f);
@@ -846,17 +967,24 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
           found = true;
         }
       }
+
       cursor.x += glyph.xAdvance;
       cursor.y -= glyph.yAdvance;
     }
-    if (!found)
+
+    if (!found) {
       return;
+    }
+
     const auto target = util::rectCenter(*center);
     const auto origin = util::rectCenter(inkBounds);
-    if (inkBounds.width <= center->width)
+    if (inkBounds.width <= center->width) {
       pen.x = target.x - origin.x;
+    }
+
     pen.y = target.y - origin.y;
   }
+
   for (const auto& glyph : run.glyphs) {
     const auto& entry = m_atlas->lookup(glyph, physical);
     if (entry.handle) {
@@ -867,6 +995,7 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
       quad.height /= rasterScale;
       appendQuad(quad, entry.uv0, entry.uv1, ink, entry.handle);
     }
+
     pen.x += glyph.xAdvance;
     pen.y -= glyph.yAdvance;
   }
@@ -888,7 +1017,9 @@ void Renderer::drawText(const Vec2& pos, std::string_view text, const Color& col
   drawRun(pos, FontManager::current().shape(text, font, options), color, font);
 }
 
-Size Renderer::measureText(std::string_view text) const { return measureDefaultText(text); }
+Size Renderer::measureText(std::string_view text) const {
+  return measureDefaultText(text);
+}
 
 Size Renderer::measureText(std::string_view text, const FontDescriptor& font, const ShapingOptions& options) const {
   const auto run = FontManager::current().shape(text, font, options);

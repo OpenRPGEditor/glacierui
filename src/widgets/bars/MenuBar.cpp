@@ -18,6 +18,7 @@ float leadingWidth(const Menu& menu) {
     checks |= action->isCheckable();
     icons |= !action->icon().isNull();
   }
+
   return (checks ? 20.f : 0.f) + (icons ? 22.f : 0.f);
 }
 
@@ -32,8 +33,10 @@ Rect underlineBounds(std::string_view text, int index, Vec2 origin) {
     if (glyph.cluster == static_cast<unsigned>(index)) {
       return {origin.x, origin.y + run.ascent + 1.f, glyph.xAdvance, 1.5f};
     }
+
     origin.x += glyph.xAdvance;
   }
+
   return {};
 }
 } // namespace
@@ -51,6 +54,7 @@ ParsedAccelerator parseAccelerator(std::string_view raw) {
           out.underlineIndex = static_cast<int>(out.displayText.size());
           out.key = static_cast<char>(std::tolower(static_cast<unsigned char>(raw[i + 1])));
         }
+
         out.displayText.push_back(raw[i + 1]);
         ++i;
       }
@@ -58,6 +62,7 @@ ParsedAccelerator parseAccelerator(std::string_view raw) {
       out.displayText.push_back(raw[i]);
     }
   }
+
   return out;
 }
 
@@ -73,6 +78,7 @@ std::vector<Menu*> MenuBar::menus() const {
       list.push_back(menu);
     }
   }
+
   return list;
 }
 
@@ -81,14 +87,17 @@ Rect MenuBar::menuHeaderRect(int index) const noexcept {
   if (index < 0 || static_cast<std::size_t>(index) >= list.size()) {
     return {};
   }
+
   float cursorX = geometry().x + 6.0f;
   for (int i = 0; i <= index; ++i) {
     const float w = measureDefaultText(list[static_cast<std::size_t>(i)]->displayTitle()).width + 20.0f;
     if (i == index) {
       return {cursorX, geometry().y + 1.0f, w, util::max(0.0f, geometry().height - 2.0f)};
     }
+
     cursorX += w + 2.0f;
   }
+
   return {};
 }
 
@@ -97,29 +106,36 @@ Rect MenuBar::dropdownRect(int menuIndex) const noexcept {
   if (menuIndex < 0 || static_cast<std::size_t>(menuIndex) >= list.size()) {
     return {};
   }
+
   const Menu* menu = list[static_cast<std::size_t>(menuIndex)];
   if (!menu || menu->actions().empty()) {
     return {};
   }
+
   const float leading = leadingWidth(*menu);
   float maxW = 160.0f;
   for (const Action* act : menu->actions()) {
     if (!act) {
       continue;
     }
+
     const ParsedAccelerator accel = parseAccelerator(act->text());
     float rowW = measureDefaultText(accel.displayText).width + kMenuPadX * 2.0f;
     if (!act->shortcut().empty()) {
       rowW += measureDefaultText(act->shortcut()).width + 24.0f;
     }
+
     if (!act->decorationText().empty()) {
       rowW += measureDefaultText(act->decorationText()).width + 22;
     }
+
     if (!act->decorationIcon().isNull()) {
       rowW += 36;
     }
+
     maxW = util::max(maxW, rowW + leading + 6);
   }
+
   const Rect hdr = menuHeaderRect(menuIndex);
   const float h = static_cast<float>(menu->actions().size()) * kItemHeight + 6.0f;
   return {hdr.x, geometry().bottom(), maxW, h};
@@ -130,13 +146,16 @@ Rect MenuBar::actionRect(int menuIndex, int actionIndex) const noexcept {
   if (dd.width <= 0.0f || actionIndex < 0) {
     return {};
   }
+
   const Rect inner = util::rectInset(dd, Margins{2.0f, 3.0f, 2.0f, 3.0f});
   return {inner.x, inner.y + static_cast<float>(actionIndex) * kItemHeight, inner.width, kItemHeight};
 }
 
 bool MenuBar::canInteract() {
-  if (isVisible() && isEnabled())
+  if (isVisible() && isEnabled()) {
     return true;
+  }
+
   closeMenus();
   clearHover();
   setHovered(false);
@@ -144,8 +163,10 @@ bool MenuBar::canInteract() {
 }
 
 bool MenuBar::handleMouseMove(const Vec2& pos) {
-  if (!canInteract())
+  if (!canInteract()) {
     return false;
+  }
+
   const auto list = menus();
   m_hoveredMenuIndex = -1;
   m_hoveredActionIndex = -1;
@@ -155,10 +176,12 @@ bool MenuBar::handleMouseMove(const Vec2& pos) {
       if (m_openMenuIndex >= 0 && m_openMenuIndex != i) {
         m_openMenuIndex = i;
       }
+
       setHovered(true);
       return true;
     }
   }
+
   if (m_openMenuIndex >= 0 && static_cast<std::size_t>(m_openMenuIndex) < list.size()) {
     const Menu* openMenu = list[static_cast<std::size_t>(m_openMenuIndex)];
     for (int i = 0; i < static_cast<int>(openMenu->actions().size()); ++i) {
@@ -169,6 +192,7 @@ bool MenuBar::handleMouseMove(const Vec2& pos) {
       }
     }
   }
+
   const bool inBar = util::rectContainsPoint(geometry(), pos);
   setHovered(inBar);
   return inBar;
@@ -176,8 +200,10 @@ bool MenuBar::handleMouseMove(const Vec2& pos) {
 
 bool MenuBar::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
-  if (!canInteract())
+  if (!canInteract()) {
     return false;
+  }
+
   const Vec2 point{event.x, event.y};
   const bool open = m_openMenuIndex >= 0;
   switch (event.type) {
@@ -191,30 +217,41 @@ bool MenuBar::handleEvent(const render::InputEvent& event) {
     setHovered(false);
     return open;
   case MouseMove:
-    if (event.leftButtonHeld == false)
+    if (event.leftButtonHeld == false) {
       m_pointerDown = false;
+    }
+
     // Keep move events available to active drags in the workspace when closed.
     handleMouseMove(point);
     return open;
   case MouseDown:
-    if (event.button != 1)
+    if (event.button != 1) {
       return open;
-    if (!open && !geometry().contains(point))
+    }
+
+    if (!open && !geometry().contains(point)) {
       return false;
+    }
+
     if (open && dropdownRect(m_openMenuIndex).contains(point)) {
       handleMouseMove(point);
     } else {
       handleClick(point);
     }
+
     m_pointerDown = true;
     return true;
   case MouseUp:
-    if (event.button != 1 || !std::exchange(m_pointerDown, false))
+    if (event.button != 1 || !std::exchange(m_pointerDown, false)) {
       return open;
-    if (open && dropdownRect(m_openMenuIndex).contains(point))
+    }
+
+    if (open && dropdownRect(m_openMenuIndex).contains(point)) {
       handleClick(point);
-    else if (open && !geometry().contains(point))
+    } else if (open && !geometry().contains(point)) {
       closeMenus();
+    }
+
     return true;
   case MouseWheel:
     return open;
@@ -224,8 +261,10 @@ bool MenuBar::handleEvent(const render::InputEvent& event) {
 }
 
 bool MenuBar::handleClick(const Vec2& pos) {
-  if (!canInteract())
+  if (!canInteract()) {
     return false;
+  }
+
   const auto list = menus();
   // Check top-level headers first
   for (int i = 0; i < static_cast<int>(list.size()); ++i) {
@@ -235,6 +274,7 @@ bool MenuBar::handleClick(const Vec2& pos) {
       return true;
     }
   }
+
   // Check open dropdown items
   if (m_openMenuIndex >= 0 && static_cast<std::size_t>(m_openMenuIndex) < list.size()) {
     const Menu* openMenu = list[static_cast<std::size_t>(m_openMenuIndex)];
@@ -245,19 +285,26 @@ bool MenuBar::handleClick(const Vec2& pos) {
           closeMenus();
           act->trigger();
         }
+
         return true;
       }
     }
-    if (!dropdownRect(m_openMenuIndex).contains(pos))
+
+    if (!dropdownRect(m_openMenuIndex).contains(pos)) {
       closeMenus();
+    }
+
     return true;
   }
+
   return false;
 }
 
 bool MenuBar::handleAccelerator(char key) {
-  if (!canInteract())
+  if (!canInteract()) {
     return false;
+  }
+
   const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(key)));
   const auto list = menus();
   // If a menu is already open, match action accelerators inside it first.
@@ -267,6 +314,7 @@ bool MenuBar::handleAccelerator(char key) {
       if (!act || !act->isEnabled()) {
         continue;
       }
+
       const ParsedAccelerator accel = parseAccelerator(act->text());
       if (accel.key != '\0' && accel.key == lower) {
         closeMenus();
@@ -275,6 +323,7 @@ bool MenuBar::handleAccelerator(char key) {
       }
     }
   }
+
   // Otherwise match top-level menu header accelerators.
   for (int i = 0; i < static_cast<int>(list.size()); ++i) {
     if (list[static_cast<std::size_t>(i)]->acceleratorKey() == lower) {
@@ -283,6 +332,7 @@ bool MenuBar::handleAccelerator(char key) {
       return true;
     }
   }
+
   return false;
 }
 
@@ -296,6 +346,7 @@ void MenuBar::paint(render::Renderer& renderer, const Theme& theme) {
     } else if (i == m_hoveredMenuIndex) {
       renderer.drawRectFilled(r, theme.palette.surfaceHover, theme.metrics.cornerRadius * 0.6f);
     }
+
     const Menu* menu = list[static_cast<std::size_t>(i)];
     const Size titleSize = renderer.measureText(menu->displayTitle());
     const Vec2 textPos = util::centerTextInRect(r, titleSize, 10.0f, 0.0f);
@@ -310,6 +361,7 @@ void MenuBar::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible()) {
     return;
   }
+
   paint(renderer, theme);
 }
 
@@ -317,14 +369,17 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
   if (!canInteract() || m_openMenuIndex < 0) {
     return;
   }
+
   const auto list = menus();
   if (static_cast<std::size_t>(m_openMenuIndex) >= list.size()) {
     return;
   }
+
   const Rect dd = dropdownRect(m_openMenuIndex);
   if (dd.width <= 0.0f) {
     return;
   }
+
   renderer.drawDropShadow(dd, theme.metrics.cornerRadius);
   renderer.drawRect(dd, theme.palette.surface, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
 
@@ -335,10 +390,12 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
     if (!act) {
       continue;
     }
+
     const Rect row = actionRect(m_openMenuIndex, i);
     if (i == m_hoveredActionIndex && act->isEnabled()) {
       renderer.drawRectFilled(row, theme.palette.surfaceHover, theme.metrics.cornerRadius * 0.5f);
     }
+
     const ParsedAccelerator accel = parseAccelerator(act->text());
     const float cy = util::rectCenter(row).y;
     const auto marker = !act->isEnabled() ? theme.palette.textDisabled : act->isChecked() ? theme.palette.accent : theme.palette.border;
@@ -353,10 +410,12 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
         }
       }
     }
+
     const float tx = row.x + kMenuPadX - 2.f + leading;
     if (!act->icon().isNull()) {
       drawIcon(renderer, act->icon(), {tx - 14, cy}, act->isEnabled());
     }
+
     const Size labelSize = renderer.measureText(accel.displayText);
     const float ty = util::centerTextInRect(row, labelSize).y;
     const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
@@ -364,17 +423,20 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
     if (accel.underlineIndex >= 0 && renderer.window().isAltPressed()) {
       renderer.drawRectFilled(underlineBounds(accel.displayText, accel.underlineIndex, {tx, ty}), theme.palette.accent, 0.0f);
     }
+
     float right = row.right() - 10.f;
     if (!act->decorationIcon().isNull()) {
       drawIcon(renderer, act->decorationIcon(), {right - 8, cy}, act->isEnabled());
       right -= 26;
     }
+
     const auto muted = act->isEnabled() ? theme.palette.textSecondary : theme.palette.textDisabled;
     if (!act->decorationText().empty()) {
       right -= renderer.measureText(act->decorationText()).width;
       renderer.drawText({right, ty}, act->decorationText(), muted);
       right -= 14;
     }
+
     if (!act->shortcut().empty()) {
       const Size scSize = renderer.measureText(act->shortcut());
       renderer.drawText({right - scSize.width, ty}, act->shortcut(), muted);
@@ -385,33 +447,40 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
 } // namespace glacier
 
 bool glacier::MenuBar::handleKey(const render::InputEvent& event) {
-  if (!canInteract())
+  if (!canInteract()) {
     return false;
+  }
+
   using enum render::InputEventType;
   const auto key = event.type;
   if (key != KeyMenu && m_openMenuIndex < 0) {
     return false;
   }
+
   if (key == KeyEscape || (key == KeyMenu && m_openMenuIndex >= 0)) {
     closeMenus();
     clearHover();
     return true;
   }
+
   const auto headers = menus();
   const int count = static_cast<int>(headers.size());
   if (!count) {
     return false;
   }
+
   if (key == KeyMenu || key == KeyLeft || key == KeyRight) {
     m_openMenuIndex = key == KeyMenu ? 0 : (m_openMenuIndex + count + (key == KeyLeft ? -1 : 1)) % count;
     m_hoveredActionIndex = -1;
   } else if (key != KeyUp && key != KeyDown && key != KeyEnter && key != KeySpace) {
     return false;
   }
+
   if (m_openMenuIndex >= count) {
     closeMenus();
     return false;
   }
+
   const auto& actions = headers[m_openMenuIndex]->actions();
   const int n = static_cast<int>(actions.size());
   if (key == KeyEnter || key == KeySpace) {
@@ -423,8 +492,10 @@ bool glacier::MenuBar::handleKey(const render::InputEvent& event) {
         action->trigger();
       }
     }
+
     return true;
   }
+
   int i = m_hoveredActionIndex < 0 && key == KeyUp ? 0 : m_hoveredActionIndex;
   for (int j = 0; j < n; ++j) {
     i = (i + n + (key == KeyUp ? -1 : 1)) % n;
@@ -433,5 +504,6 @@ bool glacier::MenuBar::handleKey(const render::InputEvent& event) {
       break;
     }
   }
+
   return true;
 }

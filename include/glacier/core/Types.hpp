@@ -15,9 +15,13 @@ struct Vec2 {
   float x = 0.0f;
   float y = 0.0f;
 
-  constexpr Vec2 operator+(const Vec2& rhs) const noexcept { return {x + rhs.x, y + rhs.y}; }
+  constexpr Vec2 operator+(const Vec2& rhs) const noexcept {
+    return {x + rhs.x, y + rhs.y};
+  }
 
-  constexpr Vec2 operator-(const Vec2& rhs) const noexcept { return {x - rhs.x, y - rhs.y}; }
+  constexpr Vec2 operator-(const Vec2& rhs) const noexcept {
+    return {x - rhs.x, y - rhs.y};
+  }
 
   constexpr bool operator==(const Vec2& rhs) const noexcept = default;
 };
@@ -26,9 +30,13 @@ struct Size {
   float width = 0.0f;
   float height = 0.0f;
 
-  constexpr Size expandedTo(const Size& other) const noexcept { return {util::max(width, other.width), util::max(height, other.height)}; }
+  constexpr Size expandedTo(const Size& other) const noexcept {
+    return {util::max(width, other.width), util::max(height, other.height)};
+  }
 
-  constexpr Size boundedTo(const Size& other) const noexcept { return {util::min(width, other.width), util::min(height, other.height)}; }
+  constexpr Size boundedTo(const Size& other) const noexcept {
+    return {util::min(width, other.width), util::min(height, other.height)};
+  }
 
   constexpr bool operator==(const Size& rhs) const noexcept = default;
 };
@@ -41,11 +49,17 @@ struct Margins {
   float right = 0.0f;
   float bottom = 0.0f;
 
-  static constexpr Margins uniform(float value) noexcept { return {value, value, value, value}; }
+  static constexpr Margins uniform(float value) noexcept {
+    return {value, value, value, value};
+  }
 
-  constexpr float horizontal() const noexcept { return left + right; }
+  constexpr float horizontal() const noexcept {
+    return left + right;
+  }
 
-  constexpr float vertical() const noexcept { return top + bottom; }
+  constexpr float vertical() const noexcept {
+    return top + bottom;
+  }
 
   constexpr bool operator==(const Margins& rhs) const noexcept = default;
 };
@@ -56,15 +70,25 @@ struct Rect {
   float width = 0.0f;
   float height = 0.0f;
 
-  constexpr float right() const noexcept { return x + width; }
+  constexpr float right() const noexcept {
+    return x + width;
+  }
 
-  constexpr float bottom() const noexcept { return y + height; }
+  constexpr float bottom() const noexcept {
+    return y + height;
+  }
 
-  constexpr Vec2 pos() const noexcept { return {x, y}; }
+  constexpr Vec2 pos() const noexcept {
+    return {x, y};
+  }
 
-  constexpr Size size() const noexcept { return {width, height}; }
+  constexpr Size size() const noexcept {
+    return {width, height};
+  }
 
-  constexpr bool contains(const Vec2& p) const noexcept { return p.x >= x && p.x <= right() && p.y >= y && p.y <= bottom(); }
+  constexpr bool contains(const Vec2& p) const noexcept {
+    return p.x >= x && p.x <= right() && p.y >= y && p.y <= bottom();
+  }
 
   constexpr Rect inset(const Margins& m) const noexcept {
     return {
@@ -84,7 +108,9 @@ struct Color {
   float b = 1.0f;
   float a = 1.0f;
 
-  static constexpr Color rgba(float r, float g, float b, float a = 1.0f) noexcept { return {r, g, b, a}; }
+  static constexpr Color rgba(float r, float g, float b, float a = 1.0f) noexcept {
+    return {r, g, b, a};
+  }
 
   static constexpr Color fromHex(std::uint32_t hex, float alpha = 1.0f) noexcept {
     return {
@@ -100,6 +126,7 @@ struct Color {
       const float clamped = util::clamp(c, 0.0f, 1.0f);
       return static_cast<std::uint32_t>(clamped * 255.0f + 0.5f);
     };
+
     return (toByte(a) << 24) | (toByte(b) << 16) | (toByte(g) << 8) | toByte(r);
   }
 

@@ -17,6 +17,7 @@ std::string defaultEnvLookup(std::string_view name) {
   if (const char* value = std::getenv(key.c_str()); value != nullptr && value[0] != '\0') {
     return std::string(value);
   }
+
   return {};
 }
 
@@ -30,6 +31,7 @@ std::string sanitizeSegment(std::string_view raw) {
       out.push_back(ch);
     }
   }
+
   return out == "." || out == ".." ? "_" : out;
 }
 
@@ -37,6 +39,7 @@ void appendAppSegments(std::filesystem::path& path, std::string_view organizatio
   if (!organizationName.empty()) {
     path /= sanitizeSegment(organizationName);
   }
+
   path /= sanitizeSegment(applicationName.empty() ? std::string_view("GlacierUI") : applicationName);
 }
 
@@ -61,6 +64,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &folder))) {
       base = folder;
     }
+
     CoTaskMemFree(folder);
   }
 #elif defined(__APPLE__)
@@ -77,6 +81,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     appendAppSegments(base, organizationName, applicationName);
     return base;
   }
+
   const EnvLookup lookup = envLookup ? envLookup : EnvLookup(defaultEnvLookup);
   switch (platform) {
   case ConfigPlatform::Windows: {
@@ -89,6 +94,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     } else {
       base = std::filesystem::path(".") / "config";
     }
+
     break;
   }
   case ConfigPlatform::MacOS: {
@@ -97,6 +103,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     } else {
       base = std::filesystem::path(".") / "config";
     }
+
     break;
   }
   case ConfigPlatform::Linux: {
@@ -107,6 +114,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     } else {
       base = std::filesystem::path(".") / "config";
     }
+
     break;
   }
   }
@@ -123,8 +131,10 @@ SettingsManager::SettingsManager(std::string fileName)
     if (!app->applicationName().empty()) {
       appName = std::string(app->applicationName());
     }
+
     orgName = std::string(app->organizationName());
   }
+
   m_configDirectory = resolveConfigDirectory(hostPlatform(), appName, orgName);
 }
 
@@ -142,10 +152,14 @@ bool SettingsManager::load(const std::filesystem::path& file) {
   // JSON document must never silently roll the user back to an old INI.
   std::error_code error;
   auto source = file;
-  if (file.extension() == ".json" && !std::filesystem::exists(file, error) && !error)
+  if (file.extension() == ".json" && !std::filesystem::exists(file, error) && !error) {
     source.replace_extension(".ini");
-  if (!loadFromFile(source))
+  }
+
+  if (!loadFromFile(source)) {
     return false;
+  }
+
   m_savedFile = source;
   return true;
 }
@@ -153,8 +167,10 @@ bool SettingsManager::load(const std::filesystem::path& file) {
 bool SettingsManager::loadMerged(const std::filesystem::path& defaults, const std::filesystem::path& user) {
   Settings merged;
   Settings overrides;
-  if (!merged.loadFromFile(defaults) || !overrides.loadFromFile(user) || !merged.merge(overrides.getJson()))
+  if (!merged.loadFromFile(defaults) || !overrides.loadFromFile(user) || !merged.merge(overrides.getJson())) {
     return false;
+  }
+
   settings() = std::move(merged);
   m_dirty = false;
   m_savedFile = user;
@@ -163,17 +179,23 @@ bool SettingsManager::loadMerged(const std::filesystem::path& defaults, const st
 
 bool SettingsManager::save(const std::filesystem::path& file) const {
   std::error_code error;
-  if (!isDirty() && file == m_savedFile && std::filesystem::is_regular_file(file, error))
+  if (!isDirty() && file == m_savedFile && std::filesystem::is_regular_file(file, error)) {
     return true;
+  }
+
   return saveForce(file);
 }
 
 bool SettingsManager::saveForce(const std::filesystem::path& file) const {
   std::error_code error;
-  if (file.has_parent_path())
+  if (file.has_parent_path()) {
     std::filesystem::create_directories(file.parent_path(), error);
-  if (error || !saveToFile(file))
+  }
+
+  if (error || !saveToFile(file)) {
     return false;
+  }
+
   m_savedFile = file;
   return true;
 }

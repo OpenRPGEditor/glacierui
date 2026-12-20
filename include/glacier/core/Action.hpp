@@ -16,7 +16,9 @@ public:
   : Object(parent, text)
   , m_text(std::move(text)) {}
 
-  ~Action() override { leaveGroup(); }
+  ~Action() override {
+    leaveGroup();
+  }
 
   void setDecoration(std::string text) {
     m_decoration = std::move(text);
@@ -28,43 +30,74 @@ public:
     m_decoration.clear();
   }
 
-  [[nodiscard]] std::string_view decorationText() const noexcept { return m_decoration; }
+  [[nodiscard]] std::string_view decorationText() const noexcept {
+    return m_decoration;
+  }
 
-  [[nodiscard]] const Image& decorationIcon() const noexcept { return m_decorationIcon; }
+  [[nodiscard]] const Image& decorationIcon() const noexcept {
+    return m_decorationIcon;
+  }
 
-  [[nodiscard]] bool isRadio() const noexcept { return bool(m_group); }
+  [[nodiscard]] bool isRadio() const noexcept {
+    return bool(m_group);
+  }
 
-  [[nodiscard]] std::string_view text() const noexcept { return m_text; }
+  [[nodiscard]] std::string_view text() const noexcept {
+    return m_text;
+  }
 
-  [[nodiscard]] const Image& icon() const noexcept { return m_icon; }
+  [[nodiscard]] const Image& icon() const noexcept {
+    return m_icon;
+  }
 
-  void setIcon(Image image) { m_icon = std::move(image); }
+  void setIcon(Image image) {
+    m_icon = std::move(image);
+  }
 
-  [[nodiscard]] std::string_view toolTip() const noexcept { return m_toolTip; }
+  [[nodiscard]] std::string_view toolTip() const noexcept {
+    return m_toolTip;
+  }
 
-  void setToolTip(std::string text) { m_toolTip = std::move(text); }
+  void setToolTip(std::string text) {
+    m_toolTip = std::move(text);
+  }
 
-  void setText(std::string text) { m_text = std::move(text); }
+  void setText(std::string text) {
+    m_text = std::move(text);
+  }
 
-  [[nodiscard]] std::string_view shortcut() const noexcept { return m_shortcut; }
+  [[nodiscard]] std::string_view shortcut() const noexcept {
+    return m_shortcut;
+  }
 
-  void setShortcut(std::string shortcut) { m_shortcut = std::move(shortcut); }
+  void setShortcut(std::string shortcut) {
+    m_shortcut = std::move(shortcut);
+  }
 
-  [[nodiscard]] bool isEnabled() const noexcept { return m_enabled; }
+  [[nodiscard]] bool isEnabled() const noexcept {
+    return m_enabled;
+  }
 
-  void setEnabled(bool enabled) noexcept { m_enabled = enabled; }
+  void setEnabled(bool enabled) noexcept {
+    m_enabled = enabled;
+  }
 
-  [[nodiscard]] bool isCheckable() const noexcept { return m_checkable; }
+  [[nodiscard]] bool isCheckable() const noexcept {
+    return m_checkable;
+  }
 
   void setCheckable(bool checkable) {
     if (!checkable) {
       leaveGroup();
       setChecked(false);
     }
+
     m_checkable = checkable;
   }
 
-  [[nodiscard]] bool isChecked() const noexcept { return m_checked; }
+  [[nodiscard]] bool isChecked() const noexcept {
+    return m_checked;
+  }
 
   void setChecked(bool checked) {
     if (m_checkable && m_checked != checked) {
@@ -77,6 +110,7 @@ public:
           previous->toggled.emit(false);
         }
       }
+
       if (m_checked == checked) {
         toggled.emit(checked);
       }
@@ -87,9 +121,11 @@ public:
     if (!m_enabled) {
       return;
     }
+
     if (m_checkable) {
       setChecked(isRadio() || !m_checked);
     }
+
     triggered.emit(m_checked);
   }
 
@@ -107,6 +143,7 @@ private:
     if (m_group && m_group->checked == this) {
       m_group->checked = nullptr;
     }
+
     m_group.reset();
   }
 
@@ -129,6 +166,7 @@ public:
     if (!action || action->m_group == m_selection) {
       return;
     }
+
     action->leaveGroup();
     action->m_group = m_selection;
     action->setCheckable(true);
@@ -136,11 +174,14 @@ public:
       if (m_selection->checked) {
         m_selection->checked->setChecked(false);
       }
+
       m_selection->checked = action;
     }
   }
 
-  [[nodiscard]] Action* checkedAction() const noexcept { return m_selection->checked; }
+  [[nodiscard]] Action* checkedAction() const noexcept {
+    return m_selection->checked;
+  }
 
 private:
   std::shared_ptr<Action::Selection> m_selection = std::make_shared<Action::Selection>();

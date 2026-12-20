@@ -21,38 +21,40 @@
 namespace {
 class LevelToggle final : public glacier::CheckBox {
 public:
-  LevelToggle() { assert(glacier::WidgetFactory::isDesignerPreview()); }
+  LevelToggle() {
+    assert(glacier::WidgetFactory::isDesignerPreview());
+  }
+
   static constexpr glacier::WidgetType designerType{"LevelToggle", "Game", "CheckBox", true};
 };
 } // namespace
 
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
 
   {
-    constexpr Rect canvas{0, 0, 800, 600};
-    constexpr Rect dial{48, 76, 80, 80};
-    constexpr Rect spin{462, 100, 124, 32};
-    const auto forward = detail::connectionPath(dial, spin, canvas, 0, 2);
-    const auto back = detail::connectionPath(spin, dial, canvas, 1, 2);
+    constexpr glacier::Rect canvas{0, 0, 800, 600};
+    constexpr glacier::Rect dial{48, 76, 80, 80};
+    constexpr glacier::Rect spin{462, 100, 124, 32};
+    const auto forward = glacier::detail::connectionPath(dial, spin, canvas, 0, 2);
+    const auto back = glacier::detail::connectionPath(spin, dial, canvas, 1, 2);
     assert(forward.end.y < back.start.y && forward.start.y < back.end.y);
     assert(forward.midpoint().y + 24 < back.midpoint().y);
     assert(forward.arrowBack.x == -1 && back.arrowBack.x == 1);
-    const auto single = detail::connectionPath(dial, spin, canvas, 0, 1);
+    const auto single = glacier::detail::connectionPath(dial, spin, canvas, 0, 1);
     assert(single.start.y == 116 && single.end.y == 116);
-    constexpr Rect adjacent{136, 100, 124, 32};
-    const auto above = detail::connectionPath(dial, adjacent, canvas, 0, 2);
-    const auto below = detail::connectionPath(adjacent, dial, canvas, 1, 2);
+    constexpr glacier::Rect adjacent{136, 100, 124, 32};
+    const auto above = glacier::detail::connectionPath(dial, adjacent, canvas, 0, 2);
+    const auto below = glacier::detail::connectionPath(adjacent, dial, canvas, 1, 2);
     assert(above.midpoint().y < dial.y && below.midpoint().y > dial.bottom());
-    constexpr Rect edge{0, 76, 800, 524};
-    const auto inner = detail::connectionPath(dial, adjacent, edge, 0, 2);
-    const auto outer = detail::connectionPath(adjacent, dial, edge, 1, 2);
+    constexpr glacier::Rect edge{0, 76, 800, 524};
+    const auto inner = glacier::detail::connectionPath(dial, adjacent, edge, 0, 2);
+    const auto outer = glacier::detail::connectionPath(adjacent, dial, edge, 1, 2);
     assert(inner.start.x > outer.end.x && inner.end.x < outer.start.x);
     assert(inner.midpoint().y > dial.bottom() && inner.midpoint().y < outer.midpoint().y);
-    constexpr Rect stacked{32, 256, 124, 32};
+    constexpr glacier::Rect stacked{32, 256, 124, 32};
     for (size_t lane = 0; lane < 3; ++lane) {
-      const auto parallel = detail::connectionPath(dial, stacked, canvas, lane, 3);
+      const auto parallel = glacier::detail::connectionPath(dial, stacked, canvas, lane, 3);
       assert(parallel.midpoint().x == 91 + (float(lane) - 1) * 32);
     }
   }
@@ -68,11 +70,14 @@ int main() {
     input.key = key;
     input.mod = modifiers;
     input.repeat = repeat;
-    render::InputEvent result;
-    if (!render::sdl::decodeKeyDown(input, result))
-      return std::optional<render::InputEvent>{};
+    glacier::render::InputEvent result;
+    if (!glacier::render::sdl::decodeKeyDown(input, result)) {
+      return std::optional<glacier::render::InputEvent>{};
+    }
+
     return std::optional{result};
   };
+
   for (auto key : {SDLK_Z, SDLK_P, SDLK_I, SDLK_E, SDLK_0, SDLK_9}) {
     const auto input = decode(key, SDL_KMOD_NONE);
     assert(input && input->type == KeyCharacter);
@@ -81,6 +86,7 @@ int main() {
     assert(!decode(key, SDL_KMOD_LSHIFT));
     assert(!decode(key, SDL_KMOD_LALT));
   }
+
   assert(!decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
   for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}, std::pair{SDLK_F, KeyFind}}) {
@@ -90,6 +96,7 @@ int main() {
     assert(!decode(key, command | SDL_KMOD_RALT));
     assert(!decode(key, command | SDL_KMOD_LSHIFT));
   }
+
   assert(decode(SDLK_S, SDL_KMOD_NONE)->type == KeyCharacter && !decode(SDLK_S, command | SDL_KMOD_LALT));
   assert(decode(SDLK_S, command)->type == KeySave);
   const auto saveAs = decode(SDLK_S, command | SDL_KMOD_LSHIFT);
@@ -104,12 +111,12 @@ int main() {
   const auto partner = decode(SDLK_LEFT, SDL_KMOD_RALT | SDL_KMOD_LSHIFT);
   assert(partner && partner->shift && partner->alt && !partner->control);
   const auto savedMods = SDL_GetModState();
-  render::InputEvent pointer;
+  glacier::render::InputEvent pointer;
   SDL_SetModState(SDL_KMOD_LALT | SDL_KMOD_RSHIFT);
-  render::sdl::pointerModifiers(pointer);
+  glacier::render::sdl::pointerModifiers(pointer);
   assert(pointer.alt && pointer.shift && !pointer.control);
   SDL_SetModState(SDL_KMOD_NONE);
-  render::sdl::pointerModifiers(pointer);
+  glacier::render::sdl::pointerModifiers(pointer);
   assert(!pointer.alt && !pointer.shift);
   SDL_SetModState(savedMods);
   assert(!decode(SDLK_F3, command) && !decode(SDLK_F3, SDL_KMOD_LALT));
@@ -120,21 +127,27 @@ int main() {
 #endif
 
   {
-    LayoutEditor small;
+    glacier::LayoutEditor small;
     small.setGeometry({0, 0, 760, 520});
     assert(small.setSource(R"([{"type":"LineEdit","id":"name","x":10,"y":12},{"type":"PushButton","id":"apply","x":1100,"y":920,"text":"Apply"}])"));
     auto* name = small.preview().widget("name");
     auto* apply = small.preview().widget("apply");
     assert(name && apply);
     const auto area = small.preview().geometry();
-    const auto visible = [&](const Widget* widget) { return area.contains(util::rectCenter(widget->geometry())); };
+    const auto visible = [&](const glacier::Widget* widget) {
+      return area.contains(glacier::util::rectCenter(widget->geometry()));
+    };
+
     assert(visible(name) && !visible(apply));
     name->setFocused(true);
     assert(small.handleEvent({.type = KeyTab}) && apply->isFocused());
     assert(!visible(name) && visible(apply));
-    const auto point = util::rectCenter(apply->geometry());
+    const auto point = glacier::util::rectCenter(apply->geometry());
     std::string clicked;
-    small.action.connect([&](const auto& e) { clicked = e.id; });
+    small.action.connect([&](const auto& e) {
+      clicked = e.id;
+    });
+
     small.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1});
     small.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
     assert(clicked == "apply");
@@ -142,16 +155,16 @@ int main() {
     assert(small.handleEvent({.type = MouseWheel, .y = 100, .shift = true}));
     assert(visible(name) && !visible(apply));
     small.setGeometry({0, 0, 1450, 1400});
-    assert(small.preview().geometry().contains(util::rectCenter(apply->geometry())));
+    assert(small.preview().geometry().contains(glacier::util::rectCenter(apply->geometry())));
   }
 
   {
-    LayoutEditor editor;
+    glacier::LayoutEditor editor;
     editor.setToolBarVisible(false);
     editor.setGeometry({0, 0, 780, 480});
     editor.setDesignMode(true);
     editor.setPaletteVisible(true);
-    LayoutPalette palette(editor);
+    glacier::LayoutPalette palette(editor);
     palette.setGeometry({790, 0, 290, 700});
     auto& factory = editor.preview().factory();
     const auto* slider = factory.descriptor("AbstractSlider");
@@ -159,36 +172,39 @@ int main() {
     assert(slider && slider->capabilities.numeric && !slider->constructible);
     assert(button && button->capabilities.clickable && !button->constructible);
     assert(!factory.find("AbstractButton") && !factory.find("AbstractSlider"));
-    for (const auto& entry : factory.types())
+    for (const auto& entry : factory.types()) {
       assert(factory.descriptor(entry.name));
+    }
+
     assert(factory.descriptor("TreeView")->capabilities.columns);
     assert(factory.descriptor("DiffView")->capabilities.scrolling);
     assert(factory.descriptor("DoubleSpinBox")->capabilities.numeric);
     assert(factory.descriptor("Slider")->baseClass == "AbstractSlider");
     assert(factory.descriptor("TabWidget")->capabilities.container);
-    WidgetFactory isolated;
+    glacier::WidgetFactory isolated;
     bool invoked = false;
     {
-      WidgetFactory host;
+      glacier::WidgetFactory host;
       assert(host.registerNative<LevelToggle>() == 1);
-      assert(host.overrideCreator("LevelToggle", [&](Widget&, const auto&) {
+      assert(host.overrideCreator("LevelToggle", [&](glacier::Widget&, const auto&) {
         invoked = true;
-        return WidgetFactory::Control{};
+        return glacier::WidgetFactory::Control{};
       }));
-      assert(host.registerType("Secret", [&](Widget&, const auto&) {
+      assert(host.registerType("Secret", [&](glacier::Widget&, const auto&) {
         invoked = true;
-        return WidgetFactory::Control{};
+        return glacier::WidgetFactory::Control{};
       }));
       assert(!factory.find("LevelToggle"));
       assert(factory.importNative(host) == 1 && factory.importNative(host) == 0);
     }
+
     assert(!factory.find("Secret") && !isolated.find("LevelToggle"));
     const auto* descriptor = factory.descriptor("LevelToggle");
     assert(descriptor && descriptor->capabilities.checkable && descriptor->capabilities.tristate && descriptor->customRendering && descriptor->baseClass == "CheckBox");
-    render::RendererConfig config;
-    config.backend = render::BackendType::Null;
-    render::Renderer renderer(config);
-    const auto theme = Theme::glacier();
+    glacier::render::RendererConfig config;
+    config.backend = glacier::render::BackendType::Null;
+    glacier::render::Renderer renderer(config);
+    const auto theme = glacier::Theme::glacier();
     renderer.beginFrame(theme);
     palette.render(renderer, theme);
     renderer.endFrame(false);
@@ -196,10 +212,12 @@ int main() {
     assert(editor.setSource(R"({"type":"LevelToggle","id":"level","checked":true,"toolTip":"Level","text":"One"})"));
     auto* level = dynamic_cast<LevelToggle*>(editor.preview().widget("level"));
     assert(level && level->isChecked() && level->text() == "One" && level->toolTip() == "Level");
-    auto center = util::rectCenter(level->geometry());
-    for (auto type : {MouseDown, MouseUp})
+    auto center = glacier::util::rectCenter(level->geometry());
+    for (auto type : {MouseDown, MouseUp}) {
       editor.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1});
-    LayoutProperties properties(editor);
+    }
+
+    glacier::LayoutProperties properties(editor);
     properties.setGeometry({1100, 0, 350, 1100});
     assert(properties.propertyRect("checked").width > 0);
     auto row = properties.propertyRect("Custom rendering");
@@ -208,27 +226,34 @@ int main() {
     properties.handleEvent({.type = MouseDown, .x = row.right() - 50, .y = row.y + 10, .button = 1});
     properties.handleEvent({.type = TextInput, .text = "override"});
     properties.handleEvent({.type = KeyEnter});
-    assert(editor.source() == before && !invoked && !WidgetFactory::isDesignerPreview());
+    assert(editor.source() == before && !invoked && !glacier::WidgetFactory::isDesignerPreview());
   }
+
   {
-    LayoutEditor form;
+    glacier::LayoutEditor form;
     form.setGeometry({0, 0, 860, 540});
     form.setDesignMode(true);
-    LayoutProperties properties(form);
+    glacier::LayoutProperties properties(form);
     properties.setGeometry({875, 0, 310, 650});
     assert(!form.setSource(R"({"type":"Dial","dialStyle":"unknown"})"));
     assert(!form.setSource(R"({"dialStyle":"volume","type":"Slider"})"));
     assert(form.setSource(R"({"type":"StudioDial","baseClass":"Dial","id":"gain","value":37,"toolTip":"Gain"})"));
-    const auto dial = [&] { return dynamic_cast<Dial*>(form.preview().widget("gain")); };
-    assert(dial() && dial()->dialStyle() == Dial::Style::Classic);
-    const auto center = util::rectCenter(dial()->geometry());
-    for (const auto type : {MouseDown, MouseUp})
+    const auto dial = [&] {
+      return dynamic_cast<glacier::Dial*>(form.preview().widget("gain"));
+    };
+
+    assert(dial() && dial()->dialStyle() == glacier::Dial::Style::Classic);
+    const auto center = glacier::util::rectCenter(dial()->geometry());
+    for (const auto type : {MouseDown, MouseUp}) {
       assert(form.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
-    render::RendererConfig config;
-    config.backend = render::BackendType::Null;
-    render::Renderer renderer(config);
-    const auto theme = Theme::glacier();
-    for (const auto style : {Dial::Style::Volume, Dial::Style::Ring, Dial::Style::Segmented, Dial::Style::Needle, Dial::Style::Balance, Dial::Style::Orbit, Dial::Style::Classic}) {
+    }
+
+    glacier::render::RendererConfig config;
+    config.backend = glacier::render::BackendType::Null;
+    glacier::render::Renderer renderer(config);
+    const auto theme = glacier::Theme::glacier();
+    for (const auto style : {glacier::Dial::Style::Volume, glacier::Dial::Style::Ring, glacier::Dial::Style::Segmented, glacier::Dial::Style::Needle, glacier::Dial::Style::Balance,
+                             glacier::Dial::Style::Orbit, glacier::Dial::Style::Classic}) {
       const auto row = properties.propertyRect("dialStyle");
       assert(row.width > 0);
       assert(properties.handleEvent({.type = MouseDown, .x = row.right() - 50, .y = row.y + 10, .button = 1}));
@@ -236,47 +261,60 @@ int main() {
       properties.render(renderer, theme);
       renderer.endFrame();
       assert(properties.isPopupVisible());
-      if (style == Dial::Style::Classic) {
-        for (int i = 0; i < 6; ++i)
+      if (style == glacier::Dial::Style::Classic) {
+        for (int i = 0; i < 6; ++i) {
           assert(properties.handleEvent({.type = KeyUp}));
+        }
       } else {
         assert(properties.handleEvent({.type = KeyDown}));
       }
+
       assert(properties.handleEvent({.type = KeyEnter}) && !properties.isPopupVisible());
       assert(dial()->dialStyle() == style && dial()->value() == 37);
     }
+
     assert(!form.source().contains("dialStyle"));
     assert(form.source().contains("StudioDial") && form.source().contains("baseClass") && form.source().contains("Gain"));
-    assert(form.undo() && dial()->dialStyle() == Dial::Style::Orbit);
-    assert(form.redo() && dial()->dialStyle() == Dial::Style::Classic);
+    assert(form.undo() && dial()->dialStyle() == glacier::Dial::Style::Orbit);
+    assert(form.redo() && dial()->dialStyle() == glacier::Dial::Style::Classic);
     assert(form.setSource(R"({"dialStyle":"volume","id":"gain","type":"Dial","min":-20,"max":20})"));
-    assert(dial()->dialStyle() == Dial::Style::Volume);
+    assert(dial()->dialStyle() == glacier::Dial::Style::Volume);
     const auto bounds = dial()->geometry();
     dial()->setValueFromPoint({bounds.x + bounds.width / 2, bounds.y});
     assert(dial()->value() == 0);
   }
 
   {
-    LayoutEditor form;
+    glacier::LayoutEditor form;
     form.setToolBarVisible(false);
     form.setGeometry({0, 0, 720, 400});
     assert(form.setSource(R"([{"text":"Name","id":"caption","x":12,"y":24,"width":92,"height":28},
       {"type":"HBox","x":130,"y":14,"width":520,"height":48,"children":[{"type":"LineEdit","id":"name"},{"type":"PushButton","id":"go","text":"Run"}]},
       {"type":"CheckBox","text":"Save","id":"save","x":130,"y":114,"width":150,"height":28}])"));
     const auto hit = [&](std::string_view id, int button = 1) {
-      const auto point = util::rectCenter(form.preview().widget(id)->geometry());
+      const auto point = glacier::util::rectCenter(form.preview().widget(id)->geometry());
       assert(form.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = button}));
       form.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = button});
     };
-    auto key = [&](render::InputEventType type) { assert(form.handleEvent({.type = type})); };
-    const auto buddy = [&] { return static_cast<Label*>(form.preview().widget("caption"))->buddyId(); };
+
+    auto key = [&](glacier::render::InputEventType type) {
+      assert(form.handleEvent({.type = type}));
+    };
+
+    const auto buddy = [&] {
+      return static_cast<glacier::Label*>(form.preview().widget("caption"))->buddyId();
+    };
+
     auto order = [&] {
       std::string result;
-      for (const auto* item : FocusChain(form.preview()).tabStops())
+      for (const auto* item : glacier::FocusChain(form.preview()).tabStops()) {
         result += item->objectName();
+      }
+
       return result;
     };
-    form.setMode(LayoutEditor::Mode::Buddies);
+
+    form.setMode(glacier::LayoutEditor::Mode::Buddies);
     hit("caption");
     hit("name");
     assert(buddy() == form.preview().widget("name")->objectId() && form.preview().connections().empty());
@@ -291,7 +329,7 @@ int main() {
     key(KeyEscape);
     assert(!buddy());
     assert(form.undo() && buddy());
-    form.setMode(LayoutEditor::Mode::TabOrder);
+    form.setMode(glacier::LayoutEditor::Mode::TabOrder);
     assert(order() == "namegosave");
     hit("save");
     hit("go");
@@ -308,48 +346,54 @@ int main() {
     key(KeyEnter);
     assert(order() == "namesavego");
     auto* name = form.preview().widget("name");
-    form.setMode(LayoutEditor::Mode::Preview);
+    form.setMode(glacier::LayoutEditor::Mode::Preview);
     assert(form.preview().widget("name") == name && buddy() == name->objectId());
     assert(form.preview().handleEvent({.type = KeyTab}) && name->isFocused());
     assert(form.preview().handleEvent({.type = KeyTab}) && form.preview().widget("save")->isFocused());
   }
 
   {
-    LayoutEditor wires;
+    glacier::LayoutEditor wires;
     wires.setToolBarVisible(false);
     wires.setGeometry({0, 0, 425, 205});
     wires.setConnectionMode(true);
     assert(wires.setSource(R"([{"type":"Dial","id":"d","width":130,"height":80,"x":12,"y":10},{"type":"SpinBox","id":"s","x":180,"y":30}])"));
     const auto dialBounds = wires.preview().widget("d")->geometry();
-    const auto spinCenter = util::rectCenter(wires.preview().widget("s")->geometry());
-    const auto drop = [&](Vec2 point) {
+    const auto spinCenter = glacier::util::rectCenter(wires.preview().widget("s")->geometry());
+    const auto drop = [&](glacier::Vec2 point) {
       assert(wires.handleEvent({.type = MouseDown, .x = spinCenter.x, .y = spinCenter.y, .button = 1}));
       assert(wires.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}));
       wires.handleEvent({.type = KeyEnter});
     };
+
     drop({dialBounds.x + 3, dialBounds.y + 3});
     assert(wires.preview().connections().empty());
-    drop(util::rectCenter(dialBounds));
+    drop(glacier::util::rectCenter(dialBounds));
     assert(wires.preview().connections().size() == 1);
     assert(wires.setSource(
         R"([{"type":"CheckBox","id":"a","text":"First","tristate":true,"x":10,"y":8},{"type":"CheckBox","id":"b","text":"Second","tristate":true,"x":170,"y":8},{"id":"label","text":"Caption","x":10,"y":60}])"));
     const auto connect = [&](std::string_view from, std::string_view to, bool shift = false, int button = 1) {
-      const auto start = util::rectCenter(wires.preview().widget(from)->geometry());
-      const auto end = util::rectCenter(wires.preview().widget(to)->geometry());
+      const auto start = glacier::util::rectCenter(wires.preview().widget(from)->geometry());
+      const auto end = glacier::util::rectCenter(wires.preview().widget(to)->geometry());
       assert(wires.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = button, .shift = shift}));
       assert(wires.handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = button}));
     };
+
     const auto pick = [&](int up) {
       assert(wires.handleEvent({.type = KeyEnd}));
-      while (up-- > 0)
+      while (up-- > 0) {
         assert(wires.handleEvent({.type = KeyUp}));
+      }
+
       assert(wires.handleEvent({.type = KeyEnter}));
     };
+
     const auto expect = [&](std::string_view signal, std::string_view slot) {
       assert(!wires.preview().connections().empty());
       const auto& last = wires.preview().connections().back();
       assert(last.signal == signal && last.slot == slot);
     };
+
     connect("a", "b");
     pick(0);
     expect("enabledChanged", "setEnabled");
@@ -382,24 +426,27 @@ int main() {
     assert(wires.source() == current);
   }
 
-  Widget panel;
-  auto* editor = panel.emplaceChild<LayoutEditor>();
+  glacier::Widget panel;
+  auto* editor = panel.emplaceChild<glacier::LayoutEditor>();
   editor->setGeometry({12, 36, 1040, 600});
   assert(editor->parentWidget() == &panel);
   constexpr auto layout = R"(["Name",{"type":"PushButton","id":"run","text":"Run","action":"go"}])";
   assert(editor->setSource(layout));
   auto* run = editor->preview().widget("run");
   assert(run);
-  JsonLayoutEvent lastEvent;
-  editor->action.connect([&](const auto& event) { lastEvent = event; });
+  glacier::JsonLayoutEvent lastEvent;
+  editor->action.connect([&](const auto& event) {
+    lastEvent = event;
+  });
+
   const auto bounds = run->geometry();
-  render::InputEvent click{.type = MouseDown, .x = bounds.x + bounds.width / 2, .y = bounds.y + bounds.height / 2, .button = 1};
+  glacier::render::InputEvent click{.type = MouseDown, .x = bounds.x + bounds.width / 2, .y = bounds.y + bounds.height / 2, .button = 1};
   editor->handleEvent(click);
   click.type = MouseUp;
   editor->handleEvent(click);
   assert(lastEvent.id == "run" && lastEvent.action == "go");
 
-  auto* script = dynamic_cast<ScriptEditor*>(editor->findChild("ScriptEditor"));
+  auto* script = dynamic_cast<glacier::ScriptEditor*>(editor->findChild("ScriptEditor"));
   assert(script && !editor->isJsonVisible());
   const auto fullWidth = editor->preview().geometry().width;
   assert(fullWidth > 980);
@@ -442,29 +489,33 @@ int main() {
   assert(editor->isPaletteVisible());
   const auto sample = editor->paletteItem("Label");
   assert(sample.width > 0);
-  const auto drag = [&](Vec2 start, Vec2 end) {
+  const auto drag = [&](glacier::Vec2 start, glacier::Vec2 end) {
     const std::string before(editor->source());
     assert(editor->handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}));
     assert(editor->handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}));
     assert(editor->source() == before);
     assert(editor->handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}));
   };
-  drag(sample.pos() + Vec2{10, 10}, area.pos() + Vec2{51, 162});
+
+  drag(sample.pos() + glacier::Vec2{10, 10}, area.pos() + glacier::Vec2{51, 162});
   assert(editor->isValid() && editor->preview().isCanvas());
-  const auto position = [&](int i) { return editor->preview().childAt(i)->geometry().pos() - area.pos(); };
-  assert(editor->selectedIndex() == 2 && (position(2) == Vec2{48, 160}));
+  const auto position = [&](int i) {
+    return editor->preview().childAt(i)->geometry().pos() - area.pos();
+  };
+
+  assert(editor->selectedIndex() == 2 && (position(2) == glacier::Vec2{48, 160}));
   assert(editor->undo() && editor->source() == layout && !editor->preview().isCanvas());
   assert(editor->redo() && editor->preview().childCount() == 3);
 
   editor->setSnapToGrid(false);
-  drag(area.pos() + Vec2{50, 162}, area.pos() + Vec2{83, 211});
-  assert((position(2) == Vec2{81, 209}));
+  drag(area.pos() + glacier::Vec2{50, 162}, area.pos() + glacier::Vec2{83, 211});
+  assert((position(2) == glacier::Vec2{81, 209}));
   assert(editor->handleEvent({.type = KeyRight}));
   assert(editor->handleEvent({.type = KeyDown, .shift = true}));
-  assert((position(2) == Vec2{82, 217}));
+  assert((position(2) == glacier::Vec2{82, 217}));
   const auto start = editor->preview().childAt(2)->geometry();
   drag({start.right(), start.bottom()}, {start.right() + 23, start.bottom() + 6});
-  assert((editor->preview().childAt(2)->geometry().size() == Size{start.width + 23, start.height + 6}));
+  assert((editor->preview().childAt(2)->geometry().size() == glacier::Size{start.width + 23, start.height + 6}));
   assert(editor->handleEvent({.type = KeyDelete}));
   assert(editor->selectedIndex() == -1 && editor->preview().childCount() == 2);
   assert(editor->undo() && editor->preview().childCount() == 3);
@@ -480,11 +531,14 @@ int main() {
   editor->setJsonVisible(false);
   editor->setConnectionMode(true);
   assert(editor->setSource(R"([{"type":"PushButton","text":"Run","x":16,"y":48},{"text":"Status","x":416,"y":48},{"type":"LineEdit","x":416,"y":144}])"));
-  const auto point = [&](int index) { return editor->preview().childAt(index)->geometry().pos() + Vec2{4, 4}; };
+  const auto point = [&](int index) {
+    return editor->preview().childAt(index)->geometry().pos() + glacier::Vec2{4, 4};
+  };
+
   drag(point(0), point(1));
   assert(editor->handleEvent({.type = MouseDown, .x = point(1).x + 5, .y = point(1).y + 5, .button = 1}));
   assert(editor->preview().connections().size() == 1 && editor->preview().connections()[0].slot == "show");
-  editor->setMode(LayoutEditor::Mode::Buddies);
+  editor->setMode(glacier::LayoutEditor::Mode::Buddies);
   drag(point(1), point(2));
   assert(editor->source().contains("buddy"));
   assert(editor->undo() && !editor->source().contains("buddy"));
@@ -492,7 +546,7 @@ int main() {
   editor->setDesignMode(true);
   const auto check = editor->paletteItem("CheckBox");
   assert(check.width > 0);
-  drag(check.pos() + Vec2{120, 14}, area.pos() + Vec2{80, 200});
+  drag(check.pos() + glacier::Vec2{120, 14}, area.pos() + glacier::Vec2{80, 200});
   assert(editor->preview().childAt(3)->styleType() == "CheckBox");
   assert(!editor->source().contains("baseClass"));
   assert(editor->undo() && editor->preview().childCount() == 3);
@@ -500,32 +554,38 @@ int main() {
   assert(!editor->isPaletteVisible() && editor->preview().geometry().width > area.width);
   editor->setPaletteVisible(true);
   const auto labelItem = editor->paletteItem("Label");
-  const Vec2 title = labelItem.pos() + Vec2{10, -12};
+  const glacier::Vec2 title = labelItem.pos() + glacier::Vec2{10, -12};
   assert(editor->handleEvent({.type = MouseDown, .x = title.x, .y = title.y, .button = 1}));
   assert(editor->paletteItem("Label").width == 0);
   assert(editor->handleEvent({.type = MouseDown, .x = title.x, .y = title.y, .button = 1}));
   assert(editor->paletteItem("Label").width > 0);
-  const auto filter = labelItem.pos() + Vec2{20, -42};
+  const auto filter = labelItem.pos() + glacier::Vec2{20, -42};
   assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
   assert(editor->handleEvent({.type = TextInput, .text = "dIaL"}));
   assert(editor->paletteItem("Dial").width > 0 && editor->paletteItem("Label").width == 0);
-  for (int i = 0; i < 4; ++i)
+  for (int i = 0; i < 4; ++i) {
     assert(editor->handleEvent({.type = KeyBackspace}));
+  }
+
   // A composite can depend on another palette entry registered later. Only
   // valid samples can be dropped, and they retain their type on reload.
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   auto& preview = editor->preview();
-  struct BadgeCheck final : CheckBox {
-    std::string_view styleType() const noexcept override { return "BadgeCheck"; }
+
+  struct BadgeCheck final : glacier::CheckBox {
+    std::string_view styleType() const noexcept override {
+      return "BadgeCheck";
+    }
   };
+
   auto& factory = preview.factory();
   assert(factory.registerType<BadgeCheck>("BadgeCheck"));
-  assert(factory.registerType<Widget>("BadgeIcon", "Custom", "Label"));
+  assert(factory.registerType<glacier::Widget>("BadgeIcon", "Custom", "Label"));
   assert(factory.baseClass("BadgeIcon") == "Label");
   assert(factory.baseClass("CheckBox").empty());
   assert(!factory.overrideCreator("Missing", *factory.find("Label")));
   assert(!factory.overrideCreator("Label", {}));
-  WidgetFactory copy = factory;
+  glacier::WidgetFactory copy = factory;
   assert(copy.overrideCreator("CheckBox", *factory.find("BadgeCheck")));
   assert(copy.baseClass("CheckBox").empty() && copy.types().size() == factory.types().size());
   assert(preview.registerLayout("Badge", R"(["Status",{"id":"control","type":"BadgeButton"}])", diagnostics));
@@ -533,14 +593,14 @@ int main() {
   assert(preview.registerLayout("Recursive", R"({"type":"Recursive"})", diagnostics));
   assert(editor->setSource("[]"));
   assert(!editor->paletteItem("Badge").width && !editor->paletteItem("Recursive").width);
-  assert(preview.registerLayout("BadgeButton", LayoutDefinition{.root = {.type = "PushButton", .id = "control", .text = "Ready"}}, diagnostics));
+  assert(preview.registerLayout("BadgeButton", glacier::LayoutDefinition{.root = {.type = "PushButton", .id = "control", .text = "Ready"}}, diagnostics));
   assert(editor->setSource("[]"));
   assert(editor->paletteItem("Badge").width && !editor->paletteItem("Recursive").width);
   assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
   assert(editor->handleEvent({.type = TextInput, .text = "badge"}));
   const auto badge = editor->paletteItem("Badge");
   assert(badge.width > 0 && badge.height > 34);
-  drag(badge.pos() + Vec2{12, 12}, preview.geometry().pos() + Vec2{32, 48});
+  drag(badge.pos() + glacier::Vec2{12, 12}, preview.geometry().pos() + glacier::Vec2{32, 48});
   assert(editor->isValid() && editor->selectedIndex() == 0);
   assert(preview.childCount() == 1 && preview.isCanvas());
   assert(editor->source().contains(R"("Badge")") && !editor->source().contains("BadgeButton"));
@@ -551,34 +611,40 @@ int main() {
   assert(editor->setSource("[]"));
   const auto custom = editor->paletteItem("BadgeCheck");
   assert(custom.width > 0);
-  drag(custom.pos() + Vec2{12, 12}, preview.geometry().pos() + Vec2{32, 48});
+  drag(custom.pos() + glacier::Vec2{12, 12}, preview.geometry().pos() + glacier::Vec2{32, 48});
   assert(editor->isValid() && dynamic_cast<BadgeCheck*>(preview.childAt(0)));
   assert(editor->source().contains(R"("baseClass":"CheckBox")"));
-  JsonLayout standalone;
+  glacier::JsonLayout standalone;
   assert(standalone.load(editor->source(), diagnostics));
   assert(standalone.childAt(0)->styleType() == "CheckBox");
   assert(editor->undo() && preview.childCount() == 0);
   assert(editor->redo() && dynamic_cast<BadgeCheck*>(preview.childAt(0)));
   assert(editor->setSource(saved));
   assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
-  for (int i = 0; i < 5; ++i)
+  for (int i = 0; i < 5; ++i) {
     assert(editor->handleEvent({.type = KeyBackspace}));
+  }
 
   {
-    LayoutEditor captions;
+    glacier::LayoutEditor captions;
     captions.setGeometry({0, 0, 1060, 560});
     captions.setDesignMode(true);
     assert(!captions.findChild("translatable"));
-    LayoutProperties inspector(captions);
+    glacier::LayoutProperties inspector(captions);
     inspector.setGeometry({1080, 0, 320, 720});
     constexpr auto original = R"([{"type":"HBox","children":["Name",{"type":"Slider","id":"level"}]}])";
     assert(captions.setSource(original));
-    const auto label = [&]() { return dynamic_cast<Label*>(captions.preview().childAt(0)->children()[0].get()); };
-    auto press = [&](const Widget& target) {
-      const auto center = util::rectCenter(target.geometry());
-      for (const auto type : {MouseDown, MouseUp})
-        assert(captions.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+    const auto label = [&]() {
+      return dynamic_cast<glacier::Label*>(captions.preview().childAt(0)->children()[0].get());
     };
+
+    auto press = [&](const glacier::Widget& target) {
+      const auto center = glacier::util::rectCenter(target.geometry());
+      for (const auto type : {MouseDown, MouseUp}) {
+        assert(captions.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+      }
+    };
+
     press(*label());
     assert((captions.selectedPath() == std::vector<size_t>{0, 0}));
 
@@ -587,11 +653,12 @@ int main() {
       assert(rect.width > 0);
       assert(inspector.handleEvent({.type = MouseDown, .x = rect.right() - 50, .y = rect.y + 10, .button = 1}));
     };
+
     mark();
     assert(captions.source().contains("translatable"));
     const auto marked = std::string(captions.source());
-    translations().setPseudoTranslationEnabled(true);
-    assert(label()->text() == tr("Name") && label()->text() != "Name");
+    glacier::translations().setPseudoTranslationEnabled(true);
+    assert(label()->text() == glacier::tr("Name") && label()->text() != "Name");
     assert(captions.source() == marked);
     assert(captions.undo() && captions.source() == original);
     assert(label()->text() == "Name");
@@ -600,7 +667,7 @@ int main() {
     assert(!captions.replaceSelection("{") && captions.source() == marked && captions.isValid());
     mark();
     assert(!captions.source().contains("translatable") && label()->text() == "Name");
-    translations().setPseudoTranslationEnabled(false);
+    glacier::translations().setPseudoTranslationEnabled(false);
     press(*captions.preview().widget("level"));
     const auto unmarked = std::string(captions.source());
     mark();
@@ -610,9 +677,9 @@ int main() {
     press(*captions.preview().widget("level"));
     mark();
     assert(captions.source().contains("translatable"));
-    translations().setPseudoTranslationEnabled(true);
-    assert(captions.preview().widget("level")->toolTip() == tr("Volume"));
-    translations().setPseudoTranslationEnabled(false);
+    glacier::translations().setPseudoTranslationEnabled(true);
+    assert(captions.preview().widget("level")->toolTip() == glacier::tr("Volume"));
+    glacier::translations().setPseudoTranslationEnabled(false);
     assert(captions.setSource(R"({"type":"PushButton","id":"save","text":"Save"})"));
     press(*captions.preview().widget("save"));
     mark();

@@ -4,7 +4,9 @@
 
 namespace glacier {
 
-bool Layout::isDirty() const noexcept { return m_dirty || m_metricsRevision != FontManager::current().metricsRevision(); }
+bool Layout::isDirty() const noexcept {
+  return m_dirty || m_metricsRevision != FontManager::current().metricsRevision();
+}
 
 void Layout::markClean() noexcept {
   m_metricsRevision = FontManager::current().metricsRevision();
@@ -24,6 +26,7 @@ void Layout::activate() {
   if (!m_owner) {
     return;
   }
+
   const Size minSz = minimumSize();
   const Size maxSz = maximumSize();
   const Size hintSz = sizeHint();

@@ -26,8 +26,10 @@ Size LineEdit::sizeHint() const {
 }
 
 void LineEdit::paint(render::Renderer& renderer, const Theme& theme) {
-  if (isHovered() && isEnabled())
+  if (isHovered() && isEnabled()) {
     renderer.requestCursor(Cursor::Shape::Text);
+  }
+
   const WidgetState st = interactionState();
   const bool focused = isFocused() && isEnabled();
   const Color fill = isEnabled() ? theme.palette.base : theme.palette.windowBg;
@@ -55,6 +57,7 @@ void LineEdit::paint(render::Renderer& renderer, const Theme& theme) {
     const float caretY = util::rectCenter(inner).y - caretH * 0.5f;
     renderer.drawRectFilled({caretX, caretY, 1.5f, caretH}, theme.palette.accent, 0.0f);
   }
+
   renderer.popClipRect();
 }
 

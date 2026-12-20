@@ -10,7 +10,11 @@
 namespace glacier {
 
 struct Diagnostic {
-  enum class Severity { Info, Warning, Error };
+  enum class Severity {
+    Info,
+    Warning,
+    Error
+  };
 
   Severity severity;
   std::string message;
@@ -21,6 +25,7 @@ public:
   using Sink = std::function<void(const Diagnostic&)>;
 
   DiagnosticBag();
+
   explicit DiagnosticBag(Sink sink)
   : m_sink(std::move(sink)) {}
 
@@ -41,8 +46,14 @@ public:
     add(Diagnostic::Severity::Error, std::format(format, std::forward<Args>(args)...));
   }
 
-  [[nodiscard]] std::span<const Diagnostic> entries() const noexcept { return m_entries; }
-  [[nodiscard]] bool hasErrors() const noexcept { return m_errors != 0; }
+  [[nodiscard]] std::span<const Diagnostic> entries() const noexcept {
+    return m_entries;
+  }
+
+  [[nodiscard]] bool hasErrors() const noexcept {
+    return m_errors != 0;
+  }
+
   [[nodiscard]] const std::string& lastError() const noexcept;
   void clear() noexcept;
 

@@ -11,6 +11,7 @@ public:
       diagnostics.error("Buffer size exceeds addressable storage");
       return {};
     }
+
     return std::make_unique<StagedBuffer>(handle, desc, stats);
   }
 
@@ -22,25 +23,37 @@ public:
   , m_storage(desc.byteSize)
   , m_stats(stats) {}
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  BufferType type() const noexcept override { return m_type; }
+  BufferType type() const noexcept override {
+    return m_type;
+  }
 
-  BufferUsage usage() const noexcept override { return m_usage; }
+  BufferUsage usage() const noexcept override {
+    return m_usage;
+  }
 
-  std::size_t byteSize() const noexcept override { return m_storage.size(); }
+  std::size_t byteSize() const noexcept override {
+    return m_storage.size();
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
   void upload(std::span<const std::byte> data, std::size_t offsetBytes) override {
     if (offsetBytes > m_storage.max_size() || data.size() > m_storage.max_size() - offsetBytes) {
       m_diagnostics.error("Buffer upload exceeds addressable storage");
       return;
     }
+
     m_used = offsetBytes ? util::max(m_used, offsetBytes + data.size()) : data.size();
     if (offsetBytes + data.size() > m_storage.size()) {
       m_storage.resize(offsetBytes + data.size());
     }
+
     if (!data.empty()) {
       std::memcpy(m_storage.data() + offsetBytes, data.data(), data.size());
       ++m_stats.bufferUploads;
@@ -48,13 +61,16 @@ public:
     }
   }
 
-  std::span<const std::byte> data() const { return {m_storage.data(), m_used}; }
+  std::span<const std::byte> data() const {
+    return {m_storage.data(), m_used};
+  }
 
   void resize(std::size_t newByteSize) override {
     if (newByteSize > m_storage.max_size()) {
       m_diagnostics.error("Buffer size exceeds addressable storage");
       return;
     }
+
     m_storage.resize(newByteSize);
     m_used = util::min(m_used, newByteSize);
   }
@@ -78,38 +94,55 @@ public:
       m_linked = true;
       return;
     }
+
     if (desc.stages.empty()) {
       m_lastError = "Shader program requires a stage";
       return;
     }
+
     for (const auto& input : desc.stages) {
       if (binary(input.stage)) {
         m_lastError = "Duplicate shader stage";
         return;
       }
+
       auto stage = compileShader(input, backend);
       if (!stage) {
         m_lastError = std::move(stage.error);
         return;
       }
+
       m_stages.emplace_back(input.stage, std::move(stage));
     }
+
     m_linked = true;
   }
+
   const ShaderBinary* binary(ShaderStage stage) const noexcept override {
-    for (const auto& [kind, compiled] : m_stages)
-      if (kind == stage)
+    for (const auto& [kind, compiled] : m_stages) {
+      if (kind == stage) {
         return &compiled;
+      }
+    }
+
     return nullptr;
   }
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  bool isLinked() const noexcept override { return m_linked; }
+  bool isLinked() const noexcept override {
+    return m_linked;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
-  std::string_view lastError() const noexcept override { return m_lastError; }
+  std::string_view lastError() const noexcept override {
+    return m_lastError;
+  }
 
   void bind() override {}
 
@@ -140,13 +173,21 @@ public:
   , m_height(desc.height)
   , m_name(desc.debugName) {}
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  std::uint32_t width() const noexcept override { return m_width; }
+  std::uint32_t width() const noexcept override {
+    return m_width;
+  }
 
-  std::uint32_t height() const noexcept override { return m_height; }
+  std::uint32_t height() const noexcept override {
+    return m_height;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
   uint64_t revision{};
   TextureFilter filter;
@@ -157,6 +198,7 @@ public:
       m_diagnostics.error("Invalid texture size {}x{} for {} bytes", width, height, bytes.size());
       return;
     }
+
     pixels.assign(bytes.begin(), bytes.end());
     ++revision;
     m_width = width;
@@ -178,13 +220,21 @@ public:
   , m_shader(desc.shaderProgram)
   , m_blendMode(desc.blendMode) {}
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
-  ShaderProgram* shaderProgram() const noexcept override { return m_shader; }
+  ShaderProgram* shaderProgram() const noexcept override {
+    return m_shader;
+  }
 
-  BlendMode blendMode() const noexcept override { return m_blendMode; }
+  BlendMode blendMode() const noexcept override {
+    return m_blendMode;
+  }
 
   void bind() override {
     if (m_shader) {

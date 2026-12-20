@@ -6,17 +6,24 @@ namespace glacier {
 Widget::Widget(Widget* parent, std::string name)
 : Object(parent, std::move(name)) {}
 
-Widget* Widget::parentWidget() const noexcept { return dynamic_cast<Widget*>(parent()); }
+Widget* Widget::parentWidget() const noexcept {
+  return dynamic_cast<Widget*>(parent());
+}
 
 bool Widget::isEnabled() const noexcept {
   for (auto* child = this; child;) {
-    if (!child->m_enabled)
+    if (!child->m_enabled) {
       return false;
+    }
+
     auto* owner = child->parentWidget();
-    if (owner && !owner->allowsChildInput(*child))
+    if (owner && !owner->allowsChildInput(*child)) {
       return false;
+    }
+
     child = owner;
   }
+
   return true;
 }
 
@@ -41,6 +48,7 @@ Size Widget::sizeHint() const {
   if (m_layout) {
     return m_layout->sizeHint().expandedTo(m_minimumSize).boundedTo(m_maximumSize);
   }
+
   return m_minimumSize;
 }
 
@@ -48,6 +56,7 @@ Size Widget::minimumSizeHint() const {
   if (m_layout) {
     return m_layout->minimumSize().expandedTo(m_minimumSize).boundedTo(m_maximumSize);
   }
+
   return m_minimumSize;
 }
 
@@ -55,6 +64,7 @@ void Widget::updateGeometry() {
   if (m_layout) {
     m_layout->invalidate();
   }
+
   if (Widget* p = parentWidget(); p && p->layout()) {
     p->layout()->invalidate();
   }
@@ -66,11 +76,14 @@ void Widget::adjustSize() {
 }
 
 void Widget::updateLayout() {
-  if (!m_layout && !children().empty())
+  if (!m_layout && !children().empty()) {
     detail::arrangeSprings(*this);
+  }
+
   if (m_layout && m_layout->isDirty()) {
     m_layout->setGeometry(contentsRect());
   }
+
   for (const auto& child : children()) {
     if (auto* childWidget = dynamic_cast<Widget*>(child.get())) {
       childWidget->updateLayout();
@@ -87,12 +100,16 @@ void Widget::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible()) {
     return;
   }
-  if (m_layout && m_layout->isDirty())
+
+  if (m_layout && m_layout->isDirty()) {
     m_layout->setGeometry(contentsRect());
+  }
+
   paint(renderer, theme);
   if (isFocused() && isEnabled() && styleType() != "LineEdit") {
     paintFocus(renderer, theme);
   }
+
   for (const auto& child : children()) {
     if (auto* childWidget = dynamic_cast<Widget*>(child.get())) {
       childWidget->render(renderer, theme);
@@ -115,8 +132,10 @@ ControlStyle Widget::styled(const Theme& theme, std::string_view type, ControlSt
     if (auto* ancestor = scope->parentWidget()) {
       self(self, ancestor);
     }
+
     scope->m_styleSheet.apply(defaults, type, objectName(), state, this);
   };
+
   cascade(cascade, this);
   return defaults;
 }

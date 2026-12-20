@@ -42,6 +42,7 @@ enum class HiDpiMode : std::uint8_t {
   case PlatformKind::X11:
     return "X11";
   }
+
   return "Unknown";
 }
 
@@ -112,6 +113,7 @@ struct DisplayMetrics {
     case PlatformKind::Unknown:
       return util::max(pixelDensity, displayScale);
     }
+
     return 1.0f;
   }
 
@@ -128,6 +130,7 @@ struct DisplayMetrics {
       const Vec2 fb = framebufferScale();
       return {fb.x * safeUser, fb.y * safeUser};
     }
+
     const float s = platformContentScale() * safeUser;
     return {s, s};
   }

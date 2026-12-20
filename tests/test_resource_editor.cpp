@@ -16,8 +16,7 @@ void check(bool passed, std::source_location line = std::source_location::curren
 } // namespace
 
 int main(int argc, char** argv) {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
   namespace fs = std::filesystem;
   using Json = nlohmann::ordered_json;
   check(argc == 3);
@@ -28,6 +27,7 @@ int main(int argc, char** argv) {
     std::ifstream input(manifest);
     return Json::parse(input, nullptr, false);
   };
+
   const auto nested = Json::parse(R"({
     "zMetadata":{"z":1,"a":2},
     "prefix":"/ui",
@@ -38,8 +38,8 @@ int main(int argc, char** argv) {
                                   nullptr, false);
   std::ofstream(manifest) << nested;
   std::ofstream(bad) << R"({"files":[{"path":false}]})";
-  render::Renderer renderer({.backend = render::BackendType::Null});
-  ResourceEditor editor(renderer.window());
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  glacier::ResourceEditor editor(renderer.window());
   check(editor.open(manifest));
   editor.layout({0, 0, 1000, 700});
   check(editor.save() && read().dump() == nested.dump());
@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
     editor.handle({.type = MouseDown, .x = x, .y = y, .button = 1});
     editor.handle({.type = MouseUp, .x = x, .y = y, .button = 1});
   };
+
   // Toolbar, top margin and header precede the root, group, then first file.
   click(120, 120);
   editor.handle({.type = KeyTab});
@@ -65,6 +66,7 @@ int main(int argc, char** argv) {
     check(editor.save());
     check(read()["files"][0]["files"][0]["embed"] == value);
   }
+
   check(read() == edited);
   editor.addGroup();
   check(editor.addFile(icon) && editor.hasPreview());

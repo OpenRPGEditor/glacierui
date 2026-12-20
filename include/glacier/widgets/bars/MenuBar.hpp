@@ -25,13 +25,22 @@ public:
     m_title = std::move(title);
     m_accel = parseAccelerator(m_title);
   }
-  [[nodiscard]] std::string_view title() const noexcept { return m_title; }
 
-  [[nodiscard]] std::string_view displayTitle() const noexcept { return m_accel.displayText; }
+  [[nodiscard]] std::string_view title() const noexcept {
+    return m_title;
+  }
 
-  [[nodiscard]] char acceleratorKey() const noexcept { return m_accel.key; }
+  [[nodiscard]] std::string_view displayTitle() const noexcept {
+    return m_accel.displayText;
+  }
 
-  [[nodiscard]] int underlineIndex() const noexcept { return m_accel.underlineIndex; }
+  [[nodiscard]] char acceleratorKey() const noexcept {
+    return m_accel.key;
+  }
+
+  [[nodiscard]] int underlineIndex() const noexcept {
+    return m_accel.underlineIndex;
+  }
 
   void addAction(Action* action) {
     if (action) {
@@ -39,7 +48,9 @@ public:
     }
   }
 
-  [[nodiscard]] const std::vector<Action*>& actions() const noexcept { return m_actions; }
+  [[nodiscard]] const std::vector<Action*>& actions() const noexcept {
+    return m_actions;
+  }
 
 private:
   std::string m_title;
@@ -49,16 +60,22 @@ private:
 
 class MenuBar : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "MenuBar"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "MenuBar";
+  }
 
   explicit MenuBar(Widget* parent = nullptr)
   : Widget(parent, "MenuBar") {}
 
-  Menu* addMenu(std::string title) { return emplaceChild<Menu>(std::move(title), this); }
+  Menu* addMenu(std::string title) {
+    return emplaceChild<Menu>(std::move(title), this);
+  }
 
   [[nodiscard]] std::vector<Menu*> menus() const;
 
-  [[nodiscard]] int openMenuIndex() const noexcept { return m_openMenuIndex; }
+  [[nodiscard]] int openMenuIndex() const noexcept {
+    return m_openMenuIndex;
+  }
 
   void setOpenMenuIndex(int index) noexcept {
     m_openMenuIndex = index;
@@ -66,7 +83,9 @@ public:
     m_pointerDown = false;
   }
 
-  void closeMenus() noexcept { setOpenMenuIndex(-1); }
+  void closeMenus() noexcept {
+    setOpenMenuIndex(-1);
+  }
 
   [[nodiscard]] Rect menuHeaderRect(int index) const noexcept;
   [[nodiscard]] Rect dropdownRect(int menuIndex) const noexcept;
@@ -88,7 +107,9 @@ public:
   void render(render::Renderer& renderer, const Theme& theme) override;
   void renderOpenPopup(render::Renderer& renderer, const Theme& theme);
 
-  [[nodiscard]] Size sizeHint() const override { return {400.0f, 26.0f}; }
+  [[nodiscard]] Size sizeHint() const override {
+    return {400.0f, 26.0f};
+  }
 
 protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;

@@ -11,6 +11,7 @@ void RadioButton::setChecked(bool checked) {
       }
     }
   }
+
   AbstractButton::setChecked(checked);
 }
 
@@ -35,6 +36,7 @@ void RadioButton::paint(render::Renderer& renderer, const Theme& theme) {
   if (dot > 0) {
     detail::valueMarker(renderer, util::rectCenter(box), 7.6f * dot, isEnabled() ? style.border : p.textDisabled, style.background);
   }
+
   drawCaption(renderer, g.inset({25, 0, 0, 0}), m_text, style.foreground, horizontalTextAlignment(), verticalTextAlignment());
   renderer.popClipRect();
 }

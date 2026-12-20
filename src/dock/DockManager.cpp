@@ -23,6 +23,7 @@ DockManager::~DockManager() {
         toClose.push_back(win);
       }
     }
+
     m_floatingWindows.clear();
     clearWindowManagerBinding();
     for (render::RenderWindow* win : toClose) {
@@ -41,15 +42,18 @@ void DockManager::bindWindowManagerSignals() {
   if (!m_windowManager) {
     return;
   }
+
   m_wmDestroyedConn = m_windowManager->aboutToClose.connectScoped([this]() {
     m_floatingWindows.clear();
     clearWindowManagerBinding();
   });
+
   m_wmWindowClosedConn = m_windowManager->windowClosed.connectScoped([this](render::RenderWindow* win) {
     for (auto it = m_floatingWindows.begin(); it != m_floatingWindows.end(); ++it) {
       if (it->second != win) {
         continue;
       }
+
       auto* dock = it->first;
       m_floatingWindows.erase(it);
       restoreDock(dock);
@@ -62,9 +66,11 @@ void DockManager::setWindowManager(WindowManager* windowManager) {
   if (m_windowManager == windowManager) {
     return;
   }
+
   while (!m_floatingWindows.empty()) {
     detachNativeWindow(m_floatingWindows.begin()->first, true);
   }
+
   clearWindowManagerBinding();
   m_windowManager = windowManager;
   bindWindowManagerSignals();
@@ -79,13 +85,16 @@ void DockManager::addDockWidget(DockWidget* dock, DockArea area) {
   if (!dock) {
     return;
   }
+
   if (area == DockArea::Floating) {
     floatDockWidget(dock, dock->floatingBounds());
     return;
   }
+
   if (m_lifetimes.contains(dock) && dock->area() == area) {
     return;
   }
+
   place(dock, {area});
 }
 
@@ -96,10 +105,12 @@ void DockManager::setFloatingWindowBorders(bool enabled) {
     if (!window || floatingWindowFor(dock) != window || !window->isOpen()) {
       continue;
     }
+
     window->setBordered(enabled);
     if (window->isBordered() == enabled) {
       continue;
     }
+
     // Some backends support decorations only at window creation.
     detachNativeWindow(dock, true);
     if (m_lifetimes.contains(dock) && dock->isFloating()) {
@@ -112,11 +123,13 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
   if (!dock || !areaAllowed(dock->allowedAreas(), DockArea::Floating)) {
     return;
   }
+
   cancelDrag();
   track(dock);
   if (windowManager && windowManager != m_windowManager) {
     setWindowManager(windowManager);
   }
+
   if (!dock->isFloating() && dock->area() != DockArea::None) {
     m_lastDockedAreas[dock] = dock->area();
   }
@@ -127,6 +140,7 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
       util::max(120.0f, bounds.width),
       util::max(80.0f, bounds.height),
   };
+
   dock->setFloatingBounds(clampedBounds);
   dock->setArea(DockArea::Floating);
   dock->setGeometry(clampedBounds);
@@ -148,6 +162,7 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
       dockFloated.emit(dock, existing);
       return;
     }
+
     m_floatingWindows.erase(it);
   }
 
@@ -165,10 +180,13 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
       .nativeHandle = nullptr,
       .bordered = m_floatingBorders,
   });
+
   if (nativeWin) {
     m_floatingWindows[dock] = nativeWin;
-    if (dock->isMinimized() || !dock->isVisible())
+    if (dock->isMinimized() || !dock->isVisible()) {
       nativeWin->setVisible(false);
+    }
+
     // Set geometry in local window space so content layout matches the OS window immediately.
     dock->setGeometry({0.0f, 0.0f, nativeWin->displayMetrics().logicalViewportWidth(), nativeWin->displayMetrics().logicalViewportHeight()});
     dockFloated.emit(dock, nativeWin);
@@ -180,15 +198,18 @@ void DockManager::detachNativeWindow(DockWidget* dock, bool syncBoundsFirst) {
   if (it == m_floatingWindows.end()) {
     return;
   }
+
   render::RenderWindow* win = it->second;
   m_floatingWindows.erase(it);
   if (!win) {
     return;
   }
+
   if (syncBoundsFirst && win->isOpen() && !dock->isMinimized()) {
     const Vec2 pos = win->position();
     dock->setFloatingBounds({pos.x, pos.y, static_cast<float>(win->width()), static_cast<float>(win->height())});
   }
+
   if (m_windowManager) {
     (void)m_windowManager->removeWindow(win);
   } else {
@@ -200,10 +221,12 @@ void DockManager::redockWidget(DockWidget* dock, DockArea area) {
   if (!dock || !areaAllowed(dock->allowedAreas(), area)) {
     return;
   }
+
   if (area == DockArea::Floating) {
     floatDockWidget(dock, dock->floatingBounds());
     return;
   }
+
   if (auto it = m_tree.find(area); it != m_tree.end() && it->second.find(dock)) {
     cancelDrag();
     detachNativeWindow(dock, true);
@@ -220,6 +243,7 @@ render::RenderWindow* DockManager::floatingWindowFor(const DockWidget* dock) con
   if (!dock) {
     return nullptr;
   }
+
   const auto it = m_floatingWindows.find(const_cast<DockWidget*>(dock));
   return (it != m_floatingWindows.end()) ? it->second : nullptr;
 }
@@ -229,13 +253,21 @@ bool DockManager::hasNativeFloatingWindow(const DockWidget* dock) const noexcept
   return win != nullptr && win->isOpen();
 }
 
-void DockManager::setLeftRatio(float ratio) noexcept { m_leftRatio = util::clamp(ratio, 0.08f, 0.45f); }
+void DockManager::setLeftRatio(float ratio) noexcept {
+  m_leftRatio = util::clamp(ratio, 0.08f, 0.45f);
+}
 
-void DockManager::setRightRatio(float ratio) noexcept { m_rightRatio = util::clamp(ratio, 0.08f, 0.45f); }
+void DockManager::setRightRatio(float ratio) noexcept {
+  m_rightRatio = util::clamp(ratio, 0.08f, 0.45f);
+}
 
-void DockManager::setTopRatio(float ratio) noexcept { m_topRatio = util::clamp(ratio, 0.08f, 0.45f); }
+void DockManager::setTopRatio(float ratio) noexcept {
+  m_topRatio = util::clamp(ratio, 0.08f, 0.45f);
+}
 
-void DockManager::setBottomRatio(float ratio) noexcept { m_bottomRatio = util::clamp(ratio, 0.08f, 0.45f); }
+void DockManager::setBottomRatio(float ratio) noexcept {
+  m_bottomRatio = util::clamp(ratio, 0.08f, 0.45f);
+}
 
 std::vector<DockWidget*> DockManager::docksInArea(DockArea area) const {
   std::vector<DockWidget*> result;
@@ -244,6 +276,7 @@ std::vector<DockWidget*> DockManager::docksInArea(DockArea area) const {
       result.push_back(dock);
     }
   }
+
   return result;
 }
 
@@ -251,16 +284,19 @@ bool DockManager::renderFloatingWindow(DockWidget* dock, render::Renderer& rende
   if (!dock || !dock->isVisible() || dock->isMinimized() || !dock->isFloating()) {
     return false;
   }
+
   render::RenderWindow* nativeWin = floatingWindowFor(dock);
   if (!nativeWin || !nativeWin->isOpen()) {
     return false;
   }
+
   const Rect localBounds{0.0f, 0.0f, nativeWin->displayMetrics().logicalViewportWidth(), nativeWin->displayMetrics().logicalViewportHeight()};
   dock->setGeometry(localBounds);
   auto handle = dock->headerRect(localBounds);
   if (handle.width >= 72.f) {
     handle.width -= 24.f + dock->minimizeButtonRect(localBounds).width;
   }
+
   nativeWin->setMoveRegion(handle);
   renderer.beginFrame(*nativeWin, theme);
   dock->renderInBounds(renderer, theme, localBounds, false);
@@ -276,10 +312,12 @@ void DockManager::renderFloatingWindows(render::Renderer& renderer, const Theme&
     if (dock && win && win->isOpen()) {
       const bool visible = dock->isVisible() && !dock->isMinimized();
       win->setVisible(visible);
-      if (visible)
+      if (visible) {
         floatingDocks.push_back(dock);
+      }
     }
   }
+
   for (DockWidget* dock : floatingDocks) {
     (void)renderFloatingWindow(dock, renderer, theme, presentFrame);
   }
@@ -291,15 +329,20 @@ void DockManager::syncFloatingWindows() {
     if (!dock) {
       continue;
     }
+
     if (!win || !win->isOpen()) {
       closedDocks.push_back(dock);
       continue;
     }
-    if (dock->isMinimized())
+
+    if (dock->isMinimized()) {
       continue;
+    }
+
     const Vec2 pos = win->position();
     dock->setFloatingBounds({pos.x, pos.y, static_cast<float>(win->width()), static_cast<float>(win->height())});
   }
+
   for (DockWidget* dock : closedDocks) {
     restoreDock(dock);
   }
@@ -316,6 +359,7 @@ void DockManager::pollFloatingWindowEvents(const std::function<void(DockWidget*,
     if (!dock || !win || floatingWindowFor(dock) != win) {
       continue;
     }
+
     bool shouldRedock = !win->isOpen();
     render::InputEvent ev{};
     while (floatingWindowFor(dock) == win && win->pollEvent(ev)) {
@@ -323,8 +367,11 @@ void DockManager::pollFloatingWindowEvents(const std::function<void(DockWidget*,
         shouldRedock = true;
         break;
       }
-      if (dock->isMinimized() || !dock->isVisible())
+
+      if (dock->isMinimized() || !dock->isVisible()) {
         continue;
+      }
+
       if (ev.type == render::InputEventType::Resize || ev.type == render::InputEventType::DpiChanged) {
         const Rect cur = dock->floatingBounds();
         dock->setFloatingBounds({cur.x, cur.y, util::max(120.0f, static_cast<float>(ev.width)), util::max(80.0f, static_cast<float>(ev.height))});
@@ -333,13 +380,16 @@ void DockManager::pollFloatingWindowEvents(const std::function<void(DockWidget*,
         const Rect cur = dock->floatingBounds();
         dock->setFloatingBounds({ev.x, ev.y, cur.width, cur.height});
       }
+
       if (handleEvent(ev, dock)) {
         continue;
       }
+
       if (handler) {
         handler(dock, ev);
       }
     }
+
     if (shouldRedock && floatingWindowFor(dock) == win) {
       restoreDock(dock);
     }
@@ -357,12 +407,14 @@ void DockManager::saveLayout(Settings& settings) const {
     if (!dock) {
       continue;
     }
+
     const std::string name(dock->objectName());
     settings.setValue("dock.minimized." + name, dock->isMinimized() ? "1" : "0");
     settings.setValue("dock.visible." + name, dock->isVisible() ? "1" : "0");
     if (auto it = m_lastDockedAreas.find(const_cast<DockWidget*>(dock)); it != m_lastDockedAreas.end()) {
       settings.setValue("dock.previous." + name, std::to_string(static_cast<int>(it->second)));
     }
+
     settings.setValue("dock.area." + name, std::to_string(static_cast<int>(dock->area())));
     const Rect fb = dock->floatingBounds();
     settings.setValue("dock.floatX." + name, std::to_string(fb.x));
@@ -379,6 +431,7 @@ void DockManager::restoreLayout(const Settings& settings) {
     const auto [ptr, error] = std::from_chars(value.data(), value.data() + value.size(), out);
     return error == std::errc{} && ptr == value.data() + value.size() && std::isfinite(out) && util::abs(out) < 1000000 ? out : fallback;
   };
+
   setLeftRatio(number("dock.leftRatio", m_leftRatio));
   setRightRatio(number("dock.rightRatio", m_rightRatio));
   setTopRatio(number("dock.topRatio", m_topRatio));
@@ -389,6 +442,7 @@ void DockManager::restoreLayout(const Settings& settings) {
     if (!m_lifetimes.contains(dock)) {
       continue;
     }
+
     const std::string name(dock->objectName());
     auto fb = dock->floatingBounds();
     fb.x = number("dock.floatX." + name, fb.x);
@@ -400,9 +454,11 @@ void DockManager::restoreLayout(const Settings& settings) {
       if (raw < 1 || raw > 32 || std::floor(raw) != raw || !util::isPowerOfTwo(static_cast<int>(raw))) {
         return DockArea::None;
       }
+
       const auto area = static_cast<DockArea>(static_cast<unsigned>(raw));
       return areaAllowed(dock->allowedAreas(), area) ? area : DockArea::None;
     };
+
     const auto area = readArea("dock.area.");
     if (area == DockArea::Floating) {
       floatDockWidget(dock, fb);
@@ -415,10 +471,12 @@ void DockManager::restoreLayout(const Settings& settings) {
       redockWidget(dock, area);
       dock->setFloatingBounds(fb);
     }
+
     if (settings.contains("dock.visible." + name)) {
       dock->setVisible(settings.value("dock.visible." + name) == "1");
     }
   }
+
   cancelDrag();
   restoreTree(settings);
   arrange(m_tree);

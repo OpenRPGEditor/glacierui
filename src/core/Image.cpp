@@ -28,16 +28,24 @@ struct Image::VectorData {
   std::vector<Image> cache;
   std::unordered_map<std::uint64_t, std::weak_ptr<const std::vector<std::uint8_t>>> borrowed;
 
-  static std::uint64_t key(unsigned width, unsigned height) { return (std::uint64_t(width) << 32) | height; }
+  static std::uint64_t key(unsigned width, unsigned height) {
+    return (std::uint64_t(width) << 32) | height;
+  }
 
   void retain(const Image& image) {
-    std::erase_if(borrowed, [](const auto& entry) { return entry.second.expired(); });
+    std::erase_if(borrowed, [](const auto& entry) {
+      return entry.second.expired();
+    });
+
     if (cache.size() >= 4) {
       const auto& oldest = cache.front();
-      if (oldest.isShared())
+      if (oldest.isShared()) {
         borrowed[key(oldest.width(), oldest.height())] = oldest.m_pixels;
+      }
+
       cache.erase(cache.begin());
     }
+
     cache.push_back(image);
   }
 };
@@ -53,6 +61,7 @@ Image Image::loadSVG(const std::string& path, std::optional<Color> tint) {
   if (!data->handle) {
     return {};
   }
+
   if (tint) {
     const auto color = tint->toABGR32();
     const auto style = "svg { fill: rgb(" + std::to_string(color & 255) + "," + std::to_string((color >> 8) & 255) + "," + std::to_string((color >> 16) & 255) +
@@ -61,6 +70,7 @@ Image Image::loadSVG(const std::string& path, std::optional<Color> tint) {
       return {};
     }
   }
+
   double width = 0;
   double height = 0;
   if (!rsvg_handle_get_intrinsic_size_in_pixels(data->handle.get(), &width, &height)) {
@@ -70,12 +80,15 @@ Image Image::loadSVG(const std::string& path, std::optional<Color> tint) {
     if (!hasViewBox) {
       return {};
     }
+
     width = box.width;
     height = box.height;
   }
+
   if (!(width > 0 && height > 0 && width <= 65536 && height <= 65536)) {
     return {};
   }
+
   Image result;
   result.m_width = static_cast<unsigned>(std::ceil(width));
   result.m_height = static_cast<unsigned>(std::ceil(height));
@@ -96,6 +109,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
   if (!validSize(width, height)) {
     return {};
   }
+
   std::lock_guard lock(m_svg->mutex);
   auto& cache = m_svg->cache;
   for (auto it = cache.begin(); it != cache.end(); ++it) {
@@ -104,6 +118,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
       return cache.back().withFilter(m_filter);
     }
   }
+
   Image result;
   result.m_width = width;
   result.m_height = height;
@@ -115,6 +130,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
       return result.withFilter(m_filter);
     }
   }
+
   // Supersample icons on a 4x4 grid. Keep the working surface bounded
   // for large artwork and only retain the resolved pixels in the cache.
   const unsigned samples = width <= 256 && height <= 256 ? 4 : 1;
@@ -128,6 +144,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
   if (!rsvg_handle_render_document(m_svg->handle.get(), context.get(), &viewport, nullptr) || cairo_status(context.get()) != CAIRO_STATUS_SUCCESS) {
     return {};
   }
+
   cairo_surface_flush(surface.get());
   // Cairo stores premultiplied channels. Resolve coverage before converting
   // to straight RGBA so transparent samples cannot darken the silhouette.
@@ -149,11 +166,15 @@ Image Image::rasterized(unsigned width, unsigned height) const {
           alpha += pixel >> 24;
         }
       }
-      for (unsigned channel : {red, green, blue})
+
+      for (unsigned channel : {red, green, blue}) {
         (*rgba)[index++] = alpha ? util::min(255u, (channel * 255u + alpha / 2) / alpha) : 0;
+      }
+
       (*rgba)[index++] = (alpha + count / 2) / count;
     }
   }
+
   result.m_pixels = std::move(rgba);
   m_svg->retain(result);
   return result.withFilter(m_filter);
@@ -168,6 +189,7 @@ Image Image::fromRGBA8(unsigned width, unsigned height, std::span<const std::uin
   if (!validSize(width, height) || pixels.size() != width * height * 4) {
     return {};
   }
+
   Image image;
   image.m_width = width;
   image.m_height = height;
@@ -185,11 +207,13 @@ Image Image::loadPNG(const std::string& path) {
   if (!(bytes ? png_image_begin_read_from_memory(&png, bytes->data(), bytes->size()) : png_image_begin_read_from_file(&png, file.c_str())) || !validSize(png.width, png.height)) {
     return {};
   }
+
   png.format = PNG_FORMAT_RGBA;
   auto pixels = std::make_shared<std::vector<std::uint8_t>>(PNG_IMAGE_SIZE(png));
   if (!png_image_finish_read(&png, nullptr, pixels->data(), 0, nullptr)) {
     return {};
   }
+
   Image image;
   image.m_width = png.width;
   image.m_height = png.height;
@@ -201,6 +225,7 @@ Size Image::fittedSize(Size box) const noexcept {
   if (isNull() || box.width <= 0 || box.height <= 0) {
     return {};
   }
+
   const float w = static_cast<float>(m_width);
   const float h = static_cast<float>(m_height);
   const float scale = util::min(box.width / w, box.height / h);

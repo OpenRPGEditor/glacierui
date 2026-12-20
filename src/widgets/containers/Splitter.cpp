@@ -19,6 +19,7 @@ void Splitter::setWidgets(Widget* first, Widget* second) noexcept {
     setCollapsed(*collapsed);
     return;
   }
+
   applySplitLayout();
 }
 
@@ -40,6 +41,7 @@ void Splitter::setCollapsed(Side side, bool collapsed) noexcept {
   if (isCollapsed(side) == collapsed) {
     return;
   }
+
   handleMouseUp();
   setHovered(false);
   m_hotGrip.reset();
@@ -47,8 +49,10 @@ void Splitter::setCollapsed(Side side, bool collapsed) noexcept {
     if (Widget* previous = pane(*m_collapsed)) {
       previous->setVisible(m_wasVisible);
     }
+
     m_collapsed.reset();
   }
+
   if (collapsed) {
     m_collapsed = side;
     if (Widget* child = pane(side)) {
@@ -56,6 +60,7 @@ void Splitter::setCollapsed(Side side, bool collapsed) noexcept {
       child->setVisible(false);
     }
   }
+
   applySplitLayout();
 }
 
@@ -73,6 +78,7 @@ Rect Splitter::gripRect(Side side) const noexcept {
   if (m_collapsed && !isCollapsed(side)) {
     return {};
   }
+
   const Rect bar = handleRect();
   const bool horizontal = m_orientation == Orientation::Horizontal;
   const float length = horizontal ? bar.height : bar.width;
@@ -88,6 +94,7 @@ std::optional<Splitter::Side> Splitter::gripAt(const Vec2& point) const noexcept
       return side;
     }
   }
+
   return {};
 }
 
@@ -95,10 +102,12 @@ bool Splitter::handleMouseDown(const Vec2& p) {
   if (!handleMouseMove(p)) {
     return false;
   }
+
   if (m_hotGrip) {
     toggle(*m_hotGrip);
     return true;
   }
+
   const Rect bar = handleRect();
   m_dragOffset = m_orientation == Orientation::Horizontal ? p.x - bar.x : p.y - bar.y;
   m_dragging = true;
@@ -113,12 +122,14 @@ bool Splitter::handleMouseMove(const Vec2& p) {
     m_hotGrip.reset();
     return false;
   }
+
   const Rect bar = handleRect();
   if (!m_dragging) {
     m_hotGrip = gripAt(p);
     setHovered(bar.width > 0.f && bar.height > 0.f && util::rectContainsPoint(util::rectExpand(bar, 3.f), p));
     return isHovered();
   }
+
   const Rect& rect = geometry();
   const bool horizontal = m_orientation == Orientation::Horizontal;
   const float usable = horizontal ? rect.width - bar.width : rect.height - bar.height;
@@ -128,12 +139,15 @@ bool Splitter::handleMouseMove(const Vec2& p) {
       if ((isCollapsed(Side::First) ? offset : usable - offset) < 3.f) {
         return true;
       }
+
       restore();
       m_dragging = true;
       setPressed(true);
     }
+
     setRatio(offset / usable);
   }
+
   return true;
 }
 
@@ -149,6 +163,7 @@ void Splitter::applySplitLayout() {
   if (m_first) {
     m_first->setGeometry(first);
   }
+
   if (m_second) {
     m_second->setGeometry(second);
   }
@@ -163,16 +178,20 @@ void Splitter::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible()) {
     return;
   }
+
   if (m_first && !isCollapsed(Side::First)) {
     m_first->render(renderer, theme);
   }
+
   if (m_second && !isCollapsed(Side::Second)) {
     m_second->render(renderer, theme);
   }
+
   const bool horizontal = m_orientation == Orientation::Horizontal;
   if (m_dragging || isHovered()) {
     renderer.requestCursor(m_hotGrip ? Cursor::Shape::Pointer : horizontal ? Cursor::Shape::ResizeHorizontal : Cursor::Shape::ResizeVertical);
   }
+
   const Rect bar = handleRect();
   const auto handle = detail::GripStyle::sample(renderer, theme, m_gripFade, isHovered() && !m_hotGrip, m_dragging, theme.palette.border);
   handle.paint(renderer, bar, horizontal);
@@ -185,15 +204,20 @@ void Splitter::render(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRectFilled({x - 1.25f, y - 1.25f, 2.5f, 2.5f}, ink, 1.25f);
     }
   }
+
   for (Side side : {Side::First, Side::Second}) {
     const Rect grip = gripRect(side);
     const float radius = util::min(grip.width, grip.height) * .32f;
     if (radius < 1.f) {
       continue;
     }
+
     const Vec2 center = util::rectCenter(grip);
     const float depth = (side == Side::First) != isCollapsed(side) ? -radius * .55f : radius * .55f;
-    const auto point = [&](float u, float v) { return horizontal ? Vec2{center.x + u, center.y + v} : Vec2{center.x + v, center.y + u}; };
+    const auto point = [&](float u, float v) {
+      return horizontal ? Vec2{center.x + u, center.y + v} : Vec2{center.x + v, center.y + u};
+    };
+
     const std::array arrow{point(-depth, -radius), point(depth, 0.f), point(-depth, radius)};
     renderer.drawStroke(arrow, m_hotGrip == side ? theme.palette.accent : theme.palette.textPrimary, 1.6f);
   }

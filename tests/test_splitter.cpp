@@ -3,45 +3,47 @@
 
 #include <cassert>
 
-using namespace glacier;
-
 namespace {
-void exercise(Orientation orientation) {
-  Widget first;
-  Widget second;
-  Splitter splitter(orientation);
+void exercise(glacier::Orientation orientation) {
+  glacier::Widget first;
+  glacier::Widget second;
+  glacier::Splitter splitter(orientation);
   splitter.setWidgets(&first, &second);
   splitter.setGeometry({8, 12, 410, 410});
   splitter.setRatio(.25f);
 
-  const bool horizontal = orientation == Orientation::Horizontal;
-  const auto extent = [&](const Widget& pane) { return horizontal ? pane.geometry().width : pane.geometry().height; };
+  const bool horizontal = orientation == glacier::Orientation::Horizontal;
+  const auto extent = [&](const glacier::Widget& pane) {
+    return horizontal ? pane.geometry().width : pane.geometry().height;
+  };
+
   assert(extent(first) == 100);
-  const auto click = [&](Splitter::Side side) {
-    assert(splitter.handleMouseDown(util::rectCenter(splitter.gripRect(side))));
+  const auto click = [&](glacier::Splitter::Side side) {
+    assert(splitter.handleMouseDown(glacier::util::rectCenter(splitter.gripRect(side))));
     assert(!splitter.isDragging());
     splitter.handleMouseUp();
   };
-  click(Splitter::Side::First);
+
+  click(glacier::Splitter::Side::First);
   assert(!first.isVisible() && extent(first) == 0 && extent(second) == 400);
   splitter.setGeometry({8, 12, 610, 610});
-  click(Splitter::Side::First);
+  click(glacier::Splitter::Side::First);
   assert(first.isVisible() && extent(first) == 150);
-  click(Splitter::Side::Second);
+  click(glacier::Splitter::Side::Second);
   assert(!second.isVisible() && extent(first) == 600);
-  splitter.setCollapsed(Splitter::Side::First);
+  splitter.setCollapsed(glacier::Splitter::Side::First);
   assert(second.isVisible() && !first.isVisible());
   splitter.restore();
   assert(first.isVisible() && second.isVisible() && extent(first) == 150);
 
-  Vec2 point = util::rectCenter(splitter.handleRect());
+  glacier::Vec2 point = glacier::util::rectCenter(splitter.handleRect());
   assert(splitter.handleMouseDown(point) && splitter.isDragging());
   (horizontal ? point.x : point.y) += 150;
   assert(splitter.handleMouseMove(point));
   splitter.handleMouseUp();
   assert(extent(first) == 300 && extent(second) == 300);
   second.setVisible(false);
-  splitter.setCollapsed(Splitter::Side::Second);
+  splitter.setCollapsed(glacier::Splitter::Side::Second);
   splitter.restore();
   assert(!second.isVisible());
   splitter.setGeometry({0, 0, 4, 4});
@@ -51,6 +53,6 @@ void exercise(Orientation orientation) {
 } // namespace
 
 int main() {
-  exercise(Orientation::Horizontal);
-  exercise(Orientation::Vertical);
+  exercise(glacier::Orientation::Horizontal);
+  exercise(glacier::Orientation::Vertical);
 }

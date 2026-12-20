@@ -26,8 +26,10 @@ void LineDiff::compare(std::string_view left, std::string_view right) {
 
 std::string_view LineDiff::line(Side side, int index) const {
   const auto& lines = side == Side::Left ? m_left : m_right;
-  if (index < 0 || index >= int(lines.size()))
+  if (index < 0 || index >= int(lines.size())) {
     return {};
+  }
+
   return lines[index];
 }
 
@@ -37,22 +39,28 @@ std::string LineDiff::merged(std::span<const Side> choices) const {
     const bool right = row.change >= 0 && size_t(row.change) < choices.size() && choices[row.change] == Side::Right;
     result += right ? line(Side::Right, row.right) : line(Side::Left, row.left);
   }
+
   return result;
 }
 
 void LineDiff::changed(int left, int endLeft, int right, int endRight) {
-  if (left == endLeft && right == endRight)
+  if (left == endLeft && right == endRight) {
     return;
+  }
+
   const int count = util::max(endLeft - left, endRight - right);
   const int index = int(m_changes.size());
   m_changes.push_back({int(m_rows.size()), count});
-  for (int i = 0; i < count; ++i)
+  for (int i = 0; i < count; ++i) {
     m_rows.push_back({left + i < endLeft ? left + i : -1, right + i < endRight ? right + i : -1, index});
+  }
 }
 
 void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) {
-  while (left < endLeft && right < endRight && m_left[left] == m_right[right])
+  while (left < endLeft && right < endRight && m_left[left] == m_right[right]) {
     m_rows.push_back({left++, right++, -1});
+  }
+
   int tail = 0;
   while (left < endLeft && right < endRight && m_left[endLeft - 1] == m_right[endRight - 1]) {
     --endLeft;
@@ -68,10 +76,16 @@ void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) 
     // Longest common subsequence on the remaining small range. Bound scratch
     // storage independently of the lengths of the files being compared.
     std::vector<int> common(width * height);
-    const auto length = [&](int a, int b) -> int& { return common[size_t(a - left) * width + size_t(b - right)]; };
-    for (int a = endLeft - 1; a >= left; --a)
-      for (int b = endRight - 1; b >= right; --b)
+    const auto length = [&](int a, int b) -> int& {
+      return common[size_t(a - left) * width + size_t(b - right)];
+    };
+
+    for (int a = endLeft - 1; a >= left; --a) {
+      for (int b = endRight - 1; b >= right; --b) {
         length(a, b) = m_left[a] == m_right[b] ? 1 + length(a + 1, b + 1) : util::max(length(a + 1, b), length(a, b + 1));
+      }
+    }
+
     int firstLeft = left, firstRight = right;
     int a = left, b = right;
     while (a < endLeft && b < endRight) {
@@ -86,6 +100,7 @@ void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) 
         ++b;
       }
     }
+
     changed(firstLeft, endLeft, firstRight, endRight);
   } else {
     // Split large comparisons around an unambiguous shared line close to
@@ -95,9 +110,11 @@ void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) 
       std::unordered_map<std::string_view, int> positions;
       for (int b = right; b < endRight; ++b) {
         const auto [it, inserted] = positions.emplace(m_right[b], b);
-        if (!inserted)
+        if (!inserted) {
           it->second = -1;
+        }
       }
+
       const int middle = left + (endLeft - left) / 2;
       for (int a = left; a < endLeft; ++a) {
         const auto at = positions.find(m_left[a]);
@@ -107,6 +124,7 @@ void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) 
         }
       }
     }
+
     if (anchor < 0) {
       changed(left, endLeft, right, endRight);
     } else {
@@ -115,7 +133,9 @@ void LineDiff::align(int left, int endLeft, int right, int endRight, int depth) 
       align(anchor + 1, endLeft, match + 1, endRight, depth + 1);
     }
   }
-  for (int i = 0; i < tail; ++i)
+
+  for (int i = 0; i < tail; ++i) {
     m_rows.push_back({endLeft + i, endRight + i, -1});
+  }
 }
 } // namespace glacier

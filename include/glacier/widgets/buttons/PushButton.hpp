@@ -10,17 +10,23 @@ namespace glacier {
 
 class PushButton : public AbstractButton {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "PushButton"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "PushButton";
+  }
 
   explicit PushButton(std::string text = {}, Widget* parent = nullptr);
 
   void setIcon(Image image);
 
-  [[nodiscard]] const Image& icon() const noexcept { return m_icon; }
+  [[nodiscard]] const Image& icon() const noexcept {
+    return m_icon;
+  }
 
   void setIconSize(Size size);
 
-  [[nodiscard]] Size iconSize() const noexcept { return m_iconSize; }
+  [[nodiscard]] Size iconSize() const noexcept {
+    return m_iconSize;
+  }
 
   [[nodiscard]] Size sizeHint() const override;
 

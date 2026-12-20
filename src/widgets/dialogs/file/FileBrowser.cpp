@@ -11,11 +11,15 @@
 
 namespace glacier::detail {
 namespace fs = std::filesystem;
+
 namespace {
 std::string folded(std::string text) {
-  for (auto& c : text)
-    if (c >= 'A' && c <= 'Z')
+  for (auto& c : text) {
+    if (c >= 'A' && c <= 'Z') {
       c += 'a' - 'A';
+    }
+  }
+
   return text;
 }
 
@@ -23,20 +27,29 @@ bool matches(std::string_view name, std::string_view extensions) {
   while (!extensions.empty()) {
     const auto end = extensions.find(';');
     const auto ext = extensions.substr(0, end);
-    if (ext == "*" || (name.size() > ext.size() && name.ends_with(ext) && name[name.size() - ext.size() - 1] == '.'))
+    if (ext == "*" || (name.size() > ext.size() && name.ends_with(ext) && name[name.size() - ext.size() - 1] == '.')) {
       return true;
-    if (end == std::string_view::npos)
+    }
+
+    if (end == std::string_view::npos) {
       break;
+    }
+
     extensions.remove_prefix(end + 1);
   }
+
   return false;
 }
 
 std::string fileSize(std::uintmax_t bytes) {
-  if (bytes < 1024)
+  if (bytes < 1024) {
     return trFormat("{} B", bytes);
-  if (bytes < 1024 * 1024)
+  }
+
+  if (bytes < 1024 * 1024) {
     return trFormat("{:.1f} KB", bytes / 1024.);
+  }
+
   return trFormat("{:.1f} MB", bytes / 1048576.);
 }
 } // namespace
@@ -60,8 +73,10 @@ FileBrowser::FileBrowser(FileDialog& dialog)
   m_filters = dialog.emplaceChild<ListWidget>();
   m_filters->setVisible(false);
   m_files->rowSelected.connect([this](int row) {
-    if (row < 0)
+    if (row < 0) {
       return;
+    }
+
     resetConfirmation();
     m_name->setText(pathText(m_entries[row].path.filename()));
     focus(Focus::List);
@@ -87,10 +102,14 @@ void FileBrowser::open(const FileDialog::Options& options) {
   const bool directory = options.mode == FileDialog::Mode::Directory;
   m_nameLabel->setText(directory ? tr("Folder") : tr("File name"));
   m_type->setVisible(!directory);
-  if (m_options.filters.empty())
+  if (m_options.filters.empty()) {
     m_options.filters.push_back({tr("All files"), "*"});
-  for (const auto& filter : m_options.filters)
+  }
+
+  for (const auto& filter : m_options.filters) {
     m_filters->addItem(filter.displayName());
+  }
+
   m_type->setText(m_options.filters.front().displayName());
   const auto addPlace = [&](const fs::path& path, std::string label) {
     std::error_code ec;
@@ -111,11 +130,14 @@ void FileBrowser::open(const FileDialog::Options& options) {
     addPlace(base / "Documents", tr("Documents"));
     addPlace(base / "Downloads", tr("Downloads"));
   }
+
   addPlace(options.directory, tr("Starting folder"));
   addPlace(options.directory.root_path(), tr("File system"));
   navigate(options.directory);
-  if (m_directory.empty() && !m_places.empty())
+  if (m_directory.empty() && !m_places.empty()) {
     navigate(m_places.front());
+  }
+
   m_name->setText(pathText(options.fileName));
   focus(Focus::Name);
 }
@@ -142,33 +164,44 @@ void FileBrowser::navigate(const fs::path& path, bool record) {
     m_message->setText(tr("Folder unavailable"));
     return;
   }
+
   std::vector<Entry> entries;
   const auto extensions = folded(m_options.filters[m_filter].extensions);
   fs::directory_iterator it(next, error);
   for (; !error && it != fs::directory_iterator{}; it.increment(error)) {
     const auto name = pathText(it->path().filename());
-    if (!m_hidden->isChecked() && name.starts_with('.'))
+    if (!m_hidden->isChecked() && name.starts_with('.')) {
       continue;
+    }
+
     std::error_code ec;
     const bool directory = it->is_directory(ec);
-    if (!directory && (m_options.mode == FileDialog::Mode::Directory || !it->is_regular_file(ec) || !matches(folded(name), extensions)))
+    if (!directory && (m_options.mode == FileDialog::Mode::Directory || !it->is_regular_file(ec) || !matches(folded(name), extensions))) {
       continue;
+    }
+
     const auto bytes = directory ? 0 : it->file_size(ec);
     entries.push_back({it->path(), directory, ec ? 0 : bytes});
   }
+
   if (error) {
     m_message->setText(error.message());
     return;
   }
+
   std::ranges::sort(entries, [](const auto& a, const auto& b) {
-    if (a.directory != b.directory)
+    if (a.directory != b.directory) {
       return a.directory;
+    }
+
     return a.path.filename() < b.path.filename();
   });
+
   if (record && m_directory != next) {
     m_history.resize(++m_index);
     m_history.push_back(next);
   }
+
   m_back->setEnabled(m_index > 0);
   m_forward->setEnabled(m_index + 1 < int(m_history.size()));
   m_up->setEnabled(next != next.root_path());
@@ -182,18 +215,23 @@ void FileBrowser::navigate(const fs::path& path, bool record) {
     const auto extension = pathText(entry.path.extension());
     m_files->addRow({pathText(entry.path.filename()), entry.directory ? folderLabel : extension.empty() ? fileLabel : extension.substr(1), entry.directory ? "" : fileSize(entry.size)});
   }
+
   m_name->setText({});
   resetConfirmation();
 }
 
 void FileBrowser::setFilter(int index) {
-  if (index < 0 || index >= int(m_options.filters.size()))
+  if (index < 0 || index >= int(m_options.filters.size())) {
     return;
+  }
+
   auto name = fromText(m_name->text());
   const auto& next = m_options.filters[index];
   if (m_options.mode == FileDialog::Mode::SaveFile && !name.empty() && next.extensions != "*" && matches(folded(pathText(name)), folded(m_options.filters[m_filter].extensions)) &&
-      !matches(folded(pathText(name)), folded(next.extensions)))
+      !matches(folded(pathText(name)), folded(next.extensions))) {
     name.replace_extension(next.extensions.substr(0, next.extensions.find(';')));
+  }
+
   m_filter = index;
   m_type->setText(next.displayName());
   navigate(m_directory, false);
@@ -207,13 +245,15 @@ void FileBrowser::confirm() {
     focus(Focus::Name);
     return;
   }
+
   auto path = m_directory;
-  if (!m_name->text().empty())
+  if (!m_name->text().empty()) {
     path /= fromText(m_name->text());
-  else if (m_options.mode != Directory) {
+  } else if (m_options.mode != Directory) {
     m_message->setText(tr("Enter a file name"));
     return;
   }
+
   std::error_code error;
   if (fs::is_directory(path, error)) {
     if (m_options.mode != Directory) {
@@ -231,11 +271,13 @@ void FileBrowser::confirm() {
       m_message->setText(tr("Choose an existing folder"));
       return;
     }
+
     if (fs::exists(path, error)) {
       if (!fs::is_regular_file(path, error)) {
         m_message->setText(tr("Choose a regular file"));
         return;
       }
+
       if (path != m_overwrite) {
         m_overwrite = path;
         m_message->setText(tr("This file already exists. Replace it?"));
@@ -247,13 +289,16 @@ void FileBrowser::confirm() {
       return;
     }
   }
+
   selection = path;
   m_dialog.accept();
 }
 
 void FileBrowser::drawFilterArrow(render::Renderer& renderer, const Theme& theme) const {
-  if (!m_type->isVisible())
+  if (!m_type->isVisible()) {
     return;
+  }
+
   const auto area = m_type->geometry();
   const float x = area.right() - 15;
   const float y = area.y + area.height / 2;
@@ -289,110 +334,147 @@ void FileBrowser::handle(const render::InputEvent& e, Rect viewport) {
   using enum render::InputEventType;
   layout(viewport);
   const Vec2 pos{e.x, e.y};
-  if (e.type == MouseMove)
+  if (e.type == MouseMove) {
     m_pointer = pos;
+  }
+
   if (m_filters->isVisible()) {
-    if (e.type == MouseWheel)
+    if (e.type == MouseWheel) {
       m_filters->handleWheel(e.y, m_pointer);
-    if (e.type == MouseMove)
-      m_filters->handleMouseMove(pos);
-    if (e.type == KeyDown || e.type == KeyUp)
-      m_filters->setCurrentRow(util::clamp(m_filters->currentRow() + (e.type == KeyDown ? 1 : -1), 0, int(m_filters->count()) - 1));
-    if (e.type == MouseDown || e.type == KeyEscape || e.type == KeyEnter) {
-      if (e.type == KeyEnter)
-        setFilter(m_filters->currentRow());
-      m_filters->setVisible(false);
-      if (e.type == MouseDown)
-        setFilter(m_filters->rowAt(pos));
     }
+
+    if (e.type == MouseMove) {
+      m_filters->handleMouseMove(pos);
+    }
+
+    if (e.type == KeyDown || e.type == KeyUp) {
+      m_filters->setCurrentRow(util::clamp(m_filters->currentRow() + (e.type == KeyDown ? 1 : -1), 0, int(m_filters->count()) - 1));
+    }
+
+    if (e.type == MouseDown || e.type == KeyEscape || e.type == KeyEnter) {
+      if (e.type == KeyEnter) {
+        setFilter(m_filters->currentRow());
+      }
+
+      m_filters->setVisible(false);
+      if (e.type == MouseDown) {
+        setFilter(m_filters->rowAt(pos));
+      }
+    }
+
     return;
   }
+
   if (e.type == KeyEscape) {
     m_dialog.reject();
     return;
   }
-  if (m_dialog.handleMove(e, viewport))
+
+  if (m_dialog.handleMove(e, viewport)) {
     return;
+  }
+
   if (e.type == MouseWheel) {
     m_files->handleWheel(e.y, m_pointer);
     return;
   }
+
   if (e.type == MouseMove) {
     m_files->handleMouseMove(pos);
     m_locations->handleMouseMove(pos);
-    for (auto* button : {m_back, m_forward, m_up, m_hidden, m_type, m_confirm, m_cancel})
+    for (auto* button : {m_back, m_forward, m_up, m_hidden, m_type, m_confirm, m_cancel}) {
       button->setHovered(button->geometry().contains(pos));
+    }
+
     return;
   }
+
   if (e.type == MouseDown && e.button == 1) {
-    const auto hit = [&](Widget* w) { return w->isVisible() && w->isEnabled() && w->geometry().contains(pos); };
-    if (hit(m_cancel))
+    const auto hit = [&](Widget* w) {
+      return w->isVisible() && w->isEnabled() && w->geometry().contains(pos);
+    };
+
+    if (hit(m_cancel)) {
       m_dialog.reject();
-    else if (hit(m_confirm))
+    } else if (hit(m_confirm)) {
       confirm();
-    else if (hit(m_back))
+    } else if (hit(m_back)) {
       navigate(m_history[--m_index], false);
-    else if (hit(m_forward))
+    } else if (hit(m_forward)) {
       navigate(m_history[++m_index], false);
-    else if (hit(m_up))
+    } else if (hit(m_up)) {
       navigate(m_directory.parent_path());
-    else if (hit(m_hidden)) {
+    } else if (hit(m_hidden)) {
       m_hidden->click();
       navigate(m_directory, false);
-    } else if (hit(m_path))
+    } else if (hit(m_path)) {
       focus(Focus::Path);
-    else if (hit(m_name))
+    } else if (hit(m_name)) {
       focus(Focus::Name);
-    else if (hit(m_type)) {
+    } else if (hit(m_type)) {
       m_filters->setVisible(true);
       m_filters->setCurrentRow(m_filter);
-    } else if (hit(m_locations) && m_locations->handleClick(pos))
+    } else if (hit(m_locations) && m_locations->handleClick(pos)) {
       navigate(m_places[m_locations->currentRow()]);
-    else if (hit(m_files) && m_files->handleClick(pos)) {
+    } else if (hit(m_files) && m_files->handleClick(pos)) {
       focus(Focus::List);
       if (e.clicks >= 2) {
         const auto& entry = m_entries[m_files->selectedRow()];
-        if (entry.directory)
+        if (entry.directory) {
           navigate(entry.path);
-        else
+        } else {
           confirm();
+        }
       }
     }
+
     return;
   }
+
   if (e.type == KeyTab) {
     focus(Focus((int(m_focus) + (e.shift ? 2 : 1)) % 3));
     return;
   }
+
   if (e.type == KeyEnter) {
     confirm();
     return;
   }
+
   if ((e.type == KeyDown || e.type == KeyUp) && !m_entries.empty()) {
     const int next = m_files->selectedRow() + (e.type == KeyDown ? 1 : -1);
     m_files->setSelectedRow(util::clamp(next, 0, int(m_entries.size()) - 1));
     focus(Focus::List);
     return;
   }
+
   if (e.type == KeyBackspace && m_focus == Focus::List) {
     navigate(m_directory.parent_path());
     return;
   }
-  if (e.type != TextInput && e.type != KeyBackspace && e.type != KeyDelete)
+
+  if (e.type != TextInput && e.type != KeyBackspace && e.type != KeyDelete) {
     return;
-  if (m_focus == Focus::List)
+  }
+
+  if (m_focus == Focus::List) {
     focus(Focus::Name);
+  }
+
   auto* field = m_focus == Focus::Path ? m_path : m_name;
   std::string value = m_replace ? std::string{} : std::string(field->text());
   m_replace = false;
-  if (e.type == TextInput)
+  if (e.type == TextInput) {
     value += e.text;
-  else if (!value.empty()) {
+  } else if (!value.empty()) {
     size_t end = value.size() - 1;
-    while (end && (value[end] & 0xc0) == 0x80)
+    while (end && (value[end] & 0xc0) == 0x80) {
       --end;
+    }
+
     value.resize(end);
   }
+
   resetConfirmation();
   field->setText(std::move(value));
 }

@@ -8,6 +8,7 @@ class Label;
 class LineEdit;
 class TableView;
 class ListWidget;
+
 namespace detail {
 class FileBrowser {
 public:
@@ -24,7 +25,13 @@ private:
     bool directory{};
     std::uintmax_t size{};
   };
-  enum class Focus { Path, List, Name };
+
+  enum class Focus {
+    Path,
+    List,
+    Name
+  };
+
   void focus(Focus target);
   void navigate(const std::filesystem::path& path, bool record = true);
   void confirm();

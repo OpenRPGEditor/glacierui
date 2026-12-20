@@ -10,7 +10,10 @@ namespace glacier {
 
 class TabWidget : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "TabWidget"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "TabWidget";
+  }
+
   static constexpr float kTabBarHeight = 32.0f;
 
   explicit TabWidget(Widget* parent = nullptr);
@@ -23,20 +26,43 @@ public:
   void moveTab(int from, int to);
   void setTabText(int index, std::string title);
   void setCurrentIndex(int index);
-  [[nodiscard]] int currentIndex() const noexcept { return m_currentIndex; }
-  [[nodiscard]] int count() const noexcept { return static_cast<int>(m_tabs.size()); }
+
+  [[nodiscard]] int currentIndex() const noexcept {
+    return m_currentIndex;
+  }
+
+  [[nodiscard]] int count() const noexcept {
+    return static_cast<int>(m_tabs.size());
+  }
+
   [[nodiscard]] Widget* page(int index) const noexcept;
   [[nodiscard]] std::string_view tabText(int index) const noexcept;
   void setMovable(bool movable);
-  [[nodiscard]] bool isMovable() const noexcept { return m_movable; }
+
+  [[nodiscard]] bool isMovable() const noexcept {
+    return m_movable;
+  }
+
   void setScrollButtonsVisible(bool visible);
-  [[nodiscard]] bool scrollButtonsVisible() const noexcept { return m_scrollButtons; }
+
+  [[nodiscard]] bool scrollButtonsVisible() const noexcept {
+    return m_scrollButtons;
+  }
+
   [[nodiscard]] Rect scrollButtonRect(bool right) const noexcept;
   void setAddButtonVisible(bool visible);
-  [[nodiscard]] bool addButtonVisible() const noexcept { return m_addButton; }
+
+  [[nodiscard]] bool addButtonVisible() const noexcept {
+    return m_addButton;
+  }
+
   [[nodiscard]] Rect addButtonRect() const noexcept;
   void setTabsClosable(bool closable);
-  [[nodiscard]] bool tabsClosable() const noexcept { return m_closable; }
+
+  [[nodiscard]] bool tabsClosable() const noexcept {
+    return m_closable;
+  }
+
   // An individual override follows the tab when moved.
   void setTabClosable(int index, bool closable);
   [[nodiscard]] bool isTabClosable(int index) const noexcept;
@@ -63,11 +89,15 @@ private:
     float width{};
     float offset{};
   };
+
   int append(Widget* page, std::string title);
   void updateTabs();
   void revealCurrent();
   [[nodiscard]] Rect strip() const noexcept;
-  [[nodiscard]] bool valid(int index) const noexcept { return index >= 0 && index < count(); }
+
+  [[nodiscard]] bool valid(int index) const noexcept {
+    return index >= 0 && index < count();
+  }
 
   Transition<Vec2> m_indicator;
   float m_previousWidth = 0.f;

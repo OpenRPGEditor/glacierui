@@ -2,8 +2,15 @@
 #include "glacier/render/ShaderCompiler.hpp"
 
 namespace glacier::render {
-enum class ShaderTarget { OpenGL, Vulkan, DirectX, Metal };
+enum class ShaderTarget {
+  OpenGL,
+  Vulkan,
+  DirectX,
+  Metal
+};
+
 using ShaderStageKind = ShaderStage;
+
 struct CompiledShader {
   std::string source;
   std::vector<unsigned> spirv;

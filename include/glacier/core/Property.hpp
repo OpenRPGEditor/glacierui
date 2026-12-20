@@ -13,9 +13,13 @@ public:
   explicit Property(T initialValue = T{})
   : m_value(std::move(initialValue)) {}
 
-  [[nodiscard]] const T& value() const noexcept { return m_value; }
+  [[nodiscard]] const T& value() const noexcept {
+    return m_value;
+  }
 
-  [[nodiscard]] operator const T&() const noexcept { return m_value; }
+  [[nodiscard]] operator const T&() const noexcept {
+    return m_value;
+  }
 
   void setValue(const T& nextValue) {
     if (!(m_value == nextValue)) {

@@ -4,7 +4,9 @@
 #include "glacier/util/Utilities.hpp"
 
 namespace glacier::detail {
-inline void dot(render::Renderer& renderer, Vec2 center, float radius, Color color) { renderer.drawRectFilled({center.x - radius, center.y - radius, 2 * radius, 2 * radius}, color, radius); }
+inline void dot(render::Renderer& renderer, Vec2 center, float radius, Color color) {
+  renderer.drawRectFilled({center.x - radius, center.y - radius, 2 * radius, 2 * radius}, color, radius);
+}
 
 inline void valueMarker(render::Renderer& renderer, Vec2 center, float radius, Color accent, Color background) {
   dot(renderer, center, radius, background);
@@ -20,6 +22,7 @@ inline Color rowHighlight(render::Renderer& renderer, Rect bounds, const Theme& 
   if (selected) {
     renderer.drawRectFilled({inner.x + 1, inner.y + 3, 3, inner.height - 6}, p.accent, 1.5f);
   }
+
   return fill;
 }
 } // namespace glacier::detail

@@ -10,15 +10,20 @@ struct ConnectionEndpoint {
   bool round = false;
 
   [[nodiscard]] Vec2 onEdge(Vec2 point) const {
-    if (!round)
+    if (!round) {
       return point;
+    }
+
     const auto center = util::rectCenter(bounds);
     const auto offset = point - center;
     return center + util::mul(offset, bounds.width * .5f * util::invLength(offset));
   }
+
   [[nodiscard]] bool contains(Vec2 point) const {
-    if (!round)
+    if (!round) {
       return bounds.contains(point);
+    }
+
     return bounds.width > 0 && util::lengthSqr(point - util::rectCenter(bounds)) <= bounds.width * bounds.width * .25f;
   }
 };
@@ -30,7 +35,9 @@ struct ConnectionPath {
   Vec2 end;
   Vec2 arrowBack;
 
-  Vec2 midpoint() const { return {(start.x + 3 * (first.x + second.x) + end.x) / 8, (start.y + 3 * (first.y + second.y) + end.y) / 8}; }
+  Vec2 midpoint() const {
+    return {(start.x + 3 * (first.x + second.x) + end.x) / 8, (start.y + 3 * (first.y + second.y) + end.y) / 8};
+  }
 };
 
 inline ConnectionPath connectionPath(Rect from, Rect to, Rect canvas, size_t index, size_t count) {
@@ -56,10 +63,14 @@ inline ConnectionPath connectionPath(Rect from, Rect to, Rect canvas, size_t ind
       auto center = util::rectCenter(r);
       return center + (across ? Vec2{direction * shift, side * r.height / 2} : Vec2{side * r.width / 2, direction * shift});
     };
+
     a = edge(from, -sign);
     b = edge(to, sign);
     const float outside = (across ? (side < 0 ? util::min(a.y, b.y) : util::max(a.y, b.y)) : (side < 0 ? util::min(a.x, b.x) : util::max(a.x, b.x))) + side * reach;
-    const auto control = [&](Vec2 point) { return across ? Vec2{point.x, outside} : Vec2{outside, point.y}; };
+    const auto control = [&](Vec2 point) {
+      return across ? Vec2{point.x, outside} : Vec2{outside, point.y};
+    };
+
     return {a, control(a), control(b), b, across ? Vec2{0, side} : Vec2{side, 0}};
   }
 
@@ -98,32 +109,43 @@ public:
       reserveWidget(r);
       return;
     }
+
     const auto center = util::rectCenter(r);
     const float radius = r.width * .5f - m_step;
-    if (radius <= 0)
+    if (radius <= 0) {
       return;
+    }
+
     for (int y = row(r.y); y <= row(r.bottom()); ++y) {
       const float top = m_canvas.y + (y + .5f) * m_step;
       const float dy = top - center.y;
-      if (std::abs(dy) >= radius)
+      if (std::abs(dy) >= radius) {
         continue;
+      }
+
       const float span = std::sqrt(radius * radius - dy * dy);
       mark({center.x - span, top, 2 * span, 0});
     }
   }
+
   void reserveWidget(Rect r) {
-    if (r.width > 2 * m_step && r.height > 2 * m_step)
+    if (r.width > 2 * m_step && r.height > 2 * m_step) {
       mark(r.inset(Margins::uniform(m_step)));
+    }
   }
 
-  RoutedConnection route(Rect from, Rect to, size_t index, size_t count, float labelWidth) { return routeEndpoints({from}, {to}, index, count, labelWidth); }
+  RoutedConnection route(Rect from, Rect to, size_t index, size_t count, float labelWidth) {
+    return routeEndpoints({from}, {to}, index, count, labelWidth);
+  }
 
   RoutedConnection routeEndpoints(ConnectionEndpoint sender, ConnectionEndpoint receiver, size_t index, size_t count, float labelWidth) {
     const Rect from = sender.bounds;
     const Rect to = receiver.bounds;
     const auto direct = connectionPath(from, to, m_canvas, index, count);
-    if (std::abs(direct.end.x - direct.start.x) <= labelWidth + 22)
+    if (std::abs(direct.end.x - direct.start.x) <= labelWidth + 22) {
       labelWidth = 0;
+    }
+
     RoutedConnection best{direct};
     auto score = std::numeric_limits<int>::max();
     const auto consider = [&](ConnectionPath path) {
@@ -131,50 +153,66 @@ public:
       if (sender.round) {
         path.start = sender.onEdge(path.start);
       }
+
       if (receiver.round) {
         path.end = receiver.onEdge(path.end);
         const auto tangent = path.second - path.end;
-        if (util::lengthSqr(tangent) > .001f)
+        if (util::lengthSqr(tangent) > .001f) {
           path.arrowBack = util::mul(tangent, util::invLength(tangent));
+        }
       }
+
       int cost = 0;
       sample(path, [&](Vec2 point) {
-        if (!m_canvas.contains(point))
+        if (!m_canvas.contains(point)) {
           cost += 8;
-        else if (occupied(point))
+        } else if (occupied(point)) {
           ++cost;
+        }
+
         return cost < score;
       });
-      if (cost >= score)
+
+      if (cost >= score) {
         return false;
+      }
+
       Rect badge{};
       if (labelWidth > 0) {
         const auto center = path.midpoint();
         const Rect r{center.x - labelWidth / 2, center.y - 12, labelWidth, 24};
-        if (m_canvas.contains(r.pos()) && m_canvas.contains({r.right(), r.bottom()}) && vacant(r))
+        if (m_canvas.contains(r.pos()) && m_canvas.contains({r.right(), r.bottom()}) && vacant(r)) {
           badge = r;
-        else
+        } else {
           ++cost;
+        }
       }
+
       if (cost < score) {
         score = cost;
         best = {path, badge};
       }
+
       return score == 0;
     };
+
     if (!consider(direct)) {
       // Try progressively wider curves above and below, then left and right.
       // Rotate the local axes for vertical routes. Flare the distant end out
       // to pass around a crossing wire, even when its endpoints are aligned.
       const bool horizontal = std::abs(direct.start.x - direct.end.x) >= std::abs(direct.start.y - direct.end.y);
       for (const auto across : {horizontal, !horizontal}) {
-        const auto axes = [=](Vec2 p) { return across ? p : Vec2{p.y, p.x}; };
+        const auto axes = [=](Vec2 p) {
+          return across ? p : Vec2{p.y, p.x};
+        };
+
         for (float reach : {32.f, 64.f, 112.f, 176.f, 256.f, 384.f}) {
           for (float side : {-1.f, 1.f}) {
             const auto anchor = [&](Rect r) {
               const auto center = axes(util::rectCenter(r));
               return Vec2{center.x, center.y + side * (across ? r.height : r.width) / 2};
             };
+
             const auto a = anchor(from);
             const auto b = anchor(to);
             const float outside = (side < 0 ? util::min(a.y, b.y) : util::max(a.y, b.y)) + side * reach;
@@ -183,22 +221,31 @@ public:
             const Vec2 first{a.x - (side * (a.y - b.y) < 0 ? sign * spread : 0), outside};
             const Vec2 second{b.x + (side * (b.y - a.y) < 0 ? sign * spread : 0), outside};
             const auto back = second - b;
-            if (consider({axes(a), axes(first), axes(second), axes(b), axes(util::mul(back, util::invLength(back)))}))
+            if (consider({axes(a), axes(first), axes(second), axes(b), axes(util::mul(back, util::invLength(back)))})) {
               break;
+            }
           }
-          if (!score)
+
+          if (!score) {
             break;
+          }
         }
-        if (!score)
+
+        if (!score) {
           break;
+        }
       }
     }
+
     sample(best.path, [&](Vec2 point) {
       mark({point.x - 6, point.y - 6, 12, 12});
       return true;
     });
-    if (best.badge.width)
+
+    if (best.badge.width) {
       mark({best.badge.x - 3, best.badge.y - 3, best.badge.width + 6, best.badge.height + 6});
+    }
+
     const auto head = best.path.end + util::mul(best.path.arrowBack, 4);
     mark({head.x - 7, head.y - 7, 14, 14});
     return best;
@@ -213,28 +260,50 @@ private:
       const float t = float(i) / steps;
       const float u = 1 - t;
       const auto point = util::mul(path.start, u * u * u) + util::mul(path.first, 3 * u * u * t) + util::mul(path.second, 3 * u * t * t) + util::mul(path.end, t * t * t);
-      if (!visitor(point))
+      if (!visitor(point)) {
         break;
+      }
     }
   }
-  int column(float x) const { return util::clamp(int((x - m_canvas.x) / m_step), 0, m_width - 1); }
-  int row(float y) const { return util::clamp(int((y - m_canvas.y) / m_step), 0, m_height - 1); }
-  bool occupied(Vec2 p) const { return !m_cells.empty() && m_cells[row(p.y) * m_width + column(p.x)]; }
+
+  int column(float x) const {
+    return util::clamp(int((x - m_canvas.x) / m_step), 0, m_width - 1);
+  }
+
+  int row(float y) const {
+    return util::clamp(int((y - m_canvas.y) / m_step), 0, m_height - 1);
+  }
+
+  bool occupied(Vec2 p) const {
+    return !m_cells.empty() && m_cells[row(p.y) * m_width + column(p.x)];
+  }
+
   bool vacant(Rect r) const {
-    if (m_cells.empty())
+    if (m_cells.empty()) {
       return true;
-    for (int y = row(r.y); y <= row(r.bottom()); ++y)
-      for (int x = column(r.x); x <= column(r.right()); ++x)
-        if (m_cells[y * m_width + x])
+    }
+
+    for (int y = row(r.y); y <= row(r.bottom()); ++y) {
+      for (int x = column(r.x); x <= column(r.right()); ++x) {
+        if (m_cells[y * m_width + x]) {
           return false;
+        }
+      }
+    }
+
     return true;
   }
+
   void mark(Rect r) {
-    if (m_cells.empty())
+    if (m_cells.empty()) {
       m_cells.resize(m_width * m_height);
-    for (int y = row(r.y); y <= row(r.bottom()); ++y)
+    }
+
+    for (int y = row(r.y); y <= row(r.bottom()); ++y) {
       std::fill(m_cells.begin() + y * m_width + column(r.x), m_cells.begin() + y * m_width + column(r.right()) + 1, 1);
+    }
   }
+
   Rect m_canvas;
   float m_step;
   int m_width;

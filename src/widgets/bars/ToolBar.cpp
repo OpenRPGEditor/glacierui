@@ -19,6 +19,7 @@ void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
   for (auto area : areas) {
     mask |= static_cast<unsigned>(area);
   }
+
   m_allowed = static_cast<Area>(mask & 15u);
   if (!dock::areaAllowed(m_allowed, m_area)) {
     for (auto edge : edges) {
@@ -34,18 +35,22 @@ bool ToolBar::setDockArea(Area area) {
   if (!dock::areaAllowed(m_allowed, area) || std::ranges::find(edges, area) == std::end(edges)) {
     return false;
   }
+
   if (m_manager && area == m_target) {
     m_manager->commit(*this);
   }
+
   m_area = area;
   if (m_workspace.width > 0) {
     m_docked = strip(area);
   }
+
   redock();
   Widget::setGeometry(m_docked);
   if (m_manager) {
     (void)m_manager->layoutIn(m_workspace);
   }
+
   return true;
 }
 
@@ -59,16 +64,19 @@ Rect ToolBar::strip(Area area) const {
   if (w.width <= 0) {
     return area == m_area ? m_docked : Rect{};
   }
+
   const float height = util::min(m_buttonSize + 6.f, w.height);
   if (area == Area::Top || area == Area::Bottom) {
     return {w.x, area == Area::Top ? w.y : w.bottom() - height, w.width, height};
   }
+
   float width = m_buttonSize + 6.f;
   for (auto* item : m_items) {
     if (item && item->icon().isNull()) {
       width = util::max(width, measureDefaultText(parseAccelerator(item->text()).displayText).width + 22.f);
     }
   }
+
   width = util::min(width, w.width);
   return {area == Area::Left ? w.x : w.right() - width, w.y, width, w.height};
 }
@@ -80,6 +88,7 @@ Rect ToolBar::layoutIn(Rect workspace) {
   if (isFloating() || !isVisible()) {
     return workspace;
   }
+
   if (vertical()) {
     workspace.width -= bar.width;
     if (m_area == Area::Left) {
@@ -91,13 +100,16 @@ Rect ToolBar::layoutIn(Rect workspace) {
       workspace.y += bar.height;
     }
   }
+
   return workspace;
 }
 
 void ToolBar::setButtonSize(float size) noexcept {
   const float next = util::clamp(size, 20.f, 64.f);
-  if (m_buttonSize == next)
+  if (m_buttonSize == next) {
     return;
+  }
+
   m_buttonSize = next;
   if (m_window) {
     const auto& metrics = m_window->displayMetrics();
@@ -108,8 +120,10 @@ void ToolBar::setButtonSize(float size) noexcept {
 
 float ToolBar::buttonWidth(const Action& action) const {
   const auto text = parseAccelerator(action.text()).displayText;
-  if (!action.icon().isNull() && (m_iconOnly || text.empty()))
+  if (!action.icon().isNull() && (m_iconOnly || text.empty())) {
     return m_buttonSize;
+  }
+
   return PushButton::contentSize(text, action.icon(), iconSize()).width + 16.f;
 }
 
@@ -117,8 +131,10 @@ Size ToolBar::sizeHint() const {
 #if GLACIER_DEV_LAYOUTS
   if (!m_bounds.empty()) {
     Size extent{80, m_buttonSize + 6};
-    for (const auto& rect : m_bounds)
+    for (const auto& rect : m_bounds) {
       extent = extent.expandedTo({rect.right() + 8, rect.bottom() + 3});
+    }
+
     return extent;
   }
 #endif
@@ -126,6 +142,7 @@ Size ToolBar::sizeHint() const {
   for (auto* action : m_items) {
     width += action ? buttonWidth(*action) + 6.f : 12.f;
   }
+
   return {util::max(80.f, width), m_buttonSize + 6.f};
 }
 
@@ -146,6 +163,7 @@ bool ToolBar::floatAt(render::Renderer& renderer, Vec2 position) {
   if (!renderer.isValid() || !m_movable || isFloating()) {
     return false;
   }
+
   auto size = sizeHint();
   auto& main = renderer.window();
   const auto& metrics = main.displayMetrics();
@@ -163,6 +181,7 @@ bool ToolBar::floatAt(render::Renderer& renderer, Vec2 position) {
   if (!window || !window->isOpen()) {
     return false;
   }
+
   m_window = std::move(window);
   m_dragging = false;
   clearHover();
@@ -176,6 +195,7 @@ void ToolBar::redock() {
   if (!m_window) {
     return;
   }
+
   m_window->close();
   m_window.reset();
   clearHover();
@@ -193,30 +213,37 @@ void ToolBar::previewAt(Vec2 pos) {
   if (m_preview.width == 0 && util::lengthSqr(pos - m_press) < 25.f) {
     return;
   }
+
   m_target = Area::None;
   if (m_manager && m_manager->preview(*this, pos)) {
     return;
   }
+
   if (!m_manager) {
     for (auto edge : edges) {
       if (!dock::areaAllowed(m_allowed, edge)) {
         continue;
       }
+
       const auto bar = strip(edge);
       if (bar.width <= 0 || bar.height <= 0 || !bar.contains(pos)) {
         continue;
       }
+
       if (edge == Area::Left && pos.x > bar.x + 32 && (isFloating() || m_area != edge)) {
         continue;
       }
+
       if (edge == Area::Right && pos.x < bar.right() - 32 && (isFloating() || m_area != edge)) {
         continue;
       }
+
       m_target = edge;
       m_preview = bar;
       return;
     }
   }
+
   auto size = sizeHint();
   m_preview = {pos.x - m_offset.x, pos.y - m_offset.y, size.width, size.height};
 }
@@ -232,6 +259,7 @@ void ToolBar::releaseDrag(render::Renderer& renderer) {
       floatAt(renderer, pos);
     }
   }
+
   cancelDrag();
 }
 
@@ -240,6 +268,7 @@ bool ToolBar::handleEvent(render::Renderer& renderer, const render::InputEvent& 
   if (!m_movable || !isVisible() || !isEnabled()) {
     return false;
   }
+
   const Vec2 pos{e.x, e.y};
   if (!m_window && e.type == MouseDown && e.button == 1 && geometry().contains(pos) && (vertical() ? pos.y < geometry().y + 16 : pos.x < geometry().x + 16)) {
     m_press = pos;
@@ -247,36 +276,45 @@ bool ToolBar::handleEvent(render::Renderer& renderer, const render::InputEvent& 
     if (vertical()) {
       m_offset = {m_offset.y, 16.f};
     }
+
     m_dragging = true;
     if (e.clicks >= 2) {
       m_preview = {pos.x, pos.y + 24, sizeHint().width, sizeHint().height};
       releaseDrag(renderer);
     }
+
     return true;
   }
+
   // The main window can receive a hover before the floating window
   // drains its release event. Only the drag owner can cancel on hover.
   if (m_window && e.type == MouseMove && e.leftButtonHeld == false) {
     return false;
   }
+
   if (!m_dragging) {
     return false;
   }
+
   if (e.type == KeyEscape || (e.type == MouseMove && e.leftButtonHeld == false)) {
     cancelDrag();
     return true;
   }
+
   if (e.type == MouseMove) {
     previewAt(pos);
     return true;
   }
+
   if (e.type == MouseUp && e.button == 1) {
     if (!m_window && !m_preview.width) {
       previewAt(pos);
     }
+
     releaseDrag(renderer);
     return true;
   }
+
   return false;
 }
 
@@ -288,9 +326,11 @@ void ToolBar::pollFloatingEvents() {
       redock();
       return;
     }
+
     if (e.type == Resize || e.type == DpiChanged) {
       updateFloatingGeometry();
     }
+
     const auto& dm = m_window->displayMetrics();
     const auto scale = dm.effectiveRenderScale();
     Vec2 pos{e.x, e.y};
@@ -301,35 +341,44 @@ void ToolBar::pollFloatingEvents() {
       m_dragging = true;
       continue;
     }
+
     if (m_dragging) {
       if (e.type == KeyEscape || (e.type == MouseMove && e.leftButtonHeld == false)) {
         cancelDrag();
         continue;
       }
+
       if (e.type == MouseMove) {
         if (dm.platform != render::PlatformKind::Wayland) {
           previewAt(point);
         }
       }
+
       if (e.type == MouseUp && e.button == 1) {
         if (m_target != Area::None) {
           setDockArea(m_target);
           return;
         }
+
         if (m_preview.width > 0) {
           m_window->setPosition(static_cast<int>(m_origin.x + m_preview.x / m_units.x), static_cast<int>(m_origin.y + m_preview.y / m_units.y));
         }
+
         cancelDrag();
       }
+
       continue;
     }
+
     if (e.type == MouseMove) {
       handleMouseMove(pos);
     }
+
     if (e.type == MouseDown && e.button == 1) {
       handleClick(pos);
     }
   }
+
   if (m_window && !m_window->isOpen()) {
     redock();
   }
@@ -339,6 +388,7 @@ void ToolBar::renderPreview(render::Renderer& renderer, const Theme& theme) {
   if (!m_dragging || m_preview.width <= 0) {
     return;
   }
+
   const auto old = geometry();
   Widget::setGeometry(m_preview);
   renderer.beginLayer();
@@ -366,6 +416,7 @@ void ToolBar::renderFloating(render::Renderer& renderer, const Theme& theme, boo
   if (!m_window || !m_window->isOpen()) {
     return;
   }
+
   updateFloatingGeometry();
   renderer.beginFrame(*m_window, theme);
   Widget::render(renderer, theme);
@@ -377,9 +428,11 @@ Rect ToolBar::localBounds(const Action& action) const {
   float cursor = m_movable ? 18.f : 8.f;
   for (auto* item : m_items) {
     auto r = nextItem(cursor, item);
-    if (item == &action)
+    if (item == &action) {
       return {r.x - geometry().x, r.y - geometry().y, r.width, r.height};
+    }
   }
+
   return {};
 }
 #endif
@@ -391,11 +444,13 @@ Rect ToolBar::nextItem(float& cursor, const Action* action) const {
     cursor += 12;
     return vertical() ? Rect{g.x + 5, g.y + at, g.width - 10, 1} : Rect{g.x + at, g.y + 5, 1, g.height - 10};
   }
+
   if (vertical()) {
     const Rect r{g.x + 3, g.y + cursor, g.width - 6, m_buttonSize};
     cursor += m_buttonSize + 6.f;
     return r;
   }
+
   const float width = buttonWidth(*action);
   const Rect r{g.x + cursor, g.y + 3, width, g.height - 6};
   cursor += width + 6;
@@ -417,12 +472,14 @@ int ToolBar::itemAt(Vec2 pos) const {
   if (!isVisible() || !isEnabled() || !geometry().contains(pos)) {
     return -1;
   }
+
   float cursor = m_movable ? 18.f : 8.f;
   for (size_t i = 0; i < m_items.size(); ++i) {
     if (nextItem(cursor, m_items[i]).contains(pos) && m_items[i]) {
       return static_cast<int>(i);
     }
   }
+
   return -1;
 }
 
@@ -438,6 +495,7 @@ bool ToolBar::handleClick(const Vec2& pos) {
   if (index < 0) {
     return false;
   }
+
   m_items[index]->trigger();
   return true;
 }
@@ -451,6 +509,7 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectBorder(icon, theme.palette.textPrimary, 1.f);
     renderer.drawRectFilled({icon.x, icon.y, 4.f, icon.height}, theme.palette.accent);
   }
+
   if (m_movable) {
     const auto grip = detail::GripStyle::sample(renderer, theme, m_gripFade, m_gripHovered, m_dragging, theme.palette.border);
     const auto strip = vertical() ? Rect{g.x + 4, g.y + 3, g.width - 8, 11} : Rect{g.x + 3, g.y + 4, 11, g.height - 8};
@@ -462,6 +521,7 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
       }
     }
   }
+
   float cursor = m_movable ? 18.f : 8.f;
   for (int i = 0; i < static_cast<int>(m_items.size()); ++i) {
     const Action* act = m_items[i];
@@ -470,6 +530,7 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRectFilled(btnRect, theme.palette.border);
       continue;
     }
+
     const bool hovered = (i == m_hoveredIndex && act->isEnabled());
     const Color fill = act->isChecked() ? theme.palette.surfaceActive : hovered ? theme.palette.surfaceHover : theme.palette.surface;
     const Color border = hovered ? theme.palette.accent : theme.palette.border;
@@ -478,6 +539,7 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
     const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     PushButton::drawContent(renderer, btnRect, (vertical() || m_iconOnly) && !act->icon().isNull() ? std::string_view{} : accel.displayText, act->icon(), iconSize(), fg, act->isEnabled());
   }
+
   renderer.popClipRect();
 }
 

@@ -25,16 +25,22 @@ DiagnosticBag::DiagnosticBag()
 
 void DiagnosticBag::add(Diagnostic::Severity severity, std::string message) {
   m_entries.push_back({severity, std::move(message)});
-  if (severity == Diagnostic::Severity::Error)
+  if (severity == Diagnostic::Severity::Error) {
     ++m_errors;
-  if (m_sink)
+  }
+
+  if (m_sink) {
     m_sink(m_entries.back());
+  }
 }
 
 const std::string& DiagnosticBag::lastError() const noexcept {
-  for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it)
-    if (it->severity == Diagnostic::Severity::Error)
+  for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it) {
+    if (it->severity == Diagnostic::Severity::Error) {
       return it->message;
+    }
+  }
+
   static const std::string empty;
   return empty;
 }

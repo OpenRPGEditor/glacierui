@@ -22,9 +22,11 @@ void check(bool ok, std::source_location caller = std::source_location::current(
 std::string fixture(std::uint32_t revision, bool bigEndian) {
   std::string bytes;
   const auto append = [&](std::uint32_t value) {
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; ++i) {
       bytes.push_back(static_cast<char>((value >> (bigEndian ? 24 - 8 * i : 8 * i)) & 255));
+    }
   };
+
   append(0x950412de);
   append(revision);
   append(1);
@@ -53,12 +55,14 @@ void run(const fs::path& file, bool bigEndian) {
     check(glacier::moloader::merge(file, actual) == accepted);
     check(actual == (accepted ? after : before));
   };
+
   for (auto version : {0u, 1u, 0x10000u, 0x10001u, 0xffffu, 0x1ffffu}) {
     auto bytes = fixture(version, bigEndian);
     verify(bytes, true);
     bytes.pop_back();
     verify(bytes, false);
   }
+
   verify(fixture(0x20000u, bigEndian), false);
   verify(fixture(0xffff0001u, bigEndian), false);
   auto invalid = fixture(0x10001u, bigEndian);

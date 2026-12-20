@@ -23,9 +23,13 @@ public:
   [[nodiscard]] virtual BackendType backendType() const noexcept = 0;
   [[nodiscard]] virtual std::string_view backendName() const noexcept = 0;
 
-  [[nodiscard]] virtual std::string_view deviceName() const noexcept { return m_deviceName.empty() ? backendName() : std::string_view(m_deviceName); }
+  [[nodiscard]] virtual std::string_view deviceName() const noexcept {
+    return m_deviceName.empty() ? backendName() : std::string_view(m_deviceName);
+  }
 
-  virtual void setDeviceName(std::string name) { m_deviceName = std::move(name); }
+  virtual void setDeviceName(std::string name) {
+    m_deviceName = std::move(name);
+  }
 
   [[nodiscard]] virtual std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& desc) = 0;
   [[nodiscard]] virtual std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& desc) = 0;

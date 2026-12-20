@@ -30,11 +30,17 @@ void DoubleSpinBox::setRange(double minVal, double maxVal) {
   setValue(m_value);
 }
 
-Rect DoubleSpinBox::minusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Down); }
+Rect DoubleSpinBox::minusButtonRect() const noexcept {
+  return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Down);
+}
 
-Rect DoubleSpinBox::plusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up); }
+Rect DoubleSpinBox::plusButtonRect() const noexcept {
+  return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up);
+}
 
-bool DoubleSpinBox::handleWheel(float delta, Vec2 pointer) { return detail::spinWheel(*this, m_wheelRemainder, delta, pointer); }
+bool DoubleSpinBox::handleWheel(float delta, Vec2 pointer) {
+  return detail::spinWheel(*this, m_wheelRemainder, delta, pointer);
+}
 
 bool DoubleSpinBox::handleMouseMove(const Vec2& p) {
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
@@ -42,6 +48,7 @@ bool DoubleSpinBox::handleMouseMove(const Vec2& p) {
     setHovered(false);
     return false;
   }
+
   setHovered(true);
   if (util::rectContainsPoint(minusButtonRect(), p)) {
     m_hoveredButton = -1;
@@ -50,6 +57,7 @@ bool DoubleSpinBox::handleMouseMove(const Vec2& p) {
   } else {
     m_hoveredButton = 0;
   }
+
   return true;
 }
 
@@ -57,6 +65,7 @@ bool DoubleSpinBox::handleClick(const Vec2& p) {
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
     return false;
   }
+
   const Rect minusRect = minusButtonRect();
   if (minusRect.width > 0.0f && util::rectContainsPoint(minusRect, p)) {
     stepDown();
@@ -65,10 +74,13 @@ bool DoubleSpinBox::handleClick(const Vec2& p) {
   } else {
     return false;
   }
+
   return true;
 }
 
-Size DoubleSpinBox::sizeHint() const { return {140.0f, 28.0f}; }
+Size DoubleSpinBox::sizeHint() const {
+  return {140.0f, 28.0f};
+}
 
 void DoubleSpinBox::paint(render::Renderer& renderer, const Theme& theme) {
   const WidgetState st = interactionState();

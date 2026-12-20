@@ -9,6 +9,7 @@ namespace glacier {
 class String {
 public:
   String() = default;
+
   explicit String(std::string_view text)
   : m_source(text) {}
 
@@ -17,21 +18,42 @@ public:
     text.m_translate = true;
     return text;
   }
-  [[nodiscard]] bool isTranslatable() const noexcept { return m_translate; }
-  [[nodiscard]] std::string_view source() const noexcept { return m_source; }
-  [[nodiscard]] bool empty() const noexcept { return m_source.empty(); }
-  [[nodiscard]] std::string str() const { return m_translate ? glacier::tr(m_source) : m_source; }
-  operator std::string() const { return str(); }
+
+  [[nodiscard]] bool isTranslatable() const noexcept {
+    return m_translate;
+  }
+
+  [[nodiscard]] std::string_view source() const noexcept {
+    return m_source;
+  }
+
+  [[nodiscard]] bool empty() const noexcept {
+    return m_source.empty();
+  }
+
+  [[nodiscard]] std::string str() const {
+    return m_translate ? glacier::tr(m_source) : m_source;
+  }
+
+  operator std::string() const {
+    return str();
+  }
+
   template <typename... Args>
   [[nodiscard]] std::string format(Args&&... args) const {
     return std::vformat(str(), std::make_format_args(args...));
   }
+
   // Retain the connection for the lifetime of the receiving control.
   [[nodiscard]] ScopedConnection bind(std::function<void(std::string)> apply) const {
     apply(str());
-    if (!m_translate)
+    if (!m_translate) {
       return {};
-    return translations().changed.connectScoped([text = *this, apply = std::move(apply)] { apply(text.str()); });
+    }
+
+    return translations().changed.connectScoped([text = *this, apply = std::move(apply)] {
+      apply(text.str());
+    });
   }
 
 private:

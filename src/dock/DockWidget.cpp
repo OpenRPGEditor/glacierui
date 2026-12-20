@@ -11,6 +11,7 @@ void DockWidget::setArea(DockArea area) {
   if (m_area == area) {
     return;
   }
+
   const bool wasFloating = isFloating();
   m_area = area;
   m_minimized = false;
@@ -29,8 +30,10 @@ Rect DockWidget::headerRect(const Rect& bounds) const noexcept {
 
 Rect DockWidget::minimizeButtonRect(const Rect& bounds) const noexcept {
   const auto header = headerRect(bounds);
-  if (!isFloating() || header.width < 72.f)
+  if (!isFloating() || header.width < 72.f) {
     return {};
+  }
+
   return {header.right() - 48.f, header.y, 24.f, header.height};
 }
 
@@ -44,10 +47,12 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
   if (!isVisible() || isMinimized()) {
     return;
   }
+
   if (drawWindowFrame) {
     if (isFloating()) {
       renderer.drawDropShadow(bounds, theme.metrics.cornerRadius);
     }
+
     renderer.drawRect(bounds, theme.palette.surface, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   } else {
     renderer.drawRectFilled(bounds, theme.palette.surface, 0.0f);
@@ -64,12 +69,15 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
       header.x + 8.0f,
       util::centerTextInRect(header, titleSize, 0.0f, 0.0f).y,
   };
+
   renderer.drawText(titlePos, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
 
   if (minimize.width > 0) {
-    if (m_hoverMinimize)
+    if (m_hoverMinimize) {
       renderer.drawRectFilled(minimize.inset(Margins::uniform(2)), theme.palette.surfaceHover, 3.f);
+    }
+
     const auto center = util::rectCenter(minimize);
     renderer.drawLine(center + Vec2{-5, 3}, center + Vec2{5, 3}, m_hoverMinimize ? theme.palette.accent : theme.palette.titleText.value_or(theme.palette.textPrimary), 1.5f);
   }
@@ -98,6 +106,7 @@ void DockWidget::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible() || isMinimized()) {
     return;
   }
+
   const Rect bounds = isFloating() ? m_floatingBounds : geometry();
   renderInBounds(renderer, theme, bounds, true);
 }

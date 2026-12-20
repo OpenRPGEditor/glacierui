@@ -65,57 +65,109 @@ public:
   , m_vertical(vertical)
   , m_controlType(type) {}
 
-  [[nodiscard]] static constexpr SizePolicy fixed() noexcept { return {Fixed, Fixed}; }
+  [[nodiscard]] static constexpr SizePolicy fixed() noexcept {
+    return {Fixed, Fixed};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy minimum() noexcept { return {Minimum, Minimum}; }
+  [[nodiscard]] static constexpr SizePolicy minimum() noexcept {
+    return {Minimum, Minimum};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy maximum() noexcept { return {Maximum, Maximum}; }
+  [[nodiscard]] static constexpr SizePolicy maximum() noexcept {
+    return {Maximum, Maximum};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy preferred() noexcept { return {Preferred, Preferred}; }
+  [[nodiscard]] static constexpr SizePolicy preferred() noexcept {
+    return {Preferred, Preferred};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy minimumExpanding() noexcept { return {MinimumExpanding, MinimumExpanding}; }
+  [[nodiscard]] static constexpr SizePolicy minimumExpanding() noexcept {
+    return {MinimumExpanding, MinimumExpanding};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy expanding() noexcept { return {Expanding, Expanding}; }
+  [[nodiscard]] static constexpr SizePolicy expanding() noexcept {
+    return {Expanding, Expanding};
+  }
 
-  [[nodiscard]] static constexpr SizePolicy ignored() noexcept { return {Ignored, Ignored}; }
+  [[nodiscard]] static constexpr SizePolicy ignored() noexcept {
+    return {Ignored, Ignored};
+  }
 
-  [[nodiscard]] constexpr Policy horizontalPolicy() const noexcept { return m_horizontal; }
+  [[nodiscard]] constexpr Policy horizontalPolicy() const noexcept {
+    return m_horizontal;
+  }
 
-  constexpr void setHorizontalPolicy(Policy policy) noexcept { m_horizontal = policy; }
+  constexpr void setHorizontalPolicy(Policy policy) noexcept {
+    m_horizontal = policy;
+  }
 
-  [[nodiscard]] constexpr Policy verticalPolicy() const noexcept { return m_vertical; }
+  [[nodiscard]] constexpr Policy verticalPolicy() const noexcept {
+    return m_vertical;
+  }
 
-  constexpr void setVerticalPolicy(Policy policy) noexcept { m_vertical = policy; }
+  constexpr void setVerticalPolicy(Policy policy) noexcept {
+    m_vertical = policy;
+  }
 
-  [[nodiscard]] constexpr Policy policyFor(Orientation orientation) const noexcept { return orientation == Orientation::Horizontal ? m_horizontal : m_vertical; }
+  [[nodiscard]] constexpr Policy policyFor(Orientation orientation) const noexcept {
+    return orientation == Orientation::Horizontal ? m_horizontal : m_vertical;
+  }
 
-  [[nodiscard]] constexpr int horizontalStretch() const noexcept { return m_horizontalStretch; }
+  [[nodiscard]] constexpr int horizontalStretch() const noexcept {
+    return m_horizontalStretch;
+  }
 
-  constexpr void setHorizontalStretch(int stretch) noexcept { m_horizontalStretch = util::clamp(stretch, 0, 255); }
+  constexpr void setHorizontalStretch(int stretch) noexcept {
+    m_horizontalStretch = util::clamp(stretch, 0, 255);
+  }
 
-  [[nodiscard]] constexpr int verticalStretch() const noexcept { return m_verticalStretch; }
+  [[nodiscard]] constexpr int verticalStretch() const noexcept {
+    return m_verticalStretch;
+  }
 
-  constexpr void setVerticalStretch(int stretch) noexcept { m_verticalStretch = util::clamp(stretch, 0, 255); }
+  constexpr void setVerticalStretch(int stretch) noexcept {
+    m_verticalStretch = util::clamp(stretch, 0, 255);
+  }
 
-  [[nodiscard]] constexpr int stretchFor(Orientation orientation) const noexcept { return orientation == Orientation::Horizontal ? m_horizontalStretch : m_verticalStretch; }
+  [[nodiscard]] constexpr int stretchFor(Orientation orientation) const noexcept {
+    return orientation == Orientation::Horizontal ? m_horizontalStretch : m_verticalStretch;
+  }
 
-  [[nodiscard]] constexpr ControlType controlType() const noexcept { return m_controlType; }
+  [[nodiscard]] constexpr ControlType controlType() const noexcept {
+    return m_controlType;
+  }
 
-  constexpr void setControlType(ControlType type) noexcept { m_controlType = type; }
+  constexpr void setControlType(ControlType type) noexcept {
+    m_controlType = type;
+  }
 
-  [[nodiscard]] constexpr bool hasHeightForWidth() const noexcept { return m_heightForWidth; }
+  [[nodiscard]] constexpr bool hasHeightForWidth() const noexcept {
+    return m_heightForWidth;
+  }
 
-  constexpr void setHeightForWidth(bool dependent) noexcept { m_heightForWidth = dependent; }
+  constexpr void setHeightForWidth(bool dependent) noexcept {
+    m_heightForWidth = dependent;
+  }
 
-  [[nodiscard]] constexpr bool hasWidthForHeight() const noexcept { return m_widthForHeight; }
+  [[nodiscard]] constexpr bool hasWidthForHeight() const noexcept {
+    return m_widthForHeight;
+  }
 
-  constexpr void setWidthForHeight(bool dependent) noexcept { m_widthForHeight = dependent; }
+  constexpr void setWidthForHeight(bool dependent) noexcept {
+    m_widthForHeight = dependent;
+  }
 
-  [[nodiscard]] constexpr bool retainSizeWhenHidden() const noexcept { return m_retainSizeWhenHidden; }
+  [[nodiscard]] constexpr bool retainSizeWhenHidden() const noexcept {
+    return m_retainSizeWhenHidden;
+  }
 
-  constexpr void setRetainSizeWhenHidden(bool retain) noexcept { m_retainSizeWhenHidden = retain; }
+  constexpr void setRetainSizeWhenHidden(bool retain) noexcept {
+    m_retainSizeWhenHidden = retain;
+  }
 
-  [[nodiscard]] constexpr bool canGrow(Orientation orientation) const noexcept { return (static_cast<std::uint8_t>(policyFor(orientation)) & static_cast<std::uint8_t>(PolicyFlag::GrowFlag)) != 0; }
+  [[nodiscard]] constexpr bool canGrow(Orientation orientation) const noexcept {
+    return (static_cast<std::uint8_t>(policyFor(orientation)) & static_cast<std::uint8_t>(PolicyFlag::GrowFlag)) != 0;
+  }
 
   [[nodiscard]] constexpr bool canShrink(Orientation orientation) const noexcept {
     return (static_cast<std::uint8_t>(policyFor(orientation)) & static_cast<std::uint8_t>(PolicyFlag::ShrinkFlag)) != 0;
@@ -134,9 +186,11 @@ public:
     if (wantsToExpand(Orientation::Horizontal)) {
       dirs |= HorizontalDirection;
     }
+
     if (wantsToExpand(Orientation::Vertical)) {
       dirs |= VerticalDirection;
     }
+
     return dirs;
   }
 

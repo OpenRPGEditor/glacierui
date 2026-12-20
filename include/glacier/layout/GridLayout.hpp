@@ -33,7 +33,9 @@ public:
   [[nodiscard]] std::uint8_t expandingDirections() const noexcept override;
   void setGeometry(const Rect& bounds) override;
 
-  [[nodiscard]] const std::vector<Cell>& cells() const noexcept { return m_cells; }
+  [[nodiscard]] const std::vector<Cell>& cells() const noexcept {
+    return m_cells;
+  }
 
 private:
   int m_autoColumn = 0;

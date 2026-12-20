@@ -12,8 +12,14 @@ public:
   [[nodiscard]] std::vector<Widget*> controls() const;
   [[nodiscard]] std::vector<Widget*> tabStops() const;
   Widget* current() const;
-  bool handleEvent(const render::InputEvent& event) { return dispatch(nullptr, event); }
-  bool handleEvent(render::Renderer& renderer, const render::InputEvent& event) { return dispatch(&renderer, event); }
+
+  bool handleEvent(const render::InputEvent& event) {
+    return dispatch(nullptr, event);
+  }
+
+  bool handleEvent(render::Renderer& renderer, const render::InputEvent& event) {
+    return dispatch(&renderer, event);
+  }
 
 private:
   Widget& m_root;

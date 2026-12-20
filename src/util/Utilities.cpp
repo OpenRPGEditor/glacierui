@@ -13,10 +13,13 @@ std::uint32_t hashString(std::string_view text, std::uint32_t seed) noexcept {
     hash ^= static_cast<std::uint32_t>(static_cast<unsigned char>(rawChar));
     hash *= 16777619u;
   }
+
   return hash;
 }
 
-std::uint32_t packColorABGR32(const Color& color) noexcept { return color.toABGR32(); }
+std::uint32_t packColorABGR32(const Color& color) noexcept {
+  return color.toABGR32();
+}
 
 Color unpackColorABGR32(std::uint32_t packed) noexcept {
   return Color::rgba(static_cast<float>((packed >> 0) & 0xFF) / 255.0f, static_cast<float>((packed >> 8) & 0xFF) / 255.0f, static_cast<float>((packed >> 16) & 0xFF) / 255.0f,
@@ -28,6 +31,7 @@ float colorRelativeLuminance(const Color& c) noexcept {
     const float x = saturate(v);
     return (x <= 0.03928f) ? (x / 12.92f) : std::pow((x + 0.055f) / 1.055f, 2.4f);
   };
+
   return 0.2126f * linearize(c.r) + 0.7152f * linearize(c.g) + 0.0722f * linearize(c.b);
 }
 
@@ -56,6 +60,7 @@ void colorHSVtoRGB(float h, float s, float v, float& outR, float& outG, float& o
     const float distance = util::abs(std::fmod(hue + offset, 6.0f) - 3.0f);
     return v * (1.0f - saturate(s) * saturate(2.0f - distance));
   };
+
   outR = channel(0.0f);
   outG = channel(4.0f);
   outB = channel(2.0f);
@@ -64,15 +69,23 @@ void colorHSVtoRGB(float h, float s, float v, float& outR, float& outG, float& o
 TextFilter::TextFilter(std::string pattern)
 : m_pattern(std::move(pattern)) {}
 
-void TextFilter::setPattern(std::string pattern) { m_pattern = std::move(pattern); }
+void TextFilter::setPattern(std::string pattern) {
+  m_pattern = std::move(pattern);
+}
 
 bool TextFilter::passFilter(std::string_view text) const {
   if (m_pattern.empty()) {
     return true;
   }
-  auto lower = [](unsigned char c) { return static_cast<char>(std::tolower(c)); };
-  const auto it =
-      std::search(text.begin(), text.end(), m_pattern.begin(), m_pattern.end(), [&](char a, char b) { return lower(static_cast<unsigned char>(a)) == lower(static_cast<unsigned char>(b)); });
+
+  auto lower = [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  };
+
+  const auto it = std::search(text.begin(), text.end(), m_pattern.begin(), m_pattern.end(), [&](char a, char b) {
+    return lower(static_cast<unsigned char>(a)) == lower(static_cast<unsigned char>(b));
+  });
+
   return it != text.end();
 }
 

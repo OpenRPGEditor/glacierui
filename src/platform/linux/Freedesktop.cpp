@@ -26,10 +26,12 @@ DialogButtonMetrics Freedesktop::dialogButtons() const {
       result.width = natural.width;
       result.height = natural.height;
     }
+
     auto* parent = gtk_widget_get_parent(button);
     if (GTK_IS_BOX(parent)) {
       result.spacing = gtk_box_get_spacing(GTK_BOX(parent));
     }
+
     gtk_widget_destroy(dialog);
   }
 #endif
@@ -65,15 +67,18 @@ const Desktop& Desktop::current() {
   if (!session || !*session) {
     return generic;
   }
+
   for (auto token : std::string_view(session) | std::views::split(':')) {
     const std::string_view name(token.begin(), token.end());
     if (name == "GNOME") {
       return gnome;
     }
+
     if (name == "KDE") {
       return plasma;
     }
   }
+
   return generic;
 }
 
@@ -83,6 +88,7 @@ Freedesktop::Appearance Freedesktop::portalAppearance() {
   if (!std::getenv("DBUS_SESSION_BUS_ADDRESS")) {
     return result;
   }
+
   auto* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
   if (!bus) {
     return result;
@@ -102,14 +108,17 @@ Freedesktop::Appearance Freedesktop::portalAppearance() {
     if (g_variant_lookup(settings, "color-scheme", "u", &scheme) && (scheme == 1 || scheme == 2)) {
       result.dark = scheme == 1;
     }
+
     double r;
     double g;
     double b;
     if (g_variant_lookup(settings, "accent-color", "(ddd)", &r, &g, &b) && r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1) {
       result.accent = Color::rgba(float(r), float(g), float(b));
     }
+
     g_variant_unref(settings);
   }
+
   g_variant_unref(groups);
   g_variant_unref(reply);
 #endif
@@ -124,11 +133,15 @@ std::optional<Theme> Freedesktop::palette(const Theme& fallback) const {
     gtk_widget_path_append_type(path, GTK_TYPE_WINDOW);
     gtk_style_context_set_path(context, path);
     gtk_widget_path_unref(path);
-    const auto color = [](const GdkRGBA& rgba) { return Color::rgba(static_cast<float>(rgba.red), static_cast<float>(rgba.green), static_cast<float>(rgba.blue), static_cast<float>(rgba.alpha)); };
+    const auto color = [](const GdkRGBA& rgba) {
+      return Color::rgba(static_cast<float>(rgba.red), static_cast<float>(rgba.green), static_cast<float>(rgba.blue), static_cast<float>(rgba.alpha));
+    };
+
     const auto lookup = [&](const char* name, Color fallback) {
       GdkRGBA rgba{};
       return gtk_style_context_lookup_color(context, name, &rgba) ? color(rgba) : fallback;
     };
+
     const auto bg = lookup("theme_bg_color", fallback.palette.windowBg);
     const auto defaults = util::colorRelativeLuminance(bg) > .4f ? Theme::light().palette : Theme::dark().palette;
 
@@ -140,12 +153,15 @@ std::optional<Theme> Freedesktop::palette(const Theme& fallback) const {
     const auto stateColor = [&](GtkStateFlags state, const char* property, Color fallback) {
       GdkRGBA* rgba = nullptr;
       gtk_style_context_get(style, state, property, &rgba, nullptr);
-      if (!rgba)
+      if (!rgba) {
         return fallback;
+      }
+
       const auto value = rgba->alpha > 0 ? color(*rgba) : fallback;
       gdk_rgba_free(rgba);
       return value;
     };
+
     const auto text = lookup("theme_fg_color", defaults.textPrimary);
     auto result = fromColors(bg, stateColor(GTK_STATE_FLAG_NORMAL, "background-color", bg), lookup("theme_base_color", defaults.base), text, lookup("theme_selected_bg_color", fallback.palette.accent),
                              lookup("theme_selected_fg_color", defaults.accentText));
@@ -198,6 +214,7 @@ Theme Freedesktop::theme() const {
     const auto black = Color::fromHex(0);
     p.accentText = util::colorContrastRatio(white, p.accent) > util::colorContrastRatio(black, p.accent) ? white : black;
   }
+
   // Portal appearance supplies defaults when a desktop role is unavailable.
   // A complete native scheme also supplies its own selected text and states.
   return palette(theme).value_or(theme);

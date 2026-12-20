@@ -21,14 +21,20 @@ public:
   explicit JsonLayout(Widget* parent = nullptr)
   : Widget(parent, "JsonLayout") {}
 
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "JsonLayout"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "JsonLayout";
+  }
 
   // A failed load preserves the previous tree. A successful load replaces it,
   // invalidating previously returned widget pointers.
   [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr);
   [[nodiscard]] bool load(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
   [[nodiscard]] Widget* widget(std::string_view id) const;
-  [[nodiscard]] Widget* rootWidget() const noexcept { return m_root; }
+
+  [[nodiscard]] Widget* rootWidget() const noexcept {
+    return m_root;
+  }
+
   [[nodiscard]] bool isCanvas() const noexcept;
   // Reposition an existing child without rebuilding the canvas or its bindings.
   bool setCanvasPosition(Widget& item, Vec2 offset);
@@ -46,7 +52,9 @@ public:
   [[nodiscard]] bool registerLayout(std::string name, std::string_view json, DiagnosticBag& diagnostics, std::string category = "Custom");
   [[nodiscard]] bool registerLayout(std::string name, const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string category = "Custom");
 
-  WidgetFactory& factory() noexcept { return m_factory; }
+  WidgetFactory& factory() noexcept {
+    return m_factory;
+  }
 
   // Connections are [sender, signal, receiver, slot, optional value].
   // An empty receiver routes the named action to the host.
@@ -67,7 +75,9 @@ public:
 
   using Connection = LayoutConnection;
 
-  const auto& connections() const noexcept { return m_connections; }
+  const auto& connections() const noexcept {
+    return m_connections;
+  }
 
 private:
   struct PendingAction {

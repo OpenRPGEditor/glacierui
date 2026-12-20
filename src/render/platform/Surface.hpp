@@ -1,6 +1,7 @@
 #pragma once
 #include "glacier/render/RenderDevice.hpp"
 #include <deque>
+
 namespace glacier::render {
 struct Surface {
   virtual ~Surface() = default;
@@ -13,20 +14,36 @@ struct Surface {
   virtual void position(int, int) = 0;
   virtual Vec2 position() = 0;
   virtual void border(bool) = 0;
-  virtual bool isAltPressed() const noexcept { return false; }
+
+  virtual bool isAltPressed() const noexcept {
+    return false;
+  }
+
   virtual void pump() = 0;
+
   virtual void setMoveRegion(Rect) {}
 
-  virtual bool current() { return false; }
+  virtual bool current() {
+    return false;
+  }
 
-  virtual bool setSwapInterval(bool) { return false; }
+  virtual bool setSwapInterval(bool) {
+    return false;
+  }
+
   virtual void swap() {}
 
-  virtual std::vector<const char*> extensions() { return {}; }
+  virtual std::vector<const char*> extensions() {
+    return {};
+  }
 
-  virtual uint64_t createSurface(void*) { return 0; }
+  virtual uint64_t createSurface(void*) {
+    return 0;
+  }
 
-  virtual void* handle() { return nullptr; }
+  virtual void* handle() {
+    return nullptr;
+  }
 
   std::deque<InputEvent> events;
   unsigned id = 0;

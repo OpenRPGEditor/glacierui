@@ -18,26 +18,42 @@ public:
   static Image fromRGBA8(unsigned width, unsigned height, std::span<const std::uint8_t> pixels);
   static Image loadSVG(const std::string& path, std::optional<Color> tint = {});
 
-  [[nodiscard]] bool isScalable() const noexcept { return bool(m_svg); }
+  [[nodiscard]] bool isScalable() const noexcept {
+    return bool(m_svg);
+  }
 
   [[nodiscard]] Image rasterized(unsigned width, unsigned height) const;
   static Image loadPNG(const std::string& path);
 
-  [[nodiscard]] bool isNull() const noexcept { return !m_pixels && !m_svg; }
+  [[nodiscard]] bool isNull() const noexcept {
+    return !m_pixels && !m_svg;
+  }
 
   // Copies and filtered views share the underlying pixels or vector source.
-  [[nodiscard]] bool isShared() const noexcept { return m_pixels.use_count() > 1 || m_svg.use_count() > 1; }
+  [[nodiscard]] bool isShared() const noexcept {
+    return m_pixels.use_count() > 1 || m_svg.use_count() > 1;
+  }
 
   // A borrowed view, valid while this image retains its storage. Rasterize
   // vector sources first to obtain pixels at the desired dimensions.
-  [[nodiscard]] std::span<const std::uint8_t> rgba8() const& noexcept { return m_pixels ? std::span<const std::uint8_t>(*m_pixels) : std::span<const std::uint8_t>{}; }
+  [[nodiscard]] std::span<const std::uint8_t> rgba8() const& noexcept {
+    return m_pixels ? std::span<const std::uint8_t>(*m_pixels) : std::span<const std::uint8_t>{};
+  }
+
   std::span<const std::uint8_t> rgba8() const&& = delete;
 
-  [[nodiscard]] unsigned width() const noexcept { return m_width; }
+  [[nodiscard]] unsigned width() const noexcept {
+    return m_width;
+  }
 
-  [[nodiscard]] unsigned height() const noexcept { return m_height; }
+  [[nodiscard]] unsigned height() const noexcept {
+    return m_height;
+  }
 
-  [[nodiscard]] render::TextureFilter filter() const noexcept { return m_filter; }
+  [[nodiscard]] render::TextureFilter filter() const noexcept {
+    return m_filter;
+  }
+
   [[nodiscard]] Image withFilter(render::TextureFilter filter) const noexcept {
     Image copy = *this;
     copy.m_filter = filter;

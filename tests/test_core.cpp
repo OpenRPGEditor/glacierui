@@ -11,13 +11,13 @@
 #include <iostream>
 #include <optional>
 #include <string>
+
 int main() {
   useHeadlessDefaults();
-  using namespace glacier;
 
   {
-    ScrollViewport area;
-    using enum render::InputEventType;
+    glacier::ScrollViewport area;
+    using enum glacier::render::InputEventType;
     area.layout({2, 3, 114, 114}, 110, 300);
     CHECK(area.view().width == 100 && area.view().height == 100);
     CHECK(area.handle({.type = MouseWheel, .y = -1}, {10, 10}));
@@ -31,8 +31,9 @@ int main() {
     area.layout({2, 3, 500, 500}, 110, 300);
     CHECK(area.offset().x == 0 && area.offset().y == 0 && area.view().height == 500);
   }
+
   {
-    CommandLineParser cli("test");
+    glacier::CommandLineParser cli("test");
     cli.add({"--widget", "Load widget", "FILE", true});
     cli.add({"--frame", "Frame", "N"});
     cli.add({"--gl", "OpenGL", "", false, "backend"});
@@ -51,13 +52,14 @@ int main() {
     CHECK(!cli.integer("--frame", frame, 0, 3) && frame == 3);
     CHECK(cli.parse(std::array{"-h"}) && cli.has("--help") && !cli.has("--frame") && cli.error().empty());
   }
+
   {
-    DialogButtonBox box;
-    PushButton reset("Reset Page");
-    PushButton ok("OK");
-    PushButton cancel("Cancel");
-    CheckBox remember("Remember");
-    for (auto alignment : {DialogAlignment::Left, DialogAlignment::Center, DialogAlignment::Right, DialogAlignment::Split}) {
+    glacier::DialogButtonBox box;
+    glacier::PushButton reset("Reset Page");
+    glacier::PushButton ok("OK");
+    glacier::PushButton cancel("Cancel");
+    glacier::CheckBox remember("Remember");
+    for (auto alignment : {glacier::DialogAlignment::Left, glacier::DialogAlignment::Center, glacier::DialogAlignment::Right, glacier::DialogAlignment::Split}) {
       box.setAlignment(alignment);
       for (float width : {650.f, 180.f}) {
         box.layout({10, 40, width, 36}, {&ok, &cancel, nullptr}, {&reset, nullptr, &remember});
@@ -69,52 +71,58 @@ int main() {
         }
       }
     }
-    DialogButtonBox::setUserAlignment(DialogAlignment::Right);
-    box.setMetrics({.alignment = DialogAlignment::Center});
-    box.previewAlignment({10, 40, 650, 36}, {&ok, &cancel}, DialogAlignment::Left);
+
+    glacier::DialogButtonBox::setUserAlignment(glacier::DialogAlignment::Right);
+    box.setMetrics({.alignment = glacier::DialogAlignment::Center});
+    box.previewAlignment({10, 40, 650, 36}, {&ok, &cancel}, glacier::DialogAlignment::Left);
     CHECK(ok.geometry().x == 10);
     box.previewAlignment({10, 40, 650, 36}, {&ok, &cancel}, {});
     CHECK(ok.geometry().x > 10 && cancel.geometry().right() < 660);
     box.layout({10, 40, 650, 36}, {&ok, &cancel});
     CHECK(cancel.geometry().right() == 660);
-    DialogButtonBox::setUserAlignment({});
+    glacier::DialogButtonBox::setUserAlignment({});
     remember.setVisible(false);
     box.layout({10, 40, 650, 36}, {}, {&remember, &reset});
     CHECK(reset.geometry().x == 10);
   }
+
   {
-    Cursor cursor;
-    cursor.setShape(Cursor::Shape::Text);
-    cursor.request(Cursor::Shape::Pointer);
-    cursor.pushOverride(Cursor::Shape::Move);
-    cursor.pushOverride(Cursor::Shape::Wait);
-    CHECK(cursor.shape() == Cursor::Shape::Wait);
+    glacier::Cursor cursor;
+    cursor.setShape(glacier::Cursor::Shape::Text);
+    cursor.request(glacier::Cursor::Shape::Pointer);
+    cursor.pushOverride(glacier::Cursor::Shape::Move);
+    cursor.pushOverride(glacier::Cursor::Shape::Wait);
+    CHECK(cursor.shape() == glacier::Cursor::Shape::Wait);
     cursor.popOverride();
-    CHECK(cursor.shape() == Cursor::Shape::Move);
+    CHECK(cursor.shape() == glacier::Cursor::Shape::Move);
     cursor.popOverride();
-    CHECK(cursor.shape() == Cursor::Shape::Pointer);
+    CHECK(cursor.shape() == glacier::Cursor::Shape::Pointer);
     cursor.beginFrame();
     cursor.popOverride();
-    CHECK(cursor.shape() == Cursor::Shape::Text);
+    CHECK(cursor.shape() == glacier::Cursor::Shape::Text);
   }
+
   {
-    std::vector<Diagnostic> output;
-    DiagnosticBag bag([&](const Diagnostic& entry) { output.push_back(entry); });
+    std::vector<glacier::Diagnostic> output;
+    glacier::DiagnosticBag bag([&](const glacier::Diagnostic& entry) {
+      output.push_back(entry);
+    });
+
     bag.warning("No font for {}", "label");
     CHECK(!bag.hasErrors());
     bag.error("Missing map {:03}", 5);
     bag.info("{}", "{literal}");
     CHECK(bag.hasErrors() && bag.lastError() == "Missing map 005");
     CHECK(output.size() == 3 && output.back().message == "{literal}");
-    CHECK(bag.entries()[0].severity == Diagnostic::Severity::Warning);
+    CHECK(bag.entries()[0].severity == glacier::Diagnostic::Severity::Warning);
     bag.clear();
     CHECK(!bag.hasErrors() && bag.entries().empty() && bag.lastError().empty());
   }
 
   {
-    using namespace std::chrono_literals;
-    const FrameClock::time_point start{};
-    Transition<float> fade;
+    using std::chrono_literals::operator""ms;
+    const glacier::FrameClock::time_point start{};
+    glacier::Transition<float> fade;
     CHECK(fade.sample(0.f, start, 100) == 0.f);
     CHECK(fade.sample(1.f, start, 100) == 0.f);
     CHECK(fade.sample(1.f, start + 50ms, 100) == .5f);
@@ -125,54 +133,67 @@ int main() {
   }
 
   // 1. Signal & ScopedConnection safety
-  Signal<int> onValue;
+  glacier::Signal<int> onValue;
   int received = 0;
   {
-    auto scoped = onValue.connectScoped([&](int v) { received += v; });
+    auto scoped = onValue.connectScoped([&](int v) {
+      received += v;
+    });
+
     onValue.emit(10);
     CHECK(received == 10);
   }
+
   onValue.emit(25);
   CHECK(received == 10);
 
   // 2. Object ownership tree & lookup
-  Object root(nullptr, "root");
-  auto* child = root.emplaceChild<Object>(nullptr, "child");
-  auto* leaf = child->emplaceChild<PushButton>("Save");
+  glacier::Object root(nullptr, "root");
+  auto* child = root.emplaceChild<glacier::Object>(nullptr, "child");
+  auto* leaf = child->emplaceChild<glacier::PushButton>("Save");
   leaf->setObjectName("saveBtn");
   CHECK(root.findChild("saveBtn") == leaf);
 
   // 3. PushButton signal emission
   bool clicked = false;
-  auto clickConn = leaf->clicked.connectScoped([&]() { clicked = true; });
+  auto clickConn = leaf->clicked.connectScoped([&]() {
+    clicked = true;
+  });
+
   leaf->click();
   CHECK(clicked);
 
   {
-    Dialog prompt("Title", {0, 0, 300, 200});
+    glacier::Dialog prompt("Title", {0, 0, 300, 200});
     prompt.setMovable(false);
     int rejected = 0;
-    prompt.rejected.connect([&] { ++rejected; });
-    auto mouse = [&](render::InputEventType type, float x) { return prompt.handleMove({.type = type, .x = x, .y = 14, .button = 1}, {0, 0, 500, 400}); };
-    CHECK(mouse(render::InputEventType::MouseDown, 285));
-    CHECK(mouse(render::InputEventType::MouseUp, 150));
+    prompt.rejected.connect([&] {
+      ++rejected;
+    });
+
+    auto mouse = [&](glacier::render::InputEventType type, float x) {
+      return prompt.handleMove({.type = type, .x = x, .y = 14, .button = 1}, {0, 0, 500, 400});
+    };
+
+    CHECK(mouse(glacier::render::InputEventType::MouseDown, 285));
+    CHECK(mouse(glacier::render::InputEventType::MouseUp, 150));
     CHECK(prompt.isOpen() && !rejected);
     prompt.setClosable(false);
-    CHECK(!mouse(render::InputEventType::MouseDown, 285));
+    CHECK(!mouse(glacier::render::InputEventType::MouseDown, 285));
     prompt.setClosable(true);
-    CHECK(mouse(render::InputEventType::MouseDown, 285));
-    CHECK(mouse(render::InputEventType::MouseUp, 285));
+    CHECK(mouse(glacier::render::InputEventType::MouseDown, 285));
+    CHECK(mouse(glacier::render::InputEventType::MouseUp, 285));
     CHECK(!prompt.isOpen() && rejected == 1);
   }
 
   // 4. VBoxLayout & GridLayout geometry
-  Window window("Test", {0.0f, 0.0f, 300.0f, 200.0f});
-  auto* vbox = window.setLayout<VBoxLayout>();
-  vbox->setMargins(Margins::uniform(10.0f));
+  glacier::Window window("Test", {0.0f, 0.0f, 300.0f, 200.0f});
+  auto* vbox = window.setLayout<glacier::VBoxLayout>();
+  vbox->setMargins(glacier::Margins::uniform(10.0f));
   vbox->setSpacing(6.0f);
 
-  auto* lbl = window.emplaceChild<Label>("Title");
-  auto* btn = window.emplaceChild<PushButton>("OK");
+  auto* lbl = window.emplaceChild<glacier::Label>("Title");
+  auto* btn = window.emplaceChild<glacier::PushButton>("OK");
   vbox->addWidget(lbl);
   vbox->addStretch(1);
   vbox->addWidget(btn);
@@ -181,47 +202,59 @@ int main() {
   CHECK(lbl->geometry().x == 10.0f);
   CHECK(std::fabs(lbl->geometry().width - 280.0f) < 0.01f);
 
-  Widget gridHost;
-  auto* grid = gridHost.setLayout<GridLayout>();
-  grid->setMargins(Margins::uniform(0.0f));
+  glacier::Widget gridHost;
+  auto* grid = gridHost.setLayout<glacier::GridLayout>();
+  grid->setMargins(glacier::Margins::uniform(0.0f));
   grid->setSpacing(4.0f);
-  auto* a = gridHost.emplaceChild<Label>("A");
-  auto* b = gridHost.emplaceChild<LineEdit>("B");
+  auto* a = gridHost.emplaceChild<glacier::Label>("A");
+  auto* b = gridHost.emplaceChild<glacier::LineEdit>("B");
   grid->addWidget(a, 0, 0);
   grid->addWidget(b, 0, 1);
   gridHost.setGeometry({0.0f, 0.0f, 300.0f, 40.0f});
   CHECK(b->geometry().x > a->geometry().right());
 
   // 5. Widget state & signals
-  CheckBox cb("Active");
+  glacier::CheckBox cb("Active");
   cb.setGeometry({1, 2, 100, 28});
   const auto full = cb.sizeHint();
   cb.setIndicatorScale(.75f);
-  CHECK((cb.indicatorRect() == Rect{1, 9.25f, 13.5f, 13.5f}));
+  CHECK((cb.indicatorRect() == glacier::Rect{1, 9.25f, 13.5f, 13.5f}));
   CHECK(cb.sizeHint().width < full.width && cb.sizeHint().height == full.height);
   cb.setIndicatorScale(0.f);
   CHECK(cb.indicatorScale() == .75f);
   cb.setIndicatorScale(1.f);
   bool toggledValue = false;
-  auto cbConn = cb.toggled.connectScoped([&](bool v) { toggledValue = v; });
+  auto cbConn = cb.toggled.connectScoped([&](bool v) {
+    toggledValue = v;
+  });
+
   cb.setChecked(true);
   CHECK(cb.isChecked() && toggledValue);
-  CHECK(!cb.isTristate() && cb.checkState() == CheckState::Checked);
+  CHECK(!cb.isTristate() && cb.checkState() == glacier::CheckState::Checked);
   cb.click();
-  CHECK(!cb.isChecked() && !toggledValue && cb.checkState() == CheckState::Unchecked);
+  CHECK(!cb.isChecked() && !toggledValue && cb.checkState() == glacier::CheckState::Unchecked);
   cb.click();
-  CHECK(cb.checkState() == CheckState::Checked && toggledValue);
+  CHECK(cb.checkState() == glacier::CheckState::Checked && toggledValue);
 
   {
-    using enum CheckState;
-    CheckBox selection("Select all");
-    AbstractButton& button = selection;
-    std::vector<CheckState> states;
-    selection.checkStateChanged.connect([&](CheckState state) { states.push_back(state); });
+    using enum glacier::CheckState;
+    glacier::CheckBox selection("Select all");
+    glacier::AbstractButton& button = selection;
+    std::vector<glacier::CheckState> states;
+    selection.checkStateChanged.connect([&](glacier::CheckState state) {
+      states.push_back(state);
+    });
+
     std::vector<bool> toggles;
-    button.toggled.connect([&](bool checked) { toggles.push_back(checked); });
+    button.toggled.connect([&](bool checked) {
+      toggles.push_back(checked);
+    });
+
     int clicks = 0;
-    button.clicked.connect([&] { ++clicks; });
+    button.clicked.connect([&] {
+      ++clicks;
+    });
+
     selection.setTristate();
     button.click();
     CHECK(button.isChecked() && selection.checkState() == PartiallyChecked);
@@ -229,7 +262,7 @@ int main() {
     CHECK(button.isChecked() && selection.checkState() == Checked);
     button.click();
     CHECK(!button.isChecked() && selection.checkState() == Unchecked);
-    CHECK((states == std::vector<CheckState>{PartiallyChecked, Checked, Unchecked}));
+    CHECK((states == std::vector<glacier::CheckState>{PartiallyChecked, Checked, Unchecked}));
     CHECK((toggles == std::vector<bool>{true, false}));
     CHECK(clicks == 3);
 
@@ -251,47 +284,48 @@ int main() {
     CHECK(selection.checkState() == Unchecked && !button.isChecked() && !toggles.back());
   }
 
-  Slider slider(0.0f, 10.0f, 5.0f);
+  glacier::Slider slider(0.0f, 10.0f, 5.0f);
   slider.setValue(99.0f);
   CHECK(std::fabs(slider.value() - 10.0f) < 0.001f);
 
-  ComboBox combo;
+  glacier::ComboBox combo;
   combo.addItem("One");
   combo.addItem("Two");
   combo.setCurrentIndex(1);
   CHECK(combo.currentText() == "Two");
 
   // 6. Glacial default theme + snowfield light preset
-  const Theme glacierTheme = Theme::defaultTheme();
-  CHECK(glacierTheme.palette.windowBg == Theme::dark().palette.windowBg);
-  CHECK(glacierTheme.palette.accent == Theme::glacier().palette.accent);
-  const Theme lightTheme = Theme::light();
+  const glacier::Theme glacierTheme = glacier::Theme::defaultTheme();
+  CHECK(glacierTheme.palette.windowBg == glacier::Theme::dark().palette.windowBg);
+  CHECK(glacierTheme.palette.accent == glacier::Theme::glacier().palette.accent);
+  const glacier::Theme lightTheme = glacier::Theme::light();
   CHECK(glacierTheme.palette.windowBg != lightTheme.palette.windowBg);
 
   for (const auto& palette : {glacierTheme.palette, lightTheme.palette}) {
     for (const auto& background : {palette.base, palette.surfaceActive, palette.surfaceHover, palette.accent}) {
-      const auto blue = TableView::readableRunColor(Color::fromHex(0x268bd2), background);
-      CHECK(util::colorContrastRatio(blue, background) >= 4.5f);
+      const auto blue = glacier::TableView::readableRunColor(glacier::Color::fromHex(0x268bd2), background);
+      CHECK(glacier::util::colorContrastRatio(blue, background) >= 4.5f);
       CHECK(blue.b > blue.r);
     }
-    CHECK(TableView::readableRunColor(palette.textPrimary, palette.base) == palette.textPrimary);
-    CHECK(util::colorContrastRatio(palette.textPrimary, palette.base) >= 4.5f);
-    CHECK(util::colorContrastRatio(palette.textSecondary, palette.surface) >= 4.5f);
-    CHECK(util::colorContrastRatio(palette.accentText, palette.accent) >= 4.5f);
+
+    CHECK(glacier::TableView::readableRunColor(palette.textPrimary, palette.base) == palette.textPrimary);
+    CHECK(glacier::util::colorContrastRatio(palette.textPrimary, palette.base) >= 4.5f);
+    CHECK(glacier::util::colorContrastRatio(palette.textSecondary, palette.surface) >= 4.5f);
+    CHECK(glacier::util::colorContrastRatio(palette.accentText, palette.accent) >= 4.5f);
   }
 
   // 7. Glacier utility helpers (non-rendering)
-  CHECK(util::hashString("glacier_btn") == util::hashString("glacier_btn"));
-  const std::uint32_t packed = util::packColorABGR32(glacierTheme.palette.accent);
-  const Color unpacked = util::unpackColorABGR32(packed);
+  CHECK(glacier::util::hashString("glacier_btn") == glacier::util::hashString("glacier_btn"));
+  const std::uint32_t packed = glacier::util::packColorABGR32(glacierTheme.palette.accent);
+  const glacier::Color unpacked = glacier::util::unpackColorABGR32(packed);
   CHECK(std::fabs(unpacked.r - glacierTheme.palette.accent.r) < 0.01f);
-  util::TextFilter filter("ice");
+  glacier::util::TextFilter filter("ice");
   CHECK(filter.passFilter("Glacier Ice Theme"));
   CHECK(!filter.passFilter("Desert Sand"));
 
   // 8. Default SDL3 backend + separate GPU primitives
-  render::RendererConfig cfg{};
-  CHECK(cfg.backend == render::BackendType::SDL3);
+  glacier::render::RendererConfig cfg{};
+  CHECK(cfg.backend == glacier::render::BackendType::SDL3);
 #if !GLACIER_WITH_SDL3
   cfg.backend = render::BackendType::Null;
 #endif
@@ -299,35 +333,36 @@ int main() {
   cfg.initialHeight = 600;
   cfg.windowTitle = "UnitTestWindow";
 
-  render::Renderer defaultRenderer(cfg);
+  glacier::render::Renderer defaultRenderer(cfg);
   CHECK(defaultRenderer.isValid());
   CHECK(defaultRenderer.device().backendType() == cfg.backend);
   CHECK(defaultRenderer.window().width() == 800 && defaultRenderer.window().height() == 600);
-  CHECK(defaultRenderer.vertexBuffer().type() == render::BufferType::Vertex);
-  CHECK(defaultRenderer.indexBuffer().type() == render::BufferType::Index);
-  CHECK(defaultRenderer.uniformBuffer().type() == render::BufferType::Uniform);
+  CHECK(defaultRenderer.vertexBuffer().type() == glacier::render::BufferType::Vertex);
+  CHECK(defaultRenderer.indexBuffer().type() == glacier::render::BufferType::Index);
+  CHECK(defaultRenderer.uniformBuffer().type() == glacier::render::BufferType::Uniform);
   CHECK(defaultRenderer.uiShaderProgram().isLinked());
   CHECK(defaultRenderer.uiPipeline().shaderProgram() == &defaultRenderer.uiShaderProgram());
   CHECK(defaultRenderer.whiteTexture().width() == 1 && defaultRenderer.whiteTexture().height() == 1);
 
   {
-    using enum render::InputEventType;
-    using namespace std::chrono_literals;
-    ToolTip tips;
+    using enum glacier::render::InputEventType;
+    using std::chrono_literals::operator""ms;
+    glacier::ToolTip tips;
     tips.setDelay(300ms);
-    Widget root;
-    const Rect viewport{20, 30, 520, 360};
+    glacier::Widget root;
+    const glacier::Rect viewport{20, 30, 520, 360};
     root.setGeometry(viewport);
     root.setToolTip("Parent");
-    auto* child = root.emplaceChild<Widget>();
+    auto* child = root.emplaceChild<glacier::Widget>();
     child->setGeometry({460, 330, 80, 60});
     child->setToolTip("Bottom right\nSecond line");
-    const auto frame = [&](const Widget& widget, std::chrono::milliseconds elapsed) {
+    const auto frame = [&](const glacier::Widget& widget, std::chrono::milliseconds elapsed) {
       defaultRenderer.beginFrame(glacierTheme);
       tips.track(widget);
-      tips.render(defaultRenderer, glacierTheme, viewport, FrameClock::time_point{} + elapsed);
+      tips.render(defaultRenderer, glacierTheme, viewport, glacier::FrameClock::time_point{} + elapsed);
       defaultRenderer.endFrame();
     };
+
     tips.handleEvent({.type = MouseMove, .x = 530, .y = 380});
     frame(root, 0ms);
     frame(root, 299ms);
@@ -346,11 +381,11 @@ int main() {
     CHECK(!tips.isVisible());
 
     tips.handleEvent({.type = MouseUp, .button = 1});
-    Action first("First");
+    glacier::Action first("First");
     first.setToolTip("One");
-    Action second("Second");
+    glacier::Action second("Second");
     second.setToolTip("Two");
-    ToolBar bar;
+    glacier::ToolBar bar;
     bar.setMovable(false);
     bar.addAction(&first);
     bar.addAction(&second);
@@ -360,8 +395,10 @@ int main() {
     frame(bar, 1500ms);
     CHECK(tips.isVisible());
     float x = 35;
-    while (x < 520 && bar.actionAt({x, 40}) != &second)
+    while (x < 520 && bar.actionAt({x, 40}) != &second) {
       ++x;
+    }
+
     CHECK(x < 520);
     tips.handleEvent({.type = MouseMove, .x = x, .y = 40});
     frame(bar, 1501ms);
@@ -376,6 +413,7 @@ int main() {
       frame(bar, 2300ms);
       CHECK(tips.isVisible());
     }
+
     tips.handleEvent({.type = MouseMove, .x = 35, .y = 40, .leftButtonHeld = true});
     frame(bar, 3000ms);
     CHECK(!tips.isVisible());
@@ -392,13 +430,19 @@ int main() {
 
   {
     auto& target = defaultRenderer.window();
-    using enum render::RenderStage;
+    using enum glacier::render::RenderStage;
     std::string order;
-    target.schedule({Overlay, [&](auto&, auto&) { order += 'b'; }});
-    target.schedule({AfterPresent, [&](auto&, auto&) { order += 'd'; }});
+    target.schedule({Overlay, [&](auto&, auto&) {
+                       order += 'b';
+                     }});
+    target.schedule({AfterPresent, [&](auto&, auto&) {
+                       order += 'd';
+                     }});
     target.schedule({Background, [&](auto&, auto& win) {
                        order += 'a';
-                       win.schedule({Background, [&](auto&, auto&) { order += 'c'; }});
+                       win.schedule({Background, [&](auto&, auto&) {
+                                       order += 'c';
+                                     }});
                      }});
     defaultRenderer.beginFrame(glacierTheme);
     defaultRenderer.endFrame(false);
@@ -409,21 +453,21 @@ int main() {
   }
 
   {
-    using enum render::InputEventType;
-    Widget panel;
-    auto* first = panel.emplaceChild<RadioButton>("Stereo");
-    auto* second = panel.emplaceChild<RadioButton>("Mono");
-    auto* disabled = panel.emplaceChild<PushButton>("Disabled");
+    using enum glacier::render::InputEventType;
+    glacier::Widget panel;
+    auto* first = panel.emplaceChild<glacier::RadioButton>("Stereo");
+    auto* second = panel.emplaceChild<glacier::RadioButton>("Mono");
+    auto* disabled = panel.emplaceChild<glacier::PushButton>("Disabled");
     disabled->setEnabled(false);
-    auto* dial = panel.emplaceChild<Dial>();
-    ScrollArea area;
-    Widget shortContent;
+    auto* dial = panel.emplaceChild<glacier::Dial>();
+    glacier::ScrollArea area;
+    glacier::Widget shortContent;
     area.setGeometry({0, 0, 200, 100});
     area.setContentWidget(&shortContent);
     CHECK(area.scrollbarTrackRect().height == 0 && shortContent.geometry().width == 200);
     area.setAutoHideScrollBar(false);
     CHECK(area.scrollbarThumbRect().height > 0 && shortContent.geometry().width == 190);
-    auto* bar = panel.emplaceChild<ScrollBar>(Orientation::Horizontal);
+    auto* bar = panel.emplaceChild<glacier::ScrollBar>(glacier::Orientation::Horizontal);
     bar->setRange(0, 0);
     CHECK(!bar->isVisible());
     bar->setAutoHide(false);
@@ -431,8 +475,11 @@ int main() {
     bar->setAutoHide(true);
     bar->setRange(0, 100);
     CHECK(bar->isVisible());
-    FocusChain chain(panel);
-    const auto key = [&](render::InputEventType type, bool shift = false) { return chain.handleEvent(defaultRenderer, {.type = type, .shift = shift}); };
+    glacier::FocusChain chain(panel);
+    const auto key = [&](glacier::render::InputEventType type, bool shift = false) {
+      return chain.handleEvent(defaultRenderer, {.type = type, .shift = shift});
+    };
+
     CHECK(key(KeyTab) && chain.current() == first);
     CHECK(key(KeySpace) && first->isChecked());
     CHECK(key(KeyRight) && second->isChecked() && !first->isChecked());
@@ -443,9 +490,9 @@ int main() {
     CHECK(key(KeyTab, true) && chain.current() == dial);
     CHECK(key(KeyHome) && dial->value() == dial->minimum());
 
-    ActionGroup modes;
-    Action one("One");
-    Action two("Two");
+    glacier::ActionGroup modes;
+    glacier::Action one("One");
+    glacier::Action two("Two");
     modes.addAction(&one);
     modes.addAction(&two);
     one.trigger();
@@ -453,7 +500,7 @@ int main() {
     CHECK(!one.isChecked() && modes.checkedAction() == &two);
     one.setDecoration("Ctrl+1");
     CHECK(one.decorationText() == "Ctrl+1");
-    MenuBar menus;
+    glacier::MenuBar menus;
     auto* menu = menus.addMenu("Mode");
     menu->addAction(&one);
     menu->addAction(&two);
@@ -463,48 +510,50 @@ int main() {
   }
 
   // 9. Drop-in custom backend registration test
-  render::BackendRegistry::instance().registerBackend(render::BackendType::Custom, "MockDropIn", []() { return std::make_unique<render::NullRenderDevice>(); });
+  glacier::render::BackendRegistry::instance().registerBackend(glacier::render::BackendType::Custom, "MockDropIn", []() {
+    return std::make_unique<glacier::render::NullRenderDevice>();
+  });
 
-  render::RendererConfig customCfg{};
-  customCfg.backend = render::BackendType::Custom;
+  glacier::render::RendererConfig customCfg{};
+  customCfg.backend = glacier::render::BackendType::Custom;
   customCfg.customBackendName = "MockDropIn";
-  render::Renderer customRenderer(customCfg);
-  CHECK(customRenderer.device().backendType() == render::BackendType::Null);
+  glacier::render::Renderer customRenderer(customCfg);
+  CHECK(customRenderer.device().backendType() == glacier::render::BackendType::Null);
 
   // 10. Modular Hi-DPI / DisplayMetrics across macOS, Wayland, X11, Windows
-  const auto macRetina = render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.0f, render::PlatformKind::MacOS);
+  const auto macRetina = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.0f, glacier::render::PlatformKind::MacOS);
   CHECK(std::fabs(macRetina.effectiveContentScale() - 2.0f) < 0.001f);
   CHECK(std::fabs(macRetina.framebufferScale().x - 2.0f) < 0.001f);
-  const Vec2 px = macRetina.logicalToPixel(Vec2{100.0f, 50.0f});
+  const glacier::Vec2 px = macRetina.logicalToPixel(glacier::Vec2{100.0f, 50.0f});
   CHECK(std::fabs(px.x - 200.0f) < 0.001f && std::fabs(px.y - 100.0f) < 0.001f);
-  const Vec2 back = macRetina.pixelToLogical(px);
+  const glacier::Vec2 back = macRetina.pixelToLogical(px);
   CHECK(std::fabs(back.x - 100.0f) < 0.001f && std::fabs(back.y - 50.0f) < 0.001f);
 
-  const auto waylandFrac = render::DisplayMetrics::computeFromPlatform(1280, 720, 1920, 1080, 1.5f, 1.5f, render::PlatformKind::Wayland);
+  const auto waylandFrac = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 1920, 1080, 1.5f, 1.5f, glacier::render::PlatformKind::Wayland);
   CHECK(std::fabs(waylandFrac.effectiveContentScale() - 1.5f) < 0.001f);
 
-  const auto x11Dpi = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.75f, render::PlatformKind::X11);
+  const auto x11Dpi = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.75f, glacier::render::PlatformKind::X11);
   CHECK(std::fabs(x11Dpi.effectiveContentScale() - 1.75f) < 0.001f);
 
-  const auto winPerMon = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.25f, render::PlatformKind::Windows);
+  const auto winPerMon = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.25f, glacier::render::PlatformKind::Windows);
   CHECK(std::fabs(winPerMon.effectiveContentScale() - 1.25f) < 0.001f);
 
-  const auto physOnly = render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.5f, render::PlatformKind::MacOS, render::HiDpiMode::PhysicalPixels);
+  const auto physOnly = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.5f, glacier::render::PlatformKind::MacOS, glacier::render::HiDpiMode::PhysicalPixels);
   CHECK(std::fabs(physOnly.effectiveContentScale() - 1.0f) < 0.001f);
-  CHECK(defaultRenderer.window().displayMetrics().platform == render::PlatformKind::Headless);
-  defaultRenderer.window().setHiDpiMode(render::HiDpiMode::DisplayScaleOnly);
-  CHECK(defaultRenderer.window().displayMetrics().mode == render::HiDpiMode::DisplayScaleOnly);
-  const auto zoomedWin = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.0f, render::PlatformKind::X11, render::HiDpiMode::Auto, 1.5f);
+  CHECK(defaultRenderer.window().displayMetrics().platform == glacier::render::PlatformKind::Headless);
+  defaultRenderer.window().setHiDpiMode(glacier::render::HiDpiMode::DisplayScaleOnly);
+  CHECK(defaultRenderer.window().displayMetrics().mode == glacier::render::HiDpiMode::DisplayScaleOnly);
+  const auto zoomedWin = glacier::render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.0f, glacier::render::PlatformKind::X11, glacier::render::HiDpiMode::Auto, 1.5f);
   CHECK(std::fabs(zoomedWin.effectiveRenderScale().x - 1.5f) < 0.001f);
   CHECK(std::fabs(zoomedWin.logicalViewportWidth() - (1280.0f / 1.5f)) < 0.5f);
 
   {
-    using enum render::InputEventType;
-    auto language = LanguageDefinition::parse(R"({"name":"Test","keywords":["void"],"lineComment":"//","indentation":4})");
+    using enum glacier::render::InputEventType;
+    auto language = glacier::LanguageDefinition::parse(R"({"name":"Test","keywords":["void"],"lineComment":"//","indentation":4})");
     CHECK(language && language->keywords.contains("void"));
-    CHECK(!LanguageDefinition::parse(R"({"name":"bad","indentation":0})"));
-    CHECK(!LanguageDefinition::parse("{"));
-    ScriptEditor script;
+    CHECK(!glacier::LanguageDefinition::parse(R"({"name":"bad","indentation":0})"));
+    CHECK(!glacier::LanguageDefinition::parse("{"));
+    glacier::ScriptEditor script;
     script.setGeometry({10, 10, 460, 170});
     CHECK(script.lineNumbersVisible());
     script.setLineNumbersVisible(false);
@@ -531,9 +580,9 @@ int main() {
   }
 
   // 11. Default application font
-  FontManager fonts;
+  glacier::FontManager fonts;
   CHECK(fonts.isValid());
-  CHECK(fonts.defaultFont().family == FontManager::FLAGSHIP_FAMILY);
+  CHECK(fonts.defaultFont().family == glacier::FontManager::FLAGSHIP_FAMILY);
   {
     auto invalid = fonts.defaultFont();
     invalid.family = "Glacier UI Nonexistent";
@@ -548,20 +597,22 @@ int main() {
       CHECK(fonts.shape("size", invalid).glyphs.empty());
       CHECK(fonts.rasterize(glyph, invalid).width == 0);
     }
-    ShapingOptions bad;
+
+    glacier::ShapingOptions bad;
     bad.features = {"? invalid feature !"};
     CHECK(fonts.shape("feature", fonts.defaultFont(), bad).glyphs.empty());
     CHECK(fonts.isValid() && !fonts.shape("A").glyphs.empty());
   }
-  CHECK(fonts.defaultFont().assetPath == FontManager::FLAGSHIP_PATH);
-  CHECK(fonts.defaultHinting() == FontHinting::Full);
-  CHECK(fontHintingName(fonts.defaultHinting()) == "Full");
+
+  CHECK(fonts.defaultFont().assetPath == glacier::FontManager::FLAGSHIP_PATH);
+  CHECK(fonts.defaultHinting() == glacier::FontHinting::Full);
+  CHECK(glacier::fontHintingName(fonts.defaultHinting()) == "Full");
 
   CHECK(fonts.defaultFont().family == "Noto Sans");
-  CHECK(fonts.findFont("Noto Sans", FontWeight::Bold, true)->italic);
+  CHECK(fonts.findFont("Noto Sans", glacier::FontWeight::Bold, true)->italic);
   CHECK(fonts.measureText("WWW").width > fonts.measureText("iii").width);
   const auto ligature = fonts.shape("ffi");
-  ShapingOptions options;
+  glacier::ShapingOptions options;
   options.features = {"liga=0"};
   CHECK(ligature.usedHarfBuzz && ligature.glyphs.size() < fonts.shape("ffi", fonts.defaultFont(), options).glyphs.size());
   CHECK(ligature.glyphs.front().cluster == 0);
@@ -571,8 +622,9 @@ int main() {
     CHECK(glyph.glyphId != 0);
     CHECK(!fonts.rasterize(glyph, fonts.defaultFont()).coverage.empty());
   }
+
   auto dynamicFont = fonts.defaultFont();
-  dynamicFont.hinting = FontHinting::Slight;
+  dynamicFont.hinting = glacier::FontHinting::Slight;
   for (float size : {14.f, 24.5f, 28.f, 14.f}) {
     dynamicFont.pointSize = size;
     dynamicFont.supersample = true;
@@ -590,16 +642,20 @@ int main() {
           for (int i = 0; i < 4; ++i) {
             int sx = 2 * (int(x) + small.left) - large.left + i % 2;
             int sy = 2 * (int(y) - small.top) + large.top + i / 2;
-            if (sx >= 0 && sx < int(large.width) && sy >= 0 && sy < int(large.height))
+            if (sx >= 0 && sx < int(large.width) && sy >= 0 && sy < int(large.height)) {
               sum += large.coverage[sy * large.width + sx];
+            }
           }
+
           CHECK(small.coverage[y * small.width + x] == (sum + 2) / 4);
         }
       }
     }
+
     dynamicFont.supersample = false;
     CHECK(fonts.shape("jA ", dynamicFont).totalAdvance == run.totalAdvance);
   }
+
   // Reference clusters shaped directly with HarfBuzz and the bundled Noto Sans Sinhala Regular.
   CHECK(fonts.registerFont({.family = "Noto Sans Sinhala", .assetPath = "assets/fonts/NotoSansSinhala-Regular.ttf"}));
   const auto checkSinhala = [&](std::string_view text, std::initializer_list<unsigned> glyphs) {
@@ -607,8 +663,8 @@ int main() {
       auto font = fonts.defaultFont();
       font.pointSize *= scale;
       const auto run = fonts.shape(text, font);
-      CHECK(run.script == TextScript::Sinhala);
-      CHECK(run.usedHarfBuzz && run.direction == TextDirection::LeftToRight);
+      CHECK(run.script == glacier::TextScript::Sinhala);
+      CHECK(run.usedHarfBuzz && run.direction == glacier::TextDirection::LeftToRight);
       CHECK(run.glyphs.size() == glyphs.size());
       auto expected = glyphs.begin();
       for (const auto& glyph : run.glyphs) {
@@ -620,6 +676,7 @@ int main() {
       }
     }
   };
+
   checkSinhala("ශ්‍රී", {58, 130, 96});
   checkSinhala("ක්‍ර", {23, 130});
   checkSinhala("කෙ", {114, 23});
@@ -629,6 +686,7 @@ int main() {
   for (const auto& glyph : fonts.shape("UI ආයුබෝවන්! ශ්‍රී ලංකාව • සිංහල භාෂාව").glyphs) {
     CHECK(glyph.glyphId != 0);
   }
+
   auto custom = fonts.defaultFont();
   custom.family = "Custom";
   CHECK(fonts.registerFont(custom));
@@ -636,7 +694,7 @@ int main() {
   CHECK(fonts.setDefaultFont(custom));
   CHECK(fonts.measureText("ffi").width > ligature.totalAdvance);
   CHECK(!fonts.removeFamily("Custom"));
-  CHECK(fonts.setDefaultFont(FontDescriptor{}));
+  CHECK(fonts.setDefaultFont(glacier::FontDescriptor{}));
   CHECK(fonts.removeFamily("Custom"));
   custom.assetPath = "missing-font.ttf";
   CHECK(!fonts.registerFont(custom));
@@ -645,20 +703,20 @@ int main() {
   CHECK(fonts.fallbackFamilies().empty());
   CHECK(fonts.shape("\U0010FFFF").glyphs.front().glyphId == 0);
 
-  const auto checkImage = Image::loadPNG("assets/icons/apply.png");
+  const auto checkImage = glacier::Image::loadPNG("assets/icons/apply.png");
   CHECK(!checkImage.isNull() && checkImage.width() == 64);
-  CHECK(Image::loadPNG("missing.png").isNull());
-  CHECK(Image::fromRGBA8(2, 2, {}).isNull());
-  PushButton iconButton;
+  CHECK(glacier::Image::loadPNG("missing.png").isNull());
+  CHECK(glacier::Image::fromRGBA8(2, 2, {}).isNull());
+  glacier::PushButton iconButton;
   iconButton.setIcon(checkImage);
-  CHECK(iconButton.sizeHint() == (Size{28, 28}));
+  CHECK(iconButton.sizeHint() == (glacier::Size{28, 28}));
   iconButton.setIconSize({32, 32});
-  CHECK(iconButton.sizeHint() == (Size{44, 44}));
+  CHECK(iconButton.sizeHint() == (glacier::Size{44, 44}));
   iconButton.setText("Confirm selection");
   const auto combined = iconButton.sizeHint();
   iconButton.setIcon({});
   CHECK(combined.width == iconButton.sizeHint().width + 38);
-  Theme sheetTheme = Theme::dark();
+  glacier::Theme sheetTheme = glacier::Theme::dark();
   CHECK(sheetTheme.setStyleSheet(R"(
     PushButton, Label {
       color: #fff;
@@ -675,11 +733,11 @@ int main() {
     }
   )"));
   iconButton.setObjectName("commit");
-  CHECK(iconButton.styled(sheetTheme, "PushButton", {}).background.toABGR32() == Color::fromHex(0x111111).toABGR32());
+  CHECK(iconButton.styled(sheetTheme, "PushButton", {}).background.toABGR32() == glacier::Color::fromHex(0x111111).toABGR32());
   iconButton.setHovered(true);
   auto style = iconButton.styled(sheetTheme, "PushButton", {});
-  CHECK(style.background.toABGR32() == Color::fromHex(0x0088cc).toABGR32());
-  CHECK(style.border.toABGR32() == Color::fromHex(0x112233).toABGR32());
+  CHECK(style.background.toABGR32() == glacier::Color::fromHex(0x0088cc).toABGR32());
+  CHECK(style.border.toABGR32() == glacier::Color::fromHex(0x112233).toABGR32());
   CHECK(style.radius == 6 && style.borderWidth == 2);
   CHECK(iconButton.setStyleSheet("border-radius: 3px;"));
   CHECK(!iconButton.setStyleSheet("border-radius: -4px;"));
@@ -688,17 +746,21 @@ int main() {
   CHECK(iconButton.styled(sheetTheme, "PushButton", {}).radius == 6);
 
   {
-    Widget panel;
-    auto* group = panel.emplaceChild<GroupBox>("Scope");
-    auto* direct = group->emplaceChild<PushButton>("Direct");
-    auto* nested = group->emplaceChild<Widget>()->emplaceChild<PushButton>("Nested");
-    auto* outside = panel.emplaceChild<PushButton>("Outside");
-    group->registerStyleProperty("outline", [](std::span<const CssToken> tokens) -> StyleSheet::Handler {
-      if (tokens.size() != 1 || tokens.front().kind != CssKind::String) {
+    glacier::Widget panel;
+    auto* group = panel.emplaceChild<glacier::GroupBox>("Scope");
+    auto* direct = group->emplaceChild<glacier::PushButton>("Direct");
+    auto* nested = group->emplaceChild<glacier::Widget>()->emplaceChild<glacier::PushButton>("Nested");
+    auto* outside = panel.emplaceChild<glacier::PushButton>("Outside");
+    group->registerStyleProperty("outline", [](std::span<const glacier::CssToken> tokens) -> glacier::StyleSheet::Handler {
+      if (tokens.size() != 1 || tokens.front().kind != glacier::CssKind::String) {
         return {};
       }
-      return [](ControlStyle& style) { style.borderWidth = 4; };
+
+      return [](glacier::ControlStyle& style) {
+        style.borderWidth = 4;
+      };
     });
+
     CHECK(group->setStyleSheet(R"css(
       GroupBox AbstractButton {
         border-radius: 8px;
@@ -708,7 +770,10 @@ int main() {
         outline: "solid; icy";
       }
     )css"));
-    const auto resolve = [&](Widget* widget) { return widget->styled(sheetTheme, widget->styleType(), {}); };
+    const auto resolve = [&](glacier::Widget* widget) {
+      return widget->styled(sheetTheme, widget->styleType(), {});
+    };
+
     CHECK(resolve(direct).radius == 8 && resolve(direct).borderWidth == 4);
     CHECK(resolve(nested).radius == 8 && resolve(nested).borderWidth == 0);
     CHECK(resolve(outside).radius == 0);
@@ -719,36 +784,46 @@ int main() {
   }
 
   // 12. Qt Core: Variant, Property, Action, UndoStack, Timer, Settings
-  Variant vStr(std::string("Glacier"));
+  glacier::Variant vStr(std::string("Glacier"));
   CHECK(vStr.isValid() && vStr.valueOr<std::string>({}) == "Glacier");
 
-  Property<int> prop(5);
+  glacier::Property<int> prop(5);
   int propSeen = 0;
-  auto propConn = prop.changed.connectScoped([&](const int& val) { propSeen = val; });
+  auto propConn = prop.changed.connectScoped([&](const int& val) {
+    propSeen = val;
+  });
+
   prop.setValue(42);
   CHECK(propSeen == 42);
 
-  Action saveAct("Save");
+  glacier::Action saveAct("Save");
   saveAct.setShortcut("Ctrl+S");
   bool actTriggered = false;
-  auto actConn = saveAct.triggered.connectScoped([&](bool) { actTriggered = true; });
+  auto actConn = saveAct.triggered.connectScoped([&](bool) {
+    actTriggered = true;
+  });
+
   saveAct.trigger();
   CHECK(actTriggered);
 
-  struct IncCmd final : UndoCommand {
+  struct IncCmd final : glacier::UndoCommand {
     int& target;
 
     explicit IncCmd(int& t)
-    : UndoCommand("Inc")
+    : glacier::UndoCommand("Inc")
     , target(t) {}
 
-    void undo() override { --target; }
+    void undo() override {
+      --target;
+    }
 
-    void redo() override { ++target; }
+    void redo() override {
+      ++target;
+    }
   };
 
   int counter = 0;
-  UndoStack undoStack;
+  glacier::UndoStack undoStack;
   undoStack.push(std::make_unique<IncCmd>(counter));
   CHECK(counter == 1 && undoStack.canUndo());
   undoStack.undo();
@@ -756,34 +831,40 @@ int main() {
   undoStack.redo();
   CHECK(counter == 1);
 
-  Timer timer(0.5);
+  glacier::Timer timer(0.5);
   int ticks = 0;
-  auto tConn = timer.timeout.connectScoped([&]() { ++ticks; });
+  auto tConn = timer.timeout.connectScoped([&]() {
+    ++ticks;
+  });
+
   timer.start();
   timer.tick(0.6);
   CHECK(ticks == 1);
 
-  Settings settings;
+  glacier::Settings settings;
   settings.setValue("theme", "glacier");
-  Settings loaded;
+  glacier::Settings loaded;
   loaded.deserialize(settings.serialize());
   CHECK(loaded.value("theme") == "glacier");
 
   {
-    using enum render::InputEventType;
-    using Area = ToolBar::Area;
-    ToolBarManager tools;
+    using enum glacier::render::InputEventType;
+    using Area = glacier::ToolBar::Area;
+    glacier::ToolBarManager tools;
     auto& first = tools.addToolBar("First");
     auto& second = tools.addToolBar("Second");
     auto& bottom = tools.addToolBar("Bottom", Area::Bottom);
     auto& left = tools.addToolBar("Left", Area::Left);
     auto& right = tools.addToolBar("Right", Area::Right);
-    const Rect workspace{10, 26, 800, 600};
+    const glacier::Rect workspace{10, 26, 800, 600};
     const auto free = tools.layoutIn(workspace);
     CHECK(first.geometry().right() < second.geometry().x);
     CHECK(free.y == first.geometry().bottom() && free.bottom() == bottom.geometry().y);
     CHECK(free.x == left.geometry().right() && free.right() == right.geometry().x);
-    const auto mouse = [&](render::InputEventType type, float x, float y) { return tools.handleEvent(defaultRenderer, {.type = type, .x = x, .y = y, .button = 1}); };
+    const auto mouse = [&](glacier::render::InputEventType type, float x, float y) {
+      return tools.handleEvent(defaultRenderer, {.type = type, .x = x, .y = y, .button = 1});
+    };
+
     CHECK(mouse(MouseDown, second.geometry().x + 5, 40));
     CHECK(mouse(MouseMove, 12, 40));
     const auto preview = second.dropPreview();
@@ -803,7 +884,7 @@ int main() {
   }
 
   // 13. Extra Qt widgets: SpinBox, ProgressBar, Splitter, TreeView, TableView, MenuBar, ToolBar, StatusBar, Dialog
-  SpinBox spin(0, 10, 3);
+  glacier::SpinBox spin(0, 10, 3);
   spin.setGeometry({0.0f, 0.0f, 140.0f, 28.0f});
   CHECK(spin.plusButtonRect().bottom() == spin.minusButtonRect().y);
   CHECK(spin.plusButtonRect().right() == spin.geometry().right());
@@ -812,85 +893,87 @@ int main() {
   spin.stepUp();
   CHECK(spin.value() == 4);
 
-  ProgressBar progress(0.0f, 100.0f, 50.0f);
+  glacier::ProgressBar progress(0.0f, 100.0f, 50.0f);
   CHECK(std::fabs(progress.progress() - 0.5f) < 0.001f);
 
-  TreeView tree;
-  tree.addRootItem("Scene").children.push_back(TreeNode{"Player", true, {}});
+  glacier::TreeView tree;
+  tree.addRootItem("Scene").children.push_back(glacier::TreeNode{"Player", true, {}});
   tree.setSelectedRow(1);
   CHECK(tree.selectedRow() == 1);
   tree.setBranchRadius(-1.f);
   CHECK(tree.branchRadius() == 0.f);
   tree.setBranchRadius(100.f);
-  CHECK(tree.branchRadius() == TreeView::kRowHeight * .5f);
+  CHECK(tree.branchRadius() == glacier::TreeView::kRowHeight * .5f);
   tree.setBranchRadius(6.f);
   CHECK(tree.branchRadius() == 6.f);
   tree.setGeometry({0, 0, 200, 160});
-  tree.roots()[0].children[0].children.push_back(TreeNode{"Sword"});
-  tree.roots()[0].children[0].children[0].children.push_back(TreeNode{"Gem"});
-  tree.roots()[0].children.push_back(TreeNode{"Camera"});
+  tree.roots()[0].children[0].children.push_back(glacier::TreeNode{"Sword"});
+  tree.roots()[0].children[0].children[0].children.push_back(glacier::TreeNode{"Gem"});
+  tree.roots()[0].children.push_back(glacier::TreeNode{"Camera"});
   CHECK(tree.rowLabel(3) == "Gem" && tree.rowLabel(4) == "Camera");
   CHECK(tree.rowLabel(2) == "Sword" && tree.rowAt({50, 50}) == 2);
   CHECK(tree.handleClick({48, 34}) && tree.selectedRow() == 1 && tree.rowLabel(2) == "Sword");
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Camera" && tree.rowLabel(3).empty());
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Sword");
-  TableView columns;
+  glacier::TableView columns;
   columns.setHeaders({"Name", "ID", "Location"});
   columns.setGeometry({0, 0, 300, 120});
   columns.setColumnWidth(1, 48);
   columns.setColumnWidth(2, 92);
-  columns.setColumnAlignment(1, Alignment::Trailing);
-  CHECK(columns.columnWidth(0) == 160 && columns.columnWidth(1) == 48 && columns.columnAlignment(1) == Alignment::Trailing);
+  columns.setColumnAlignment(1, glacier::Alignment::Trailing);
+  CHECK(columns.columnWidth(0) == 160 && columns.columnWidth(1) == 48 && columns.columnAlignment(1) == glacier::Alignment::Trailing);
   CHECK(!columns.columnsResizable() && columns.columnWidth(-1) == 0 && columns.columnWidth(3) == 0);
   columns.setColumnsResizable(true);
-  CHECK(columns.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 208, .y = 12, .button = 1}));
-  CHECK(columns.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 225, .y = 12}));
-  CHECK(columns.handleScrollBarEvent({.type = render::InputEventType::MouseUp, .x = 225, .y = 12, .button = 1}));
+  CHECK(columns.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseDown, .x = 208, .y = 12, .button = 1}));
+  CHECK(columns.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseMove, .x = 225, .y = 12}));
+  CHECK(columns.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseUp, .x = 225, .y = 12, .button = 1}));
   CHECK(columns.columnWidth(1) == 65 && columns.columnWidth(2) == 75 && columns.columnWidth(0) == 160);
-  TreeView properties;
+  glacier::TreeView properties;
   properties.setGeometry({10, 10, 320, 84});
   properties.setHeaders({"Name", "Value", "Type"});
   properties.setFirstColumnWidth(120);
   auto& propertyRoot = properties.addRootItem("Globals");
   propertyRoot.columns = {"4", "Object"};
-  for (int i = 0; i < 4; ++i)
-    propertyRoot.children.push_back(TreeNode{std::to_string(i), true, {}, {"true", "Boolean"}});
+  for (int i = 0; i < 4; ++i) {
+    propertyRoot.children.push_back(glacier::TreeNode{std::to_string(i), true, {}, {"true", "Boolean"}});
+  }
+
   CHECK(properties.rowCount() == 5 && properties.columnCount() == 3);
   CHECK(properties.columnWidth(1) == 98 && properties.cellText(3, 2) == "Boolean");
   properties.setColumnsResizable(true);
-  properties.setColumnAlignment(2, Alignment::Center);
-  CHECK(properties.columnAlignment(2) == Alignment::Center);
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseDown, .x = 132, .y = 20, .button = 1}));
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseUp, .x = 142, .y = 20, .button = 1}));
+  properties.setColumnAlignment(2, glacier::Alignment::Center);
+  CHECK(properties.columnAlignment(2) == glacier::Alignment::Center);
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = 132, .y = 20, .button = 1}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseUp, .x = 142, .y = 20, .button = 1}));
   CHECK(properties.columnWidth(0) == 130 && properties.columnWidth(1) == 88 && properties.columnWidth(2) == 98);
   CHECK(properties.rowAt({20, 30}) == -1);
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseDown, .x = 210, .y = 40, .button = 1}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = 210, .y = 40, .button = 1}));
   CHECK(properties.rowCount() == 5);
-  CHECK(properties.handleEvent({.type = render::InputEventType::KeyRight}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::KeyRight}));
   CHECK(properties.selectedRow() == 1);
-  CHECK(properties.handleEvent({.type = render::InputEventType::KeyLeft}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::KeyLeft}));
   CHECK(properties.selectedRow() == 0);
   properties.setExpanded(0, false);
   CHECK(properties.rowCount() == 1);
   properties.setExpanded(0, true);
   CHECK(properties.handleWheel(-1, {20, 50}));
   CHECK(properties.firstVisibleRow() == 2 && properties.rowAt({30, 40}) == 2);
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseDown, .x = 319, .y = 85, .button = 1}));
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseMove, .x = 350, .y = 5}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = 319, .y = 85, .button = 1}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseMove, .x = 350, .y = 5}));
   CHECK(properties.firstVisibleRow() == 0 && properties.selectedRow() == 0);
-  CHECK(properties.handleEvent({.type = render::InputEventType::MouseUp, .x = 350, .y = 5, .button = 1}));
+  CHECK(properties.handleEvent({.type = glacier::render::InputEventType::MouseUp, .x = 350, .y = 5, .button = 1}));
   properties.clear();
   CHECK(properties.selectedRow() == -1 && properties.rowCount() == 0);
 
-  TableView table;
+  glacier::TableView table;
   table.setHeaders({"Key", "Value"});
-  table.setColumnAlignment(0, Alignment::Trailing);
-  table.setColumnAlignment(1, Alignment::Center);
-  table.setColumnAlignment(-1, Alignment::Center);
-  CHECK(table.columnAlignment(0) == Alignment::Trailing && table.columnAlignment(1) == Alignment::Center);
-  CHECK(table.columnAlignment(-1) == Alignment::Leading && table.columnAlignment(2) == Alignment::Leading);
+  table.setColumnAlignment(0, glacier::Alignment::Trailing);
+  table.setColumnAlignment(1, glacier::Alignment::Center);
+  table.setColumnAlignment(-1, glacier::Alignment::Center);
+  CHECK(table.columnAlignment(0) == glacier::Alignment::Trailing && table.columnAlignment(1) == glacier::Alignment::Center);
+  CHECK(table.columnAlignment(-1) == glacier::Alignment::Leading && table.columnAlignment(2) == glacier::Alignment::Leading);
   table.addRow({"Font", "Noto Sans"});
-  table.setCellRuns(0, 1, {{"Noto ", {}}, {"Sans", Color::fromHex(0xabcdef)}});
+  table.setCellRuns(0, 1, {{"Noto ", {}}, {"Sans", glacier::Color::fromHex(0xabcdef)}});
   CHECK(table.cellText(0, 1) == "Noto Sans");
   table.setSelectedRow(0);
   CHECK(table.rowCount() == 1 && table.selectedRow() == 0);
@@ -905,28 +988,33 @@ int main() {
   CHECK(table.selectedRow() == -1 && !table.isRowEnabled(0));
 
   table.setGeometry({0, 0, 200, 150});
-  for (int i = 0; i < 100; ++i)
+  for (int i = 0; i < 100; ++i) {
     table.addRow({std::to_string(i)});
-  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 188, .y = 35}));
-  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
+  }
+
+  CHECK(table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseMove, .x = 188, .y = 35}));
+  CHECK(table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
   CHECK(table.firstVisibleRow() == 0 && table.rowAt({188, 35}) == -1);
-  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 240, .y = 200}));
+  CHECK(table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseMove, .x = 240, .y = 200}));
   CHECK(table.firstVisibleRow() == 100 - table.visibleRowCount());
-  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseUp, .x = 240, .y = 200, .button = 1}));
-  CHECK(!table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 240, .y = 20}));
+  CHECK(table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseUp, .x = 240, .y = 200, .button = 1}));
+  CHECK(!table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseMove, .x = 240, .y = 20}));
   CHECK(table.firstVisibleRow() == 100 - table.visibleRowCount() && table.selectedRow() == -1);
   table.clearRows();
-  CHECK(!table.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
+  CHECK(!table.handleScrollBarEvent({.type = glacier::render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
 
-  ListWidget addList;
+  glacier::ListWidget addList;
   addList.setGeometry({0, 0, 160, 44});
   int requests = 0;
-  addList.dummyRowActivated.connect([&] { ++requests; });
+  addList.dummyRowActivated.connect([&] {
+    ++requests;
+  });
+
   CHECK(!addList.handleClick({20, 10}));
-  addList.setDummyRow(TableView::DummyRowMode::DoubleClick, "Add");
+  addList.setDummyRow(glacier::TableView::DummyRowMode::DoubleClick, "Add");
   CHECK(addList.handleClick({20, 10}) && requests == 0);
   CHECK(addList.handleClick({20, 10}, 2) && requests == 1 && addList.count() == 0);
-  const auto listIcon = Image::fromRGBA8(1, 1, std::array<std::uint8_t, 4>{128, 220, 255, 255});
+  const auto listIcon = glacier::Image::fromRGBA8(1, 1, std::array<std::uint8_t, 4>{128, 220, 255, 255});
   CHECK(!listIcon.isShared() && listIcon.rgba8().size() == 4 && listIcon.rgba8()[1] == 220);
   addList.addItem("One", listIcon);
   CHECK(listIcon.isShared());
@@ -938,29 +1026,32 @@ int main() {
   addList.setCurrentRow(0);
   addList.scrollToRow(2);
   CHECK(addList.firstVisibleRow() == 1 && addList.isDummyRow(addList.rowAt({20, 32})));
-  addList.setDummyRow(TableView::DummyRowMode::Click, "Add");
+  addList.setDummyRow(glacier::TableView::DummyRowMode::Click, "Add");
   CHECK(addList.handleClick({20, 32}) && requests == 2 && addList.currentRow() == 0);
   addList.setEnabled(false);
   CHECK(!addList.handleClick({20, 32}) && requests == 2);
-  addList.setDummyRow(TableView::DummyRowMode::Disabled);
+  addList.setDummyRow(glacier::TableView::DummyRowMode::Disabled);
   CHECK(addList.firstVisibleRow() == 0 && addList.displayRowCount() == 2);
-  Dialog dlg("Confirm");
+  glacier::Dialog dlg("Confirm");
   bool accepted = false;
-  auto dConn = dlg.accepted.connectScoped([&]() { accepted = true; });
+  auto dConn = dlg.accepted.connectScoped([&]() {
+    accepted = true;
+  });
+
   dlg.accept();
-  CHECK(accepted && dlg.result() == DialogCode::Accepted);
+  CHECK(accepted && dlg.result() == glacier::DialogCode::Accepted);
 
   // 14. Multi-window & Docking manager
-  dock::WindowManager winMgr(defaultRenderer.device());
-  dock::DockManager dockMgr;
-  Widget central;
-  dock::DockWidget leftDock("Hierarchy");
-  dock::DockWidget rightDock("Inspector");
-  dock::DockWidget bottomDock("Console");
+  glacier::dock::WindowManager winMgr(defaultRenderer.device());
+  glacier::dock::DockManager dockMgr;
+  glacier::Widget central;
+  glacier::dock::DockWidget leftDock("Hierarchy");
+  glacier::dock::DockWidget rightDock("Inspector");
+  glacier::dock::DockWidget bottomDock("Console");
   dockMgr.setCentralWidget(&central);
-  dockMgr.addDockWidget(&leftDock, dock::DockArea::Left);
-  dockMgr.addDockWidget(&rightDock, dock::DockArea::Right);
-  dockMgr.addDockWidget(&bottomDock, dock::DockArea::Bottom);
+  dockMgr.addDockWidget(&leftDock, glacier::dock::DockArea::Left);
+  dockMgr.addDockWidget(&rightDock, glacier::dock::DockArea::Right);
+  dockMgr.addDockWidget(&bottomDock, glacier::dock::DockArea::Bottom);
   dockMgr.layout({0.0f, 0.0f, 1280.0f, 720.0f});
   CHECK(central.geometry().x > 0.0f && central.geometry().width > 0.0f);
 
@@ -973,16 +1064,16 @@ int main() {
   {
     auto* floating = dockMgr.floatingWindowFor(&rightDock);
     const auto button = rightDock.minimizeButtonRect(rightDock.geometry());
-    CHECK(dockMgr.handleEvent({.type = render::InputEventType::MouseDown, .x = button.x + 8, .y = button.y + 8, .button = 1}, &rightDock));
+    CHECK(dockMgr.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = button.x + 8, .y = button.y + 8, .button = 1}, &rightDock));
     CHECK(rightDock.isMinimized() && rightDock.isVisible() && rightDock.isFloating());
     CHECK(!dockMgr.isDockActive(&rightDock));
-    CHECK(!dockMgr.renderFloatingWindow(&rightDock, defaultRenderer, Theme{}, false));
+    CHECK(!dockMgr.renderFloatingWindow(&rightDock, defaultRenderer, glacier::Theme{}, false));
     CHECK(winMgr.windowCount() == 1 && dockMgr.floatingWindowFor(&rightDock) == floating);
-    Settings minimized;
+    glacier::Settings minimized;
     dockMgr.saveLayout(minimized);
     const auto restore = dockMgr.restoreButtonRect(&rightDock);
     CHECK(restore.width > 0 && restore.y >= dockMgr.restoreStripRect().y);
-    CHECK(dockMgr.handleEvent({.type = render::InputEventType::MouseDown, .x = restore.x + 8, .y = restore.y + 8, .button = 1}));
+    CHECK(dockMgr.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = restore.x + 8, .y = restore.y + 8, .button = 1}));
     CHECK(!rightDock.isMinimized() && dockMgr.floatingWindowFor(&rightDock) == floating);
     CHECK(dockMgr.restoreStripRect().height == 0);
     dockMgr.restoreLayout(minimized);
@@ -990,19 +1081,19 @@ int main() {
     CHECK(dockMgr.activateDockWidget(&rightDock));
     CHECK(!rightDock.isMinimized());
   }
+
   {
-    using namespace glacier::dock;
-    DockManager manager;
-    DockWidget a("First");
-    DockWidget b("Second");
-    Widget editor;
+    glacier::dock::DockManager manager;
+    glacier::dock::DockWidget a("First");
+    glacier::dock::DockWidget b("Second");
+    glacier::Widget editor;
     manager.setCentralWidget(&editor);
-    manager.addDockWidget(&a, DockArea::Left);
-    manager.addDockWidget(&b, DockArea::Right);
-    const Rect workspace{10, 20, 245, 400};
+    manager.addDockWidget(&a, glacier::dock::DockArea::Left);
+    manager.addDockWidget(&b, glacier::dock::DockArea::Right);
+    const glacier::Rect workspace{10, 20, 245, 400};
     manager.layout(workspace);
     CHECK(!manager.setDockMinimized(&a, true));
-    const Rect original{30, 50, 190, 135};
+    const glacier::Rect original{30, 50, 190, 135};
     manager.floatDockWidget(&a, original);
     manager.floatDockWidget(&b, {40, 60, 175, 140});
     CHECK(manager.setDockMinimized(&a, true));
@@ -1015,40 +1106,42 @@ int main() {
     CHECK(manager.setDockMinimized(&a, false));
     CHECK(a.floatingBounds() == original && editor.geometry() == workspace);
     b.setVisible(true);
-    manager.redockWidget(&b, DockArea::Right);
+    manager.redockWidget(&b, glacier::dock::DockArea::Right);
     CHECK(!b.isMinimized() && manager.restoreStripRect().height == 0);
   }
 
-  Settings dockSettings;
+  glacier::Settings dockSettings;
   dockMgr.saveLayout(dockSettings);
-  dockMgr.redockWidget(&rightDock, dock::DockArea::Left);
+  dockMgr.redockWidget(&rightDock, glacier::dock::DockArea::Left);
   CHECK(winMgr.windowCount() == 0);
   dockMgr.restoreLayout(dockSettings);
   CHECK(rightDock.isFloating());
   CHECK(winMgr.windowCount() == 1);
 
   {
-    using namespace glacier::dock;
-    using enum render::InputEventType;
-    DockManager manager;
-    DockWidget a("Alpha");
-    DockWidget b("Beta");
-    DockWidget c("Gamma");
-    DockWidget d("Delta");
-    Widget editor;
+    using enum glacier::render::InputEventType;
+    glacier::dock::DockManager manager;
+    glacier::dock::DockWidget a("Alpha");
+    glacier::dock::DockWidget b("Beta");
+    glacier::dock::DockWidget c("Gamma");
+    glacier::dock::DockWidget d("Delta");
+    glacier::Widget editor;
     manager.setCentralWidget(&editor);
-    manager.addDockWidget(&a, DockArea::Left);
-    manager.addDockWidget(&b, DockArea::Right);
+    manager.addDockWidget(&a, glacier::dock::DockArea::Left);
+    manager.addDockWidget(&b, glacier::dock::DockArea::Right);
     manager.layout({10, 50, 1000, 600});
-    const auto mouse = [&](render::InputEventType type, Vec2 point) { return manager.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}); };
+    const auto mouse = [&](glacier::render::InputEventType type, glacier::Vec2 point) {
+      return manager.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+    };
+
     CHECK(mouse(MouseDown, {40, 60}));
     CHECK(mouse(MouseMove, {1000, 300}));
     CHECK(manager.isDragging());
     const auto preview = manager.dropPreview();
     CHECK(preview.width > 0 && preview.y > b.geometry().y);
     CHECK(mouse(MouseUp, {1000, 300}));
-    CHECK(a.area() == DockArea::Right && a.geometry() == preview);
-    CHECK(manager.splitDockWidget(&b, &c, DockArea::Left));
+    CHECK(a.area() == glacier::dock::DockArea::Right && a.geometry() == preview);
+    CHECK(manager.splitDockWidget(&b, &c, glacier::dock::DockArea::Left));
     CHECK(c.geometry().right() < b.geometry().x);
     CHECK(manager.tabifyDockWidget(&c, &d));
     CHECK(manager.isDockActive(&d) && !manager.isDockActive(&c));
@@ -1060,74 +1153,76 @@ int main() {
     CHECK(mouse(MouseUp, {box.right() + 25, box.y + 40}));
     CHECK(glacier::util::abs(c.geometry().width - box.width - 23.f) < .01f);
     const auto resized = c.geometry();
-    Settings state;
+    glacier::Settings state;
     manager.saveLayout(state);
-    manager.redockWidget(&c, DockArea::Bottom);
+    manager.redockWidget(&c, glacier::dock::DockArea::Bottom);
     manager.restoreLayout(state);
     CHECK(glacier::util::abs(c.geometry().width - resized.width) < 0.01f && manager.isDockActive(&c));
     CHECK(!manager.isDockActive(&d));
-    c.setAllowedAreas(DockArea::Right);
+    c.setAllowedAreas(glacier::dock::DockArea::Right);
     manager.floatDockWidget(&c, {0, 0, 200, 200});
     CHECK(!c.isFloating());
     CHECK(mouse(MouseDown, {box.x + 8, box.y + 10}));
     CHECK(mouse(MouseMove, {11, 300}));
     CHECK(manager.dropPreview().width == 0);
     CHECK(manager.handleEvent({.type = KeyEscape}));
-    CHECK(c.area() == DockArea::Right && !manager.isDragging());
+    CHECK(c.area() == glacier::dock::DockArea::Right && !manager.isDragging());
     {
-      WindowManager temporary(defaultRenderer.device());
+      glacier::dock::WindowManager temporary(defaultRenderer.device());
       manager.setWindowManager(&temporary);
       manager.floatDockWidget(&a, {0, 0, 300, 240});
       CHECK(manager.floatingWindowCount() == 1);
     }
+
     CHECK(manager.windowManager() == nullptr && !a.isFloating());
     {
-      DockWidget transient("Transient");
-      manager.addDockWidget(&transient, DockArea::Center);
+      glacier::dock::DockWidget transient("Transient");
+      manager.addDockWidget(&transient, glacier::dock::DockArea::Center);
       CHECK(transient.geometry().bottom() <= editor.geometry().y);
     }
+
     CHECK(manager.dockCount() == 4);
     manager.removeDockWidget(&d);
     CHECK(manager.dockCount() == 3);
   }
 
   // 15. Qt SizePolicy API, button content autosizing, and layout-to-window fitting
-  SizePolicy sp(SizePolicy::Expanding, SizePolicy::Fixed, SizePolicy::ControlType::PushButton);
+  glacier::SizePolicy sp(glacier::SizePolicy::Expanding, glacier::SizePolicy::Fixed, glacier::SizePolicy::ControlType::PushButton);
   sp.setHorizontalStretch(3);
   sp.setRetainSizeWhenHidden(true);
-  CHECK(sp.horizontalPolicy() == SizePolicy::Expanding);
-  CHECK(sp.verticalPolicy() == SizePolicy::Fixed);
+  CHECK(sp.horizontalPolicy() == glacier::SizePolicy::Expanding);
+  CHECK(sp.verticalPolicy() == glacier::SizePolicy::Fixed);
   CHECK(sp.horizontalStretch() == 3);
   CHECK(sp.retainSizeWhenHidden());
-  CHECK(sp.wantsToExpand(Orientation::Horizontal));
-  CHECK(!sp.canGrow(Orientation::Vertical));
-  CHECK(sp.expandingDirections() == SizePolicy::HorizontalDirection);
-  const SizePolicy transposed = sp.transposed();
-  CHECK(transposed.horizontalPolicy() == SizePolicy::Fixed);
-  CHECK(transposed.verticalPolicy() == SizePolicy::Expanding);
+  CHECK(sp.wantsToExpand(glacier::Orientation::Horizontal));
+  CHECK(!sp.canGrow(glacier::Orientation::Vertical));
+  CHECK(sp.expandingDirections() == glacier::SizePolicy::HorizontalDirection);
+  const glacier::SizePolicy transposed = sp.transposed();
+  CHECK(transposed.horizontalPolicy() == glacier::SizePolicy::Fixed);
+  CHECK(transposed.verticalPolicy() == glacier::SizePolicy::Expanding);
 
-  Window policyWin("Policy Demo", {0.0f, 0.0f, 520.0f, 120.0f});
-  auto* hbox = policyWin.setLayout<HBoxLayout>();
-  hbox->setMargins(Margins::uniform(10.0f));
+  glacier::Window policyWin("Policy Demo", {0.0f, 0.0f, 520.0f, 120.0f});
+  auto* hbox = policyWin.setLayout<glacier::HBoxLayout>();
+  hbox->setMargins(glacier::Margins::uniform(10.0f));
   hbox->setSpacing(8.0f);
 
-  auto* longBtn = policyWin.emplaceChild<PushButton>("Save Project Configuration");
-  auto* expandBtn = policyWin.emplaceChild<PushButton>("OK");
-  expandBtn->setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
+  auto* longBtn = policyWin.emplaceChild<glacier::PushButton>("Save Project Configuration");
+  auto* expandBtn = policyWin.emplaceChild<glacier::PushButton>("OK");
+  expandBtn->setSizePolicy(glacier::SizePolicy::Expanding, glacier::SizePolicy::Fixed);
   hbox->addWidget(longBtn);
   hbox->addWidget(expandBtn);
 
   policyWin.setGeometry({0.0f, 0.0f, 520.0f, 120.0f});
-  CHECK(longBtn->geometry().width >= measureDefaultText("Save Project Configuration").width + 20.0f);
+  CHECK(longBtn->geometry().width >= glacier::measureDefaultText("Save Project Configuration").width + 20.0f);
   CHECK(std::fabs(longBtn->geometry().height - 28.0f) < 0.01f);     // Fixed height respected
   CHECK(expandBtn->geometry().width > expandBtn->sizeHint().width); // Expanding absorbs extra width
-  CHECK(policyWin.contentsRect().y == Window::kTitleBarHeight);
-  CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + Window::kTitleBarHeight);
+  CHECK(policyWin.contentsRect().y == glacier::Window::kTitleBarHeight);
+  CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + glacier::Window::kTitleBarHeight);
 
-  auto& manager = FontManager::current();
+  auto& manager = glacier::FontManager::current();
   const auto regular = manager.defaultFont();
   auto bold = regular;
-  bold.weight = FontWeight::Bold;
+  bold.weight = glacier::FontWeight::Bold;
   const auto initialWidth = longBtn->geometry().width;
   CHECK(manager.setDefaultFont(bold));
   CHECK(hbox->isDirty());
@@ -1146,73 +1241,85 @@ int main() {
   CHECK(hbox->isDirty());
   hbox->activate();
   CHECK(!hbox->isDirty());
-  CHECK(longBtn->geometry().width < measureDefaultText("Save Project Configuration").width);
+  CHECK(longBtn->geometry().width < glacier::measureDefaultText("Save Project Configuration").width);
 
   // 16. Application identity, device name propagation & SettingsManager config paths
   {
-    Application app("FrostStudio", "ArcticLabs", "0.5.0");
-    CHECK(Application::instance() == &app);
+    glacier::Application app("FrostStudio", "ArcticLabs", "0.5.0");
+    CHECK(glacier::Application::instance() == &app);
     CHECK(app.deviceName() == "ArcticLabs - FrostStudio");
 
-    render::Renderer appRenderer({.backend = cfg.backend});
+    glacier::render::Renderer appRenderer({.backend = cfg.backend});
     CHECK(appRenderer.device().deviceName() == "ArcticLabs - FrostStudio");
 
-    const auto winDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::Windows, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+    const auto winDir = glacier::SettingsManager::resolveConfigDirectory(glacier::ConfigPlatform::Windows, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
       if (key == "APPDATA") {
         return "C:/Users/Dev/AppData/Roaming";
       }
+
       return {};
     });
+
     CHECK(winDir.generic_string() == "C:/Users/Dev/AppData/Roaming/ArcticLabs/FrostStudio");
 
-    const auto macDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::MacOS, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+    const auto macDir = glacier::SettingsManager::resolveConfigDirectory(glacier::ConfigPlatform::MacOS, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
       if (key == "HOME") {
         return "/Users/dev";
       }
+
       return {};
     });
+
     CHECK(macDir.generic_string() == "/Users/dev/Library/Application Support/ArcticLabs/FrostStudio");
 
-    const auto xdgDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+    const auto xdgDir = glacier::SettingsManager::resolveConfigDirectory(glacier::ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
       if (key == "XDG_CONFIG_HOME") {
         return "/home/dev/.custom_config";
       }
+
       return {};
     });
+
     CHECK(xdgDir.generic_string() == "/home/dev/.custom_config/ArcticLabs/FrostStudio");
 
-    const auto linuxFallback = SettingsManager::resolveConfigDirectory(ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+    const auto linuxFallback = glacier::SettingsManager::resolveConfigDirectory(glacier::ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
       if (key == "HOME") {
         return "/home/dev";
       }
+
       return {};
     });
+
     CHECK(linuxFallback.generic_string() == "/home/dev/.config/ArcticLabs/FrostStudio");
 
-    SettingsManager mgr("test_settings.ini");
+    glacier::SettingsManager mgr("test_settings.ini");
     const auto tempDir = std::filesystem::temp_directory_path() / "glacierui_settings_test";
     mgr.setConfigDirectory(tempDir);
     mgr.settings().setValue("window.width", "1440");
     CHECK(mgr.save());
 
-    SettingsManager reloaded("test_settings.ini");
+    glacier::SettingsManager reloaded("test_settings.ini");
     reloaded.setConfigDirectory(tempDir);
     CHECK(reloaded.load());
     CHECK(reloaded.settings().value("window.width") == "1440");
     std::error_code ec;
     std::filesystem::remove_all(tempDir, ec);
   }
-  CHECK(Application::instance() == nullptr);
+
+  CHECK(glacier::Application::instance() == nullptr);
 
   // 17. MenuBar accelerator parsing & dropdown dispatch
   {
-    MenuBar mb;
+    glacier::MenuBar mb;
     mb.setGeometry({0.0f, 0.0f, 640.0f, 26.0f});
-    Menu* fm = mb.addMenu("&File");
-    Action saveItem("&Save");
+    glacier::Menu* fm = mb.addMenu("&File");
+    glacier::Action saveItem("&Save");
     saveItem.setShortcut("Ctrl+S");
     bool saved = false;
-    auto sConn = saveItem.triggered.connectScoped([&](bool) { saved = true; });
+    auto sConn = saveItem.triggered.connectScoped([&](bool) {
+      saved = true;
+    });
+
     fm->addAction(&saveItem);
     CHECK(fm->displayTitle() == "File");
     CHECK(fm->acceleratorKey() == 'f');
@@ -1225,42 +1332,42 @@ int main() {
 
   // 18. Widget interaction states and automatic text contrast
   {
-    PushButton stateBtn("Go");
-    CHECK(stateBtn.interactionState() == WidgetState::Idle);
+    glacier::PushButton stateBtn("Go");
+    CHECK(stateBtn.interactionState() == glacier::WidgetState::Idle);
     stateBtn.setHovered(true);
-    CHECK(stateBtn.interactionState() == WidgetState::Hover);
+    CHECK(stateBtn.interactionState() == glacier::WidgetState::Hover);
     stateBtn.setPressed(true);
-    CHECK(stateBtn.interactionState() == WidgetState::Active);
+    CHECK(stateBtn.interactionState() == glacier::WidgetState::Active);
     stateBtn.setEnabled(false);
-    CHECK(stateBtn.interactionState() == WidgetState::Disabled);
+    CHECK(stateBtn.interactionState() == glacier::WidgetState::Disabled);
 
-    const Color lightText = Color::fromHex(0xEAF4FB, 1.0f);
-    const Color lightBg = Color::fromHex(0xF8FCFF, 1.0f);
-    const Color fixedDark = render::Renderer::ensureReadableText(lightText, lightBg);
+    const glacier::Color lightText = glacier::Color::fromHex(0xEAF4FB, 1.0f);
+    const glacier::Color lightBg = glacier::Color::fromHex(0xF8FCFF, 1.0f);
+    const glacier::Color fixedDark = glacier::render::Renderer::ensureReadableText(lightText, lightBg);
     CHECK(fixedDark.r < 0.2f && fixedDark.g < 0.2f && fixedDark.b < 0.25f);
 
-    const Color darkText = Color::fromHex(0x102130, 1.0f);
-    const Color darkBg = Color::fromHex(0x0E1621, 1.0f);
-    const Color fixedLight = render::Renderer::ensureReadableText(darkText, darkBg);
+    const glacier::Color darkText = glacier::Color::fromHex(0x102130, 1.0f);
+    const glacier::Color darkBg = glacier::Color::fromHex(0x0E1621, 1.0f);
+    const glacier::Color fixedLight = glacier::render::Renderer::ensureReadableText(darkText, darkBg);
     CHECK(fixedLight.r > 0.9f && fixedLight.g > 0.9f && fixedLight.b > 0.9f);
   }
 
   // 19. HarfBuzz-ready TextShaper (Farsi RTL, Japanese CJK, Latin)
   {
-    TextShaper shaper;
-    const ShapedRun farsi = shaper.shape("سلام گلیشیر", 15.0f);
-    CHECK(farsi.direction == TextDirection::RightToLeft);
-    CHECK(farsi.script == TextScript::Arabic);
+    glacier::TextShaper shaper;
+    const glacier::ShapedRun farsi = shaper.shape("سلام گلیشیر", 15.0f);
+    CHECK(farsi.direction == glacier::TextDirection::RightToLeft);
+    CHECK(farsi.script == glacier::TextScript::Arabic);
     CHECK(farsi.glyphs.size() > 0 && farsi.totalAdvance > 0.0f);
 
-    const ShapedRun jp = shaper.shape("こんにちは氷河UI", 15.0f);
-    CHECK(jp.direction == TextDirection::LeftToRight);
-    CHECK(jp.script == TextScript::Japanese);
+    const glacier::ShapedRun jp = shaper.shape("こんにちは氷河UI", 15.0f);
+    CHECK(jp.direction == glacier::TextDirection::LeftToRight);
+    CHECK(jp.script == glacier::TextScript::Japanese);
     CHECK(jp.glyphs.size() > 0 && jp.totalAdvance > 0.0f);
 
-    const ShapedRun en = shaper.shape("GlacierUI", 15.0f);
-    CHECK(en.direction == TextDirection::LeftToRight);
-    CHECK(en.script == TextScript::Latin);
+    const glacier::ShapedRun en = shaper.shape("GlacierUI", 15.0f);
+    CHECK(en.direction == glacier::TextDirection::LeftToRight);
+    CHECK(en.script == glacier::TextScript::Latin);
     CHECK(en.glyphs.size() == 9);
   }
 
@@ -1283,21 +1390,27 @@ int main() {
                                                      "[WM]\nactiveFrame=20,30,40\nactiveBackground=80,90,100\nactiveForeground=200,201,202\n"));
     CHECK(fs::create_directory(root / "gtk-3.0", ec));
     CHECK(bool(std::ofstream(root / "gtk-3.0/colors.css") << "@define-color borders_breeze #abc123;\n"));
+
     struct SavedVariable {
       const char* key;
       std::optional<std::string> value;
+
       explicit SavedVariable(const char* name)
       : key(name) {
-        if (const auto* original = std::getenv(name))
+        if (const auto* original = std::getenv(name)) {
           value = original;
+        }
       }
+
       ~SavedVariable() {
-        if (value)
+        if (value) {
           setenv(key, value->c_str(), 1);
-        else
+        } else {
           unsetenv(key);
+        }
       }
     };
+
     const SavedVariable bus("DBUS_SESSION_BUS_ADDRESS");
     const SavedVariable desktop("XDG_CURRENT_DESKTOP");
     const SavedVariable homeDir("HOME");
@@ -1306,40 +1419,40 @@ int main() {
     CHECK(setenv("XDG_CURRENT_DESKTOP", "KDE", 1) == 0);
     CHECK(setenv("HOME", root.c_str(), 1) == 0);
     CHECK(setenv("XDG_CONFIG_HOME", root.c_str(), 1) == 0);
-    const auto palette = Theme::system().palette;
-    CHECK(palette.windowBg == Color::fromHex(0x0e1924));
-    CHECK(palette.textPrimary == Color::fromHex(0xf4f5f6));
-    CHECK(palette.textDisabled == Color::fromHex(0xffffff, 127.f / 255.f));
-    CHECK(palette.base == Color::fromHex(0x040506));
-    CHECK(palette.surface == Theme::dark().palette.surface);
-    CHECK(palette.accent == Color::fromHex(0x667788));
-    CHECK(palette.accentText == Color::fromHex(0x0b1621));
-    CHECK(palette.accentHover == Color::fromHex(0x0a1e32));
+    const auto palette = glacier::Theme::system().palette;
+    CHECK(palette.windowBg == glacier::Color::fromHex(0x0e1924));
+    CHECK(palette.textPrimary == glacier::Color::fromHex(0xf4f5f6));
+    CHECK(palette.textDisabled == glacier::Color::fromHex(0xffffff, 127.f / 255.f));
+    CHECK(palette.base == glacier::Color::fromHex(0x040506));
+    CHECK(palette.surface == glacier::Theme::dark().palette.surface);
+    CHECK(palette.accent == glacier::Color::fromHex(0x667788));
+    CHECK(palette.accentText == glacier::Color::fromHex(0x0b1621));
+    CHECK(palette.accentHover == glacier::Color::fromHex(0x0a1e32));
     CHECK(palette.textSecondary == palette.textDisabled);
-    CHECK(palette.buttonText == Color::fromHex(0xfafbfc));
-    CHECK(palette.viewText == Color::fromHex(0x58636f));
-    CHECK(palette.alternateBase == Color::fromHex(0x070809));
-    CHECK(palette.border == Color::fromHex(0x141e28));
-    CHECK(palette.hoverBorder == Color::fromHex(0x323c46));
-    CHECK(palette.focusBorder == Color::fromHex(0x3c4650));
-    CHECK(palette.surfaceHover == util::colorLerp(palette.surface, Color::fromHex(0x323c46), .18f));
-    CHECK(palette.surfaceActive == Color::fromHex(0x0a0b0c));
-    CHECK(palette.titleBar == Color::fromHex(0x6f7071));
-    CHECK(palette.titleText == Color::fromHex(0xdcddde));
-    CHECK(palette.success == Color::fromHex(0x0b162c));
-    CHECK(palette.warning == Color::fromHex(0x162137));
-    CHECK(palette.danger == Color::fromHex(0x212c42));
+    CHECK(palette.buttonText == glacier::Color::fromHex(0xfafbfc));
+    CHECK(palette.viewText == glacier::Color::fromHex(0x58636f));
+    CHECK(palette.alternateBase == glacier::Color::fromHex(0x070809));
+    CHECK(palette.border == glacier::Color::fromHex(0x141e28));
+    CHECK(palette.hoverBorder == glacier::Color::fromHex(0x323c46));
+    CHECK(palette.focusBorder == glacier::Color::fromHex(0x3c4650));
+    CHECK(palette.surfaceHover == glacier::util::colorLerp(palette.surface, glacier::Color::fromHex(0x323c46), .18f));
+    CHECK(palette.surfaceActive == glacier::Color::fromHex(0x0a0b0c));
+    CHECK(palette.titleBar == glacier::Color::fromHex(0x6f7071));
+    CHECK(palette.titleText == glacier::Color::fromHex(0xdcddde));
+    CHECK(palette.success == glacier::Color::fromHex(0x0b162c));
+    CHECK(palette.warning == glacier::Color::fromHex(0x162137));
+    CHECK(palette.danger == glacier::Color::fromHex(0x212c42));
     CHECK(bool(std::ofstream(root / "kdeglobals") << "[Colors:Window]\nBackgroundAlternate=10,20,30\n[WM]\nactiveBackground=80,90,100\nactiveForeground=200,201,202\n"));
-    const auto exported = Theme::system().palette;
-    CHECK(exported.border == Color::fromHex(0xabc123));
-    CHECK(exported.titleBar == Color::fromHex(0x505a64));
-    CHECK(exported.titleText == Color::fromHex(0xc8c9ca));
+    const auto exported = glacier::Theme::system().palette;
+    CHECK(exported.border == glacier::Color::fromHex(0xabc123));
+    CHECK(exported.titleBar == glacier::Color::fromHex(0x505a64));
+    CHECK(exported.titleText == glacier::Color::fromHex(0xc8c9ca));
     CHECK(bool(std::ofstream(root / "gtk-3.0/colors.css") << "@define-color borders_breeze #12nope;\n"));
-    CHECK(Theme::system().palette.border == Color::fromHex(0x0a141e));
+    CHECK(glacier::Theme::system().palette.border == glacier::Color::fromHex(0x0a141e));
     CHECK(unsetenv("XDG_CONFIG_HOME") == 0);
-    const auto home = Theme::system().palette;
-    CHECK(home.windowBg == Color::fromHex(0xe7e8e9));
-    CHECK(home.textPrimary == Theme::light().palette.textPrimary);
+    const auto home = glacier::Theme::system().palette;
+    CHECK(home.windowBg == glacier::Color::fromHex(0xe7e8e9));
+    CHECK(home.textPrimary == glacier::Theme::light().palette.textPrimary);
     CHECK(fs::remove_all(root, ec) > 0 && !ec);
   }
 #endif

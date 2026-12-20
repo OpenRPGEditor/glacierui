@@ -18,7 +18,9 @@ public:
   explicit(false) Variant(T value)
   : m_value(std::move(value)) {}
 
-  [[nodiscard]] bool isValid() const noexcept { return !std::holds_alternative<std::monostate>(m_value); }
+  [[nodiscard]] bool isValid() const noexcept {
+    return !std::holds_alternative<std::monostate>(m_value);
+  }
 
   template <typename T>
   [[nodiscard]] bool is() const noexcept {
@@ -30,6 +32,7 @@ public:
     if (const auto* ptr = std::get_if<T>(&m_value)) {
       return *ptr;
     }
+
     return fallback;
   }
 

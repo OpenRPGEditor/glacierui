@@ -11,7 +11,9 @@ enum class DialogCode : std::uint8_t {
 
 class Dialog : public Window {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Dialog"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Dialog";
+  }
 
   explicit Dialog(std::string title, Rect initialBounds = {160.0f, 120.0f, 420.0f, 240.0f}, Widget* parent = nullptr)
   : Window(std::move(title), initialBounds, parent) {
@@ -22,13 +24,19 @@ public:
     m_movable = enabled;
     m_dragging = false;
   }
-  bool isMovable() const noexcept { return m_movable; }
+
+  bool isMovable() const noexcept {
+    return m_movable;
+  }
+
   void layoutIn(Rect area, Size desired);
   bool handleMove(const render::InputEvent& event, Rect area);
+
   void setOpen(bool open) noexcept {
     m_dragging = false;
     Window::setOpen(open);
   }
+
   void accept() {
     m_result = DialogCode::Accepted;
     setOpen(false);
@@ -43,14 +51,19 @@ public:
     finished.emit(m_result);
   }
 
-  [[nodiscard]] DialogCode result() const noexcept { return m_result; }
+  [[nodiscard]] DialogCode result() const noexcept {
+    return m_result;
+  }
 
   Signal<> accepted;
   Signal<> rejected;
   Signal<DialogCode> finished;
 
 private:
-  void closeFromTitleBar() override { reject(); }
+  void closeFromTitleBar() override {
+    reject();
+  }
+
   bool m_movable = true;
   bool m_dragging = false;
   bool m_positioned = false;

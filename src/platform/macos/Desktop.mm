@@ -16,6 +16,7 @@ public:
         result.height = size.height;
       }
     }
+
     return result;
   }
 
@@ -25,6 +26,7 @@ public:
         NSColor *rgb = [value colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
         return Color::rgba(static_cast<float>(rgb.redComponent), static_cast<float>(rgb.greenComponent), static_cast<float>(rgb.blueComponent), static_cast<float>(rgb.alphaComponent));
       };
+
       auto theme = fromColors(color(NSColor.windowBackgroundColor), color(NSColor.controlColor), color(NSColor.textBackgroundColor), color(NSColor.labelColor),
                               color(NSColor.selectedContentBackgroundColor), color(NSColor.alternateSelectedControlTextColor));
       auto &p = theme.palette;
@@ -51,6 +53,7 @@ public:
   }
 };
 } // namespace
+
 const Desktop &Desktop::current() {
   static const MacDesktop desktop;
   return desktop;

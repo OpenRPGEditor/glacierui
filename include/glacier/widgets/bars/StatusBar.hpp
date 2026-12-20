@@ -10,20 +10,32 @@ namespace glacier {
 
 class StatusBar : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "StatusBar"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "StatusBar";
+  }
 
   explicit StatusBar(Widget* parent = nullptr)
   : Widget(parent, "StatusBar") {}
 
-  void showMessage(std::string message) { m_message = std::move(message); }
+  void showMessage(std::string message) {
+    m_message = std::move(message);
+  }
 
-  void setSections(std::vector<std::string> sections) { m_sections = std::move(sections); }
+  void setSections(std::vector<std::string> sections) {
+    m_sections = std::move(sections);
+  }
 
-  void clearMessage() { m_message.clear(); }
+  void clearMessage() {
+    m_message.clear();
+  }
 
-  [[nodiscard]] std::string_view currentMessage() const noexcept { return m_message; }
+  [[nodiscard]] std::string_view currentMessage() const noexcept {
+    return m_message;
+  }
 
-  [[nodiscard]] Size sizeHint() const override { return {400.0f, 24.0f}; }
+  [[nodiscard]] Size sizeHint() const override {
+    return {400.0f, 24.0f};
+  }
 
 protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;

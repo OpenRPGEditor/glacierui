@@ -22,59 +22,85 @@ TabWidget::TabWidget(Widget* parent)
   setSizePolicy(policy);
 }
 
-int TabWidget::addTab(Widget* page, std::string title) { return page ? append(page, std::move(title)) : -1; }
+int TabWidget::addTab(Widget* page, std::string title) {
+  return page ? append(page, std::move(title)) : -1;
+}
 
-int TabWidget::addTab(std::string title) { return append(nullptr, std::move(title)); }
+int TabWidget::addTab(std::string title) {
+  return append(nullptr, std::move(title));
+}
 
 int TabWidget::append(Widget* page, std::string title) {
   const int index = count();
   m_tabs.push_back({page, std::move(title)});
-  if (index == 0)
+  if (index == 0) {
     m_currentIndex = 0;
-  if (page)
+  }
+
+  if (page) {
     page->setVisible(index == m_currentIndex);
+  }
+
   updateTabs();
   return index;
 }
 
-Widget* TabWidget::page(int index) const noexcept { return valid(index) ? m_tabs[index].page : nullptr; }
+Widget* TabWidget::page(int index) const noexcept {
+  return valid(index) ? m_tabs[index].page : nullptr;
+}
 
-std::string_view TabWidget::tabText(int index) const noexcept { return valid(index) ? std::string_view(m_tabs[index].title) : std::string_view{}; }
+std::string_view TabWidget::tabText(int index) const noexcept {
+  return valid(index) ? std::string_view(m_tabs[index].title) : std::string_view{};
+}
 
 void TabWidget::removeTab(int index) {
-  if (!valid(index))
+  if (!valid(index)) {
     return;
+  }
+
   const int previous = m_currentIndex;
-  if (auto* removed = page(index))
+  if (auto* removed = page(index)) {
     removed->setVisible(false);
+  }
+
   m_tabs.erase(m_tabs.begin() + index);
-  if (index < previous || previous >= count())
+  if (index < previous || previous >= count()) {
     --m_currentIndex;
-  if (auto* current = page(m_currentIndex))
+  }
+
+  if (auto* current = page(m_currentIndex)) {
     current->setVisible(true);
+  }
+
   updateTabs();
-  if (index <= previous)
+  if (index <= previous) {
     currentChanged.emit(m_currentIndex);
+  }
 }
 
 void TabWidget::moveTab(int from, int to) {
-  if (!valid(from) || !valid(to) || from == to)
+  if (!valid(from) || !valid(to) || from == to) {
     return;
+  }
+
   const int previous = m_currentIndex;
   auto moved = std::move(m_tabs[from]);
   m_tabs.erase(m_tabs.begin() + from);
   m_tabs.insert(m_tabs.begin() + to, std::move(moved));
-  if (previous == from)
+  if (previous == from) {
     m_currentIndex = to;
-  else if (from < previous && previous <= to)
+  } else if (from < previous && previous <= to) {
     --m_currentIndex;
-  else if (to <= previous && previous < from)
+  } else if (to <= previous && previous < from) {
     ++m_currentIndex;
+  }
+
   updateTabs();
   const int current = m_currentIndex;
   tabMoved.emit(from, to);
-  if (current != previous && current == m_currentIndex)
+  if (current != previous && current == m_currentIndex) {
     currentChanged.emit(current);
+  }
 }
 
 void TabWidget::setTabText(int index, std::string title) {
@@ -85,24 +111,34 @@ void TabWidget::setTabText(int index, std::string title) {
 }
 
 void TabWidget::setCurrentIndex(int index) {
-  if (m_tabs.empty())
+  if (m_tabs.empty()) {
     return;
+  }
+
   const int next = util::clamp(index, 0, count() - 1);
   const int old = m_currentIndex;
   m_currentIndex = next;
   revealCurrent();
-  if (old == next)
+  if (old == next) {
     return;
-  if (auto* previous = page(old))
+  }
+
+  if (auto* previous = page(old)) {
     previous->setVisible(false);
-  if (auto* current = page(next))
+  }
+
+  if (auto* current = page(next)) {
     current->setVisible(true);
+  }
+
   currentChanged.emit(next);
 }
 
 void TabWidget::setMovable(bool movable) {
-  if (m_movable == movable)
+  if (m_movable == movable) {
     return;
+  }
+
   m_movable = movable;
   updateTabs();
 }
@@ -122,8 +158,10 @@ void TabWidget::setAddButtonVisible(bool visible) {
 }
 
 void TabWidget::setTabsClosable(bool closable) {
-  if (m_closable == closable)
+  if (m_closable == closable) {
     return;
+  }
+
   m_closable = closable;
   updateTabs();
 }
@@ -135,13 +173,16 @@ void TabWidget::setTabClosable(int index, bool closable) {
   }
 }
 
-bool TabWidget::isTabClosable(int index) const noexcept { return valid(index) && m_tabs[index].closable.value_or(m_closable); }
+bool TabWidget::isTabClosable(int index) const noexcept {
+  return valid(index) && m_tabs[index].closable.value_or(m_closable);
+}
 
 void TabWidget::setGeometry(const Rect& rect) {
   const auto width = geometry().width;
   Widget::setGeometry(rect);
-  if (width != geometry().width)
+  if (width != geometry().width) {
     revealCurrent();
+  }
 }
 
 void TabWidget::updateTabs() {
@@ -153,27 +194,34 @@ void TabWidget::updateTabs() {
     auto& tab = m_tabs[i];
     const bool close = isTabClosable(i);
     m_overflow |= close;
-    if (i)
+    if (i) {
       m_totalWidth += kTabSpacing;
+    }
+
     tab.offset = m_totalWidth;
     tab.width = util::max(72.f, measureDefaultText(tab.title).width + kTabPaddingX + (close ? kClose : 0.f));
     m_totalWidth += tab.width;
   }
+
   revealCurrent();
   updateGeometry();
 }
 
 Rect TabWidget::addButtonRect() const noexcept {
-  if (!m_addButton)
+  if (!m_addButton) {
     return {};
+  }
+
   const auto g = geometry();
   const float width = util::min(kAddWidth, g.width * .4f);
   return {g.right() - width, g.y, width, kTabBarHeight};
 }
 
 Rect TabWidget::scrollButtonRect(bool right) const noexcept {
-  if (!m_scrollButtons)
+  if (!m_scrollButtons) {
     return {};
+  }
+
   const auto g = geometry();
   const float available = g.width - addButtonRect().width;
   const float width = util::min(kArrowWidth, available * .25f);
@@ -192,14 +240,17 @@ void TabWidget::revealCurrent() {
     m_scroll = 0;
     return;
   }
+
   const auto& tab = m_tabs[m_currentIndex];
   m_scroll = util::clamp(m_scroll, tab.offset + util::min(tab.width, width) - width, tab.offset);
   m_scroll = util::clamp(m_scroll, 0.f, m_totalWidth - width);
 }
 
 Rect TabWidget::tabRect(int index) const noexcept {
-  if (!valid(index))
+  if (!valid(index)) {
     return {};
+  }
+
   const auto g = geometry();
   const float scale = m_overflow ? 1.f : util::min(1.f, util::max(1.f, strip().width) / m_totalWidth);
   const auto& tab = m_tabs[index];
@@ -207,17 +258,23 @@ Rect TabWidget::tabRect(int index) const noexcept {
 }
 
 Rect TabWidget::tabCloseRect(int index) const noexcept {
-  if (!isTabClosable(index))
+  if (!isTabClosable(index)) {
     return {};
+  }
+
   const auto r = tabRect(index);
   return {r.right() - kClose - 5, r.y + (r.height - kClose) * .5f, kClose, kClose};
 }
 
 int TabWidget::tabAt(const Vec2& pos) const noexcept {
-  if (strip().contains(pos))
-    for (int i = 0; i < count(); ++i)
-      if (tabRect(i).contains(pos))
+  if (strip().contains(pos)) {
+    for (int i = 0; i < count(); ++i) {
+      if (tabRect(i).contains(pos)) {
         return i;
+      }
+    }
+  }
+
   return -1;
 }
 
@@ -229,107 +286,150 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
     m_pressedAdd = false;
     m_pressedClose = m_drag = m_target = -1;
     m_pointer = {-1, -1};
-    if (kind == FocusLost)
+    if (kind == FocusLost) {
       setFocused(false);
+    }
+
     return active && kind == KeyEscape;
   }
+
   const auto g = geometry();
   const auto bounds = strip();
   const bool overflow = m_overflow && m_totalWidth > bounds.width;
   const Rect bar{g.x, g.y, g.width, kTabBarHeight};
-  const auto scroll = [&](float amount) { m_scroll = util::clamp(m_scroll + amount, 0.f, m_totalWidth - bounds.width); };
+  const auto scroll = [&](float amount) {
+    m_scroll = util::clamp(m_scroll + amount, 0.f, m_totalWidth - bounds.width);
+  };
+
   if (kind == MouseWheel && overflow && bar.contains(m_pointer)) {
     scroll(-event.y * 72.f);
     return true;
   }
+
   const Vec2 pos{event.x, event.y};
-  if (kind == MouseDown || kind == MouseUp || kind == MouseMove)
+  if (kind == MouseDown || kind == MouseUp || kind == MouseMove) {
     m_pointer = pos;
+  }
+
   if (kind == MouseDown) {
-    if (event.button != 1)
+    if (event.button != 1) {
       return false;
+    }
+
     m_pressedClose = m_drag = m_target = -1;
     m_pressedAdd = false;
     m_pressX = pos.x;
     setFocused(bar.contains(pos));
-    if (!isFocused())
+    if (!isFocused()) {
       return false;
+    }
+
     if (m_addButton && addButtonRect().contains(pos)) {
       m_pressedAdd = true;
       return true;
     }
+
     if (m_scrollButtons && pos.x >= bounds.right()) {
-      if (overflow)
+      if (overflow) {
         scroll(scrollButtonRect(true).contains(pos) ? 72.f : -72.f);
+      }
+
       return true;
     }
+
     const int index = tabAt(pos);
-    if (!valid(index))
+    if (!valid(index)) {
       return false;
+    }
+
     if (isTabClosable(index) && tabCloseRect(index).contains(pos)) {
       m_pressedClose = index;
     } else {
       m_drag = m_movable ? index : -1;
       setCurrentIndex(index);
     }
+
     return true;
   }
+
   const bool dragged = std::abs(pos.x - m_pressX) >= 4.f;
   if (kind == MouseMove) {
     if (event.leftButtonHeld == false) {
       m_pressedClose = m_drag = m_target = -1;
       m_pressedAdd = false;
     }
+
     if (m_drag >= 0) {
       if (!dragged) {
         m_target = -1;
         return true;
       }
-      if (overflow && bar.contains(pos) && (pos.x < bounds.x + 10 || pos.x >= bounds.right() - 10))
+
+      if (overflow && bar.contains(pos) && (pos.x < bounds.x + 10 || pos.x >= bounds.right() - 10)) {
         scroll(pos.x < bounds.x + 10 ? -12.f : 12.f);
+      }
+
       m_target = tabAt(pos);
       return true;
     }
+
     return m_pressedAdd || m_pressedClose >= 0;
   }
+
   if (kind == MouseUp && event.button == 1) {
     if (m_pressedAdd) {
       m_pressedAdd = false;
-      if (addButtonRect().contains(pos))
+      if (addButtonRect().contains(pos)) {
         tabAddRequested.emit();
+      }
+
       return true;
     }
+
     const int index = tabAt(pos);
     const int close = m_pressedClose;
     const int drag = m_drag;
     m_pressedClose = m_drag = m_target = -1;
-    if (close >= 0 && close == index && isTabClosable(close) && tabCloseRect(close).contains(pos))
+    if (close >= 0 && close == index && isTabClosable(close) && tabCloseRect(close).contains(pos)) {
       tabCloseRequested.emit(close);
-    else if (dragged && drag >= 0 && index >= 0)
+    } else if (dragged && drag >= 0 && index >= 0) {
       moveTab(drag, index);
+    }
+
     return close >= 0 || drag >= 0;
   }
-  if (!isFocused() || m_tabs.empty())
+
+  if (!isFocused() || m_tabs.empty()) {
     return false;
+  }
+
   if (kind == KeyDelete && event.control && isTabClosable(m_currentIndex)) {
     tabCloseRequested.emit(m_currentIndex);
     return true;
   }
-  if (kind != KeyLeft && kind != KeyRight && kind != KeyHome && kind != KeyEnd)
+
+  if (kind != KeyLeft && kind != KeyRight && kind != KeyHome && kind != KeyEnd) {
     return false;
+  }
+
   const int next = kind == KeyHome ? 0 : kind == KeyEnd ? count() - 1 : m_currentIndex + (kind == KeyLeft ? -1 : 1);
-  if (event.control && m_movable)
+  if (event.control && m_movable) {
     moveTab(m_currentIndex, next);
-  else
+  } else {
     setCurrentIndex(next);
+  }
+
   return true;
 }
 
 Size TabWidget::sizeHint() const {
   Size maxPage{160.f, 80.f};
-  for (const auto& tab : m_tabs)
-    if (tab.page)
+  for (const auto& tab : m_tabs) {
+    if (tab.page) {
       maxPage = maxPage.expandedTo(tab.page->sizeHint());
+    }
+  }
+
   const float buttons = (m_addButton ? kAddWidth : 0.f) + (m_scrollButtons ? 2 * kArrowWidth : 0.f);
   return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + kTabBarHeight + 2 * StyleMetrics{}.framePaddingY}
       .expandedTo(minimumSize())
@@ -340,6 +440,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible()) {
     return;
   }
+
   const Rect& g = geometry();
   const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, kTabBarHeight, 0.0f);
   const float paneY = tabBarRect.bottom();
@@ -353,6 +454,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
     renderer.pushClipRect({g.x + join, paneY, g.width - join + overlap, paneRect.height + overlap});
   }
+
   renderer.drawRect(paneRect, theme.palette.windowBg, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   if (m_currentIndex == 0 && !m_tabs.empty()) {
     renderer.popClipRect();
@@ -364,8 +466,10 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   const float stroke = theme.metrics.borderWidth;
   for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
     const Rect r = tabRect(i);
-    if (r.right() < g.x || r.x >= strip().right())
+    if (r.right() < g.x || r.x >= strip().right()) {
       continue;
+    }
+
     const bool selected = i == m_currentIndex;
     // Hide the lower arcs below the pane edge. Both states share one silhouette.
     const Rect cap{r.x, r.y, r.width, r.height + join};
@@ -376,6 +480,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     } else {
       renderer.drawRectFilled(cap, palette.surface, radius);
     }
+
     renderer.drawRectBorder(cap, palette.border, stroke, radius);
     const auto& title = m_tabs[static_cast<std::size_t>(i)].title;
     Rect caption = r;
@@ -383,22 +488,27 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
       const auto close = tabCloseRect(i);
       caption.width = close.x - r.x;
       const bool hover = close.contains(m_pointer) && strip().contains(m_pointer);
-      if (hover)
+      if (hover) {
         renderer.drawRectFilled(close, m_pressedClose == i ? palette.surfaceActive : palette.surfaceHover, 4);
+      }
+
       const auto cross = close.inset(Margins::uniform(6));
       const auto color = hover ? palette.textPrimary : palette.textSecondary;
       renderer.drawLine(cross.pos(), {cross.right(), cross.bottom()}, color);
       renderer.drawLine({cross.right(), cross.y}, {cross.x, cross.bottom()}, color);
     }
+
     renderer.pushClipRect(caption);
     const auto pos = util::centerTextInRect(caption, renderer.measureText(title), 6.f, 2.f);
     renderer.drawText(pos, title, selected ? palette.textPrimary : palette.textSecondary);
     renderer.popClipRect();
   }
+
   if (m_target >= 0 && m_target != m_drag) {
     const auto target = tabRect(m_target);
     renderer.drawRectFilled({m_target > m_drag ? target.right() - 3 : target.x, target.y + 2, 3, target.height - 4}, palette.accent, 1);
   }
+
   renderer.popClipRect();
   if (m_addButton) {
     const Rect button = addButtonRect();
@@ -410,6 +520,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.drawLine(center - Vec2{length, 0}, center + Vec2{length, 0}, color, 2);
     renderer.drawLine(center - Vec2{0, length}, center + Vec2{0, length}, color, 2);
   }
+
   const auto bar = strip();
   if (m_scrollButtons) {
     for (int direction : {-1, 1}) {
@@ -417,8 +528,9 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
       const bool enabled = direction < 0 ? m_scroll > 0 : m_scroll < m_totalWidth - bar.width;
       renderer.drawRectFilled(button, enabled && button.contains(m_pointer) ? palette.surfaceHover : palette.surface, radius);
       const Vec2 middle{button.x + button.width * .5f, button.y + button.height * .5f};
-      for (float dy : {-5.f, 5.f})
+      for (float dy : {-5.f, 5.f}) {
         renderer.drawLine(middle + Vec2{direction * 2.f, 0}, middle + Vec2{-direction * 2.f, dy}, enabled ? palette.textPrimary : palette.textDisabled);
+      }
     }
   }
 
@@ -429,6 +541,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     if (isFocused()) {
       renderer.drawRectBorder(util::rectInset(r, Margins::uniform(3)), theme.palette.accent, 1, radius);
     }
+
     renderer.popClipRect();
     const float duration = m_previousWidth == g.width ? renderer.transitionMs() : 0.f;
     m_previousWidth = g.width;

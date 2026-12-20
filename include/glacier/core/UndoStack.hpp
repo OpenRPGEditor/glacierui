@@ -18,7 +18,9 @@ public:
 
   virtual ~UndoCommand() = default;
 
-  [[nodiscard]] std::string_view text() const noexcept { return m_text; }
+  [[nodiscard]] std::string_view text() const noexcept {
+    return m_text;
+  }
 
   virtual void undo() = 0;
   virtual void redo() = 0;
@@ -36,9 +38,11 @@ public:
     if (!command) {
       return;
     }
+
     if (m_index < m_commands.size()) {
       m_commands.erase(m_commands.begin() + static_cast<std::ptrdiff_t>(m_index), m_commands.end());
     }
+
     command->redo();
     m_commands.push_back(std::move(command));
     m_index = m_commands.size();
@@ -50,6 +54,7 @@ public:
     if (!canUndo()) {
       return;
     }
+
     --m_index;
     m_commands[m_index]->undo();
     indexChanged.emit(m_index);
@@ -60,6 +65,7 @@ public:
     if (!canRedo()) {
       return;
     }
+
     m_commands[m_index]->redo();
     ++m_index;
     indexChanged.emit(m_index);
@@ -79,15 +85,25 @@ public:
     cleanChanged.emit(true);
   }
 
-  [[nodiscard]] bool canUndo() const noexcept { return m_index > 0; }
+  [[nodiscard]] bool canUndo() const noexcept {
+    return m_index > 0;
+  }
 
-  [[nodiscard]] bool canRedo() const noexcept { return m_index < m_commands.size(); }
+  [[nodiscard]] bool canRedo() const noexcept {
+    return m_index < m_commands.size();
+  }
 
-  [[nodiscard]] bool isClean() const noexcept { return m_index == m_cleanIndex; }
+  [[nodiscard]] bool isClean() const noexcept {
+    return m_index == m_cleanIndex;
+  }
 
-  [[nodiscard]] std::size_t index() const noexcept { return m_index; }
+  [[nodiscard]] std::size_t index() const noexcept {
+    return m_index;
+  }
 
-  [[nodiscard]] std::size_t count() const noexcept { return m_commands.size(); }
+  [[nodiscard]] std::size_t count() const noexcept {
+    return m_commands.size();
+  }
 
   Signal<std::size_t> indexChanged;
   Signal<bool> cleanChanged;

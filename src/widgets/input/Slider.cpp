@@ -24,7 +24,9 @@ Rect Slider::knobRect() const noexcept {
   return {track.x + (track.width - diameter) * normalizedValue(), center - diameter / 2, diameter, diameter};
 }
 
-Rect Slider::hitRect() const noexcept { return util::rectExpandVec2(geometry(), {kKnobWidth * 0.5f, 4.0f}); }
+Rect Slider::hitRect() const noexcept {
+  return util::rectExpandVec2(geometry(), {kKnobWidth * 0.5f, 4.0f});
+}
 
 void Slider::setValueFromPosition(float x) {
   const Rect track = trackRect();
@@ -32,11 +34,14 @@ void Slider::setValueFromPosition(float x) {
   if (track.width <= 2 * halfKnob) {
     return;
   }
+
   const float t = util::invLerp(track.x + halfKnob, track.right() - halfKnob, x);
   setValue(util::lerp(m_min, m_max, t));
 }
 
-Size Slider::sizeHint() const { return {util::max(140.0f, minimumSize().width), util::max(26.0f, minimumSize().height)}; }
+Size Slider::sizeHint() const {
+  return {util::max(140.0f, minimumSize().width), util::max(26.0f, minimumSize().height)};
+}
 
 void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
@@ -49,8 +54,9 @@ void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRectFilled({track.x, track.y, center.x - track.x, track.height}, style.foreground, style.radius);
   detail::valueMarker(renderer, center, knob.width * .5f, style.foreground, style.background);
   renderer.drawRectBorderGradient(knob, util::colorLerp(style.foreground, p.textPrimary, .5f), style.border, renderer.pixelSize(), knob.width * .5f);
-  if (isEnabled() && isPressed())
+  if (isEnabled() && isPressed()) {
     detail::dot(renderer, center, knob.width * .17f, p.accentText);
+  }
 }
 
 void Slider::paintFocus(render::Renderer& renderer, const Theme& theme) {

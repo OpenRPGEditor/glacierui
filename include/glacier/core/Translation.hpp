@@ -27,10 +27,18 @@ public:
   [[nodiscard]] bool poll();
   [[nodiscard]] const char* lookup(const char* source) const;
   [[nodiscard]] std::string translate(std::string_view source) const;
-  [[nodiscard]] const std::string& locale() const noexcept { return m_locale; }
+
+  [[nodiscard]] const std::string& locale() const noexcept {
+    return m_locale;
+  }
+
   void setLocale(std::string locale);
   void setPseudoTranslationEnabled(bool enabled);
-  [[nodiscard]] bool pseudoTranslationEnabled() const noexcept { return m_pseudoEnabled; }
+
+  [[nodiscard]] bool pseudoTranslationEnabled() const noexcept {
+    return m_pseudoEnabled;
+  }
+
   Signal<> changed;
 
 private:
@@ -43,10 +51,16 @@ private:
 };
 
 Translations& translations();
-// Mark a source string for extraction when translation is deferred until display.
-constexpr const char* trKey(const char* source) noexcept { return source; }
 
-inline std::string tr(std::string_view source) { return translations().translate(source); }
+// Mark a source string for extraction when translation is deferred until display.
+constexpr const char* trKey(const char* source) noexcept {
+  return source;
+}
+
+inline std::string tr(std::string_view source) {
+  return translations().translate(source);
+}
+
 template <typename... Args>
 std::string trFormat(std::string_view source, Args&&... args) {
   return std::vformat(tr(source), std::make_format_args(args...));

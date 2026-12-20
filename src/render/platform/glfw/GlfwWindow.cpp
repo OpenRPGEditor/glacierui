@@ -14,21 +14,26 @@ using enum InputEventType;
 
 struct GlfwWindow final : Surface {
   GLFWwindow* win{};
+
   void report(const char* operation) {
     const char* description{};
     glfwGetError(&description);
     error = description ? std::format("GLFW {} failed: {}", operation, description) : std::format("GLFW {} failed", operation);
   }
+
   static inline unsigned count = 0;
   static inline unsigned next = 1;
 
-  static GlfwWindow& self(GLFWwindow* w) { return *static_cast<GlfwWindow*>(glfwGetWindowUserPointer(w)); }
+  static GlfwWindow& self(GLFWwindow* w) {
+    return *static_cast<GlfwWindow*>(glfwGetWindowUserPointer(w));
+  }
 
   explicit GlfwWindow(const RenderWindowDesc& d, bool gl) {
     if (!glfwInit()) {
       report("initialization");
       return;
     }
+
     glfwDefaultWindowHints();
     glfwWindowHint(GLFW_CLIENT_API, gl ? GLFW_OPENGL_API : GLFW_NO_API);
 #ifdef GLACIER_HAVE_OPENGL
@@ -42,10 +47,13 @@ struct GlfwWindow final : Surface {
     win = glfwCreateWindow(d.width, d.height, d.title.c_str(), nullptr, nullptr);
     if (!win) {
       report("window creation");
-      if (!count)
+      if (!count) {
         glfwTerminate();
+      }
+
       return;
     }
+
     ++count;
     id = next++;
 #ifdef GLACIER_HAVE_OPENGL
@@ -54,31 +62,47 @@ struct GlfwWindow final : Surface {
         report("context activation");
         return;
       }
+
       glfwSwapInterval(d.vsync);
     }
 #endif
     if (d.hasPosition) {
       position(d.x, d.y);
     }
+
     connectEvents();
   }
 
   void connectEvents() {
     glfwSetWindowUserPointer(win, this);
-    glfwSetWindowCloseCallback(win, [](auto* w) { self(w).events.push_back({.type = Quit}); });
-    glfwSetFramebufferSizeCallback(win, [](auto* w, int, int) { self(w).events.push_back({.type = Resize}); });
-    glfwSetWindowContentScaleCallback(win, [](auto* w, float, float) { self(w).events.push_back({.type = DpiChanged}); });
-    glfwSetWindowPosCallback(win, [](auto* w, int x, int y) { self(w).events.push_back({.type = WindowMoved, .x = float(x), .y = float(y)}); });
+    glfwSetWindowCloseCallback(win, [](auto* w) {
+      self(w).events.push_back({.type = Quit});
+    });
+
+    glfwSetFramebufferSizeCallback(win, [](auto* w, int, int) {
+      self(w).events.push_back({.type = Resize});
+    });
+
+    glfwSetWindowContentScaleCallback(win, [](auto* w, float, float) {
+      self(w).events.push_back({.type = DpiChanged});
+    });
+
+    glfwSetWindowPosCallback(win, [](auto* w, int x, int y) {
+      self(w).events.push_back({.type = WindowMoved, .x = float(x), .y = float(y)});
+    });
+
     glfwSetWindowFocusCallback(win, [](auto* w, int f) {
       if (!f) {
         self(w).events.push_back({.type = FocusLost});
       }
     });
+
     glfwSetCursorEnterCallback(win, [](auto* w, int f) {
       if (!f) {
         self(w).events.push_back({.type = MouseLeave});
       }
     });
+
     glfwSetCursorPosCallback(win, [](auto* w, double x, double y) {
       self(w).events.push_back({.type = MouseMove,
                                 .x = float(x),
@@ -88,6 +112,7 @@ struct GlfwWindow final : Surface {
                                 .control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL),
                                 .alt = glfwGetKey(w, GLFW_KEY_LEFT_ALT) || glfwGetKey(w, GLFW_KEY_RIGHT_ALT)});
     });
+
     glfwSetMouseButtonCallback(win, [](auto* w, int b, int a, int mods) {
       double x;
       double y;
@@ -102,6 +127,7 @@ struct GlfwWindow final : Surface {
                                 .control = bool(mods & GLFW_MOD_CONTROL),
                                 .alt = bool(mods & GLFW_MOD_ALT)});
     });
+
     glfwSetScrollCallback(win, [](auto* w, double x, double y) {
       auto& event = self(w).events.emplace_back();
       event.type = MouseWheel;
@@ -111,6 +137,7 @@ struct GlfwWindow final : Surface {
       event.alt = glfwGetKey(w, GLFW_KEY_LEFT_ALT) || glfwGetKey(w, GLFW_KEY_RIGHT_ALT);
       event.control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL);
     });
+
     glfwSetCharCallback(win, [](auto* w, unsigned c) {
       char t[5]{};
       const auto length = c <= 0x7f ? 1 : c <= 0x7ff ? 2 : c <= 0xffff ? 3 : 4;
@@ -118,14 +145,17 @@ struct GlfwWindow final : Surface {
         t[i] = static_cast<char>(0x80 | (c & 0x3f));
         c >>= 6;
       }
+
       constexpr unsigned prefix[] = {0, 0, 0xc0, 0xe0, 0xf0};
       t[0] = static_cast<char>(prefix[length] | c);
       self(w).events.push_back({.type = TextInput, .text = t});
     });
+
     glfwSetKeyCallback(win, [](auto* w, int k, int, int a, int mods) {
       if (a == GLFW_RELEASE) {
         return;
       }
+
       InputEvent e;
       e.shift = mods & GLFW_MOD_SHIFT;
       e.alt = (mods & GLFW_MOD_ALT) != 0;
@@ -138,6 +168,7 @@ struct GlfwWindow final : Surface {
         self(w).events.push_back(std::move(e));
         return;
       }
+
       switch (k) {
       case GLFW_KEY_N:
       case GLFW_KEY_S:
@@ -212,16 +243,22 @@ struct GlfwWindow final : Surface {
       default:
         return;
       }
+
       self(w).events.push_back(e);
     });
   }
 
   GlfwCursor m_pointer;
-  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(win, shape); }
+
+  void applyCursor(Cursor::Shape shape) override {
+    m_pointer.apply(win, shape);
+  }
 
   ~GlfwWindow() {
-    if (!win)
+    if (!win) {
       return;
+    }
+
     m_pointer.release();
     glfwDestroyWindow(win);
     if (!--count) {
@@ -236,20 +273,27 @@ struct GlfwWindow final : Surface {
   }
 
   bool setSwapInterval(bool enabled) override {
-    if (!current())
+    if (!current()) {
       return false;
+    }
+
     glfwGetError(nullptr);
     glfwSwapInterval(enabled ? 1 : 0);
     return glfwGetError(nullptr) == GLFW_NO_ERROR;
   }
 
-  void swap() override { glfwSwapBuffers(win); }
+  void swap() override {
+    glfwSwapBuffers(win);
+  }
 #endif
 
   bool isAltPressed() const noexcept override {
     return glfwGetWindowAttrib(win, GLFW_FOCUSED) && (glfwGetKey(win, GLFW_KEY_LEFT_ALT) == GLFW_PRESS || glfwGetKey(win, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS);
   }
-  void pump() override { glfwPollEvents(); }
+
+  void pump() override {
+    glfwPollEvents();
+  }
 
   void show(bool v) override {
     if (v) {
@@ -259,9 +303,13 @@ struct GlfwWindow final : Surface {
     }
   }
 
-  void resize(int w, int h) override { glfwSetWindowSize(win, w, h); }
+  void resize(int w, int h) override {
+    glfwSetWindowSize(win, w, h);
+  }
 
-  void position(int x, int y) override { glfwSetWindowPos(win, x, y); }
+  void position(int x, int y) override {
+    glfwSetWindowPos(win, x, y);
+  }
 
   Vec2 position() override {
     int x = 0;
@@ -270,15 +318,18 @@ struct GlfwWindow final : Surface {
     return {float(x), float(y)};
   }
 
-  void border(bool v) override { glfwSetWindowAttrib(win, GLFW_DECORATED, v); }
+  void border(bool v) override {
+    glfwSetWindowAttrib(win, GLFW_DECORATED, v);
+  }
 
   bool setIcon(const Image& icon) override {
 #if defined(__APPLE__)
     return false;
 #else
 #if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
-    if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND)
+    if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) {
       return false;
+    }
 #endif
     GLFWimage image{int(icon.width()), int(icon.height()), const_cast<unsigned char*>(icon.rgba8().data())};
     glfwGetError(nullptr);
@@ -287,7 +338,9 @@ struct GlfwWindow final : Surface {
 #endif
   }
 
-  void title(const char* t) override { glfwSetWindowTitle(win, t); }
+  void title(const char* t) override {
+    glfwSetWindowTitle(win, t);
+  }
 
   DisplayMetrics metrics() override {
     int w;
@@ -310,6 +363,7 @@ struct GlfwWindow final : Surface {
       report("Vulkan extensions");
       return {};
     }
+
     return {a, a + n};
   }
 
@@ -319,6 +373,7 @@ struct GlfwWindow final : Surface {
       report("Vulkan surface");
       return {};
     }
+
     return uint64_t(s);
   }
 #endif
@@ -326,5 +381,7 @@ struct GlfwWindow final : Surface {
 
 } // namespace
 
-std::unique_ptr<Surface> createGlfwWindow(const RenderWindowDesc& desc, bool openGL) { return std::make_unique<GlfwWindow>(desc, openGL); }
+std::unique_ptr<Surface> createGlfwWindow(const RenderWindowDesc& desc, bool openGL) {
+  return std::make_unique<GlfwWindow>(desc, openGL);
+}
 } // namespace glacier::render

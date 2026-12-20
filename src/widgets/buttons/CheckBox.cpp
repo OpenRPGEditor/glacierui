@@ -2,13 +2,17 @@
 #include "glacier/util/Utilities.hpp"
 
 #include <cmath>
+
 namespace glacier {
 namespace {
 constexpr float IndicatorSize = 18.f;
 }
+
 void CheckBox::setIndicatorScale(float scale) {
-  if (!std::isfinite(scale) || scale <= 0 || scale > 4 || m_indicatorScale == scale)
+  if (!std::isfinite(scale) || scale <= 0 || scale > 4 || m_indicatorScale == scale) {
     return;
+  }
+
   m_indicatorScale = scale;
   updateGeometry();
 }
@@ -27,35 +31,46 @@ CheckBox::CheckBox(std::string text, Widget* parent)
 
 void CheckBox::setTristate(bool enabled) {
   m_tristate = enabled;
-  if (!enabled && m_partial)
+  if (!enabled && m_partial) {
     setChecked(true);
+  }
 }
 
 CheckState CheckBox::checkState() const noexcept {
-  if (m_partial)
+  if (m_partial) {
     return CheckState::PartiallyChecked;
+  }
+
   return isChecked() ? CheckState::Checked : CheckState::Unchecked;
 }
 
 void CheckBox::setCheckState(CheckState state) {
-  if (!isCheckable() || state == checkState())
+  if (!isCheckable() || state == checkState()) {
     return;
+  }
+
   m_partial = state == CheckState::PartiallyChecked;
-  if (m_partial)
+  if (m_partial) {
     m_tristate = true;
+  }
+
   AbstractButton::setChecked(state != CheckState::Unchecked);
   // A toggled handler can change the state again before it returns.
-  if (state == checkState())
+  if (state == checkState()) {
     checkStateChanged.emit(state);
+  }
 }
 
-void CheckBox::setChecked(bool checked) { setCheckState(checked ? CheckState::Checked : CheckState::Unchecked); }
+void CheckBox::setChecked(bool checked) {
+  setCheckState(checked ? CheckState::Checked : CheckState::Unchecked);
+}
 
 void CheckBox::nextCheckState() {
   if (!m_tristate) {
     AbstractButton::nextCheckState();
     return;
   }
+
   switch (checkState()) {
   case CheckState::Unchecked:
     setCheckState(CheckState::PartiallyChecked);
@@ -114,6 +129,7 @@ void CheckBox::paint(render::Renderer& renderer, const Theme& theme) {
     color.a *= check;
     renderer.drawCheckmark(box, color, 2.2f * m_indicatorScale);
   }
+
   if (dash > 0.f) {
     auto color = ink;
     color.a *= dash;

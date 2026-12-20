@@ -21,15 +21,25 @@ public:
   Object(const Object&) = delete;
   Object& operator=(const Object&) = delete;
 
-  [[nodiscard]] std::uint64_t objectId() const noexcept { return m_id; }
+  [[nodiscard]] std::uint64_t objectId() const noexcept {
+    return m_id;
+  }
 
-  [[nodiscard]] std::string_view objectName() const noexcept { return m_name; }
+  [[nodiscard]] std::string_view objectName() const noexcept {
+    return m_name;
+  }
 
-  void setObjectName(std::string name) { m_name = std::move(name); }
+  void setObjectName(std::string name) {
+    m_name = std::move(name);
+  }
 
-  [[nodiscard]] Object* parent() const noexcept { return m_parent; }
+  [[nodiscard]] Object* parent() const noexcept {
+    return m_parent;
+  }
 
-  [[nodiscard]] const std::vector<std::unique_ptr<Object>>& children() const noexcept { return m_children; }
+  [[nodiscard]] const std::vector<std::unique_ptr<Object>>& children() const noexcept {
+    return m_children;
+  }
 
   template <std::derived_from<Object> T, typename... Args>
   T* emplaceChild(Args&&... args) {

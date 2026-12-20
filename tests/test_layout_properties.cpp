@@ -15,39 +15,42 @@ void require(bool condition, std::source_location line = std::source_location::c
 } // namespace
 
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  LayoutEditor editor;
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor editor;
   editor.setGeometry({0, 0, 1120, 720});
   editor.setDesignMode(true);
-  LayoutProperties properties(editor);
+  glacier::LayoutProperties properties(editor);
   properties.setGeometry({1130, 0, 320, 760});
   auto click = [&](std::string_view key, bool reset = false) {
     const auto bounds = properties.propertyRect(key);
     require(bounds.width > 0);
     require(properties.handleEvent({.type = MouseDown, .x = bounds.right() - (reset ? 10.f : 50.f), .y = bounds.y + 10, .button = 1}));
   };
+
   require(editor.setSource(R"([{"type":"CheckBox","id":"box","text":"Ready","action":"go","x":20,"y":24,"width":240,"height":28}])"));
   require(!properties.propertyRect("text").width);
-  auto select = [&](Widget* widget) {
+  auto select = [&](glacier::Widget* widget) {
     require(widget != nullptr);
     const auto bounds = widget->geometry();
-    for (auto type : {MouseDown, MouseUp})
+    for (auto type : {MouseDown, MouseUp}) {
       require(editor.handleEvent({.type = type, .x = bounds.x + 10, .y = bounds.y + 10, .button = 1}));
+    }
+
     require(!editor.selectedPath().empty());
   };
+
   select(editor.preview().widget("box"));
   require(properties.propertyRect("CheckBox").y < properties.propertyRect("AbstractButton").y);
   require(properties.propertyRect("AbstractButton").y < properties.propertyRect("Widget").y);
   click("AbstractButton");
   require(!properties.propertyRect("text").width);
   click("AbstractButton");
-  render::RendererConfig config;
-  config.backend = render::BackendType::Null;
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
   config.initialWidth = 1500;
   config.initialHeight = 850;
-  render::Renderer renderer(config);
-  const auto theme = Theme::glacier();
+  glacier::render::Renderer renderer(config);
+  const auto theme = glacier::Theme::glacier();
   const auto open = [&](std::string_view key) {
     click(key);
     renderer.beginFrame(theme);
@@ -55,11 +58,13 @@ int main() {
     renderer.endFrame();
     require(properties.isPopupVisible());
   };
+
   const auto next = [&](std::string_view key) {
     open(key);
     require(properties.handleEvent({.type = KeyDown}));
     require(properties.handleEvent({.type = KeyEnter}) && !properties.isPopupVisible());
   };
+
   const auto original = std::string(editor.source());
   open("horizontalTextAlignment");
   require(properties.handleEvent({.type = KeyDown}));
@@ -97,6 +102,7 @@ int main() {
     require(properties.handleEvent({.type = TextInput, .text = std::move(value)}));
     require(properties.handleEvent({.type = KeyEnter}));
   };
+
   edit("width", "180");
   require(editor.preview().widget("box")->geometry().width == 180);
   const auto before = std::string(editor.source());

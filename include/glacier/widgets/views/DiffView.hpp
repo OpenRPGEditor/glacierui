@@ -11,13 +11,24 @@ namespace glacier {
 class DiffView : public Widget {
 public:
   explicit DiffView(Widget* parent = nullptr);
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "DiffView"; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "DiffView";
+  }
+
   void setTexts(std::string_view left, std::string_view right);
   void setHeaders(std::string left, std::string right);
   bool setFont(FontDescriptor font);
   void setCurrentChange(int index);
-  void nextChange() { move(1); }
-  void previousChange() { move(-1); }
+
+  void nextChange() {
+    move(1);
+  }
+
+  void previousChange() {
+    move(-1);
+  }
+
   [[nodiscard]] Rect navigationButtonRect(bool next) const;
   // With actions enabled, the center pane previews the selected lines.
   // Unresolved changes preview the original until the caller records a choice.
@@ -27,16 +38,39 @@ public:
   // DiffAction, DiffSelection, DiffKey, DiffString, DiffNumber, DiffLiteral
   // and DiffPunctuation can also be overridden with setStyleSheet().
   void setChangeActionsVisible(bool visible);
-  [[nodiscard]] bool changeActionsVisible() const { return m_actions; }
+
+  [[nodiscard]] bool changeActionsVisible() const {
+    return m_actions;
+  }
+
   void setResolution(int change, std::optional<LineDiff::Side> side);
   [[nodiscard]] std::optional<LineDiff::Side> resolution(int change) const;
   [[nodiscard]] Rect changeActionRect(int change, LineDiff::Side side, bool accept) const;
-  void setJsonHighlighting(bool enabled) { m_json = enabled; }
-  [[nodiscard]] int currentChange() const { return m_current; }
-  [[nodiscard]] int changeCount() const { return int(m_diff.changes().size()); }
-  [[nodiscard]] const LineDiff& difference() const { return m_diff; }
-  [[nodiscard]] Size sizeHint() const override { return {720, 360}; }
-  [[nodiscard]] Vec2 scrollOffset() const { return m_viewport.offset(); }
+
+  void setJsonHighlighting(bool enabled) {
+    m_json = enabled;
+  }
+
+  [[nodiscard]] int currentChange() const {
+    return m_current;
+  }
+
+  [[nodiscard]] int changeCount() const {
+    return int(m_diff.changes().size());
+  }
+
+  [[nodiscard]] const LineDiff& difference() const {
+    return m_diff;
+  }
+
+  [[nodiscard]] Size sizeHint() const override {
+    return {720, 360};
+  }
+
+  [[nodiscard]] Vec2 scrollOffset() const {
+    return m_viewport.offset();
+  }
+
   void setGeometry(const Rect& bounds) override;
   bool handleEvent(const render::InputEvent& event);
   Signal<int> currentChanged;
@@ -52,6 +86,7 @@ private:
     bool accept;
     bool operator==(const ActionHit&) const = default;
   };
+
   [[nodiscard]] std::optional<ActionHit> actionAt(Vec2 point) const;
   void drawActions(render::Renderer& renderer, const Theme& theme, int change, LineDiff::Side side);
   // Prefix lengths let each pane elide its own missing rows. Coordinates
