@@ -12,6 +12,8 @@ void Dialog::layoutIn(Rect area, Size desired) {
 
 bool Dialog::handleMove(const render::InputEvent& e, Rect area) {
   using enum render::InputEventType;
+  if (!m_dragging && handleTitleBar(e))
+    return true;
   if (!isOpen() || !m_movable) {
     m_dragging = false;
     return false;

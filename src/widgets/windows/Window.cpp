@@ -9,6 +9,34 @@ Window::Window(std::string title, Rect initialBounds, Widget* parent)
   setGeometry(initialBounds);
 }
 
+Rect Window::closeRect() const noexcept {
+  const float side = kTitleBarHeight - 4;
+  return {geometry().right() - side - 3, geometry().y + 2, side, side};
+}
+bool Window::handleTitleBar(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (!isOpen() || !isVisible() || !isEnabled() || !isClosable())
+    return false;
+  const bool inside = closeRect().contains({event.x, event.y});
+  if (event.type == FocusLost || event.type == MouseLeave) {
+    m_hotClose = m_pressClose = false;
+  } else if (event.type == MouseMove) {
+    m_hotClose = inside;
+    if (event.leftButtonHeld == false)
+      m_pressClose = false;
+    return m_pressClose;
+  } else if (event.type == MouseDown && event.button == 1 && inside) {
+    m_hotClose = m_pressClose = true;
+    return true;
+  } else if (event.type == MouseUp && event.button == 1 && m_pressClose) {
+    m_pressClose = false;
+    m_hotClose = inside;
+    if (inside)
+      closeFromTitleBar();
+    return true;
+  }
+  return false;
+}
 Rect Window::contentsRect() const noexcept {
   const auto [titleBar, content] = util::rectSplitVertical(geometry(), kTitleBarHeight, 0.0f);
   (void)titleBar;
@@ -43,7 +71,19 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   const auto [titleBar, contentBounds] = util::rectSplitVertical(bounds, kTitleBarHeight, 0.0f);
   renderer.drawTitleBar(titleBar, theme.metrics.cornerRadius);
   const Size titleSize = renderer.measureText(m_title);
-  renderer.pushClipRect(titleBar);
+  auto caption = titleBar;
+  if (m_closable) {
+    const auto button = closeRect();
+    caption.width = util::max(0.f, button.x - caption.x - 4);
+    if (m_hotClose)
+      renderer.drawRectFilled(button, m_pressClose ? theme.palette.surfaceActive : theme.palette.danger, 4);
+    const float x = button.x + button.width * .5f;
+    const float y = button.y + button.height * .5f;
+    const auto ink = theme.palette.titleText.value_or(theme.palette.textPrimary);
+    renderer.drawLine({x - 5, y - 5}, {x + 5, y + 5}, ink, 1.7f);
+    renderer.drawLine({x - 5, y + 5}, {x + 5, y - 5}, ink, 1.7f);
+  }
+  renderer.pushClipRect(caption);
   renderer.drawText({titleBar.x + 10.0f, util::centerTextInRect(titleBar, titleSize).y}, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
 

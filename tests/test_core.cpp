@@ -1,4 +1,5 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/dialogs/Dialog.hpp"
 #include "TestSupport.hpp"
 
 #include <chrono>
@@ -120,6 +121,23 @@ int main() try {
   auto clickConn = leaf->clicked.connectScoped([&]() { clicked = true; });
   leaf->click();
   CHECK(clicked);
+
+  {
+    Dialog prompt("Title", {0, 0, 300, 200});
+    prompt.setMovable(false);
+    int rejected = 0;
+    prompt.rejected.connect([&] { ++rejected; });
+    auto mouse = [&](render::InputEventType type, float x) { return prompt.handleMove({.type = type, .x = x, .y = 14, .button = 1}, {0, 0, 500, 400}); };
+    CHECK(mouse(render::InputEventType::MouseDown, 285));
+    CHECK(mouse(render::InputEventType::MouseUp, 150));
+    CHECK(prompt.isOpen() && !rejected);
+    prompt.setClosable(false);
+    CHECK(!mouse(render::InputEventType::MouseDown, 285));
+    prompt.setClosable(true);
+    CHECK(mouse(render::InputEventType::MouseDown, 285));
+    CHECK(mouse(render::InputEventType::MouseUp, 285));
+    CHECK(!prompt.isOpen() && rejected == 1);
+  }
 
   // 4. VBoxLayout & GridLayout geometry
   Window window("Test", {0.0f, 0.0f, 300.0f, 200.0f});

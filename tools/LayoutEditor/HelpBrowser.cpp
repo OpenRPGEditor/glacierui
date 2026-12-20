@@ -60,7 +60,6 @@ struct HelpBrowser::Impl {
   PushButton* clear = dialog.emplaceChild<PushButton>();
   PushButton* back = dialog.emplaceChild<PushButton>();
   PushButton* forward = dialog.emplaceChild<PushButton>();
-  PushButton* close = dialog.emplaceChild<PushButton>();
   TreeView* contents = dialog.emplaceChild<TreeView>();
   ScrollBar scroll;
   ToolTip tips;
@@ -153,7 +152,6 @@ struct HelpBrowser::Impl {
     const auto inner = dialog.contentsRect().inset(Margins::uniform(14));
     float h = util::max(30.f, search->sizeHint().height);
     float edge = inner.right();
-    close->setGeometry({dialog.geometry().right() - 27, dialog.geometry().y + 2, 24, 24});
     for (auto* b : {forward, back, clear}) {
       const float width = util::min(inner.width * .18f, h);
       edge -= width;
@@ -168,7 +166,7 @@ struct HelpBrowser::Impl {
     scroll.setPageStep(body.height);
   }
   void drawIcons(render::Renderer& renderer, const Palette& palette) const {
-    for (auto* b : {back, forward, clear, close}) {
+    for (auto* b : {back, forward, clear}) {
       if (!b->isVisible())
         continue;
       const auto rect = b->geometry();
@@ -191,9 +189,6 @@ struct HelpBrowser::Impl {
         line(-4, 6, -9, 0);
         line(-1, -3, 5, 3);
         line(-1, 3, 5, -3);
-      } else {
-        line(-5, -5, 5, 5);
-        line(-5, 5, 5, -5);
       }
     }
   }
@@ -216,7 +211,6 @@ HelpBrowser::HelpBrowser()
     if (m->position + 1 < m->history.size())
       m->navigate(m->history[m->position + 1], 1);
   });
-  m->close->clicked.connect([this] { m->dialog.setOpen(false); });
   m->search->textChanged.connect([this](auto) { m->filter(); });
 #include "HelpPages.inc"
 }
@@ -266,12 +260,11 @@ void HelpBrowser::open() {
   m->clear->setToolTip(tr("Clear"));
   m->back->setToolTip(tr("Back"));
   m->forward->setToolTip(tr("Forward"));
-  m->close->setToolTip(tr("Close"));
   m->search->setText({});
   m->filter();
   m->navigate(m->current());
   m->contents->setFocused(false);
-  for (auto* button : {m->clear, m->back, m->forward, m->close}) {
+  for (auto* button : {m->clear, m->back, m->forward}) {
     button->setFocused(false);
     button->setPressed(false);
     button->setHovered(false);
@@ -378,7 +371,6 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
   const auto& palette = theme.palette;
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   h.dialog.render(renderer, theme);
-  h.close->render(renderer, theme);
   h.drawIcons(renderer, palette);
   renderer.pushClipRect(h.body);
   int hovered = h.linkAt(h.pointer);
@@ -426,11 +418,11 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
   h.layout(viewport);
-  if (!(type == MouseDown && h.close->geometry().contains({event.x, event.y})) && h.dialog.handleMove(event, viewport))
+  if (h.dialog.handleMove(event, viewport))
     return;
   FocusChain focus(h.dialog);
   const Vec2 point{event.x, event.y};
-  auto buttons = {h.back, h.forward, h.clear, h.close};
+  auto buttons = {h.back, h.forward, h.clear};
   if (type == MouseMove || type == MouseLeave || type == FocusLost) {
     h.pointer = type == MouseMove ? point : Vec2{-1, -1};
     const bool release = type != MouseMove || event.leftButtonHeld == false;

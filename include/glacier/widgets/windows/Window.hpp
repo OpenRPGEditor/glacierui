@@ -21,7 +21,16 @@ public:
 
   [[nodiscard]] bool isOpen() const noexcept { return m_open; }
 
-  void setOpen(bool open) noexcept { m_open = open; }
+  void setOpen(bool open) noexcept {
+    m_open = open;
+    m_hotClose = m_pressClose = false;
+  }
+  void setClosable(bool enabled) noexcept {
+    m_closable = enabled;
+    m_hotClose = m_pressClose = false;
+  }
+  [[nodiscard]] bool isClosable() const noexcept { return m_closable; }
+  bool handleTitleBar(const render::InputEvent& event);
 
   [[nodiscard]] Rect contentsRect() const noexcept override;
   void setGeometry(const Rect& rect) override;
@@ -32,7 +41,17 @@ public:
 
   Signal<> closed;
 
+protected:
+  virtual void closeFromTitleBar() {
+    setOpen(false);
+    closed.emit();
+  }
+
 private:
+  Rect closeRect() const noexcept;
+  bool m_closable = false;
+  bool m_hotClose = false;
+  bool m_pressClose = false;
   std::string m_title;
   bool m_open = true;
 };

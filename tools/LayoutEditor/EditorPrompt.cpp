@@ -10,6 +10,7 @@
 namespace glacier {
 EditorPrompt::EditorPrompt() {
   m_dialog.setOpen(false);
+  m_dialog.rejected.connect([this] { finish(m_cancel); });
   for (auto* button : {m_save, m_cancel, m_discard})
     button->clicked.connect([this, button] { finish(button); });
 }

@@ -44,7 +44,6 @@ int main() {
   key(KeyTab);
   key(KeyTab);
   key(KeyTab);
-  key(KeyTab);
   key(KeyEnter);
   assert(help.currentPage() == "export" && help.currentSection() == "generate-a-pair");
   draw();
