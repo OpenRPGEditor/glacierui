@@ -7,7 +7,6 @@
 #include <fstream>
 
 int main(int argc, char** argv) {
-  using namespace glacier;
   namespace fs = std::filesystem;
   assert(argc == 2);
   auto root = fs::path(argv[1]) / std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
@@ -15,8 +14,8 @@ int main(int argc, char** argv) {
   fs::create_directories(root / "generated");
   fs::create_directory(root / ".git");
   const auto layout = root / "forms" / "Panel.ui.json";
-  SourcePair pair(layout);
-  LayoutEditor editor;
+  glacier::SourcePair pair(layout);
+  glacier::LayoutEditor editor;
   assert(editor.setSource(R"([{"id":"label","text":"Volume"}])"));
   const auto header = root / "generated" / "Panel.hpp";
   const auto name = pair.relativeHeader(header);
@@ -28,8 +27,8 @@ int main(int argc, char** argv) {
   assert(editor.redo() && editor.sourceHeader() == name);
   assert(editor.save(layout));
   std::string error;
-  assert(compileLayoutPair(editor.source(), header, "CustomPanel", error));
-  assert(SourcePair::symbol(header) == "CustomPanel");
+  assert(glacier::compileLayoutPair(editor.source(), header, "CustomPanel", error));
+  assert(glacier::SourcePair::symbol(header) == "CustomPanel");
   assert(pair.find(name) == header);
   assert(pair.find(header.string()).empty() && pair.find("../generated/Panel.hpp").empty());
   assert(pair.find("forms/../generated/Panel.hpp").empty());
@@ -37,7 +36,7 @@ int main(int argc, char** argv) {
   fs::rename(root, moved);
   auto reopened = moved / "forms" / "Panel.ui.json";
   assert(editor.load(reopened));
-  SourcePair relocated(reopened);
+  glacier::SourcePair relocated(reopened);
   assert(relocated.find(editor.sourceHeader()) == moved / "generated" / "Panel.hpp");
   const auto source = moved / "generated" / "Panel.cpp";
   std::ofstream(source) << "// hand-written";
@@ -45,9 +44,9 @@ int main(int argc, char** argv) {
   fs::remove(source);
   assert(relocated.find(name).empty());
   auto c = moved / "forms" / "Panel.h";
-  assert(compileLayoutPair(editor.source(), c, "Panel", error));
+  assert(glacier::compileLayoutPair(editor.source(), c, "Panel", error));
   assert(relocated.find("") == c);
-  assert(compileLayoutPair(editor.source(), moved / "forms" / "Panel.hpp", "Panel", error));
+  assert(glacier::compileLayoutPair(editor.source(), moved / "forms" / "Panel.hpp", "Panel", error));
   assert(relocated.find("").empty());
   assert(editor.setSource(R"({"type":"Label","text":"A"})"));
   assert(editor.setSourceHeader(name));

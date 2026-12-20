@@ -20,6 +20,7 @@ public:
       m_start = now;
       return target;
     }
+
     const float elapsed = std::chrono::duration<float, std::milli>(now - m_start).count();
     const float t = util::saturate(elapsed / milliseconds);
     const T current = t >= 1.f || m_from == m_target ? m_target : blend(m_from, m_target, t * t * (3.f - 2.f * t));
@@ -28,11 +29,14 @@ public:
       m_target = target;
       m_start = now;
     }
+
     return current;
   }
 
   T sample(T target, FrameClock::time_point now, float milliseconds) {
-    return sample(target, now, milliseconds, [](T a, T b, float t) { return util::lerp(a, b, t); });
+    return sample(target, now, milliseconds, [](T a, T b, float t) {
+      return util::lerp(a, b, t);
+    });
   }
 
 private:

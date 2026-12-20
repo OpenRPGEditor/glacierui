@@ -12,25 +12,31 @@ void Dialog::layoutIn(Rect area, Size desired) {
 
 bool Dialog::handleMove(const render::InputEvent& e, Rect area) {
   using enum render::InputEventType;
-  if (!m_dragging && handleTitleBar(e))
+  if (!m_dragging && handleTitleBar(e)) {
     return true;
+  }
+
   if (!isOpen() || !m_movable) {
     m_dragging = false;
     return false;
   }
+
   const auto g = geometry();
   if (e.type == MouseDown && e.button == 1 && Rect{g.x, g.y, g.width, kTitleBarHeight}.contains({e.x, e.y})) {
     m_dragging = true;
     m_offset = {e.x - g.x, e.y - g.y};
     return true;
   }
+
   if (!m_dragging) {
     return false;
   }
+
   if (e.type == FocusLost || e.type == KeyEscape || (e.type == MouseMove && e.leftButtonHeld == false)) {
     m_dragging = false;
     return true;
   }
+
   if (e.type == MouseMove || (e.type == MouseUp && e.button == 1)) {
     m_positioned = true;
     m_dragging = e.type != MouseUp;
@@ -38,6 +44,7 @@ bool Dialog::handleMove(const render::InputEvent& e, Rect area) {
     layoutIn(area, {g.width, g.height});
     return true;
   }
+
   return false;
 }
 } // namespace glacier

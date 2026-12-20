@@ -10,7 +10,10 @@ namespace glacier {
 class Wizard : public Dialog {
 public:
   explicit Wizard(std::string title, Rect initialBounds = {160, 120, 640, 440}, Widget* parent = nullptr);
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Wizard"; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Wizard";
+  }
 
   // The caller owns pages and keeps them alive while the wizard is in use.
   // Validation runs when moving forward, including Finish. Back and Cancel
@@ -20,13 +23,32 @@ public:
   // JsonLayout pages handle their own input by default. Override this for
   // custom pages, returning true for events the page consumes.
   void setPageHandler(int index, std::function<bool(const render::InputEvent&)> handler);
-  [[nodiscard]] int count() const noexcept { return static_cast<int>(m_pages.size()); }
+
+  [[nodiscard]] int count() const noexcept {
+    return static_cast<int>(m_pages.size());
+  }
+
   [[nodiscard]] Widget* page(int index) const noexcept;
-  [[nodiscard]] int currentIndex() const noexcept { return m_index; }
-  [[nodiscard]] Rect pageRect() const noexcept { return m_body; }
-  [[nodiscard]] PushButton& backButton() noexcept { return m_back; }
-  [[nodiscard]] PushButton& nextButton() noexcept { return m_next; }
-  [[nodiscard]] PushButton& cancelButton() noexcept { return m_cancel; }
+
+  [[nodiscard]] int currentIndex() const noexcept {
+    return m_index;
+  }
+
+  [[nodiscard]] Rect pageRect() const noexcept {
+    return m_body;
+  }
+
+  [[nodiscard]] PushButton& backButton() noexcept {
+    return m_back;
+  }
+
+  [[nodiscard]] PushButton& nextButton() noexcept {
+    return m_next;
+  }
+
+  [[nodiscard]] PushButton& cancelButton() noexcept {
+    return m_cancel;
+  }
 
   void open();
   bool back();

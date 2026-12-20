@@ -21,6 +21,7 @@ Theme Theme::glacier() noexcept {
       .danger = Color::fromHex(0xFA8787),
       .base = Color::fromHex(0x15212D),
   };
+
   static const StyleSheet defaults = [] {
     StyleSheet sheet;
     sheet.parse(R"css(
@@ -52,7 +53,9 @@ Theme Theme::glacier() noexcept {
   return theme;
 }
 
-Theme Theme::dark() noexcept { return glacier(); }
+Theme Theme::dark() noexcept {
+  return glacier();
+}
 
 Theme Theme::light() noexcept {
   Theme theme{};
@@ -73,6 +76,7 @@ Theme Theme::light() noexcept {
       .danger = Color::fromHex(0xB73040),
       .base = Color::fromHex(0xFBFDFF),
   };
+
   theme.metrics.shadowOpacity = 0.12f;
   return theme;
 }

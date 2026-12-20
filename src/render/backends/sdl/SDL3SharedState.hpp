@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
 namespace glacier::render::sdl {
 class SDL3Texture2D;
 class SDL3RenderWindow;

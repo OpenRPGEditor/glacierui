@@ -33,6 +33,7 @@ void Label::paint(render::Renderer& renderer, const Theme& theme) {
   if (style.background.a > 0 || style.borderWidth > 0) {
     renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   }
+
   renderer.pushClipRect(g);
   renderer.drawText({g.x, util::centerTextInRect(g, textSize).y}, m_text, style.foreground);
   renderer.popClipRect();

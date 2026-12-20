@@ -4,7 +4,9 @@
 namespace glacier {
 class ScrollBar : public AbstractSlider {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ScrollBar"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ScrollBar";
+  }
 
   explicit ScrollBar(Orientation orientation = Orientation::Vertical, Widget* parent = nullptr)
   : AbstractSlider(0, 100, 0, parent)
@@ -16,8 +18,14 @@ public:
       updateGeometry();
     }
   }
-  [[nodiscard]] bool autoHide() const noexcept { return m_autoHide; }
-  [[nodiscard]] bool isVisible() const noexcept override { return Widget::isVisible() && (!m_autoHide || maximum() > minimum()); }
+
+  [[nodiscard]] bool autoHide() const noexcept {
+    return m_autoHide;
+  }
+
+  [[nodiscard]] bool isVisible() const noexcept override {
+    return Widget::isVisible() && (!m_autoHide || maximum() > minimum());
+  }
 
   void setPageStep(float page) noexcept {
     if (page > 0) {
@@ -27,7 +35,9 @@ public:
 
   [[nodiscard]] Rect thumbRect() const;
 
-  [[nodiscard]] Size sizeHint() const override { return m_vertical ? Size{16, 140} : Size{140, 16}; }
+  [[nodiscard]] Size sizeHint() const override {
+    return m_vertical ? Size{16, 140} : Size{140, 16};
+  }
 
   void setValueFromPoint(Vec2 point) override;
 

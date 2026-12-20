@@ -5,16 +5,26 @@
 namespace glacier {
 class Dial : public AbstractSlider {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Dial"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Dial";
+  }
 
   using Style = DialStyle;
-  [[nodiscard]] Style dialStyle() const noexcept { return m_style; }
-  void setDialStyle(Style style) noexcept { m_style = style; }
+
+  [[nodiscard]] Style dialStyle() const noexcept {
+    return m_style;
+  }
+
+  void setDialStyle(Style style) noexcept {
+    m_style = style;
+  }
 
   explicit Dial(Widget* parent = nullptr)
   : AbstractSlider(0, 100, 0, parent) {}
 
-  [[nodiscard]] Size sizeHint() const override { return {80, 80}; }
+  [[nodiscard]] Size sizeHint() const override {
+    return {80, 80};
+  }
 
   [[nodiscard]] std::optional<float> connectionRadius() const noexcept override;
   void setValueFromPoint(Vec2 point) override;

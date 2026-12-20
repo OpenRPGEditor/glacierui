@@ -16,15 +16,27 @@ public:
     m_horizontal = bounds.width >= bounds.height;
     Widget::setGeometry(bounds);
   }
-  void setHorizontal(bool horizontal) noexcept { m_horizontal = horizontal; }
-  [[nodiscard]] bool horizontal() const noexcept { return m_horizontal; }
+
+  void setHorizontal(bool horizontal) noexcept {
+    m_horizontal = horizontal;
+  }
+
+  [[nodiscard]] bool horizontal() const noexcept {
+    return m_horizontal;
+  }
+
   void setWeight(int weight) {
     m_weight = util::max(1, weight);
     updateGeometry();
   }
-  [[nodiscard]] int weight() const noexcept { return m_weight; }
 
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Spring"; }
+  [[nodiscard]] int weight() const noexcept {
+    return m_weight;
+  }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Spring";
+  }
 
 private:
   bool m_horizontal{true};

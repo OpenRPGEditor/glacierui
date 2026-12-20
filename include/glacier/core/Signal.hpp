@@ -28,10 +28,13 @@ public:
       disconnect();
       m_disconnectFn = std::exchange(other.m_disconnectFn, nullptr);
     }
+
     return *this;
   }
 
-  ~ScopedConnection() { disconnect(); }
+  ~ScopedConnection() {
+    disconnect();
+  }
 
   void disconnect() {
     if (m_disconnectFn) {
@@ -40,7 +43,9 @@ public:
     }
   }
 
-  [[nodiscard]] bool connected() const noexcept { return static_cast<bool>(m_disconnectFn); }
+  [[nodiscard]] bool connected() const noexcept {
+    return static_cast<bool>(m_disconnectFn);
+  }
 
 private:
   std::function<void()> m_disconnectFn;
@@ -61,19 +66,27 @@ public:
 
   [[nodiscard]] ScopedConnection connectScoped(Slot slot) {
     const ConnectionId id = connect(std::move(slot));
-    return ScopedConnection([this, id]() { disconnect(id); });
+    return ScopedConnection([this, id]() {
+      disconnect(id);
+    });
   }
 
   bool disconnect(ConnectionId id) {
-    const auto it = std::find_if(m_slots.begin(), m_slots.end(), [id](const Entry& entry) { return entry.id == id; });
+    const auto it = std::find_if(m_slots.begin(), m_slots.end(), [id](const Entry& entry) {
+      return entry.id == id;
+    });
+
     if (it == m_slots.end()) {
       return false;
     }
+
     m_slots.erase(it);
     return true;
   }
 
-  void clear() { m_slots.clear(); }
+  void clear() {
+    m_slots.clear();
+  }
 
   void emit(Args... args) const {
     // Copy snapshot so slots can safely connect/disconnect during emission.
@@ -85,7 +98,9 @@ public:
     }
   }
 
-  [[nodiscard]] std::size_t slotCount() const noexcept { return m_slots.size(); }
+  [[nodiscard]] std::size_t slotCount() const noexcept {
+    return m_slots.size();
+  }
 
 private:
   struct Entry {

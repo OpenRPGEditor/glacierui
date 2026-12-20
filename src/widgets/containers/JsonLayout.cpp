@@ -87,14 +87,18 @@ const WidgetDescriptor* WidgetFactory::descriptor(std::string_view name) const {
 }
 
 size_t WidgetFactory::importNative(const WidgetFactory& source) {
-  if (this == &source)
+  if (this == &source) {
     return 0;
+  }
+
   size_t imported = 0;
   for (const auto& entry : source.types()) {
     auto it = source.m_creators.find(entry.name);
-    if (it != source.m_creators.end() && it->second.install && !m_creators.contains(entry.name))
+    if (it != source.m_creators.end() && it->second.install && !m_creators.contains(entry.name)) {
       imported += it->second.install(*this);
+    }
   }
+
   return imported;
 }
 
@@ -108,7 +112,9 @@ public:
     setMargins({});
   }
 
-  void addWidget(Widget* widget) override { addWidget(widget, {}); }
+  void addWidget(Widget* widget) override {
+    addWidget(widget, {});
+  }
 
   void addWidget(Widget* widget, Vec2 offset) {
     m_hasSpring |= dynamic_cast<Spring*>(widget) != nullptr;
@@ -118,8 +124,10 @@ public:
 
   bool moveWidget(Widget& widget, Vec2 offset) {
     const auto item = std::ranges::find(m_items, &widget, &Item::widget);
-    if (item == m_items.end())
+    if (item == m_items.end()) {
       return false;
+    }
+
     item->offset = offset;
     invalidate();
     return true;
@@ -130,19 +138,24 @@ public:
     // Measure with springs collapsed. Authored coordinates on a flexible
     // row must not force scrollbars when its controls still fit.
     arrange({}, [&](Widget& widget, Rect rect, bool) {
-      if (!m_hasSpring || widget.isVisible())
+      if (!m_hasSpring || widget.isVisible()) {
         result = result.expandedTo({rect.right(), rect.bottom()});
+      }
     });
+
     return result;
   }
 
   void setGeometry(const Rect& bounds) override {
     arrange(bounds, [&](Widget& widget, Rect rect, bool horizontal) {
       widget.setGeometry(rect);
-      if (m_hasSpring)
-        if (auto* spring = dynamic_cast<Spring*>(&widget))
+      if (m_hasSpring) {
+        if (auto* spring = dynamic_cast<Spring*>(&widget)) {
           spring->setHorizontal(horizontal);
+        }
+      }
     });
+
     markClean();
   }
 
@@ -156,28 +169,35 @@ private:
       return {offset.x, offset.y, size.width, size.height};
     }
   };
+
   template <class Visitor>
   void arrange(Rect bounds, Visitor visitor) const {
     std::vector<detail::Placement> placements;
-    if (m_hasSpring)
+    if (m_hasSpring) {
       placements.reserve(m_items.size());
+    }
+
     for (const auto& item : m_items) {
       auto r = item.bounds();
       r.x += bounds.x;
       r.y += bounds.y;
-      if (!m_hasSpring)
+      if (!m_hasSpring) {
         visitor(*item.widget, r, false);
-      else {
+      } else {
         auto* spring = dynamic_cast<Spring*>(item.widget);
-        if (spring && !r.width && !r.height)
+        if (spring && !r.width && !r.height) {
           r.width = r.height = 16;
+        }
+
         placements.push_back({item.widget, r, spring, r.width >= r.height});
       }
     }
+
     if (m_hasSpring) {
       detail::arrangeSprings(placements, bounds);
-      for (auto& item : placements)
+      for (auto& item : placements) {
         visitor(*item.widget, item.rect, item.horizontal);
+      }
     }
   }
 
@@ -185,7 +205,9 @@ private:
   std::vector<Item> m_items;
 };
 
-bool positioned(const LayoutNode& node) { return node.x || node.y; }
+bool positioned(const LayoutNode& node) {
+  return node.x || node.y;
+}
 
 // Keep the binding with its widget, including on a failed load. Signal::emit
 // snapshots subscribers, so an earlier callback can replace the form before
@@ -195,6 +217,7 @@ void bindText(Widget& widget, String source, std::function<void(std::string)> ap
     ScopedConnection changed;
     bool updating{};
   };
+
   auto binding = std::make_shared<Binding>();
   binding->changed = translations().changed.connectScoped([weak = std::weak_ptr(binding), source = std::move(source), apply = std::move(apply)] {
     if (auto current = weak.lock(); current && current->changed.connected()) {
@@ -203,13 +226,19 @@ void bindText(Widget& widget, String source, std::function<void(std::string)> ap
       current->updating = false;
     }
   });
-  widget.destroyed.connect([binding](Object*) { binding->changed.disconnect(); });
+
+  widget.destroyed.connect([binding](Object*) {
+    binding->changed.disconnect();
+  });
+
   // A translated default becomes literal data as soon as the field is edited.
-  if (control && control->signal == "textChanged" && control->subscribe)
+  if (control && control->signal == "textChanged" && control->subscribe) {
     control->subscribe([binding] {
-      if (!binding->updating)
+      if (!binding->updating) {
         binding->changed.disconnect();
+      }
     });
+  }
 }
 
 struct Instance {
@@ -225,7 +254,9 @@ struct Instance {
   std::string action;
   Widget* control{};
 
-  std::string qualify(const std::string& name) const { return name.empty() ? name : prefix + name; }
+  std::string qualify(const std::string& name) const {
+    return name.empty() ? name : prefix + name;
+  }
 };
 
 class Builder {
@@ -239,33 +270,43 @@ public:
       m_diagnostics.error("{}", trFormat("{} exceeds the layout depth or widget limit", path));
       return nullptr;
     }
+
     // Resolve locally so the declaration can be reused when a plugin becomes available.
     auto type = node.type;
-    if (!node.baseClass.empty() && !type.empty() && !layout_detail::isContainerType(type) && !m_factory.find(type) && !m_factory.findLayout(type))
+    if (!node.baseClass.empty() && !type.empty() && !layout_detail::isContainerType(type) && !m_factory.find(type) && !m_factory.findLayout(type)) {
       type = node.baseClass;
+    }
+
     if (!layout_detail::validProperties(node) || (!node.baseClass.empty() && type.empty()) || (node.columns && type != "Grid") ||
         (node.dialStyle && type != "Dial" && (node.baseClass != "Dial" || !m_factory.find(type)))) {
       m_diagnostics.error("{}", trFormat("{} has invalid properties", path));
       return nullptr;
     }
+
     const auto id = instance ? instance->qualify(node.id) : node.id;
     const auto* proxy = instance && node.id == "control" ? instance : nullptr;
     if (!id.empty() && !m_ids.insert(id).second) {
       m_diagnostics.error("{}", trFormat("{} reuses widget id '{}'", path, id));
       return nullptr;
     }
+
     const auto& children = node.children;
     if (type.empty()) {
-      if (node.text)
+      if (node.text) {
         type = "Label";
-      else
+      } else {
         type = std::ranges::any_of(children, positioned) ? "Canvas" : "VBox";
+      }
     }
+
     const auto& text = proxy && proxy->text ? proxy->text : node.text;
     const bool translatable = proxy && proxy->text ? proxy->translatable : node.translatable;
     const auto& horizontal = proxy && proxy->horizontal ? proxy->horizontal : node.horizontalTextAlignment;
     const auto& vertical = proxy && proxy->vertical ? proxy->vertical : node.verticalTextAlignment;
-    const auto caption = [&] { return translatable && text ? tr(*text) : text.value_or(""); };
+    const auto caption = [&] {
+      return translatable && text ? tr(*text) : text.value_or("");
+    };
+
     const bool overrideState = proxy && (proxy->checked || proxy->checkState);
     const auto checked = overrideState ? proxy->checked : node.checked;
     const auto& checkState = overrideState ? proxy->checkState : node.checkState;
@@ -278,13 +319,19 @@ public:
         m_diagnostics.error("{}", trFormat("{} requires a check box for tristate or checkState", path));
         return nullptr;
       }
+
       auto bindGroup = [&](auto* group) {
         controls.emplace(group, WidgetFactory::describe(*group));
         actions.emplace_back(group, action);
-        if (translatable && text)
-          bindText(*group, String::tr(*text), [group](std::string title) { group->setTitle(std::move(title)); });
+        if (translatable && text) {
+          bindText(*group, String::tr(*text), [group](std::string title) {
+            group->setTitle(std::move(title));
+          });
+        }
+
         widget = group;
       };
+
       if (type == "GroupBox") {
         bindGroup(parent.emplaceChild<GroupBox>(caption()));
       } else if (type == "HeaderedGroupBox") {
@@ -293,10 +340,12 @@ public:
           group->setCheckable(true);
           group->setChecked(*checked);
         }
+
         bindGroup(group);
       } else {
         widget = parent.emplaceChild<Widget>();
       }
+
       CanvasLayout* canvas = nullptr;
       GridLayout* grid = nullptr;
       const int columns = node.columns.value_or(1);
@@ -307,29 +356,38 @@ public:
         grid = widget->setLayout<GridLayout>();
         grid->setSpacing(node.spacing.value_or(grid->spacing()));
         grid->setMargins(Margins::uniform(node.padding.value_or(grid->margins().left)));
-        for (int column = 0; column < columns; ++column)
+        for (int column = 0; column < columns; ++column) {
           grid->setColumnStretch(column, 1);
+        }
       } else {
-        if (type == "HBox")
+        if (type == "HBox") {
           box = widget->setLayout<HBoxLayout>();
-        else
+        } else {
           box = widget->setLayout<VBoxLayout>();
+        }
+
         box->setSpacing(node.spacing.value_or(box->spacing()));
         box->setMargins(Margins::uniform(node.padding.value_or(box->margins().left)));
       }
+
       for (size_t i = 0; i < children.size(); ++i) {
         const auto& child = children[i];
         auto* item = add(*widget, child, std::format("{}.children[{}]", path, i), depth + 1, instance);
-        if (!item)
+        if (!item) {
           return nullptr;
-        if (auto* spring = dynamic_cast<Spring*>(item))
+        }
+
+        if (auto* spring = dynamic_cast<Spring*>(item)) {
           spring->setWeight(child.stretch.value_or(1));
-        if (canvas)
+        }
+
+        if (canvas) {
           canvas->addWidget(item, {child.x.value_or(0.f), child.y.value_or(0.f)});
-        else if (grid)
+        } else if (grid) {
           grid->addWidget(item, int(i) / columns, int(i) % columns);
-        else
+        } else {
           box->addWidget(item, child.stretch.value_or(dynamic_cast<Spring*>(item) ? 1 : 0));
+        }
       }
     } else if (!children.empty()) {
       m_diagnostics.error("{}", trFormat("{} cannot contain children of type {}", path, type));
@@ -339,30 +397,36 @@ public:
         m_diagnostics.error("{}", trFormat("{} recursively instantiates '{}'", path, type));
         return nullptr;
       }
+
       Instance nested{id.empty() ? std::format("@{}.", m_count) : id + ".", text, translatable, horizontal, vertical, value, checked, tristate, checkState, action};
       widget = parent.emplaceChild<Widget>();
       auto* layout = widget->setLayout<VBoxLayout>();
       layout->setMargins({});
       auto* body = add(*widget, definition->root, std::format("{}.{}", path, type), depth + 1, &nested);
       m_active.erase(type);
-      if (!body)
+      if (!body) {
         return nullptr;
+      }
+
       layout->addWidget(body);
       for (auto link : definition->connections) {
         link.sender = nested.qualify(link.sender);
         link.receiver = nested.qualify(link.receiver);
         connections.push_back(std::move(link));
       }
+
       if (!nested.control && (horizontal || vertical)) {
         m_diagnostics.error("{}", trFormat("{} has no control for text alignment", path));
         return nullptr;
       }
+
       if (nested.control) {
         const auto it = controls.find(nested.control);
         if (it == controls.end()) {
           m_diagnostics.error("{}", trFormat("{} must designate a control with widget properties", path));
           return nullptr;
         }
+
         auto forwarded = it->second;
         forwarded.widget = widget;
         controls.emplace(widget, std::move(forwarded));
@@ -386,6 +450,7 @@ public:
         m_diagnostics.error("{}", trFormat("{} has invalid properties for {}", path, type));
         return nullptr;
       }
+
       if (node.dialStyle) {
         auto* dial = dynamic_cast<Dial*>(widget);
         const auto style = dialStyleFromName(*node.dialStyle);
@@ -393,12 +458,18 @@ public:
           m_diagnostics.error("{}", trFormat("{} has invalid properties for {}", path, type));
           return nullptr;
         }
+
         dial->setDialStyle(*style);
       }
-      if (translatable && text && control.setText)
+
+      if (translatable && text && control.setText) {
         bindText(*widget, String::tr(*text), control.setText, &control);
-      if (node.translatable && !node.placeholder.empty() && control.setPlaceholder)
+      }
+
+      if (node.translatable && !node.placeholder.empty() && control.setPlaceholder) {
         bindText(*widget, String::tr(node.placeholder), control.setPlaceholder);
+      }
+
       controls.emplace(widget, std::move(control));
       actions.emplace_back(widget, action);
     } else {
@@ -412,35 +483,57 @@ public:
         m_diagnostics.error("{}", trFormat("{} requires a button for text alignment", path));
         return nullptr;
       }
-      if (horizontal)
+
+      if (horizontal) {
         button->setHorizontalTextAlignment(*horizontal == "left" ? Alignment::Leading : *horizontal == "right" ? Alignment::Trailing : Alignment::Center);
-      if (vertical)
+      }
+
+      if (vertical) {
         button->setVerticalTextAlignment(*vertical == "top" ? Alignment::Leading : *vertical == "bottom" ? Alignment::Trailing : Alignment::Center);
+      }
     }
-    if (proxy)
+
+    if (proxy) {
       instance->control = widget;
+    }
+
     widget->setObjectName(id);
     if (!node.toolTip.empty()) {
       widget->setToolTip(node.translatable ? tr(node.toolTip) : node.toolTip);
-      if (node.translatable)
-        bindText(*widget, String::tr(node.toolTip), [widget](std::string value) { widget->setToolTip(std::move(value)); });
+      if (node.translatable) {
+        bindText(*widget, String::tr(node.toolTip), [widget](std::string value) {
+          widget->setToolTip(std::move(value));
+        });
+      }
     }
-    if (node.buddy)
+
+    if (node.buddy) {
       buddies.emplace_back(dynamic_cast<Label*>(widget), instance ? instance->qualify(*node.buddy) : *node.buddy);
-    if (node.tabIndex)
+    }
+
+    if (node.tabIndex) {
       widget->setTabIndex(*node.tabIndex);
-    if (node.tabStop)
+    }
+
+    if (node.tabStop) {
       widget->setTabStop(*node.tabStop);
+    }
+
     widget->setEnabled(node.enabled);
     widget->setVisible(node.visible);
-    if (node.width)
+    if (node.width) {
       widget->setFixedWidth(*node.width);
-    if (node.height)
+    }
+
+    if (node.height) {
       widget->setFixedHeight(*node.height);
+    }
+
     if (node.styleSheet && !widget->setStyleSheet(*node.styleSheet)) {
       m_diagnostics.error("{}", trFormat("{} has an invalid style sheet", path));
       return nullptr;
     }
+
     return widget;
   }
 
@@ -462,51 +555,79 @@ auto signalsForControl(const auto& controls, const Widget& widget) {
   std::vector<std::string_view> signals;
   if (const auto it = controls.find(&widget); it != controls.end()) {
     const auto& control = it->second;
-    if (!control.signal.empty())
+    if (!control.signal.empty()) {
       signals.push_back(control.signal);
-    if (control.subscribeText && control.signal != "textChanged")
+    }
+
+    if (control.subscribeText && control.signal != "textChanged") {
       signals.push_back("textChanged");
+    }
   }
+
   signals.insert(signals.end(), {"visibilityChanged", "enabledChanged"});
   return signals;
 }
 
 std::string_view propertySignal(std::string_view slot) {
-  if (slot == "setText")
+  if (slot == "setText") {
     return "textChanged";
-  if (slot == "setValue")
+  }
+
+  if (slot == "setValue") {
     return "valueChanged";
-  if (slot == "setChecked" || slot == "setCheckState")
+  }
+
+  if (slot == "setChecked" || slot == "setCheckState") {
     return "toggled";
-  if (slot == "setEnabled")
+  }
+
+  if (slot == "setEnabled") {
     return "enabledChanged";
-  if (slot == "setVisible")
+  }
+
+  if (slot == "setVisible") {
     return "visibilityChanged";
+  }
+
   return {};
 }
 
-bool binding(const LayoutConnection& link) { return !link.value && !link.receiver.empty() && link.signal != "clicked" && !propertySignal(link.slot).empty(); }
+bool binding(const LayoutConnection& link) {
+  return !link.value && !link.receiver.empty() && link.signal != "clicked" && !propertySignal(link.slot).empty();
+}
 
 auto slotsForControl(const auto& controls, const Widget& widget) {
   std::vector<std::string_view> slots{"show", "hide", "enable", "disable", "toggleVisible", "setVisible", "setEnabled"};
   if (const auto it = controls.find(&widget); it != controls.end()) {
     const auto& control = it->second;
-    if (control.setText)
+    if (control.setText) {
       slots.insert(slots.end(), {"setText", "clear"});
-    if (control.checkable)
+    }
+
+    if (control.checkable) {
       slots.insert(slots.end(), {"toggle", "setChecked"});
-    if (control.tristate)
+    }
+
+    if (control.tristate) {
       slots.push_back("setCheckState");
-    if (control.numeric)
+    }
+
+    if (control.numeric) {
       slots.push_back("setValue");
+    }
   }
+
   return slots;
 }
 } // namespace
 
-std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const { return signalsForControl(m_controls, widget); }
+std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const {
+  return signalsForControl(m_controls, widget);
+}
 
-std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const { return slotsForControl(m_controls, widget); }
+std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const {
+  return slotsForControl(m_controls, widget);
+}
 
 namespace {
 bool parseLayout(std::string_view json, LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr) {
@@ -521,8 +642,11 @@ bool parseLayout(std::string_view json, LayoutDefinition& definition, Diagnostic
     diagnostics.error("{}", error);
     return false;
   }
-  if (sourceHeader)
+
+  if (sourceHeader) {
     *sourceHeader = document.contains("sourceHeader") ? document["sourceHeader"].get<std::string>() : std::string{};
+  }
+
   return true;
 }
 } // namespace
@@ -537,6 +661,7 @@ bool JsonLayout::registerLayout(std::string name, const LayoutDefinition& defini
     diagnostics.error("{}", trFormat("Invalid or duplicate widget type '{}'", name));
     return false;
   }
+
   return true;
 }
 
@@ -550,8 +675,9 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   Builder builder(diagnostics, m_factory);
   builder.connections = definition.connections;
   auto* root = builder.add(staging, definition.root, "$");
-  if (!root)
+  if (!root) {
     return false;
+  }
 
   for (auto& [label, name] : builder.buddies) {
     auto* target = dynamic_cast<Widget*>(staging.findChild(name));
@@ -559,10 +685,14 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
       diagnostics.error("{}", trFormat("Invalid label buddy '{}'", name));
       return false;
     }
+
     label->setBuddy(target);
   }
 
-  const auto contains = [](const auto& names, std::string_view key) { return std::ranges::find(names, key) != names.end(); };
+  const auto contains = [](const auto& names, std::string_view key) {
+    return std::ranges::find(names, key) != names.end();
+  };
+
   for (std::size_t index = 0; index < builder.connections.size(); ++index) {
     const auto& connection = builder.connections[index];
     const auto* sender = dynamic_cast<Widget*>(staging.findChild(connection.sender));
@@ -570,6 +700,7 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
       diagnostics.error("{}", trFormat("Invalid sender or signal '{}.{}' at connections[{}]", connection.sender, connection.signal, index));
       return false;
     }
+
     const auto* receiver = dynamic_cast<Widget*>(staging.findChild(connection.receiver));
     if (connection.slot.empty() || (!connection.receiver.empty() && (!receiver || !contains(slotsForControl(builder.controls, *receiver), connection.slot)))) {
       diagnostics.error("{}", trFormat("Invalid receiver or slot '{}.{}' at connections[{}]", connection.receiver, connection.slot, index));
@@ -580,28 +711,40 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   m_connections = std::move(builder.connections);
   // Match each property separately. A checkable button can share both its
   // caption and its checked state with different controls.
-  const auto matches = [](std::string_view signal, std::string_view slot) { return propertySignal(slot) == (signal == "checkStateChanged" ? "toggled" : signal); };
+  const auto matches = [](std::string_view signal, std::string_view slot) {
+    return propertySignal(slot) == (signal == "checkStateChanged" ? "toggled" : signal);
+  };
+
   std::vector<const Connection*> initial;
   for (auto it = m_connections.begin(); it != m_connections.end(); ++it) {
     const auto& link = *it;
-    if (!binding(link))
+    if (!binding(link)) {
       continue;
+    }
+
     const auto reverse = std::find_if(std::next(it), m_connections.end(), [&](const Connection& other) {
       return other.sender == link.receiver && other.receiver == link.sender && binding(other) && matches(link.signal, other.slot) && matches(other.signal, link.slot);
     });
-    if (reverse == m_connections.end())
+
+    if (reverse == m_connections.end()) {
       continue;
+    }
+
     initial.push_back(&link);
     // Snap before emitting because a repeated integer produces no reverse signal.
     if (link.signal == "valueChanged" && reverse->signal == "valueChanged") {
       auto* from = staging.findChild(link.sender);
       auto* to = staging.findChild(link.receiver);
-      if (dynamic_cast<SpinBox*>(from))
+      if (dynamic_cast<SpinBox*>(from)) {
         std::swap(from, to);
-      if (auto* slider = dynamic_cast<AbstractSlider*>(from); slider && dynamic_cast<SpinBox*>(to))
+      }
+
+      if (auto* slider = dynamic_cast<AbstractSlider*>(from); slider && dynamic_cast<SpinBox*>(to)) {
         slider->setIntegralValues(true);
+      }
     }
   }
+
   m_proxies = std::move(builder.proxies);
   m_pressed = nullptr;
   auto previous = takeChild(m_root);
@@ -610,65 +753,95 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   m_controls = std::move(builder.controls);
   for (auto& [widget, name] : builder.actions) {
     auto& control = m_controls.at(widget);
-    if (name.empty())
+    if (name.empty()) {
       name = control.signal;
-    if (control.subscribe)
+    }
+
+    if (control.subscribe) {
       control.subscribe([this, &control, name = std::move(name)] {
-        if (m_pending || !m_connections.empty())
+        if (m_pending || !m_connections.empty()) {
           changed(*control.widget, control.signal, name, control.read ? control.read() : std::string{});
+        }
       });
-    if (control.subscribeText && control.signal != "textChanged")
+    }
+
+    if (control.subscribeText && control.signal != "textChanged") {
       control.subscribeText([this, &control] {
-        if (!m_connections.empty())
+        if (!m_connections.empty()) {
           changed(*control.widget, "textChanged", "textChanged", control.readText());
+        }
       });
+    }
   }
+
   // Containers and spacers have these properties too. Subscribe once per
   // source, even when several receivers listen to the same change.
   std::unordered_set<Widget*> observed;
   for (const auto& link : m_connections) {
-    if (link.signal != "visibilityChanged" && link.signal != "enabledChanged")
+    if (link.signal != "visibilityChanged" && link.signal != "enabledChanged") {
       continue;
+    }
+
     auto* item = widget(link.sender);
-    if (!observed.insert(item).second)
+    if (!observed.insert(item).second) {
       continue;
-    item->visibilityChanged.connect([this, item](bool visible) { changed(*item, "visibilityChanged", "visibilityChanged", visible ? "true" : "false"); });
-    item->enabledChanged.connect([this, item](bool enabled) { changed(*item, "enabledChanged", "enabledChanged", enabled ? "true" : "false"); });
+    }
+
+    item->visibilityChanged.connect([this, item](bool visible) {
+      changed(*item, "visibilityChanged", "visibilityChanged", visible ? "true" : "false");
+    });
+
+    item->enabledChanged.connect([this, item](bool enabled) {
+      changed(*item, "enabledChanged", "enabledChanged", enabled ? "true" : "false");
+    });
   }
+
   root->setGeometry(contentsRect());
   for (const auto* link : initial) {
     auto* sender = widget(link->sender);
-    if (link->signal == "visibilityChanged")
+    if (link->signal == "visibilityChanged") {
       invoke(*link, sender->isVisible() ? "true" : "false");
-    else if (link->signal == "enabledChanged")
+    } else if (link->signal == "enabledChanged") {
       invoke(*link, sender->isLocallyEnabled() ? "true" : "false");
-    else if (link->signal == "textChanged" && m_controls.at(sender).readText)
+    } else if (link->signal == "textChanged" && m_controls.at(sender).readText) {
       invoke(*link, m_controls.at(sender).readText());
-    else
+    } else {
       invoke(*link, value(link->sender));
+    }
   }
+
   updateGeometry();
   return true;
 }
 
-Widget* JsonLayout::widget(std::string_view id) const { return id.empty() ? nullptr : dynamic_cast<Widget*>(findChild(id)); }
+Widget* JsonLayout::widget(std::string_view id) const {
+  return id.empty() ? nullptr : dynamic_cast<Widget*>(findChild(id));
+}
 
 bool JsonLayout::setCanvasPosition(Widget& item, Vec2 offset) {
   auto* parent = item.parentWidget();
   auto* ancestor = parent;
-  while (ancestor && ancestor != this)
+  while (ancestor && ancestor != this) {
     ancestor = ancestor->parentWidget();
-  if (!ancestor || !std::isfinite(offset.x) || !std::isfinite(offset.y))
+  }
+
+  if (!ancestor || !std::isfinite(offset.x) || !std::isfinite(offset.y)) {
     return false;
+  }
+
   auto* canvas = dynamic_cast<CanvasLayout*>(parent->layout());
-  if (!canvas || !canvas->moveWidget(item, offset))
+  if (!canvas || !canvas->moveWidget(item, offset)) {
     return false;
+  }
+
   parent->updateGeometry();
   canvas->setGeometry(parent->contentsRect());
   return true;
 }
 
-bool JsonLayout::isCanvas() const noexcept { return m_root && dynamic_cast<CanvasLayout*>(m_root->layout()); }
+bool JsonLayout::isCanvas() const noexcept {
+  return m_root && dynamic_cast<CanvasLayout*>(m_root->layout());
+}
 
 namespace {
 // HeaderedGroupBox creates its toggle before the declared layout children.
@@ -680,42 +853,56 @@ auto layoutChildren(const Widget& root) noexcept {
 } // namespace
 
 int JsonLayout::childCount() const noexcept {
-  if (!m_root)
+  if (!m_root) {
     return 0;
+  }
+
   return m_root->layout() ? static_cast<int>(layoutChildren(*m_root).size()) : 1;
 }
 
 Widget* JsonLayout::childAt(int index) const noexcept {
-  if (index < 0 || index >= childCount())
+  if (index < 0 || index >= childCount()) {
     return nullptr;
+  }
+
   return m_root->layout() ? dynamic_cast<Widget*>(layoutChildren(*m_root)[index].get()) : m_root;
 }
 
 int JsonLayout::indexAt(Vec2 point) const noexcept {
-  if (!m_root || !isVisible() || !m_root->isVisible() || !contentsRect().contains(point))
+  if (!m_root || !isVisible() || !m_root->isVisible() || !contentsRect().contains(point)) {
     return -1;
+  }
+
   for (int i = childCount() - 1; i >= 0; --i) {
     auto* item = childAt(i);
-    if (item && item->isVisible() && item->geometry().contains(point))
+    if (item && item->isVisible() && item->geometry().contains(point)) {
       return i;
+    }
   }
+
   return -1;
 }
 
 Widget* JsonLayout::widgetAt(Vec2 point) const noexcept {
   auto* hit = childAt(indexAt(point));
-  if (!hit && isVisible() && dynamic_cast<HeaderedGroupBox*>(m_root) && m_root->isVisible() && contentsRect().contains(point))
+  if (!hit && isVisible() && dynamic_cast<HeaderedGroupBox*>(m_root) && m_root->isVisible() && contentsRect().contains(point)) {
     hit = m_root;
+  }
+
   while (hit) {
     const auto& nodes = hit->children();
     auto child = std::find_if(nodes.rbegin(), nodes.rend(), [&](const auto& node) {
       const auto* widget = dynamic_cast<const Widget*>(node.get());
       return widget && widget->isVisible() && widget->geometry().contains(point);
     });
-    if (child == nodes.rend())
+
+    if (child == nodes.rend()) {
       break;
+    }
+
     hit = static_cast<Widget*>(child->get());
   }
+
   return hit;
 }
 
@@ -731,17 +918,24 @@ bool JsonLayout::setValue(std::string_view id, std::string_view value) {
 
 void JsonLayout::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  if (m_root)
+  if (m_root) {
     m_root->setGeometry(contentsRect());
+  }
 }
 
-Size JsonLayout::sizeHint() const { return m_root ? m_root->sizeHint() : Widget::sizeHint(); }
+Size JsonLayout::sizeHint() const {
+  return m_root ? m_root->sizeHint() : Widget::sizeHint();
+}
 
-Size JsonLayout::minimumSizeHint() const { return m_root ? m_root->minimumSizeHint() : Widget::minimumSizeHint(); }
+Size JsonLayout::minimumSizeHint() const {
+  return m_root ? m_root->minimumSizeHint() : Widget::minimumSizeHint();
+}
 
 void JsonLayout::render(render::Renderer& renderer, const Theme& theme) {
-  if (!m_root || !isVisible())
+  if (!m_root || !isVisible()) {
     return;
+  }
+
   updateLayout();
   renderer.pushClipRect(contentsRect());
   Widget::render(renderer, theme);
@@ -750,42 +944,51 @@ void JsonLayout::render(render::Renderer& renderer, const Theme& theme) {
 
 void JsonLayout::invoke(const Connection& connection, std::string_view value) {
   auto* target = widget(connection.receiver);
-  if (!target)
+  if (!target) {
     return;
+  }
+
   const auto& slot = connection.slot;
-  if (slot == "show" || slot == "hide")
+  if (slot == "show" || slot == "hide") {
     target->setVisible(slot == "show");
-  else if (slot == "enable" || slot == "disable")
+  } else if (slot == "enable" || slot == "disable") {
     target->setEnabled(slot == "enable");
-  else if (slot == "toggleVisible")
+  } else if (slot == "toggleVisible") {
     target->setVisible(!target->isVisible());
-  else if (slot == "toggle") {
+  } else if (slot == "toggle") {
     const auto state = this->value(connection.receiver);
     const bool tristate = m_controls.at(target).tristate;
     setValue(connection.receiver, state == "true" ? "false" : (tristate && state == "false") ? "partial" : "true");
   } else if (slot == "setVisible" || slot == "setEnabled" || slot == "setChecked") {
-    if (value != "true" && value != "partial" && value != "false" && value != "1" && value != "0")
+    if (value != "true" && value != "partial" && value != "false" && value != "1" && value != "0") {
       return;
+    }
+
     const bool flag = value == "true" || value == "1" || value == "partial";
-    if (slot == "setVisible")
+    if (slot == "setVisible") {
       target->setVisible(flag);
-    else if (slot == "setEnabled")
+    } else if (slot == "setEnabled") {
       target->setEnabled(flag);
-    else
+    } else {
       setValue(connection.receiver, flag ? "true" : "false");
+    }
   } else if (slot == "setText" || slot == "clear") {
-    if (slot == "clear")
+    if (slot == "clear") {
       value = {};
-    if (auto it = m_controls.find(target); it != m_controls.end() && it->second.setText)
+    }
+
+    if (auto it = m_controls.find(target); it != m_controls.end() && it->second.setText) {
       it->second.setText(std::string(value));
+    }
   } else if (slot == "setValue" || slot == "setCheckState") {
     setValue(connection.receiver, value);
   }
 }
 
 bool JsonLayout::handleEvent(const render::InputEvent& event) {
-  if (!m_root || m_pending)
+  if (!m_root || m_pending) {
     return false;
+  }
 
   // Dispatch actions once the native controls have finished updating. Plugins
   // can rebuild the form from an action without destroying the sender mid-click.
@@ -802,6 +1005,7 @@ void JsonLayout::changed(const Widget& widget, std::string_view signal, std::str
     m_pending->push_back(std::move(change));
     return;
   }
+
   std::vector<PendingAction> pending;
   pending.push_back(std::move(change));
   propagate(pending, false);
@@ -823,30 +1027,42 @@ void JsonLayout::propagate(std::vector<PendingAction>& pending, bool notifyHost)
     for (;;) {
       for (size_t index = 0; index < m_connections.size(); ++index) {
         const auto& link = m_connections[index];
-        if (!notifyHost && !binding(link))
+        if (!notifyHost && !binding(link)) {
           continue;
-        if (fired[index] || link.sender != message.id || link.signal != signal)
+        }
+
+        if (fired[index] || link.sender != message.id || link.signal != signal) {
           continue;
+        }
+
         fired[index] = true;
         const auto& value = link.value ? *link.value : message.value;
-        if (link.receiver.empty())
+        if (link.receiver.empty()) {
           outgoing.push_back({message.id, link.slot, value});
-        else
+        } else {
           invoke(link, value);
+        }
       }
+
       const auto proxy = m_proxies.find(message.id);
-      if (proxy == m_proxies.end() || signal == "visibilityChanged" || signal == "enabledChanged")
+      if (proxy == m_proxies.end() || signal == "visibilityChanged" || signal == "enabledChanged") {
         break;
+      }
+
       message.id = proxy->second;
     }
-    if (notifyHost && i < direct && outgoing.size() == count)
+
+    if (notifyHost && i < direct && outgoing.size() == count) {
       outgoing.push_back(std::move(message));
+    }
   }
+
   m_pending = nullptr;
   for (const auto& message : outgoing) {
     action.emit(message);
-    if (m_root->objectId() != tree)
+    if (m_root->objectId() != tree) {
       break;
+    }
   }
 }
 
@@ -859,52 +1075,74 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     m_pressed->setFocused(false);
     m_pressed = nullptr;
   }
+
   const auto clearHover = [&](auto&& visit, Widget& item) -> void {
     item.setHovered(false);
-    for (const auto& child : item.children())
-      if (auto* widget = dynamic_cast<Widget*>(child.get()))
+    for (const auto& child : item.children()) {
+      if (auto* widget = dynamic_cast<Widget*>(child.get())) {
         visit(visit, *widget);
+      }
+    }
   };
+
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
     if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
       const bool cancel = key == KeyEscape && tree->isDragging();
       tree->cancelDrag();
-      if (cancel)
+      if (cancel) {
         return true;
+      }
     }
-    if (key != KeyEscape)
+
+    if (key != KeyEscape) {
       clearHover(clearHover, *this);
-    if (m_pressed)
+    }
+
+    if (m_pressed) {
       m_pressed->setPressed(false);
+    }
+
     m_pressed = nullptr;
-    if (auto* active = focus.current())
+    if (auto* active = focus.current()) {
       active->setFocused(false);
+    }
+
     return false;
   }
+
   const Vec2 point{event.x, event.y};
   if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == MouseUp) {
     // The focused tree owns its pointer sequence, including a release
     // outside the row. Other trees still need motion to clear hover.
     for (auto* control : focus.controls()) {
       auto* tree = dynamic_cast<TreeView*>(control);
-      if (!tree)
+      if (!tree) {
         continue;
+      }
+
       const bool captured = tree->isDragging();
-      if (key == MouseLeave)
+      if (key == MouseLeave) {
         tree->clearHover();
+      }
+
       const bool handled = tree->handleEvent(event);
-      if (handled && (captured || key == MouseUp || key == MouseWheel))
+      if (handled && (captured || key == MouseUp || key == MouseWheel)) {
         return true;
+      }
     }
   }
+
   if (key == MouseMove || key == MouseLeave) {
     focus.handleEvent(event);
     clearHover(clearHover, *this);
     if (key == MouseMove) {
-      for (auto* hit = widgetAt(point); hit && hit != this; hit = hit->parentWidget())
+      for (auto* hit = widgetAt(point); hit && hit != this; hit = hit->parentWidget()) {
         hit->setHovered(hit->isEnabled());
+      }
+
       setHovered(contentsRect().contains(point));
     }
+
     if (key == MouseMove && m_pressed) {
       if (event.leftButtonHeld == false) {
         m_pressed->setPressed(false);
@@ -912,67 +1150,96 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
       } else if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed)) {
         slider->setValueFromPoint(point);
       }
+
       return true;
     }
+
     return false;
   }
+
   if (key == MouseDown) {
-    if (event.button != 1)
-      return false;
-    if (!contentsRect().contains(point)) {
-      if (auto* active = focus.current())
-        active->setFocused(false);
+    if (event.button != 1) {
       return false;
     }
-    if (focus.handleEvent(event))
-      return true;
-    if (auto* tree = dynamic_cast<TreeView*>(focus.current()))
-      return tree->handleEvent(event);
-    m_pressed = focus.current();
-    if (!m_pressed)
+
+    if (!contentsRect().contains(point)) {
+      if (auto* active = focus.current()) {
+        active->setFocused(false);
+      }
+
       return false;
+    }
+
+    if (focus.handleEvent(event)) {
+      return true;
+    }
+
+    if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
+      return tree->handleEvent(event);
+    }
+
+    m_pressed = focus.current();
+    if (!m_pressed) {
+      return false;
+    }
+
     if (m_pressed != widgetAt(point)) {
       m_pressed->setFocused(false);
       m_pressed = nullptr;
       return false;
     }
+
     m_pressed->setPressed(true);
-    if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed))
+    if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed)) {
       slider->setValueFromPoint(point);
+    }
+
     return true;
   }
+
   if (key == MouseUp && event.button == 1 && m_pressed) {
     auto* control = std::exchange(m_pressed, nullptr);
     control->setPressed(false);
-    if (control != focus.current())
+    if (control != focus.current()) {
       return true;
-    if (auto* button = dynamic_cast<AbstractButton*>(control); button && widgetAt(point) == button)
+    }
+
+    if (auto* button = dynamic_cast<AbstractButton*>(control); button && widgetAt(point) == button) {
       button->click();
-    else if (auto* spin = dynamic_cast<SpinBox*>(control))
+    } else if (auto* spin = dynamic_cast<SpinBox*>(control)) {
       spin->handleClick(point);
-    else if (auto* spin = dynamic_cast<DoubleSpinBox*>(control))
+    } else if (auto* spin = dynamic_cast<DoubleSpinBox*>(control)) {
       spin->handleClick(point);
-    else if (auto* slider = dynamic_cast<AbstractSlider*>(control))
+    } else if (auto* slider = dynamic_cast<AbstractSlider*>(control)) {
       slider->setValueFromPoint(point);
+    }
+
     return true;
   }
-  if (focus.handleEvent(event))
+
+  if (focus.handleEvent(event)) {
     return true;
+  }
 
   auto* field = dynamic_cast<LineEdit*>(focus.current());
-  if (!field || field->isReadOnly())
+  if (!field || field->isReadOnly()) {
     return false;
+  }
+
   auto text = std::string(field->text());
   if (key == TextInput) {
     text += event.text;
   } else if (key == KeyBackspace && !text.empty()) {
     auto pos = text.size() - 1;
-    while (pos && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80)
+    while (pos && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80) {
       --pos;
+    }
+
     text.resize(pos);
   } else {
     return false;
   }
+
   field->setText(std::move(text));
   return true;
 }

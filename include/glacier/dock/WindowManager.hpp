@@ -29,6 +29,7 @@ public:
     if (!win || !win->isOpen()) {
       return nullptr;
     }
+
     render::RenderWindow* raw = win.get();
     m_windows.push_back(std::move(win));
     windowCreated.emit(raw);
@@ -39,10 +40,15 @@ public:
     if (!window) {
       return false;
     }
-    const auto it = std::find_if(m_windows.begin(), m_windows.end(), [window](const std::unique_ptr<render::RenderWindow>& w) { return w.get() == window; });
+
+    const auto it = std::find_if(m_windows.begin(), m_windows.end(), [window](const std::unique_ptr<render::RenderWindow>& w) {
+      return w.get() == window;
+    });
+
     if (it == m_windows.end()) {
       return false;
     }
+
     std::unique_ptr<render::RenderWindow> owned = std::move(*it);
     m_windows.erase(it);
     owned->close();
@@ -55,7 +61,10 @@ public:
     if (!window) {
       return false;
     }
-    return std::any_of(m_windows.begin(), m_windows.end(), [window](const std::unique_ptr<render::RenderWindow>& w) { return w.get() == window; });
+
+    return std::any_of(m_windows.begin(), m_windows.end(), [window](const std::unique_ptr<render::RenderWindow>& w) {
+      return w.get() == window;
+    });
   }
 
   void closeAll() {
@@ -69,13 +78,21 @@ public:
     }
   }
 
-  [[nodiscard]] render::RenderDevice& device() noexcept { return m_device; }
+  [[nodiscard]] render::RenderDevice& device() noexcept {
+    return m_device;
+  }
 
-  [[nodiscard]] const render::RenderDevice& device() const noexcept { return m_device; }
+  [[nodiscard]] const render::RenderDevice& device() const noexcept {
+    return m_device;
+  }
 
-  [[nodiscard]] std::size_t windowCount() const noexcept { return m_windows.size(); }
+  [[nodiscard]] std::size_t windowCount() const noexcept {
+    return m_windows.size();
+  }
 
-  [[nodiscard]] const std::vector<std::unique_ptr<render::RenderWindow>>& windows() const noexcept { return m_windows; }
+  [[nodiscard]] const std::vector<std::unique_ptr<render::RenderWindow>>& windows() const noexcept {
+    return m_windows;
+  }
 
   Signal<> aboutToClose;
   Signal<render::RenderWindow*> windowCreated;

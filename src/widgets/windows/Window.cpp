@@ -14,17 +14,22 @@ Rect Window::closeRect() const noexcept {
   const float side = kTitleBarHeight - 4;
   return {geometry().right() - side - 3, geometry().y + 2, side, side};
 }
+
 bool Window::handleTitleBar(const render::InputEvent& event) {
   using enum render::InputEventType;
-  if (!isOpen() || !isVisible() || !isEnabled() || !isClosable())
+  if (!isOpen() || !isVisible() || !isEnabled() || !isClosable()) {
     return false;
+  }
+
   const bool inside = closeRect().contains({event.x, event.y});
   if (event.type == FocusLost || event.type == MouseLeave) {
     m_hotClose = m_pressClose = false;
   } else if (event.type == MouseMove) {
     m_hotClose = inside;
-    if (event.leftButtonHeld == false)
+    if (event.leftButtonHeld == false) {
       m_pressClose = false;
+    }
+
     return m_pressClose;
   } else if (event.type == MouseDown && event.button == 1 && inside) {
     m_hotClose = m_pressClose = true;
@@ -32,25 +37,32 @@ bool Window::handleTitleBar(const render::InputEvent& event) {
   } else if (event.type == MouseUp && event.button == 1 && m_pressClose) {
     m_pressClose = false;
     m_hotClose = inside;
-    if (inside)
+    if (inside) {
       closeFromTitleBar();
+    }
+
     return true;
   }
+
   return false;
 }
+
 Rect Window::contentsRect() const noexcept {
   const auto [titleBar, content] = util::rectSplitVertical(geometry(), kTitleBarHeight, 0.0f);
   (void)titleBar;
   return content;
 }
 
-void Window::setGeometry(const Rect& rect) { Widget::setGeometry(rect); }
+void Window::setGeometry(const Rect& rect) {
+  Widget::setGeometry(rect);
+}
 
 Size Window::sizeHint() const {
   if (const Layout* l = layout()) {
     const Size inner = l->sizeHint();
     return Size{inner.width, inner.height + kTitleBarHeight}.expandedTo(minimumSize()).boundedTo(maximumSize());
   }
+
   return Widget::sizeHint();
 }
 
@@ -59,6 +71,7 @@ Size Window::minimumSizeHint() const {
     const Size inner = l->minimumSize();
     return Size{inner.width, inner.height + kTitleBarHeight}.expandedTo(minimumSize()).boundedTo(maximumSize());
   }
+
   return Widget::minimumSizeHint();
 }
 
@@ -66,6 +79,7 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible() || !m_open) {
     return;
   }
+
   const Rect& bounds = geometry();
   renderer.drawDropShadow(bounds, theme.metrics.cornerRadius);
   renderer.drawRect(bounds, theme.palette.windowBg, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
@@ -84,10 +98,12 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
     const float arm = radius * .39f;
     for (const float sign : {-1.f, 1.f}) {
       renderer.drawLine({x - arm, y - sign * arm}, {x + arm, y + sign * arm}, ink, 2.f);
-      for (const float end : {-arm, arm})
+      for (const float end : {-arm, arm}) {
         renderer.drawRectFilled({x + end - 1, y + sign * end - 1, 2, 2}, ink, 1);
+      }
     }
   }
+
   renderer.pushClipRect(caption);
   renderer.drawText({titleBar.x + 10.0f, util::centerTextInRect(titleBar, titleSize).y}, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
@@ -98,11 +114,13 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   } else if (!l) {
     detail::arrangeSprings(*this);
   }
+
   for (const auto& child : children()) {
     if (auto* childWidget = dynamic_cast<Widget*>(child.get())) {
       childWidget->render(renderer, theme);
     }
   }
+
   renderer.popClipRect();
 }
 

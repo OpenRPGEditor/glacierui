@@ -26,15 +26,21 @@ public:
 
   void setWindowManager(WindowManager* windowManager);
 
-  [[nodiscard]] WindowManager* windowManager() const noexcept { return m_windowManager; }
+  [[nodiscard]] WindowManager* windowManager() const noexcept {
+    return m_windowManager;
+  }
 
   void setFloatingWindowBorders(bool enabled);
 
-  [[nodiscard]] bool floatingWindowBorders() const noexcept { return m_floatingBorders; }
+  [[nodiscard]] bool floatingWindowBorders() const noexcept {
+    return m_floatingBorders;
+  }
 
   void setCentralWidget(Widget* central);
 
-  [[nodiscard]] Widget* centralWidget() const noexcept { return m_centralWidget; }
+  [[nodiscard]] Widget* centralWidget() const noexcept {
+    return m_centralWidget;
+  }
 
   void addDockWidget(DockWidget* dock, DockArea area);
   void floatDockWidget(DockWidget* dock, const Rect& bounds, WindowManager* windowManager = nullptr);
@@ -45,29 +51,45 @@ public:
   bool tabifyDockWidget(DockWidget* target, DockWidget* dock);
   bool activateDockWidget(DockWidget* dock);
   bool setDockMinimized(DockWidget* dock, bool minimized);
-  [[nodiscard]] Rect restoreStripRect() const noexcept { return m_restoreStrip; }
+
+  [[nodiscard]] Rect restoreStripRect() const noexcept {
+    return m_restoreStrip;
+  }
+
   [[nodiscard]] Rect restoreButtonRect(const DockWidget* dock) const noexcept;
   [[nodiscard]] bool isDockActive(const DockWidget* dock) const;
   // Events use the source window's logical rendering coordinates.
   bool handleEvent(const render::InputEvent& event, DockWidget* source = nullptr);
   void cancelDrag();
 
-  [[nodiscard]] Rect dropPreview() const noexcept { return m_preview; }
+  [[nodiscard]] Rect dropPreview() const noexcept {
+    return m_preview;
+  }
 
-  [[nodiscard]] bool isDragging() const noexcept { return m_dragging; }
+  [[nodiscard]] bool isDragging() const noexcept {
+    return m_dragging;
+  }
 
   void setLeftRatio(float ratio) noexcept;
   void setRightRatio(float ratio) noexcept;
   void setBottomRatio(float ratio) noexcept;
   void setTopRatio(float ratio) noexcept;
 
-  [[nodiscard]] float leftRatio() const noexcept { return m_leftRatio; }
+  [[nodiscard]] float leftRatio() const noexcept {
+    return m_leftRatio;
+  }
 
-  [[nodiscard]] float rightRatio() const noexcept { return m_rightRatio; }
+  [[nodiscard]] float rightRatio() const noexcept {
+    return m_rightRatio;
+  }
 
-  [[nodiscard]] float topRatio() const noexcept { return m_topRatio; }
+  [[nodiscard]] float topRatio() const noexcept {
+    return m_topRatio;
+  }
 
-  [[nodiscard]] float bottomRatio() const noexcept { return m_bottomRatio; }
+  [[nodiscard]] float bottomRatio() const noexcept {
+    return m_bottomRatio;
+  }
 
   void layout(const Rect& workspaceBounds);
 
@@ -87,11 +109,15 @@ public:
   [[nodiscard]] render::RenderWindow* floatingWindowFor(const DockWidget* dock) const noexcept;
   [[nodiscard]] bool hasNativeFloatingWindow(const DockWidget* dock) const noexcept;
 
-  [[nodiscard]] std::size_t floatingWindowCount() const noexcept { return m_floatingWindows.size(); }
+  [[nodiscard]] std::size_t floatingWindowCount() const noexcept {
+    return m_floatingWindows.size();
+  }
 
   [[nodiscard]] std::vector<DockWidget*> docksInArea(DockArea area) const;
 
-  [[nodiscard]] std::size_t dockCount() const noexcept { return m_docks.size(); }
+  [[nodiscard]] std::size_t dockCount() const noexcept {
+    return m_docks.size();
+  }
 
   void saveLayout(Settings& settings) const;
   void restoreLayout(const Settings& settings);

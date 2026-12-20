@@ -15,21 +15,36 @@ using Json = nlohmann::ordered_json;
 inline constexpr unsigned MaxDepth = 32;
 inline constexpr std::size_t MaxWidgets = 4096;
 
-inline bool isContainerType(std::string_view type) { return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox" || type == "HeaderedGroupBox"; }
+inline bool isContainerType(std::string_view type) {
+  return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox" || type == "HeaderedGroupBox";
+}
 
-inline bool isContainer(const LayoutNode& node) { return (node.type.empty() && !node.text) || isContainerType(node.type) || isContainerType(node.baseClass); }
+inline bool isContainer(const LayoutNode& node) {
+  return (node.type.empty() && !node.text) || isContainerType(node.type) || isContainerType(node.baseClass);
+}
 
 inline bool validProperties(const LayoutNode& node) {
-  if (node.dialStyle && !dialStyleFromName(*node.dialStyle))
+  if (node.dialStyle && !dialStyleFromName(*node.dialStyle)) {
     return false;
-  if (node.horizontalTextAlignment && *node.horizontalTextAlignment != "left" && *node.horizontalTextAlignment != "center" && *node.horizontalTextAlignment != "right")
+  }
+
+  if (node.horizontalTextAlignment && *node.horizontalTextAlignment != "left" && *node.horizontalTextAlignment != "center" && *node.horizontalTextAlignment != "right") {
     return false;
-  if (node.verticalTextAlignment && *node.verticalTextAlignment != "top" && *node.verticalTextAlignment != "center" && *node.verticalTextAlignment != "bottom")
+  }
+
+  if (node.verticalTextAlignment && *node.verticalTextAlignment != "top" && *node.verticalTextAlignment != "center" && *node.verticalTextAlignment != "bottom") {
     return false;
+  }
+
   if (node.checkState &&
-      (node.checked || (*node.checkState != "checked" && *node.checkState != "unchecked" && *node.checkState != "partial") || (*node.checkState == "partial" && node.tristate == false)))
+      (node.checked || (*node.checkState != "checked" && *node.checkState != "unchecked" && *node.checkState != "partial") || (*node.checkState == "partial" && node.tristate == false))) {
     return false;
-  const auto inRange = [](auto field, int lower, int upper) { return !field || (*field >= lower && *field <= upper); };
+  }
+
+  const auto inRange = [](auto field, int lower, int upper) {
+    return !field || (*field >= lower && *field <= upper);
+  };
+
   return inRange(node.columns, 1, 10000) && inRange(node.tabIndex, 0, 10000) && inRange(node.stretch, 0, 10000) && inRange(node.x, -100000, 100000) && inRange(node.y, -100000, 100000) &&
          inRange(node.width, 0, 100000) && inRange(node.height, 0, 100000) && inRange(node.spacing, 0, 100000) && inRange(node.padding, 0, 100000) && std::isfinite(node.minimum) &&
          std::isfinite(node.maximum) && std::isfinite(node.step) && (!node.value || std::isfinite(*node.value));
@@ -38,85 +53,92 @@ inline bool validProperties(const LayoutNode& node) {
 inline bool readProperty(LayoutNode& node, std::string_view key, const Json& value) {
   if (value.is_string()) {
     const auto& text = value.get_ref<const std::string&>();
-    if (key == "type")
+    if (key == "type") {
       node.type = text;
-    else if (key == "baseClass" && !text.empty())
+    } else if (key == "baseClass" && !text.empty()) {
       node.baseClass = text;
-    else if (key == "id")
+    } else if (key == "id") {
       node.id = text;
-    else if (key == "text")
+    } else if (key == "text") {
       node.text = text;
-    else if (key == "horizontalTextAlignment")
+    } else if (key == "horizontalTextAlignment") {
       node.horizontalTextAlignment = text;
-    else if (key == "verticalTextAlignment")
+    } else if (key == "verticalTextAlignment") {
       node.verticalTextAlignment = text;
-    else if (key == "checkState")
+    } else if (key == "checkState") {
       node.checkState = text;
-    else if (key == "dialStyle")
+    } else if (key == "dialStyle") {
       node.dialStyle = text;
-    else if (key == "action")
+    } else if (key == "action") {
       node.action = text;
-    else if (key == "placeholder")
+    } else if (key == "placeholder") {
       node.placeholder = text;
-    else if (key == "toolTip")
+    } else if (key == "toolTip") {
       node.toolTip = text;
-    else if (key == "buddy")
+    } else if (key == "buddy") {
       node.buddy = text;
-    else if (key == "styleSheet")
+    } else if (key == "styleSheet") {
       node.styleSheet = text;
-    else
+    } else {
       return false;
+    }
   } else if (value.is_boolean()) {
     const bool flag = value.get<bool>();
-    if (key == "readOnly")
+    if (key == "readOnly") {
       node.readOnly = flag;
-    else if (key == "translatable")
+    } else if (key == "translatable") {
       node.translatable = flag;
-    else if (key == "checked")
+    } else if (key == "checked") {
       node.checked = flag;
-    else if (key == "tristate")
+    } else if (key == "tristate") {
       node.tristate = flag;
-    else if (key == "enabled")
+    } else if (key == "enabled") {
       node.enabled = flag;
-    else if (key == "visible")
+    } else if (key == "visible") {
       node.visible = flag;
-    else if (key == "tabStop")
+    } else if (key == "tabStop") {
       node.tabStop = flag;
-    else
+    } else {
       return false;
+    }
   } else if (value.is_number()) {
     if (key == "columns" || key == "stretch" || key == "tabIndex") {
-      if (!value.is_number_integer() || value < 0 || value > 10000)
+      if (!value.is_number_integer() || value < 0 || value > 10000) {
         return false;
+      }
+
       (key == "columns" ? node.columns : key == "stretch" ? node.stretch : node.tabIndex) = value.get<int>();
       return true;
     }
+
     const auto number = value.get<float>();
-    if (key == "x")
+    if (key == "x") {
       node.x = number;
-    else if (key == "y")
+    } else if (key == "y") {
       node.y = number;
-    else if (key == "width")
+    } else if (key == "width") {
       node.width = number;
-    else if (key == "height")
+    } else if (key == "height") {
       node.height = number;
-    else if (key == "spacing")
+    } else if (key == "spacing") {
       node.spacing = number;
-    else if (key == "padding")
+    } else if (key == "padding") {
       node.padding = number;
-    else if (key == "min")
+    } else if (key == "min") {
       node.minimum = number;
-    else if (key == "max")
+    } else if (key == "max") {
       node.maximum = number;
-    else if (key == "step")
+    } else if (key == "step") {
       node.step = number;
-    else if (key == "value")
+    } else if (key == "value") {
       node.value = number;
-    else
+    } else {
       return false;
+    }
   } else {
     return false;
   }
+
   return true;
 }
 
@@ -125,8 +147,10 @@ using Translator = std::string (*)(std::string_view);
 
 template <typename... Args>
 std::string layoutMessage(Translator translate, std::string_view message, Args&&... args) {
-  if (translate)
+  if (translate) {
     return std::vformat(translate(message), std::make_format_args(args...));
+  }
+
   return std::vformat(message, std::make_format_args(args...));
 }
 
@@ -135,23 +159,30 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
     error = layout_detail::layoutMessage(translate, "{} exceeds the layout depth or widget limit", path);
     return false;
   }
+
   if (source.is_string()) {
     node.text = source.get<std::string>();
     return true;
   }
+
   const Json* children = nullptr;
   if (source.is_array()) {
     children = &source;
   } else if (source.is_object()) {
     for (const auto& [key, value] : source.items()) {
-      if (depth == 0 && key == "sourceHeader" && value.is_string())
+      if (depth == 0 && key == "sourceHeader" && value.is_string()) {
         continue;
-      if (depth == 0 && key == "connections" && value.is_array())
+      }
+
+      if (depth == 0 && key == "connections" && value.is_array()) {
         continue;
+      }
+
       if (key == "children" && value.is_array()) {
         children = &value;
         continue;
       }
+
       if (!readProperty(node, key, value) || !validProperties(node)) {
         error = layout_detail::layoutMessage(translate, "Unknown or invalid property {}.{}", path, key);
         return false;
@@ -161,29 +192,38 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
     error = layout_detail::layoutMessage(translate, "{} must be a widget, a layout or a label", path);
     return false;
   }
+
   if (!node.baseClass.empty() && node.type.empty()) {
     error = layout_detail::layoutMessage(translate, "{}.baseClass requires a widget type", path);
     return false;
   }
+
   if (node.dialStyle && node.type != "Dial" && node.baseClass != "Dial") {
     error = layout_detail::layoutMessage(translate, "{}.dialStyle requires a Dial", path);
     return false;
   }
+
   if (node.columns && node.type != "Grid" && node.baseClass != "Grid") {
     error = layout_detail::layoutMessage(translate, "{}.columns requires a Grid", path);
     return false;
   }
-  if (!children)
+
+  if (!children) {
     return true;
+  }
+
   if (!isContainer(node)) {
     error = layout_detail::layoutMessage(translate, "{} cannot contain children", path);
     return false;
   }
+
   for (std::size_t i = 0; i < children->size(); ++i) {
     const auto childPath = std::format("{}{}[{}]", path, source.is_array() ? "" : ".children", i);
-    if (!readNode((*children)[i], node.children.emplace_back(), childPath, depth + 1, count, error, translate))
+    if (!readNode((*children)[i], node.children.emplace_back(), childPath, depth + 1, count, error, translate)) {
       return false;
+    }
   }
+
   return true;
 }
 } // namespace layout_detail
@@ -193,14 +233,17 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
 inline bool decodeLayout(const nlohmann::ordered_json& document, LayoutDefinition& definition, std::string& error, layout_detail::Translator translate = nullptr) {
   LayoutDefinition result;
   std::size_t count = 0;
-  if (!layout_detail::readNode(document, result.root, "$", 0, count, error, translate))
+  if (!layout_detail::readNode(document, result.root, "$", 0, count, error, translate)) {
     return false;
+  }
+
   if (document.contains("connections")) {
     for (const auto& [index, link] : document["connections"].items()) {
       if (!link.is_array() || link.size() < 4 || link.size() > 5 || !link[0].is_string() || !link[1].is_string() || !link[2].is_string() || !link[3].is_string()) {
         error = layout_detail::layoutMessage(translate, "Expected [sender, signal, receiver, slot] at connections[{}]", index);
         return false;
       }
+
       LayoutConnection connection{link[0].get<std::string>(), link[1].get<std::string>(), link[2].get<std::string>(), link[3].get<std::string>()};
       if (link.size() == 5) {
         const auto& value = link[4];
@@ -208,11 +251,14 @@ inline bool decodeLayout(const nlohmann::ordered_json& document, LayoutDefinitio
           error = layout_detail::layoutMessage(translate, "Expected a string, number or boolean argument at connections[{}]", index);
           return false;
         }
+
         connection.value = value.is_string() ? value.get<std::string>() : value.dump();
       }
+
       result.connections.push_back(std::move(connection));
     }
   }
+
   definition = std::move(result);
   return true;
 }

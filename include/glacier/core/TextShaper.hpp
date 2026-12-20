@@ -51,6 +51,7 @@ struct ShapedRun {
   case TextDirection::RightToLeft:
     return "RTL";
   }
+
   return "LTR";
 }
 
@@ -69,6 +70,7 @@ struct ShapedRun {
   case TextScript::Common:
     return "Common";
   }
+
   return "Latin";
 }
 

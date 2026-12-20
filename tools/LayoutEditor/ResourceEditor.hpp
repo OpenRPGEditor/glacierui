@@ -16,10 +16,12 @@ namespace glacier {
 class ResourceEditor {
 public:
   explicit ResourceEditor(render::RenderWindow& window);
+
   void trackToolTips(ToolTip& tips) const {
     tips.track(m_tools);
     tips.track(m_form);
   }
+
   void translateToolTips() {
     m_new.setToolTip(tr("Create a resource manifest"));
     m_open.setToolTip(tr("Open an existing resource manifest"));
@@ -28,6 +30,7 @@ public:
     m_group.setToolTip(tr("Create a group under the current prefix"));
     m_remove.setToolTip(tr("Remove the selected entry from the manifest"));
   }
+
   bool open(const std::filesystem::path& file);
   bool save();
   bool addFile(const std::filesystem::path& source);
@@ -36,16 +39,36 @@ public:
   void layout(Rect viewport);
   void handle(const render::InputEvent& event);
   void render(render::Renderer& renderer, const Theme& theme);
-  [[nodiscard]] bool modal() const { return m_dialog.isOpen(); }
-  [[nodiscard]] bool dirty() const noexcept { return m_dirty; }
-  [[nodiscard]] const std::filesystem::path& file() const noexcept { return m_file; }
-  [[nodiscard]] const std::string& message() const noexcept { return m_message; }
-  [[nodiscard]] bool hasPreview() const { return !m_image.isNull(); }
+
+  [[nodiscard]] bool modal() const {
+    return m_dialog.isOpen();
+  }
+
+  [[nodiscard]] bool dirty() const noexcept {
+    return m_dirty;
+  }
+
+  [[nodiscard]] const std::filesystem::path& file() const noexcept {
+    return m_file;
+  }
+
+  [[nodiscard]] const std::string& message() const noexcept {
+    return m_message;
+  }
+
+  [[nodiscard]] bool hasPreview() const {
+    return !m_image.isNull();
+  }
 
 private:
   using Json = nlohmann::ordered_json;
   using Index = std::vector<std::size_t>;
-  enum class Request { Open, New, Add };
+  enum class Request {
+    Open,
+    New,
+    Add
+  };
+
   void choose(Request request);
   void rebuild(const Index& selection);
   void inspect(int row);

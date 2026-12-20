@@ -20,38 +20,50 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
 #else
   out.control = (key.mod & SDL_KMOD_CTRL) != 0;
 #endif
-  if (!key.repeat && !(key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) && decodeCharacterShortcut(out, key.key))
+  if (!key.repeat && !(key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) && decodeCharacterShortcut(out, key.key)) {
     return true;
+  }
+
   switch (key.key) {
   case SDLK_N:
   case SDLK_S:
-    if (!out.control || (key.key == SDLK_N && out.shift) || (key.mod & SDL_KMOD_ALT) || key.repeat)
+    if (!out.control || (key.key == SDLK_N && out.shift) || (key.mod & SDL_KMOD_ALT) || key.repeat) {
       return false;
+    }
+
     out.type = key.key == SDLK_N ? InputEventType::KeyNew : InputEventType::KeySave;
     break;
   case SDLK_F3:
-    if (out.control || (key.mod & SDL_KMOD_ALT))
+    if (out.control || (key.mod & SDL_KMOD_ALT)) {
       return false;
+    }
+
     out.type = InputEventType::KeyFindNext;
     break;
   case SDLK_F:
   case SDLK_O:
-    if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT) || key.repeat)
+    if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT) || key.repeat) {
       return false;
+    }
+
     out.type = key.key == SDLK_F ? InputEventType::KeyFind : InputEventType::KeyOpen;
     break;
   case SDLK_C:
   case SDLK_X:
   case SDLK_V:
-    if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT))
+    if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT)) {
       return false;
+    }
+
     out.type = key.key == SDLK_C ? InputEventType::KeyCopy : key.key == SDLK_X ? InputEventType::KeyCut : InputEventType::KeyPaste;
     break;
   case SDLK_Z:
   case SDLK_Y:
     // AltGr may also set Control. Preserve the resulting text input.
-    if (!out.control || (key.mod & SDL_KMOD_ALT) || (key.key == SDLK_Y && out.shift))
+    if (!out.control || (key.mod & SDL_KMOD_ALT) || (key.key == SDLK_Y && out.shift)) {
       return false;
+    }
+
     out.type = key.key == SDLK_Y || out.shift ? InputEventType::KeyRedo : InputEventType::KeyUndo;
     break;
   case SDLK_TAB:
@@ -98,6 +110,7 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
   default:
     return false;
   }
+
   return true;
 }
 } // namespace glacier::render::sdl

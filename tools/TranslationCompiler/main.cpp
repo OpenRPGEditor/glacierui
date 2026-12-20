@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
       std::cout << usage;
       return 0;
     }
+
     if (arg == "--check") {
       check = true;
     } else if (arg == "-o" && i + 1 < argc && output.empty()) {
@@ -25,14 +26,17 @@ int main(int argc, char** argv) {
       return 2;
     }
   }
+
   if (input.empty() || check != output.empty()) {
     std::cerr << usage;
     return 2;
   }
+
   std::string error;
   if (!glacier::translation::compileFile(input, output, error)) {
     std::cerr << error << '\n';
     return 1;
   }
+
   return 0;
 }

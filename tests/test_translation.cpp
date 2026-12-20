@@ -10,7 +10,6 @@
 #include <source_location>
 
 namespace {
-using namespace glacier;
 namespace fs = std::filesystem;
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
@@ -29,7 +28,7 @@ void word(std::string& bytes, size_t offset, std::uint32_t value, std::endian or
 
 // Revision 0, with the optional hash table omitted. Each descriptor holds a
 // byte count excluding the terminator and an absolute offset into the file.
-std::string catalog(const TranslationCatalog& entries, std::endian order = std::endian::little) {
+std::string catalog(const glacier::TranslationCatalog& entries, std::endian order = std::endian::little) {
   const auto count = static_cast<std::uint32_t>(entries.size());
   constexpr std::uint32_t originals = 28;
   const auto translations = originals + count * 8;
@@ -44,12 +43,14 @@ std::string catalog(const TranslationCatalog& entries, std::endian order = std::
     bytes += text;
     bytes += '\0';
   };
+
   size_t offset = 0;
   for (const auto& [source, translation] : entries) {
     append(originals + offset, source);
     append(translations + offset, translation);
     offset += 8;
   }
+
   return bytes;
 }
 
@@ -61,18 +62,19 @@ void writeCatalog(const fs::path& file, const std::string& bytes) {
 }
 
 void malformedCatalogs(const fs::path& file) {
-  const TranslationCatalog original{{"Keep", "Unchanged"}, {"Open", "Ouvrir"}};
+  const glacier::TranslationCatalog original{{"Keep", "Unchanged"}, {"Open", "Ouvrir"}};
   auto destination = original;
   const auto reject = [&](const std::string& bytes) {
     writeCatalog(file, bytes);
-    require(!moloader::merge(file, destination));
+    require(!glacier::moloader::merge(file, destination));
     require(destination == original);
   };
+
   reject("");
   const auto valid = catalog({{"Open", "Abrir"}, {"Save", "Guardar"}});
-  TranslationCatalog decoded;
-  require(moloader::mergeBytes(valid, decoded));
-  require(!moloader::mergeBytes("invalid", decoded) && decoded.at("Open") == "Abrir");
+  glacier::TranslationCatalog decoded;
+  require(glacier::moloader::mergeBytes(valid, decoded));
+  require(!glacier::moloader::mergeBytes("invalid", decoded) && decoded.at("Open") == "Abrir");
   reject(valid.substr(0, 27));
   reject(valid.substr(0, valid.size() - 1));
   auto unterminated = valid;
@@ -87,12 +89,15 @@ void malformedCatalogs(const fs::path& file) {
 }
 
 void reloadCatalogs(const fs::path& base, const fs::path& overlay, const fs::path& invalid) {
-  using namespace std::chrono_literals;
-  Translations service;
+  using std::chrono_literals::operator""s;
+  glacier::Translations service;
   service.setLocale("es_MX");
   require(service.locale() == "es_MX");
   int changes = 0;
-  auto listener = service.changed.connectScoped([&] { ++changes; });
+  auto listener = service.changed.connectScoped([&] {
+    ++changes;
+  });
+
   require(service.load({base}) && changes == 1);
   require(service.merge(overlay) && changes == 2);
   require(service.translate("Open") == "Abrir" && service.translate("Save") == "Enregistrer");
@@ -121,9 +126,11 @@ void reloadCatalogs(const fs::path& base, const fs::path& overlay, const fs::pat
 } // namespace
 
 int main(int argc, char** argv) {
-  using namespace std::string_literals;
-  if (argc != 2)
+  using std::string_literals::operator""s;
+  if (argc != 2) {
     return 2;
+  }
+
   std::error_code ec;
   const auto dir = fs::path(argv[1]) / std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
   require(fs::create_directories(dir, ec));
@@ -138,41 +145,47 @@ int main(int argc, char** argv) {
                               {"{} of {}", "{1} éléments, {0} sélectionnés"}}));
   const auto overlay = dir / "overlay.mo";
   writeCatalog(overlay, catalog({{"Open", "Abrir"}, {"Close", "Cerrar"}}, std::endian::big));
-  TranslationCatalog merged{{"Keep", "Unchanged"}};
-  require(moloader::merge(base, merged));
+  glacier::TranslationCatalog merged{{"Keep", "Unchanged"}};
+  require(glacier::moloader::merge(base, merged));
   require(!merged.contains("") && !merged.contains("Empty"));
   require(merged["file"] == "fichier");
-  require(moloader::merge(overlay, merged));
+  require(glacier::moloader::merge(overlay, merged));
   require(merged["Keep"] == "Unchanged" && merged["Open"] == "Abrir" && merged["Save"] == "Enregistrer");
 
-  auto& service = translations();
+  auto& service = glacier::translations();
   require(service.load({base, overlay}));
   require(service.lookup(nullptr) == nullptr);
   require(std::string_view(service.lookup("Open")) == "Abrir");
-  require(tr(std::string_view("xxOpen!").substr(2, 4)) == "Abrir");
-  require(tr(std::string_view("xxMissing!").substr(2, 7)) == "Missing");
-  require(trFormat("{} of {}", 3, 12) == "12 éléments, 3 sélectionnés");
-  require(trFormat("Page {:02}", 4) == "Page 04");
-  const String name("Open");
-  const auto title = String::tr("Open");
+  require(glacier::tr(std::string_view("xxOpen!").substr(2, 4)) == "Abrir");
+  require(glacier::tr(std::string_view("xxMissing!").substr(2, 7)) == "Missing");
+  require(glacier::trFormat("{} of {}", 3, 12) == "12 éléments, 3 sélectionnés");
+  require(glacier::trFormat("Page {:02}", 4) == "Page 04");
+  const glacier::String name("Open");
+  const auto title = glacier::String::tr("Open");
   require(name.str() == "Open" && title.str() == "Abrir");
-  require(String::tr("{} of {}").format(3, 12) == trFormat("{} of {}", 3, 12));
+  require(glacier::String::tr("{} of {}").format(3, 12) == glacier::trFormat("{} of {}", 3, 12));
   std::string caption;
-  auto binding = String::tr("Page").bind([&](std::string text) { caption = std::move(text); });
+  auto binding = glacier::String::tr("Page").bind([&](std::string text) {
+    caption = std::move(text);
+  });
+
   require(caption == "Page");
   int changes = 0;
-  auto observer = service.changed.connectScoped([&] { ++changes; });
+  auto observer = service.changed.connectScoped([&] {
+    ++changes;
+  });
+
   service.setPseudoTranslationEnabled(true);
   service.setPseudoTranslationEnabled(true);
   require(caption == "[Pàgë]" && name.str() == "Open");
-  require(changes == 1 && tr("Open") == "Abrir" && tr("") == "");
-  require(trFormat("Page {:02}", 4) == "[Pàgë 04]");
-  require(trFormat("Name: {}", "Alice") == "[Nàmë: Alice]");
-  require(tr("&Open %i") == "[&Opën %i]");
-  require(tr("Empty") == service.lookup("Empty"));
+  require(changes == 1 && glacier::tr("Open") == "Abrir" && glacier::tr("") == "");
+  require(glacier::trFormat("Page {:02}", 4) == "[Pàgë 04]");
+  require(glacier::trFormat("Name: {}", "Alice") == "[Nàmë: Alice]");
+  require(glacier::tr("&Open %i") == "[&Opën %i]");
+  require(glacier::tr("Empty") == service.lookup("Empty"));
   service.setPseudoTranslationEnabled(false);
   require(caption == "Page");
-  require(changes == 2 && tr("Empty") == "Empty");
+  require(changes == 2 && glacier::tr("Empty") == "Empty");
   require(service.load({}));
   reloadCatalogs(base, overlay, invalid);
   require(fs::remove(base, ec));

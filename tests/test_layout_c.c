@@ -13,5 +13,6 @@ int main(void) {
     if (node->id && !strcmp(node->id, "name"))
       return strcmp(node->type, "LineEdit") || strcmp(node->text, "Winter garden");
   }
+
   return 4;
 }

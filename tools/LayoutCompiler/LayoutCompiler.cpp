@@ -37,13 +37,16 @@ std::string literal(const std::string& text) {
       if (c == '"' || c == '\\') {
         result += '\\';
       }
+
       result += static_cast<char>(c);
     }
   }
+
   result += '"';
   if (text.contains('\0')) {
     return std::format("::std::string{{{}, {}}}", result, text.size());
   }
+
   return result;
 }
 
@@ -52,15 +55,24 @@ std::string literal(float value) {
   if (number.find_first_of(".eE") == std::string::npos) {
     number += ".0";
   }
+
   return number + 'f';
 }
 
-std::string literal(int value) { return std::to_string(value); }
-std::string literal(bool value) { return value ? "true" : "false"; }
+std::string literal(int value) {
+  return std::to_string(value);
+}
+
+std::string literal(bool value) {
+  return value ? "true" : "false";
+}
 
 void writeNode(std::ostream& output, const glacier::LayoutNode& node, const std::string& indent) {
   output << "{\n";
-  const auto field = [&](std::string_view name, const auto& value) { output << indent << "  ." << name << " = " << literal(value) << ",\n"; };
+  const auto field = [&](std::string_view name, const auto& value) {
+    output << indent << "  ." << name << " = " << literal(value) << ",\n";
+  };
+
   glacier::layout_detail::visitFields(node, field);
   if (!node.children.empty()) {
     output << indent << "  .children = {\n";
@@ -69,8 +81,10 @@ void writeNode(std::ostream& output, const glacier::LayoutNode& node, const std:
       writeNode(output, child, indent + "    ");
       output << ",\n";
     }
+
     output << indent << "  },\n";
   }
+
   output << indent << '}';
 }
 
@@ -80,8 +94,10 @@ constexpr std::string_view cppHeader =
 
 void writeCppDefinition(std::ostream& output, const glacier::LayoutDefinition& layout, std::string_view symbol, bool standalone) {
   output << "namespace glacier::generated {\n";
-  if (standalone)
+  if (standalone) {
     output << "inline ";
+  }
+
   output << "const ::glacier::LayoutDefinition " << symbol << "{\n  .root = ";
   writeNode(output, layout.root, "  ");
   output << ",\n";
@@ -92,10 +108,13 @@ void writeCppDefinition(std::ostream& output, const glacier::LayoutDefinition& l
       if (link.value) {
         output << ", " << literal(*link.value);
       }
+
       output << "},\n";
     }
+
     output << "  },\n";
   }
+
   output << "};\n} // namespace glacier::generated\n";
 }
 
@@ -149,17 +168,37 @@ typedef struct {
 
 )";
 
-std::string cValue(const std::string& value) { return "GLACIER_STRING, {.string = " + literal(value) + "}"; }
-std::string cValue(bool value) { return "GLACIER_BOOLEAN, {.boolean = " + literal(value) + "}"; }
-std::string cValue(int value) { return "GLACIER_INTEGER, {.integer = " + literal(value) + "}"; }
-std::string cValue(float value) { return "GLACIER_NUMBER, {.number = " + literal(value) + "}"; }
+std::string cValue(const std::string& value) {
+  return "GLACIER_STRING, {.string = " + literal(value) + "}";
+}
+
+std::string cValue(bool value) {
+  return "GLACIER_BOOLEAN, {.boolean = " + literal(value) + "}";
+}
+
+std::string cValue(int value) {
+  return "GLACIER_INTEGER, {.integer = " + literal(value) + "}";
+}
+
+std::string cValue(float value) {
+  return "GLACIER_NUMBER, {.number = " + literal(value) + "}";
+}
 
 std::string nodeType(const glacier::LayoutNode& node) {
-  if (!node.type.empty())
+  if (!node.type.empty()) {
     return node.type;
-  if (node.text)
+  }
+
+  if (node.text) {
     return "Label";
-  return std::ranges::any_of(node.children, [](const auto& child) { return child.x || child.y; }) ? "Canvas" : "VBox";
+  }
+
+  return std::ranges::any_of(node.children,
+                             [](const auto& child) {
+                               return child.x || child.y;
+                             })
+             ? "Canvas"
+             : "VBox";
 }
 
 void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& layout, const std::string& symbol, bool standalone) {
@@ -170,20 +209,29 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
     const auto attributes = std::format("{}_attributes_{}", symbol, index);
     size_t fields = 0;
     glacier::layout_detail::visitFields(node, [&](std::string_view key, const auto& value) {
-      if (key == "type" || key == "id" || key == "text")
+      if (key == "type" || key == "id" || key == "text") {
         return;
-      if (fields == 0)
+      }
+
+      if (fields == 0) {
         output << "static const GlacierLayoutAttribute " << attributes << "[] = {\n";
+      }
+
       ++fields;
       output << "  {\"" << key << "\", " << cValue(value) << "},\n";
     });
-    if (fields)
+
+    if (fields) {
       output << "};\n\n";
+    }
+
     nodes << "  {" << parent << ", " << literal(nodeType(node)) << ", " << literal(node.id) << ", " << (node.text ? literal(*node.text) : "NULL") << ", " << (fields ? attributes : "NULL") << ", "
           << fields << "},\n";
-    for (const auto& child : node.children)
+    for (const auto& child : node.children) {
       self(self, child, index);
+    }
   };
+
   visit(visit, layout.root, -1);
   output << "static const GlacierLayoutNode " << symbol << "_nodes[] = {\n" << nodes.view() << "};\n\n";
   if (!layout.connections.empty()) {
@@ -192,19 +240,26 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
       output << "  {" << literal(link.sender) << ", " << literal(link.signal) << ", " << literal(link.receiver) << ", " << literal(link.slot) << ", " << (link.value ? literal(*link.value) : "NULL")
              << "},\n";
     }
+
     output << "};\n\n";
   }
-  if (standalone)
+
+  if (standalone) {
     output << "static ";
+  }
+
   output << "const GlacierLayoutDefinition " << symbol << " = {\n  " << symbol << "_nodes, " << count << ", " << (layout.connections.empty() ? "NULL" : symbol + "_connections") << ", "
          << layout.connections.size() << "\n};\n";
 }
 
 bool containsNullByte(const nlohmann::ordered_json& value) {
-  if (value.is_string())
+  if (value.is_string()) {
     return value.get_ref<const std::string&>().contains('\0');
+  }
+
   return value.is_structured() && std::ranges::any_of(value, containsNullByte);
 }
+
 namespace fs = std::filesystem;
 
 bool parseLayout(glacier::LayoutDefinition& layout, std::string_view json, const std::filesystem::path& output, std::string_view symbol, std::string& error) {
@@ -214,21 +269,27 @@ bool parseLayout(glacier::LayoutDefinition& layout, std::string_view json, const
     error = "Expected a .h or .hpp output path";
     return false;
   }
+
   if (!guic::validSymbol(symbol) || (c && (symbol == "restrict" || symbol == "NULL" || symbol == "size_t"))) {
     error = std::format("Invalid layout symbol '{}'", symbol);
     return false;
   }
+
   const auto document = nlohmann::ordered_json::parse(json, nullptr, false);
   if (document.is_discarded()) {
     error = "Invalid JSON";
     return false;
   }
-  if (!glacier::decodeLayout(document, layout, error))
+
+  if (!glacier::decodeLayout(document, layout, error)) {
     return false;
+  }
+
   if (c && containsNullByte(document)) {
     error = "C layout strings cannot contain embedded null bytes";
     return false;
   }
+
   return true;
 }
 
@@ -240,6 +301,7 @@ bool save(const fs::path& path, std::string_view contents, std::string& error) {
     error = "Cannot write " + path.string();
     return false;
   }
+
   return true;
 }
 
@@ -260,15 +322,18 @@ bool publish(std::array<ExportFile, 2>& files, std::string& error) {
       fs::rename(file.destination, file.backup, ec);
       file.saved = !ec;
     }
+
     if (!ec) {
       fs::rename(file.staged, file.destination, ec);
       file.installed = !ec;
     }
+
     if (ec) {
       error = std::format("Cannot replace {} ({})", file.destination.string(), ec.message());
       return false;
     }
   }
+
   return true;
 }
 
@@ -281,35 +346,43 @@ bool writePair(const fs::path& header, const fs::path& source, std::string_view 
       return false;
     }
   }
+
   if (fs::equivalent(header, source, ec)) {
     error = "Header and source must be different files";
     return false;
   }
+
   auto staging = header;
   staging += ".guic.tmp";
   if (!fs::create_directory(staging, ec)) {
     error = "Cannot stage export in " + staging.string();
     return false;
   }
+
   std::array files{ExportFile{header, staging / "header", staging / "old-header"}, ExportFile{source, staging / "source", staging / "old-source"}};
   const bool done = save(files[0].staged, declaration, error) && save(files[1].staged, definition, error) && publish(files, error);
   if (!done) {
     bool restored = true;
     for (const auto& file : files) {
-      if (file.saved)
+      if (file.saved) {
         fs::rename(file.backup, file.destination, ec);
-      else if (file.installed)
+      } else if (file.installed) {
         fs::remove(file.destination, ec);
-      else
+      } else {
         continue;
-      if (ec)
+      }
+
+      if (ec) {
         restored = false;
+      }
     }
+
     if (!restored) {
       error += ". Recovery files remain in " + staging.string();
       return false;
     }
   }
+
   fs::remove_all(staging, ec);
   return done;
 }
@@ -317,8 +390,10 @@ bool writePair(const fs::path& header, const fs::path& source, std::string_view 
 
 bool glacier::compileLayout(std::string_view json, const fs::path& output, std::string_view symbol, std::string& error) {
   LayoutDefinition layout;
-  if (!parseLayout(layout, json, output, symbol, error))
+  if (!parseLayout(layout, json, output, symbol, error)) {
     return false;
+  }
+
   std::ostringstream file;
   if (output.extension() == ".h") {
     file << cTypes;
@@ -327,18 +402,22 @@ bool glacier::compileLayout(std::string_view json, const fs::path& output, std::
     file << cppHeader;
     writeCppDefinition(file, layout, symbol, true);
   }
+
   return save(output, file.view(), error);
 }
 
 bool glacier::compileLayoutPair(std::string_view json, const fs::path& outputHeader, std::string_view symbol, std::string& error) {
   LayoutDefinition layout;
-  if (!parseLayout(layout, json, outputHeader, symbol, error))
+  if (!parseLayout(layout, json, outputHeader, symbol, error)) {
     return false;
+  }
+
   const auto filename = outputHeader.filename().string();
   if (filename.find_first_of("\"\r\n\\") != std::string::npos || filename.contains("??")) {
     error = "Invalid header name for an include directive";
     return false;
   }
+
   const bool c = outputHeader.extension() == ".h";
   auto source = outputHeader;
   source.replace_extension(c ? ".c" : ".cpp");
@@ -352,5 +431,6 @@ bool glacier::compileLayoutPair(std::string_view json, const fs::path& outputHea
     declaration << cppHeader << "namespace glacier::generated {\nextern const ::glacier::LayoutDefinition " << symbol << ";\n} // namespace glacier::generated\n";
     writeCppDefinition(definition, layout, symbol, false);
   }
+
   return writePair(outputHeader, source, declaration.view(), definition.view(), error);
 }

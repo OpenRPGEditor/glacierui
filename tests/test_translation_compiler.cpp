@@ -9,8 +9,7 @@
 
 namespace {
 namespace fs = std::filesystem;
-using namespace glacier::translation;
-using namespace std::string_literals;
+using std::string_literals::operator""s;
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
   if (!passed) {
@@ -60,7 +59,7 @@ msgstr ""
 )";
   std::string bytes;
   std::string error;
-  require(compile(source, "test.po", bytes, error));
+  require(glacier::translation::compile(source, "test.po", bytes, error));
   require(error.empty());
   require(bytes.starts_with("\xde\x12\x04\x95"));
   require(bytes.contains("menu\004Open"));
@@ -70,9 +69,9 @@ msgstr ""
   require(!bytes.contains("Old") && !bytes.contains("Obsolete") && !bytes.contains("Pending"));
 
   std::string ordered;
-  require(compile("msgid \"A\"\nmsgstr \"一\"\nmsgid \"B\"\nmsgstr \"二\"", "test.po", ordered, error));
+  require(glacier::translation::compile("msgid \"A\"\nmsgstr \"一\"\nmsgid \"B\"\nmsgstr \"二\"", "test.po", ordered, error));
   std::string reversed;
-  require(compile(R"({"B":"二","A":"\u4e00"})", "test.json", reversed, error));
+  require(glacier::translation::compile(R"({"B":"二","A":"\u4e00"})", "test.json", reversed, error));
   require(ordered == reversed);
 }
 
@@ -80,10 +79,11 @@ void checkDiagnostics() {
   std::string bytes = "unchanged";
   std::string error;
   const auto reject = [&](std::string_view text, size_t line, std::string_view filename = "broken.po") {
-    require(!compile(text, filename, bytes, error));
+    require(!glacier::translation::compile(text, filename, bytes, error));
     require(bytes == "unchanged");
     require(error.starts_with(std::string(filename) + ":" + std::to_string(line) + ":"));
   };
+
   reject("msgid \"Save\"\nmsgstr \"A\"\n\nmsgid \"Save\"\nmsgstr \"B\"", 4);
   reject("msgid \"A\"\nmsgstr \"bad\\q\"", 2);
   reject("msgid \"missing\"", 1);
@@ -99,7 +99,7 @@ void checkDiagnostics() {
   reject(R"({"Hello":"Hello {}"})", 1, "bad.json");
   reject(R"({"No format":"%n"})", 1, "bad.json");
   reject(R"({"{:{}}":"{:d}"})", 1, "bad.json");
-  require(compile(R"json({"{}: {}":"{1} - {0}", "Name: %s (%d)":"%2$d %1$s"})json", "good.json", bytes, error));
+  require(glacier::translation::compile(R"json({"{}: {}":"{1} - {0}", "Name: %s (%d)":"%2$d %1$s"})json", "good.json", bytes, error));
 }
 
 void checkFileOutput() {
@@ -110,17 +110,17 @@ void checkFileOutput() {
   require(bool(std::ofstream(input) << "msgid \"Open\"\nmsgstr \"Öffnen\"\n"));
   const auto output = dir / "test.mo";
   std::string error;
-  require(compileFile(input, {}, error) && !fs::exists(output, ec));
-  require(compileFile(input, output, error));
+  require(glacier::translation::compileFile(input, {}, error) && !fs::exists(output, ec));
+  require(glacier::translation::compileFile(input, output, error));
   const auto bytes = readFile(output);
-  require(compileFile(input, output, error) && readFile(output) == bytes);
+  require(glacier::translation::compileFile(input, output, error) && readFile(output) == bytes);
   glacier::TranslationCatalog loaded;
   require(glacier::moloader::merge(output, loaded));
   require(loaded.size() == 1 && loaded["Open"] == "Öffnen");
-  require(!compileFile(input, input, error));
-  require(!compileFile(input, dir, error));
+  require(!glacier::translation::compileFile(input, input, error));
+  require(!glacier::translation::compileFile(input, dir, error));
   require(bool(std::ofstream(input) << "msgid \"Broken\""));
-  require(!compileFile(input, output, error));
+  require(!glacier::translation::compileFile(input, output, error));
   require(readFile(output) == bytes);
   require(fs::remove_all(dir, ec) == 3 && !ec);
 }

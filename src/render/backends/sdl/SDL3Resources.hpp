@@ -1,5 +1,6 @@
 #pragma once
 #include "SDL3SharedState.hpp"
+
 namespace glacier::render::sdl {
 class SDL3ShaderProgram final : public ShaderProgram {
 public:
@@ -8,13 +9,21 @@ public:
   , m_name(desc.debugName)
   , m_linked(desc.builtInUI && desc.stages.empty()) {}
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  bool isLinked() const noexcept override { return m_linked; }
+  bool isLinked() const noexcept override {
+    return m_linked;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
-  std::string_view lastError() const noexcept override { return m_linked ? "" : "SDL Renderer does not support custom shader stages"; }
+  std::string_view lastError() const noexcept override {
+    return m_linked ? "" : "SDL Renderer does not support custom shader stages";
+  }
 
   void bind() override {}
 
@@ -52,32 +61,44 @@ public:
     list.erase(std::remove(list.begin(), list.end(), this), list.end());
   }
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  std::uint32_t width() const noexcept override { return m_width; }
+  std::uint32_t width() const noexcept override {
+    return m_width;
+  }
 
-  std::uint32_t height() const noexcept override { return m_height; }
+  std::uint32_t height() const noexcept override {
+    return m_height;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
   SDL_Texture* nativeTextureFor(SDL_Renderer* targetRenderer) {
     if (!targetRenderer || m_width == 0 || m_height == 0) {
       return nullptr;
     }
+
     const auto it = m_perRendererTextures.find(targetRenderer);
     if (it != m_perRendererTextures.end() && it->second != nullptr) {
       return it->second;
     }
+
     SDL_Texture* tex = SDL_CreateTexture(targetRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, static_cast<int>(m_width), static_cast<int>(m_height));
     if (!tex) {
       m_diagnostics.error("SDL texture creation failed: {}", SDL_GetError());
       return nullptr;
     }
+
     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(tex, m_filter == TextureFilter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
     if (!m_pixels.empty()) {
       SDL_UpdateTexture(tex, nullptr, m_pixels.data(), static_cast<int>(m_width * 4));
     }
+
     m_perRendererTextures[targetRenderer] = tex;
     return tex;
   }
@@ -88,6 +109,7 @@ public:
       if (it->second) {
         SDL_DestroyTexture(it->second);
       }
+
       m_perRendererTextures.erase(it);
     }
   }
@@ -97,6 +119,7 @@ public:
       m_diagnostics.error("Invalid texture size {}x{} for {} bytes", width, height, pixels.size());
       return;
     }
+
     const bool sizeChanged = (width != m_width || height != m_height);
     m_width = width;
     m_height = height;
@@ -131,6 +154,7 @@ private:
         SDL_DestroyTexture(tex);
       }
     }
+
     m_perRendererTextures.clear();
   }
 
@@ -152,13 +176,21 @@ public:
   , m_shader(desc.shaderProgram)
   , m_blendMode(desc.blendMode) {}
 
-  std::uint64_t handle() const noexcept override { return m_handle; }
+  std::uint64_t handle() const noexcept override {
+    return m_handle;
+  }
 
-  std::string_view debugName() const noexcept override { return m_name; }
+  std::string_view debugName() const noexcept override {
+    return m_name;
+  }
 
-  ShaderProgram* shaderProgram() const noexcept override { return m_shader; }
+  ShaderProgram* shaderProgram() const noexcept override {
+    return m_shader;
+  }
 
-  BlendMode blendMode() const noexcept override { return m_blendMode; }
+  BlendMode blendMode() const noexcept override {
+    return m_blendMode;
+  }
 
   void bind() override {
     if (m_shader) {

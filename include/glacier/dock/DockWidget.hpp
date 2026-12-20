@@ -19,39 +19,67 @@ enum class DockArea : std::uint8_t {
   AllAreas = Left | Right | Top | Bottom | Center | Floating,
 };
 
-[[nodiscard]] constexpr bool areaAllowed(DockArea mask, DockArea area) noexcept { return (static_cast<std::uint8_t>(mask) & static_cast<std::uint8_t>(area)) != 0; }
+[[nodiscard]] constexpr bool areaAllowed(DockArea mask, DockArea area) noexcept {
+  return (static_cast<std::uint8_t>(mask) & static_cast<std::uint8_t>(area)) != 0;
+}
 
 class DockWidget : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "DockWidget"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "DockWidget";
+  }
 
   static constexpr float kHeaderHeight = 24.0f;
 
   explicit DockWidget(std::string title, Widget* parent = nullptr);
 
-  [[nodiscard]] std::string_view title() const noexcept { return m_title; }
+  [[nodiscard]] std::string_view title() const noexcept {
+    return m_title;
+  }
 
-  void setTitle(std::string title) { m_title = std::move(title); }
+  void setTitle(std::string title) {
+    m_title = std::move(title);
+  }
 
-  void setContentWidget(Widget* content) noexcept { m_content = content; }
+  void setContentWidget(Widget* content) noexcept {
+    m_content = content;
+  }
 
-  [[nodiscard]] Widget* contentWidget() const noexcept { return m_content; }
+  [[nodiscard]] Widget* contentWidget() const noexcept {
+    return m_content;
+  }
 
-  [[nodiscard]] DockArea area() const noexcept { return m_area; }
+  [[nodiscard]] DockArea area() const noexcept {
+    return m_area;
+  }
 
   void setArea(DockArea area);
 
-  [[nodiscard]] DockArea allowedAreas() const noexcept { return m_allowedAreas; }
+  [[nodiscard]] DockArea allowedAreas() const noexcept {
+    return m_allowedAreas;
+  }
 
-  void setAllowedAreas(DockArea mask) noexcept { m_allowedAreas = mask; }
+  void setAllowedAreas(DockArea mask) noexcept {
+    m_allowedAreas = mask;
+  }
 
-  [[nodiscard]] bool isFloating() const noexcept { return m_area == DockArea::Floating; }
-  [[nodiscard]] bool isMinimized() const noexcept { return m_minimized; }
+  [[nodiscard]] bool isFloating() const noexcept {
+    return m_area == DockArea::Floating;
+  }
+
+  [[nodiscard]] bool isMinimized() const noexcept {
+    return m_minimized;
+  }
+
   [[nodiscard]] Rect minimizeButtonRect(const Rect& bounds) const noexcept;
 
-  void setFloatingBounds(const Rect& bounds) noexcept { m_floatingBounds = bounds; }
+  void setFloatingBounds(const Rect& bounds) noexcept {
+    m_floatingBounds = bounds;
+  }
 
-  [[nodiscard]] const Rect& floatingBounds() const noexcept { return m_floatingBounds; }
+  [[nodiscard]] const Rect& floatingBounds() const noexcept {
+    return m_floatingBounds;
+  }
 
   [[nodiscard]] Rect headerRect(const Rect& bounds) const noexcept;
   [[nodiscard]] Rect contentRectFor(const Rect& bounds) const noexcept;

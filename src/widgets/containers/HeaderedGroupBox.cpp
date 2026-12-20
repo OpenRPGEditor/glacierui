@@ -6,13 +6,16 @@ namespace glacier {
 namespace {
 constexpr float HeaderHeight = 22.f;
 constexpr float Padding = 6.f;
+
 void clearInput(Widget& widget) {
   widget.setFocused(false);
   widget.setPressed(false);
   widget.setHovered(false);
-  for (const auto& child : widget.children())
-    if (auto* item = dynamic_cast<Widget*>(child.get()))
+  for (const auto& child : widget.children()) {
+    if (auto* item = dynamic_cast<Widget*>(child.get())) {
       clearInput(*item);
+    }
+  }
 }
 } // namespace
 
@@ -23,13 +26,20 @@ HeaderedGroupBox::HeaderedGroupBox(std::string title, Widget* parent)
   m_toggle->setVisible(false);
   m_toggle->setChecked(true);
   m_toggle->toggled.connect([this](bool checked) {
-    if (!checked)
-      for (const auto& child : children())
-        if (auto* item = dynamic_cast<Widget*>(child.get()); item && item != m_toggle)
+    if (!checked) {
+      for (const auto& child : children()) {
+        if (auto* item = dynamic_cast<Widget*>(child.get()); item && item != m_toggle) {
           clearInput(*item);
+        }
+      }
+    }
+
     toggled.emit(checked);
   });
-  m_toggle->clicked.connect([this] { clicked.emit(isChecked()); });
+
+  m_toggle->clicked.connect([this] {
+    clicked.emit(isChecked());
+  });
 }
 
 void HeaderedGroupBox::setTitle(std::string title) {
@@ -40,8 +50,10 @@ void HeaderedGroupBox::setTitle(std::string title) {
 }
 
 void HeaderedGroupBox::setCheckable(bool enabled) {
-  if (isCheckable() == enabled)
+  if (isCheckable() == enabled) {
     return;
+  }
+
   clearInput(*m_toggle);
   m_toggle->setVisible(enabled);
   setGeometry(geometry());
@@ -49,11 +61,14 @@ void HeaderedGroupBox::setCheckable(bool enabled) {
 }
 
 void HeaderedGroupBox::setChecked(bool checked) {
-  if (isCheckable())
+  if (isCheckable()) {
     m_toggle->setChecked(checked);
+  }
 }
 
-bool HeaderedGroupBox::allowsChildInput(const Widget& child) const noexcept { return &child == m_toggle || !isCheckable() || isChecked(); }
+bool HeaderedGroupBox::allowsChildInput(const Widget& child) const noexcept {
+  return &child == m_toggle || !isCheckable() || isChecked();
+}
 
 void HeaderedGroupBox::setGeometry(const Rect& rect) {
   GroupBox::setGeometry(rect);
@@ -61,8 +76,10 @@ void HeaderedGroupBox::setGeometry(const Rect& rect) {
     m_toggle->setGeometry({rect.x + Padding, rect.y, m_inlineWidth - Padding, rect.height});
     return;
   }
-  if (isCheckable())
+
+  if (isCheckable()) {
     m_toggle->setGeometry({rect.x + 2 * Padding, rect.y, util::min(m_toggle->sizeHint().width, util::max(0.f, rect.width - 4 * Padding)), HeaderHeight});
+  }
 }
 
 bool HeaderedGroupBox::handleEvent(const render::InputEvent& event) {
@@ -71,19 +88,23 @@ bool HeaderedGroupBox::handleEvent(const render::InputEvent& event) {
     clearInput(*m_toggle);
     return false;
   }
+
   const bool hit = m_toggle->geometry().contains({event.x, event.y});
   if (event.type == MouseLeave || event.type == MouseMove) {
     m_toggle->setHovered(event.type == MouseMove && hit);
-    if (event.leftButtonHeld == false)
+    if (event.leftButtonHeld == false) {
       m_toggle->setPressed(false);
+    }
   } else if (event.type == MouseDown && event.button == 1 && hit) {
     FocusChain(*this).handleEvent(event);
     m_toggle->setPressed(true);
     return true;
   } else if (event.type == MouseUp && event.button == 1 && m_toggle->isPressed()) {
     m_toggle->setPressed(false);
-    if (hit)
+    if (hit) {
       m_toggle->click();
+    }
+
     return true;
   } else if (event.type == KeyEscape) {
     m_toggle->setPressed(false);
@@ -91,12 +112,15 @@ bool HeaderedGroupBox::handleEvent(const render::InputEvent& event) {
     m_toggle->click();
     return true;
   }
+
   return false;
 }
 
 Rect HeaderedGroupBox::contentsRect() const noexcept {
-  if (m_inlineWidth > 0)
+  if (m_inlineWidth > 0) {
     return util::rectInset(geometry(), {m_inlineWidth, 1, 1, 1});
+  }
+
   return util::rectInset(geometry(), {Padding, hasHeader() ? HeaderHeight + Padding : Padding, Padding, Padding});
 }
 
@@ -115,16 +139,21 @@ void HeaderedGroupBox::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRect(g, colors.windowBg, colors.border, metrics.cornerRadius, metrics.borderWidth);
     return;
   }
+
   const float offset = !hasHeader() ? 0.f : HeaderHeight / 2;
   auto body = util::rectInset(g, {0, offset, 0, 0});
   renderer.drawRect(body, colors.surface, colors.border, metrics.cornerRadius, metrics.borderWidth);
-  if (!hasHeader() || g.width < 4 * Padding)
+  if (!hasHeader() || g.width < 4 * Padding) {
     return;
+  }
+
   const auto size = isCheckable() ? m_toggle->geometry().size() : renderer.measureText(title());
   const Rect header{g.x + Padding, g.y, util::min(size.width + 2 * Padding, g.width - 2 * Padding), HeaderHeight};
   renderer.drawRect(header, colors.windowBg, colors.border, metrics.cornerRadius, metrics.borderWidth);
-  if (isCheckable())
+  if (isCheckable()) {
     return;
+  }
+
   renderer.pushClipRect(header);
   renderer.drawText({header.x + Padding, header.y + (HeaderHeight - size.height) / 2}, title(), colors.textPrimary);
   renderer.popClipRect();

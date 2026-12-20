@@ -15,6 +15,7 @@ bool isItemParticipating(const BoxLayout::Item& item) noexcept {
   if (!item.widget) {
     return true;
   }
+
   return item.widget->isVisible() || item.widget->sizePolicy().retainSizeWhenHidden();
 }
 
@@ -26,10 +27,13 @@ Size widgetMinimum(const Widget& widget) noexcept {
   const auto hinted = minimum.expandedTo(widget.minimumSizeHint());
   const auto preferred = policy.canShrink(Orientation::Horizontal) && policy.canShrink(Orientation::Vertical) ? hinted : hinted.expandedTo(widget.sizeHint());
   const auto axis = [&](Orientation orientation, float explicitSize, float minSize, float preferredSize) {
-    if (policy.ignoresSizeHint(orientation))
+    if (policy.ignoresSizeHint(orientation)) {
       return explicitSize;
+    }
+
     return policy.canShrink(orientation) ? minSize : preferredSize;
   };
+
   return {axis(Orientation::Horizontal, minimum.width, hinted.width, preferred.width), axis(Orientation::Vertical, minimum.height, hinted.height, preferred.height)};
 }
 
@@ -54,6 +58,7 @@ float widgetMaxPrimary(const Widget& w, Orientation primary) noexcept {
   if (!policy.canGrow(primary)) {
     return util::min(maxVal, hintVal);
   }
+
   return maxVal;
 }
 
@@ -63,12 +68,15 @@ BoxLayout::BoxLayout(Orientation orientation, Widget* owner)
 : Layout(owner)
 , m_orientation(orientation) {}
 
-void BoxLayout::addWidget(Widget* widget) { addWidget(widget, 0, Alignment::Stretch); }
+void BoxLayout::addWidget(Widget* widget) {
+  addWidget(widget, 0, Alignment::Stretch);
+}
 
 void BoxLayout::addWidget(Widget* widget, int stretch, Alignment alignment) {
   if (!widget) {
     return;
   }
+
   m_items.push_back(Item{widget, util::max(0, stretch), alignment, 0.0f});
   invalidate();
 }
@@ -93,15 +101,18 @@ Size BoxLayout::sizeHint() const {
     if (!isItemParticipating(item)) {
       continue;
     }
+
     Size hint{};
     if (item.widget) {
       hint = item.widget->sizeHint();
     } else if (item.spacerSize > 0.0f) {
       hint = horizontal ? Size{item.spacerSize, 0.0f} : Size{0.0f, item.spacerSize};
     }
+
     if (visibleCount > 0) {
       primary += spacing();
     }
+
     if (horizontal) {
       primary += hint.width;
       secondary = util::max(secondary, hint.height);
@@ -109,6 +120,7 @@ Size BoxLayout::sizeHint() const {
       primary += hint.height;
       secondary = util::max(secondary, hint.width);
     }
+
     ++visibleCount;
   }
 
@@ -126,9 +138,11 @@ Size BoxLayout::minimumSize() const {
     if (!isItemParticipating(item)) {
       continue;
     }
+
     if (visibleCount > 0) {
       primary += spacing();
     }
+
     if (item.widget) {
       const auto minimum = widgetMinimum(*item.widget);
       primary += horizontal ? minimum.width : minimum.height;
@@ -136,6 +150,7 @@ Size BoxLayout::minimumSize() const {
     } else if (item.spacerSize > 0.0f) {
       primary += item.spacerSize;
     }
+
     ++visibleCount;
   }
 
@@ -155,9 +170,11 @@ Size BoxLayout::maximumSize() const {
     if (!isItemParticipating(item)) {
       continue;
     }
+
     if (visibleCount > 0) {
       primary += spacing();
     }
+
     if (item.widget) {
       primary += widgetMaxPrimary(*item.widget, primaryOrient);
       secondary = util::min(secondary, widgetMaxPrimary(*item.widget, secondaryOrient));
@@ -166,12 +183,14 @@ Size BoxLayout::maximumSize() const {
     } else {
       primary += item.spacerSize;
     }
+
     ++visibleCount;
   }
 
   if (visibleCount == 0) {
     return {100000.0f, 100000.0f};
   }
+
   const Margins m = margins();
   return horizontal ? Size{util::min(primary + m.horizontal(), 100000.0f), util::min(secondary + m.vertical(), 100000.0f)}
                     : Size{util::min(secondary + m.horizontal(), 100000.0f), util::min(primary + m.vertical(), 100000.0f)};
@@ -183,6 +202,7 @@ std::uint8_t BoxLayout::expandingDirections() const noexcept {
     if (!isItemParticipating(item)) {
       continue;
     }
+
     if (item.widget) {
       dirs |= item.widget->sizePolicy().expandingDirections();
       if (item.stretch > 0) {
@@ -192,6 +212,7 @@ std::uint8_t BoxLayout::expandingDirections() const noexcept {
       dirs |= (m_orientation == Orientation::Horizontal) ? SizePolicy::HorizontalDirection : SizePolicy::VerticalDirection;
     }
   }
+
   return dirs;
 }
 
@@ -223,6 +244,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     if (!isItemParticipating(item)) {
       continue;
     }
+
     Entry e{};
     e.item = &item;
     if (item.widget) {
@@ -258,10 +280,12 @@ void BoxLayout::setGeometry(const Rect& bounds) {
       e.minSize = item.spacerSize;
       e.maxSize = item.spacerSize;
     }
+
     baseTotal += e.size;
     if (e.wantsExpand) {
       ++expandCount;
     }
+
     entries.push_back(e);
   }
 
@@ -273,20 +297,30 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     // With springs, only explicitly weighted controls compete for surplus.
     // Reassign a capped control's unused share to the remaining participants.
     const bool useExpanding = (expandCount > 0);
-    const auto eligible = [&](const Entry& e) { return e.size < e.maxSize && (hasSpring ? e.stretch > 0 : useExpanding ? e.wantsExpand : e.canGrow); };
+    const auto eligible = [&](const Entry& e) {
+      return e.size < e.maxSize && (hasSpring ? e.stretch > 0 : useExpanding ? e.wantsExpand : e.canGrow);
+    };
+
     bool capped;
     do {
       float weightSum = 0;
-      for (const auto& e : entries)
-        if (eligible(e))
+      for (const auto& e : entries) {
+        if (eligible(e)) {
           weightSum += util::max(1, e.stretch);
-      if (!weightSum)
+        }
+      }
+
+      if (!weightSum) {
         break;
+      }
+
       capped = false;
       const float unit = delta / weightSum;
       for (auto& e : entries) {
-        if (!eligible(e))
+        if (!eligible(e)) {
           continue;
+        }
+
         const float share = unit * util::max(1, e.stretch);
         const float allocation = util::min(e.maxSize - e.size, share);
         capped |= allocation < share;
@@ -301,6 +335,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
         shrinkableTotal += (e.size - e.minSize);
       }
     }
+
     float deficit = -delta;
     if (shrinkableTotal > 0.0f) {
       const float ratio = util::min(1.0f, deficit / shrinkableTotal);
@@ -319,6 +354,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     if (i > 0) {
       cursor += spacing();
     }
+
     const Entry& e = entries[i];
     if (e.item->widget && e.item->widget->isVisible()) {
       Widget* w = e.item->widget;
@@ -349,8 +385,10 @@ void BoxLayout::setGeometry(const Rect& bounds) {
       } else {
         childRect = {inner.x + secondaryOffset, cursor, secondarySize, e.size};
       }
+
       w->setGeometry(childRect);
     }
+
     cursor += e.size;
   }
 

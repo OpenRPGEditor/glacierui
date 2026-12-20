@@ -8,12 +8,21 @@
 namespace glacier {
 class Toasts {
 public:
-  enum class Kind { Info, Success, Warning, Error };
+  enum class Kind {
+    Info,
+    Success,
+    Warning,
+    Error
+  };
+
   using Clock = FrameClock;
   void post(Kind kind, std::string message, Clock::time_point now = Clock::now());
   bool handle(const render::InputEvent& event);
   void render(render::Renderer& renderer, const Theme& theme, Rect area);
-  [[nodiscard]] size_t size() const noexcept { return m_messages.size(); }
+
+  [[nodiscard]] size_t size() const noexcept {
+    return m_messages.size();
+  }
 
 private:
   struct Message {
@@ -25,6 +34,7 @@ private:
     Rect close{};
     bool pressed = false;
   };
+
   std::deque<Message> m_messages;
   Vec2 m_pointer{-1, -1};
   bool m_capture = false;

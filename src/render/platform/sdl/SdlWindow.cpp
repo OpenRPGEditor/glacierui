@@ -45,10 +45,12 @@ struct SdlWindow final : Surface {
       if (win && owner) {
         SDL_SetWindowParent(win, owner);
       }
+
       if (win && d.hasPosition) {
         position(d.x, d.y);
       }
     }
+
     if (!win) {
       error = std::format("SDL window creation failed: {}", SDL_GetError());
       return;
@@ -60,6 +62,7 @@ struct SdlWindow final : Surface {
         error = std::format("SDL context creation failed: {}", SDL_GetError());
         return;
       }
+
       SDL_GL_SetSwapInterval(d.vsync);
     }
 #endif
@@ -69,7 +72,10 @@ struct SdlWindow final : Surface {
   }
 
   SdlCursor m_pointer;
-  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(win, shape); }
+
+  void applyCursor(Cursor::Shape shape) override {
+    m_pointer.apply(win, shape);
+  }
 
   ~SdlWindow() {
     m_pointer.release();
@@ -79,20 +85,28 @@ struct SdlWindow final : Surface {
       SDL_GL_DestroyContext(ctx);
     }
 #endif
-    if (win)
+    if (win) {
       SDL_DestroyWindow(win);
-    if (video)
+    }
+
+    if (video) {
       SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
   }
 
 #ifdef GLACIER_HAVE_OPENGL
-  bool current() override { return SDL_GL_MakeCurrent(win, ctx); }
+  bool current() override {
+    return SDL_GL_MakeCurrent(win, ctx);
+  }
 
-  bool setSwapInterval(bool enabled) override { return current() && SDL_GL_SetSwapInterval(enabled ? 1 : 0); }
+  bool setSwapInterval(bool enabled) override {
+    return current() && SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+  }
 
   void swap() override {
-    if (!SDL_GL_SwapWindow(win))
+    if (!SDL_GL_SwapWindow(win)) {
       error = std::format("SDL swap failed: {}", SDL_GetError());
+    }
   }
 #endif
 
@@ -104,9 +118,13 @@ struct SdlWindow final : Surface {
     }
   }
 
-  void resize(int w, int h) override { SDL_SetWindowSize(win, w, h); }
+  void resize(int w, int h) override {
+    SDL_SetWindowSize(win, w, h);
+  }
 
-  void position(int x, int y) override { SDL_SetWindowPosition(win, x, y); }
+  void position(int x, int y) override {
+    SDL_SetWindowPosition(win, x, y);
+  }
 
   Vec2 position() override {
     int x = 0;
@@ -115,12 +133,21 @@ struct SdlWindow final : Surface {
     return {float(x), float(y)};
   }
 
-  void setMoveRegion(Rect region) override { moveRegion.update(win, region); }
+  void setMoveRegion(Rect region) override {
+    moveRegion.update(win, region);
+  }
 
-  void border(bool v) override { SDL_SetWindowBordered(win, v); }
+  void border(bool v) override {
+    SDL_SetWindowBordered(win, v);
+  }
 
-  bool setIcon(const Image& icon) override { return setSdlIcon(win, icon); }
-  void title(const char* t) override { SDL_SetWindowTitle(win, t); }
+  bool setIcon(const Image& icon) override {
+    return setSdlIcon(win, icon);
+  }
+
+  void title(const char* t) override {
+    SDL_SetWindowTitle(win, t);
+  }
 
   DisplayMetrics metrics() override {
     int w;
@@ -141,6 +168,7 @@ struct SdlWindow final : Surface {
       error = std::format("SDL Vulkan setup failed: {}", SDL_GetError());
       return {};
     }
+
     return {a, a + n};
   }
 
@@ -150,11 +178,15 @@ struct SdlWindow final : Surface {
       error = std::format("SDL Vulkan setup failed: {}", SDL_GetError());
       return {};
     }
+
     return uint64_t(s);
   }
 #endif
 
-  bool isAltPressed() const noexcept override { return win && SDL_GetKeyboardFocus() == win && (SDL_GetModState() & SDL_KMOD_ALT); }
+  bool isAltPressed() const noexcept override {
+    return win && SDL_GetKeyboardFocus() == win && (SDL_GetModState() & SDL_KMOD_ALT);
+  }
+
   void pump() override {
     SDL_Event v;
     while (SDL_PollEvent(&v)) {
@@ -162,16 +194,20 @@ struct SdlWindow final : Surface {
         for (auto& [key, w] : windows) {
           w->events.push_back({.type = Quit});
         }
+
         continue;
       }
+
       auto* target = SDL_GetWindowFromEvent(&v);
       if (!target) {
         continue;
       }
+
       auto it = windows.find(SDL_GetWindowID(target));
       if (it == windows.end()) {
         continue;
       }
+
       InputEvent e;
       switch (v.type) {
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -221,17 +257,22 @@ struct SdlWindow final : Surface {
         e.text = v.text.text;
         break;
       case SDL_EVENT_KEY_DOWN:
-        if (!sdl::decodeKeyDown(v.key, e))
+        if (!sdl::decodeKeyDown(v.key, e)) {
           continue;
+        }
+
         break;
       default:
         continue;
       }
+
       it->second->events.push_back(std::move(e));
     }
   }
 };
 } // namespace
 
-std::unique_ptr<Surface> createSdlWindow(const RenderWindowDesc& desc, bool openGL, Surface* parent) { return std::make_unique<SdlWindow>(desc, openGL, parent); }
+std::unique_ptr<Surface> createSdlWindow(const RenderWindowDesc& desc, bool openGL, Surface* parent) {
+  return std::make_unique<SdlWindow>(desc, openGL, parent);
+}
 } // namespace glacier::render

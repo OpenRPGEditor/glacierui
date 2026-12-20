@@ -6,12 +6,15 @@
 #include <fstream>
 #include <limits>
 
-using namespace glacier;
 namespace fs = std::filesystem;
 
 int main() {
-  enum class Mode : std::uint8_t { Map, Event };
-  SettingsManager manager("Test", "Glacier");
+  enum class Mode : std::uint8_t {
+    Map,
+    Event
+  };
+
+  glacier::SettingsManager manager("Test", "Glacier");
   std::error_code error;
   const auto root = fs::temp_directory_path(error) / ("glacier-settings-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   assert(!error && fs::create_directory(root, error));

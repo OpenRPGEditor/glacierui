@@ -18,32 +18,58 @@ public:
   Application(const Application&) = delete;
   Application& operator=(const Application&) = delete;
 
-  [[nodiscard]] static Application* instance() noexcept { return s_instance; }
+  [[nodiscard]] static Application* instance() noexcept {
+    return s_instance;
+  }
 
-  [[nodiscard]] std::string_view applicationName() const noexcept { return m_applicationName; }
+  [[nodiscard]] std::string_view applicationName() const noexcept {
+    return m_applicationName;
+  }
 
-  void setApplicationName(std::string name) { m_applicationName = std::move(name); }
+  void setApplicationName(std::string name) {
+    m_applicationName = std::move(name);
+  }
 
-  [[nodiscard]] std::string_view organizationName() const noexcept { return m_organizationName; }
+  [[nodiscard]] std::string_view organizationName() const noexcept {
+    return m_organizationName;
+  }
 
-  void setOrganizationName(std::string name) { m_organizationName = std::move(name); }
+  void setOrganizationName(std::string name) {
+    m_organizationName = std::move(name);
+  }
 
-  [[nodiscard]] std::string_view organizationDomain() const noexcept { return m_organizationDomain; }
+  [[nodiscard]] std::string_view organizationDomain() const noexcept {
+    return m_organizationDomain;
+  }
 
-  void setOrganizationDomain(std::string domain) { m_organizationDomain = std::move(domain); }
+  void setOrganizationDomain(std::string domain) {
+    m_organizationDomain = std::move(domain);
+  }
 
-  [[nodiscard]] std::string_view applicationVersion() const noexcept { return m_applicationVersion; }
+  [[nodiscard]] std::string_view applicationVersion() const noexcept {
+    return m_applicationVersion;
+  }
 
-  void setApplicationVersion(std::string version) { m_applicationVersion = std::move(version); }
+  void setApplicationVersion(std::string version) {
+    m_applicationVersion = std::move(version);
+  }
 
   // Returns a device label reflecting the application name (and organization when set).
-  [[nodiscard]] const FontDescriptor& mainFont() const noexcept { return m_fontManager.defaultFont(); }
+  [[nodiscard]] const FontDescriptor& mainFont() const noexcept {
+    return m_fontManager.defaultFont();
+  }
 
-  void setMainFont(FontDescriptor font) { m_fontManager.setDefaultFont(std::move(font)); }
+  void setMainFont(FontDescriptor font) {
+    m_fontManager.setDefaultFont(std::move(font));
+  }
 
-  [[nodiscard]] FontManager& fontManager() noexcept { return m_fontManager; }
+  [[nodiscard]] FontManager& fontManager() noexcept {
+    return m_fontManager;
+  }
 
-  [[nodiscard]] const FontManager& fontManager() const noexcept { return m_fontManager; }
+  [[nodiscard]] const FontManager& fontManager() const noexcept {
+    return m_fontManager;
+  }
 
   [[nodiscard]] std::string deviceName() const;
 

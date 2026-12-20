@@ -13,7 +13,11 @@ public:
 
   ToolBar& addToolBar(std::string name, Area area = Area::Top);
   bool removeToolBar(ToolBar& bar);
-  [[nodiscard]] const std::vector<ToolBar*>& toolBars() const noexcept { return m_order; }
+
+  [[nodiscard]] const std::vector<ToolBar*>& toolBars() const noexcept {
+    return m_order;
+  }
+
   [[nodiscard]] Rect layoutIn(Rect workspace);
   bool handleEvent(render::Renderer& renderer, const render::InputEvent& event);
   void pollFloatingEvents();
@@ -24,10 +28,12 @@ public:
 
 private:
   friend class ToolBar;
+
   struct Slot {
     ToolBar* bar;
     Rect bounds;
   };
+
   Rect arrange(const std::vector<ToolBar*>& order, std::vector<Slot>& slots, ToolBar* moving = nullptr, Area target = Area::None) const;
   bool preview(ToolBar& bar, Vec2 point);
   void commit(ToolBar& bar);

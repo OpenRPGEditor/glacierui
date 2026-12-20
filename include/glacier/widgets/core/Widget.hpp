@@ -27,17 +27,26 @@ public:
 
   [[nodiscard]] Widget* parentWidget() const noexcept;
 
-  [[nodiscard]] virtual bool isVisible() const noexcept { return m_visible; }
+  [[nodiscard]] virtual bool isVisible() const noexcept {
+    return m_visible;
+  }
 
-  [[nodiscard]] std::string_view toolTip() const noexcept { return m_toolTip; }
+  [[nodiscard]] std::string_view toolTip() const noexcept {
+    return m_toolTip;
+  }
 
-  void setToolTip(std::string text) { m_toolTip = std::move(text); }
+  void setToolTip(std::string text) {
+    m_toolTip = std::move(text);
+  }
 
   void setVisible(bool visible) noexcept;
 
   [[nodiscard]] bool isEnabled() const noexcept;
 
-  [[nodiscard]] bool isLocallyEnabled() const noexcept { return m_enabled; }
+  [[nodiscard]] bool isLocallyEnabled() const noexcept {
+    return m_enabled;
+  }
+
   void setEnabled(bool enabled) noexcept {
     if (m_enabled != enabled) {
       m_enabled = enabled;
@@ -45,44 +54,66 @@ public:
     }
   }
 
-  [[nodiscard]] bool isHovered() const noexcept { return m_hovered; }
+  [[nodiscard]] bool isHovered() const noexcept {
+    return m_hovered;
+  }
 
-  void setHovered(bool hovered) noexcept { m_hovered = hovered; }
+  void setHovered(bool hovered) noexcept {
+    m_hovered = hovered;
+  }
 
-  [[nodiscard]] bool isPressed() const noexcept { return m_pressed; }
+  [[nodiscard]] bool isPressed() const noexcept {
+    return m_pressed;
+  }
 
-  void setPressed(bool pressed) noexcept { m_pressed = pressed; }
+  void setPressed(bool pressed) noexcept {
+    m_pressed = pressed;
+  }
 
   [[nodiscard]] WidgetState interactionState() const noexcept {
     if (!isEnabled()) {
       return WidgetState::Disabled;
     }
+
     if (m_pressed) {
       return WidgetState::Active;
     }
+
     if (m_hovered) {
       return WidgetState::Hover;
     }
+
     return WidgetState::Idle;
   }
 
   // Round controls expose their painted radius to the connection designer.
   // Other controls use their rectangular bounds.
-  [[nodiscard]] virtual std::optional<float> connectionRadius() const noexcept { return {}; }
-  [[nodiscard]] const Rect& geometry() const noexcept { return m_geometry; }
+  [[nodiscard]] virtual std::optional<float> connectionRadius() const noexcept {
+    return {};
+  }
 
-  [[nodiscard]] virtual Rect contentsRect() const noexcept { return m_geometry; }
+  [[nodiscard]] const Rect& geometry() const noexcept {
+    return m_geometry;
+  }
+
+  [[nodiscard]] virtual Rect contentsRect() const noexcept {
+    return m_geometry;
+  }
 
   virtual void setGeometry(const Rect& rect);
 
-  [[nodiscard]] Size minimumSize() const noexcept { return m_minimumSize; }
+  [[nodiscard]] Size minimumSize() const noexcept {
+    return m_minimumSize;
+  }
 
   void setMinimumSize(Size size) noexcept {
     m_minimumSize = size;
     updateGeometry();
   }
 
-  [[nodiscard]] Size maximumSize() const noexcept { return m_maximumSize; }
+  [[nodiscard]] Size maximumSize() const noexcept {
+    return m_maximumSize;
+  }
 
   void setMaximumSize(Size size) noexcept {
     m_maximumSize = size;
@@ -107,7 +138,9 @@ public:
     updateGeometry();
   }
 
-  [[nodiscard]] SizePolicy sizePolicy() const noexcept { return m_sizePolicy; }
+  [[nodiscard]] SizePolicy sizePolicy() const noexcept {
+    return m_sizePolicy;
+  }
 
   void setSizePolicy(SizePolicy policy) noexcept {
     if (m_sizePolicy != policy) {
@@ -133,28 +166,53 @@ public:
     return raw;
   }
 
-  [[nodiscard]] Layout* layout() const noexcept { return m_layout.get(); }
+  [[nodiscard]] Layout* layout() const noexcept {
+    return m_layout.get();
+  }
 
   [[nodiscard]] virtual Size sizeHint() const;
   [[nodiscard]] virtual Size minimumSizeHint() const;
 
-  [[nodiscard]] StyleState styleState() const noexcept { return {isEnabled() && isHovered(), isEnabled() && isPressed(), !isEnabled(), m_focused, false}; }
+  [[nodiscard]] StyleState styleState() const noexcept {
+    return {isEnabled() && isHovered(), isEnabled() && isPressed(), !isEnabled(), m_focused, false};
+  }
 
   // Unnumbered stops follow numbered ones in document order.
-  void setTabIndex(int index) noexcept { m_tabIndex = index; }
-  [[nodiscard]] int tabIndex() const noexcept { return m_tabIndex; }
-  void setTabStop(bool enabled) noexcept { m_tabStop = enabled; }
-  [[nodiscard]] std::optional<bool> tabStop() const noexcept { return m_tabStop; }
+  void setTabIndex(int index) noexcept {
+    m_tabIndex = index;
+  }
 
-  bool isFocused() const noexcept { return m_focused; }
+  [[nodiscard]] int tabIndex() const noexcept {
+    return m_tabIndex;
+  }
 
-  void setFocused(bool focus) noexcept { m_focused = focus; }
+  void setTabStop(bool enabled) noexcept {
+    m_tabStop = enabled;
+  }
 
-  [[nodiscard]] virtual std::string_view styleType() const noexcept { return "Widget"; }
+  [[nodiscard]] std::optional<bool> tabStop() const noexcept {
+    return m_tabStop;
+  }
 
-  void registerStyleProperty(std::string name, StyleSheet::Parser parser) { m_styleSheet.registerProperty(std::move(name), std::move(parser)); }
+  bool isFocused() const noexcept {
+    return m_focused;
+  }
 
-  bool setStyleSheet(std::string_view source) { return m_styleSheet.parse(source); }
+  void setFocused(bool focus) noexcept {
+    m_focused = focus;
+  }
+
+  [[nodiscard]] virtual std::string_view styleType() const noexcept {
+    return "Widget";
+  }
+
+  void registerStyleProperty(std::string name, StyleSheet::Parser parser) {
+    m_styleSheet.registerProperty(std::move(name), std::move(parser));
+  }
+
+  bool setStyleSheet(std::string_view source) {
+    return m_styleSheet.parse(source);
+  }
 
   [[nodiscard]] ControlStyle styled(const Theme& theme, std::string_view type, ControlStyle defaults, bool focused = false, bool checked = false) const;
   void updateGeometry();
@@ -166,7 +224,10 @@ public:
   Signal<bool> enabledChanged;
 
 protected:
-  [[nodiscard]] virtual bool allowsChildInput(const Widget&) const noexcept { return true; }
+  [[nodiscard]] virtual bool allowsChildInput(const Widget&) const noexcept {
+    return true;
+  }
+
   ControlStyle animatedStyle(render::Renderer& renderer, const Theme& theme, std::string_view type, ControlStyle defaults, bool focused = false, bool checked = false);
   virtual void paint(render::Renderer& renderer, const Theme& theme);
   virtual void paintFocus(render::Renderer& renderer, const Theme& theme);

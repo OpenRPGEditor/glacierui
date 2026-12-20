@@ -6,11 +6,15 @@ namespace glacier {
 
 class DoubleSpinBox : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "DoubleSpinBox"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "DoubleSpinBox";
+  }
 
   explicit DoubleSpinBox(double minVal = 0.0, double maxVal = 100.0, double value = 0.0, Widget* parent = nullptr);
 
-  [[nodiscard]] double value() const noexcept { return m_value; }
+  [[nodiscard]] double value() const noexcept {
+    return m_value;
+  }
 
   void setValue(double value);
   void setRange(double minVal, double maxVal);
@@ -20,15 +24,34 @@ public:
       m_step = step;
     }
   }
-  [[nodiscard]] double singleStep() const noexcept { return m_step; }
-  [[nodiscard]] double minimum() const noexcept { return m_min; }
-  [[nodiscard]] double maximum() const noexcept { return m_max; }
-  void setWrapping(bool enabled) noexcept { m_wrapping = enabled; }
-  [[nodiscard]] bool wrapping() const noexcept { return m_wrapping; }
 
-  void stepUp() { setValue(m_wrapping && m_step > 0 && m_value == m_max ? m_min : static_cast<double>(util::min<double>(m_max, static_cast<double>(m_value) + m_step))); }
+  [[nodiscard]] double singleStep() const noexcept {
+    return m_step;
+  }
 
-  void stepDown() { setValue(m_wrapping && m_step > 0 && m_value == m_min ? m_max : static_cast<double>(util::max<double>(m_min, static_cast<double>(m_value) - m_step))); }
+  [[nodiscard]] double minimum() const noexcept {
+    return m_min;
+  }
+
+  [[nodiscard]] double maximum() const noexcept {
+    return m_max;
+  }
+
+  void setWrapping(bool enabled) noexcept {
+    m_wrapping = enabled;
+  }
+
+  [[nodiscard]] bool wrapping() const noexcept {
+    return m_wrapping;
+  }
+
+  void stepUp() {
+    setValue(m_wrapping && m_step > 0 && m_value == m_max ? m_min : static_cast<double>(util::min<double>(m_max, static_cast<double>(m_value) + m_step)));
+  }
+
+  void stepDown() {
+    setValue(m_wrapping && m_step > 0 && m_value == m_min ? m_max : static_cast<double>(util::max<double>(m_min, static_cast<double>(m_value) - m_step)));
+  }
 
   static constexpr float kButtonWidth = 24.0f;
 

@@ -30,18 +30,22 @@ struct GripStyle {
     const auto start = std::round(((vertical ? center.x : center.y) - width * .5f) / pixel) * pixel;
     const Rect rect = vertical ? Rect{start, bounds.y, width, bounds.height} : Rect{bounds.x, start, bounds.width, width};
     const float span = vertical ? rect.width : rect.height;
-    if (span <= 0)
+    if (span <= 0) {
       return;
+    }
+
     const auto stripe = [&](float offset, float width, Color color) {
       const Rect area = vertical ? Rect{rect.x + offset, rect.y, width, rect.height} : Rect{rect.x, rect.y + offset, rect.width, width};
       renderer.drawRectFilled(area, color);
     };
+
     stripe(0, span, face);
     const float rim = util::min(pixel, span * .5f);
     stripe(0, rim, util::colorLerp(face, Color::fromHex(0xffffff), .18f + .14f * hover));
     stripe(span - rim, rim, util::colorLerp(face, Color::fromHex(0), .48f));
-    if (held > 0)
+    if (held > 0) {
       stripe(span * .35f, span * .3f, util::colorLerp(face, mark, .76f * held));
+    }
   }
 };
 } // namespace glacier::detail

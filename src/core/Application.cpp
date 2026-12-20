@@ -21,24 +21,31 @@ std::string preferredLocale() {
         result += locales[0]->country;
       }
     }
+
     SDL_free(locales);
-    if (!result.empty())
+    if (!result.empty()) {
       return result;
+    }
   }
 #endif
   for (auto* variable : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
-    if (const auto* locale = std::getenv(variable); locale && *locale)
+    if (const auto* locale = std::getenv(variable); locale && *locale) {
       return locale;
+    }
   }
+
   return "en";
 }
+
 void loadTranslations(const std::string& name, const std::string& organization) {
   SettingsManager settings(name, organization, "interface.json");
   settings.load();
   translations().setPseudoTranslationEnabled(settings.value("pseudo_translation") == "1");
   const std::string requested(settings.value("locale", preferredLocale()));
-  if (requested.find_first_of("/\\:") != std::string::npos || requested.empty())
+  if (requested.find_first_of("/\\:") != std::string::npos || requested.empty()) {
     return;
+  }
+
   auto locale = requested.substr(0, requested.find_first_of(".@"));
   translations().setLocale(locale);
   const auto language = locale.substr(0, locale.find_first_of("_-"));
@@ -47,14 +54,19 @@ void loadTranslations(const std::string& name, const std::string& organization) 
     const auto append = [&](const std::string& code) {
       std::error_code ec;
       auto file = directory / (prefix + code + ".mo");
-      if (std::filesystem::is_regular_file(file, ec))
+      if (std::filesystem::is_regular_file(file, ec)) {
         files.push_back(std::move(file));
+      }
     };
+
     append(language);
-    if (locale != language)
+    if (locale != language) {
       append(locale);
-    if (requested != locale)
+    }
+
+    if (requested != locale) {
       append(requested);
+    }
   };
 #if GLACIER_WITH_SDL3
   if (const char* base = SDL_GetBasePath()) {
@@ -90,9 +102,11 @@ std::string Application::deviceName() const {
   if (m_applicationName.empty()) {
     return "GlacierUI";
   }
+
   if (!m_organizationName.empty()) {
     return m_organizationName + " - " + m_applicationName;
   }
+
   return m_applicationName;
 }
 

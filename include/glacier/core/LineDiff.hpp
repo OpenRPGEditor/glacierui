@@ -10,20 +10,32 @@ namespace glacier {
 // A negative line number is a gap. A negative change is unchanged context.
 class LineDiff {
 public:
-  enum class Side { Left, Right };
+  enum class Side {
+    Left,
+    Right
+  };
+
   struct Row {
     int left;
     int right;
     int change;
   };
+
   struct Change {
     int first;
     int count;
   };
 
   void compare(std::string_view left, std::string_view right);
-  [[nodiscard]] const std::vector<Row>& rows() const { return m_rows; }
-  [[nodiscard]] const std::vector<Change>& changes() const { return m_changes; }
+
+  [[nodiscard]] const std::vector<Row>& rows() const {
+    return m_rows;
+  }
+
+  [[nodiscard]] const std::vector<Change>& changes() const {
+    return m_changes;
+  }
+
   [[nodiscard]] std::string_view line(Side side, int index) const;
   // Unspecified choices default to Left. Preserve original line endings.
   [[nodiscard]] std::string merged(std::span<const Side> choices) const;

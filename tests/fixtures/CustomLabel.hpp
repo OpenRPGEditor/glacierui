@@ -8,7 +8,10 @@ namespace demo {
 class CustomLabel final : public glacier::Label {
 public:
   using Label::Label;
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "CustomLabel"; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "CustomLabel";
+  }
 };
 
 } // namespace demo

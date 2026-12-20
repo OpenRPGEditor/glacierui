@@ -23,6 +23,7 @@ std::string utf8(const std::wstring& value) {
   if (size <= 1) {
     return {};
   }
+
   std::string text(size, 0);
   WideCharToMultiByte(CP_UTF8, 0, value.c_str(), -1, text.data(), size, nullptr, nullptr);
   text.pop_back();
@@ -41,26 +42,31 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
       FAILED(factory->GetSystemFontCollection(&collection))) {
     return fonts;
   }
+
   for (UINT32 i = 0; i < collection->GetFontFamilyCount(); i++) {
     ComPtr<IDWriteFontFamily> family;
     ComPtr<IDWriteLocalizedStrings> names;
     if (FAILED(collection->GetFontFamily(i, &family)) || FAILED(family->GetFamilyNames(&names))) {
       continue;
     }
+
     UINT32 len = 0;
     if (FAILED(names->GetStringLength(0, &len))) {
       continue;
     }
+
     std::wstring name(len + 1, 0);
     if (FAILED(names->GetString(0, name.data(), len + 1))) {
       continue;
     }
+
     for (UINT32 j = 0; j < family->GetFontCount(); j++) {
       ComPtr<IDWriteFont> font;
       ComPtr<IDWriteFontFace> face;
       if (FAILED(family->GetFont(j, &font)) || font->GetSimulations() != DWRITE_FONT_SIMULATIONS_NONE || FAILED(font->CreateFontFace(&face))) {
         continue;
       }
+
       UINT32 count = 1;
       ComPtr<IDWriteFontFile> file;
       ComPtr<IDWriteFontFileLoader> loader;
@@ -68,15 +74,18 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
       if (FAILED(face->GetFiles(&count, file.GetAddressOf())) || count != 1 || FAILED(file->GetLoader(&loader)) || FAILED(loader.As(&local))) {
         continue;
       }
+
       const void* key = nullptr;
       UINT32 bytes = 0;
       if (FAILED(file->GetReferenceKey(&key, &bytes)) || FAILED(local->GetFilePathLengthFromKey(key, bytes, &len))) {
         continue;
       }
+
       std::wstring path(len + 1, 0);
       if (FAILED(local->GetFilePathFromKey(key, bytes, path.data(), len + 1))) {
         continue;
       }
+
       auto weight = font->GetWeight();
       add(fonts, utf8(name), utf8(path), face->GetIndex(),
           weight >= 650   ? FontWeight::Bold
@@ -94,15 +103,18 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
       if (!CFURLGetFileSystemRepresentation(url, true, path, sizeof(path))) {
         continue;
       }
+
       auto faces = CTFontManagerCreateFontDescriptorsFromURL(url);
       if (!faces) {
         continue;
       }
+
       for (CFIndex j = 0; j < CFArrayGetCount(faces); ++j) {
         auto face = CTFontCreateWithFontDescriptor(static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(faces, j)), 12, nullptr);
         if (!face) {
           continue;
         }
+
         auto family = CTFontCopyFamilyName(face);
         char name[1024];
         auto traits = CTFontGetSymbolicTraits(face);
@@ -110,13 +122,17 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
           add(fonts, name, reinterpret_cast<char*>(path), int(j), traits & kCTFontBoldTrait ? FontWeight::Bold : FontWeight::Regular, traits & kCTFontItalicTrait,
               !(traits & (kCTFontBoldTrait | kCTFontCondensedTrait | kCTFontExpandedTrait)));
         }
+
         if (family) {
           CFRelease(family);
         }
+
         CFRelease(face);
       }
+
       CFRelease(faces);
     }
+
     CFRelease(list);
   }
 #else
@@ -133,6 +149,7 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
       if (!scalable || FcPatternGetString(item, FC_FAMILY, 0, &family) != FcResultMatch || FcPatternGetString(item, FC_FILE, 0, &file) != FcResultMatch) {
         continue;
       }
+
       int index = 0;
       FcPatternGetInteger(item, FC_INDEX, 0, &index);
       int weight = FC_WEIGHT_REGULAR;
@@ -147,14 +164,17 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
                                        : FontWeight::Regular,
           slant != FC_SLANT_ROMAN, weight == FC_WEIGHT_REGULAR && width == FC_WIDTH_NORMAL);
     }
+
     FcFontSetDestroy(list);
   }
+
   FcObjectSetDestroy(objects);
   FcPatternDestroy(pattern);
 #endif
   std::ranges::sort(fonts, {}, &FontDescriptor::family);
   return fonts;
 }
+
 bool FontManager::registerSystemFont(std::string_view family) {
   // The public weight enum groups light and regular faces. Match the native
   // regular weight and normal stretch before accepting a default face.
@@ -163,6 +183,7 @@ bool FontManager::registerSystemFont(std::string_view family) {
       return true;
     }
   }
+
   return false;
 }
 } // namespace glacier

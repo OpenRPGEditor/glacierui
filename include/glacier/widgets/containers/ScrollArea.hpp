@@ -6,21 +6,30 @@ namespace glacier {
 
 class ScrollArea : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ScrollArea"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ScrollArea";
+  }
 
   explicit ScrollArea(Widget* parent = nullptr);
 
   void setContentWidget(Widget* content) noexcept;
 
-  [[nodiscard]] Widget* contentWidget() const noexcept { return m_content; }
+  [[nodiscard]] Widget* contentWidget() const noexcept {
+    return m_content;
+  }
 
-  [[nodiscard]] float scrollOffsetY() const noexcept { return m_scrollOffsetY; }
+  [[nodiscard]] float scrollOffsetY() const noexcept {
+    return m_scrollOffsetY;
+  }
 
   void setAutoHideScrollBar(bool enabled) {
     m_autoHide = enabled;
     updateContentGeometry();
   }
-  [[nodiscard]] bool autoHideScrollBar() const noexcept { return m_autoHide; }
+
+  [[nodiscard]] bool autoHideScrollBar() const noexcept {
+    return m_autoHide;
+  }
 
   void setScrollOffsetY(float offset);
   [[nodiscard]] float maxScrollY() const noexcept;

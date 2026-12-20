@@ -1,28 +1,35 @@
 #if GLACIER_WITH_SDL3
 #include "SDL3RenderWindow.hpp"
 #include "SdlKeys.hpp"
+
 namespace glacier::render::sdl {
 PlatformKind detectSDLPlatform() noexcept {
   const char* rawDriver = SDL_GetCurrentVideoDriver();
   if (!rawDriver) {
     return PlatformKind::Unknown;
   }
+
   const std::string_view driver(rawDriver);
   if (driver == "wayland") {
     return PlatformKind::Wayland;
   }
+
   if (driver == "x11") {
     return PlatformKind::X11;
   }
+
   if (driver == "windows") {
     return PlatformKind::Windows;
   }
+
   if (driver == "cocoa") {
     return PlatformKind::MacOS;
   }
+
   if (driver == "offscreen" || driver == "dummy") {
     return PlatformKind::Headless;
   }
+
   return PlatformKind::Unknown;
 }
 
@@ -36,6 +43,7 @@ void SDL3SharedState::pumpEvents() {
       if (auto it = windowsById.find(primaryWindowId); it != windowsById.end() && it->second) {
         it->second->markClosedFromEvent();
       }
+
       out.type = InputEventType::Quit;
       out.windowId = primaryWindowId;
       eventQueues[primaryWindowId].push_back(std::move(out));
@@ -46,6 +54,7 @@ void SDL3SharedState::pumpEvents() {
       if (auto it = windowsById.find(targetId); it != windowsById.end() && it->second) {
         it->second->markClosedFromEvent();
       }
+
       out.type = InputEventType::Quit;
       out.windowId = targetId;
       eventQueues[targetId].push_back(std::move(out));
@@ -87,6 +96,7 @@ void SDL3SharedState::pumpEvents() {
         out.displayScale = dm.displayScale;
         eventQueues[targetId].push_back(std::move(out));
       }
+
       break;
     }
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -104,6 +114,7 @@ void SDL3SharedState::pumpEvents() {
         out.displayScale = dm.displayScale;
         eventQueues[targetId].push_back(std::move(out));
       }
+
       break;
     }
     case SDL_EVENT_MOUSE_MOTION: {
@@ -112,6 +123,7 @@ void SDL3SharedState::pumpEvents() {
       if (auto it = windowsById.find(targetId); it != windowsById.end() && it->second) {
         p = it->second->windowToRenderCoords(ev.motion.x, ev.motion.y);
       }
+
       out.type = InputEventType::MouseMove;
       pointerModifiers(out);
       out.leftButtonHeld = (ev.motion.state & SDL_BUTTON_LMASK) != 0;
@@ -125,11 +137,13 @@ void SDL3SharedState::pumpEvents() {
       if (ev.button.button == SDL_BUTTON_LEFT && detectSDLPlatform() == PlatformKind::X11) {
         SDL_CaptureMouse(true);
       }
+
       targetId = ev.button.windowID;
       Vec2 p{ev.button.x, ev.button.y};
       if (auto it = windowsById.find(targetId); it != windowsById.end() && it->second) {
         p = it->second->windowToRenderCoords(ev.button.x, ev.button.y);
       }
+
       out.type = InputEventType::MouseDown;
       out.clicks = ev.button.clicks;
       out.windowId = targetId;
@@ -144,11 +158,13 @@ void SDL3SharedState::pumpEvents() {
       if (ev.button.button == SDL_BUTTON_LEFT && detectSDLPlatform() == PlatformKind::X11) {
         SDL_CaptureMouse(false);
       }
+
       targetId = ev.button.windowID;
       Vec2 p{ev.button.x, ev.button.y};
       if (auto it = windowsById.find(targetId); it != windowsById.end() && it->second) {
         p = it->second->windowToRenderCoords(ev.button.x, ev.button.y);
       }
+
       out.type = InputEventType::MouseUp;
       out.windowId = targetId;
       out.x = p.x;
@@ -178,8 +194,10 @@ void SDL3SharedState::pumpEvents() {
     }
     case SDL_EVENT_KEY_DOWN: {
       targetId = ev.key.windowID;
-      if (!decodeKeyDown(ev.key, out))
+      if (!decodeKeyDown(ev.key, out)) {
         continue;
+      }
+
       out.windowId = targetId;
       eventQueues[targetId].push_back(std::move(out));
       break;

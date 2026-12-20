@@ -16,7 +16,9 @@ Rect GroupBox::contentsRect() const noexcept {
   return body;
 }
 
-void GroupBox::setGeometry(const Rect& rect) { Widget::setGeometry(rect); }
+void GroupBox::setGeometry(const Rect& rect) {
+  Widget::setGeometry(rect);
+}
 
 Size GroupBox::sizeHint() const {
   const Size inner = Widget::sizeHint();

@@ -42,6 +42,7 @@ enum class FontHinting : std::uint8_t {
   case FontHinting::Native:
     return "Native";
   }
+
   return "Full";
 }
 
@@ -91,12 +92,20 @@ public:
 
   [[nodiscard]] bool isValid() const noexcept;
   [[nodiscard]] const DiagnosticBag& diagnostics() const noexcept;
-  [[nodiscard]] std::uint64_t metricsRevision() const noexcept { return m_metricsRevision; }
-  [[nodiscard]] const FontDescriptor& defaultFont() const noexcept { return m_defaultFont; }
+
+  [[nodiscard]] std::uint64_t metricsRevision() const noexcept {
+    return m_metricsRevision;
+  }
+
+  [[nodiscard]] const FontDescriptor& defaultFont() const noexcept {
+    return m_defaultFont;
+  }
 
   bool setDefaultFont(FontDescriptor font);
 
-  [[nodiscard]] FontHinting defaultHinting() const noexcept { return m_defaultFont.hinting; }
+  [[nodiscard]] FontHinting defaultHinting() const noexcept {
+    return m_defaultFont.hinting;
+  }
 
   void setDefaultHinting(FontHinting hinting);
   [[nodiscard]] static std::vector<FontDescriptor> systemFonts();
@@ -104,13 +113,17 @@ public:
   bool registerFont(FontDescriptor font);
   bool removeFamily(std::string_view family);
 
-  [[nodiscard]] const std::vector<FontDescriptor>& registeredFonts() const noexcept { return m_fonts; }
+  [[nodiscard]] const std::vector<FontDescriptor>& registeredFonts() const noexcept {
+    return m_fonts;
+  }
 
   [[nodiscard]] const FontDescriptor* findFont(std::string_view family, FontWeight weight = FontWeight::Regular, bool italic = false) const noexcept;
   [[nodiscard]] bool defaultFontFileExists() const;
   bool setFallbackFamilies(std::vector<std::string> families);
 
-  [[nodiscard]] const std::vector<std::string>& fallbackFamilies() const noexcept { return m_fallbacks; }
+  [[nodiscard]] const std::vector<std::string>& fallbackFamilies() const noexcept {
+    return m_fallbacks;
+  }
 
   // Invalid descriptors yield empty metrics, runs or bitmaps. Inspect diagnostics()
   // for the reason. An unsuccessful lookup leaves the current font usable.

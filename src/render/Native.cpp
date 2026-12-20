@@ -23,10 +23,12 @@ struct Window final : RenderWindow {
       m_diagnostics.error("Unsupported window provider");
       return;
     }
+
     if (!surface->error.empty()) {
       m_diagnostics.error("{}", surface->error);
       return;
     }
+
     switch (cfg.backend) {
 #ifdef GLACIER_HAVE_OPENGL
     case BackendType::OpenGL:
@@ -36,8 +38,10 @@ struct Window final : RenderWindow {
 #ifdef GLACIER_HAVE_VULKAN
     case BackendType::Vulkan:
       gpu = createVulkan(*surface);
-      if (gpu && gpu->error.empty())
+      if (gpu && gpu->error.empty()) {
         gpu->setVSync(d.vsync);
+      }
+
       break;
 #endif
 #ifdef _WIN32
@@ -50,12 +54,16 @@ struct Window final : RenderWindow {
       m_diagnostics.error("Unsupported graphics API");
       return;
     }
+
     if (!gpu) {
       m_diagnostics.error("Graphics backend unavailable");
       return;
     }
-    if (!healthy())
+
+    if (!healthy()) {
       return;
+    }
+
     driver = backendTypeName(cfg.backend);
     refresh();
     if (!main) {
@@ -64,20 +72,26 @@ struct Window final : RenderWindow {
   }
 
   bool healthy() const {
-    if (m_diagnostics.hasErrors())
+    if (m_diagnostics.hasErrors()) {
       return false;
-    if (!surface->error.empty())
+    }
+
+    if (!surface->error.empty()) {
       m_diagnostics.error("{}", surface->error);
-    else if (!gpu->error.empty())
+    } else if (!gpu->error.empty()) {
       m_diagnostics.error("{}", gpu->error);
+    }
+
     return !m_diagnostics.hasErrors();
   }
+
   std::string_view driver;
 
   ~Window() {
     if (active == this) {
       active = nullptr;
     }
+
     if (root == this) {
       root = nullptr;
     }
@@ -89,37 +103,73 @@ struct Window final : RenderWindow {
     metrics.mode = desc.hiDpiMode;
   }
 
-  uint32_t width() const noexcept override { return metrics.logicalWidth; }
+  uint32_t width() const noexcept override {
+    return metrics.logicalWidth;
+  }
 
-  uint32_t height() const noexcept override { return metrics.logicalHeight; }
+  uint32_t height() const noexcept override {
+    return metrics.logicalHeight;
+  }
 
-  float dpiScale() const noexcept override { return metrics.effectiveContentScale(); }
+  float dpiScale() const noexcept override {
+    return metrics.effectiveContentScale();
+  }
 
-  const DisplayMetrics& displayMetrics() const noexcept override { return metrics; }
+  const DisplayMetrics& displayMetrics() const noexcept override {
+    return metrics;
+  }
 
-  void setHiDpiMode(HiDpiMode v) override { desc.hiDpiMode = metrics.mode = v; }
+  void setHiDpiMode(HiDpiMode v) override {
+    desc.hiDpiMode = metrics.mode = v;
+  }
 
-  void setUserScale(float v) override { desc.userScale = metrics.userScale = util::clamp(v, .25f, 8.f); }
+  void setUserScale(float v) override {
+    desc.userScale = metrics.userScale = util::clamp(v, .25f, 8.f);
+  }
 
-  std::string_view title() const noexcept override { return desc.title; }
+  std::string_view title() const noexcept override {
+    return desc.title;
+  }
 
-  bool isAltPressed() const noexcept override { return surface->isAltPressed(); }
-  bool isOpen() const noexcept override { return open && !m_diagnostics.hasErrors(); }
+  bool isAltPressed() const noexcept override {
+    return surface->isAltPressed();
+  }
 
-  bool isNativeWindow() const noexcept override { return true; }
+  bool isOpen() const noexcept override {
+    return open && !m_diagnostics.hasErrors();
+  }
 
-  std::string_view graphicsDriverName() const noexcept override { return driver; }
+  bool isNativeWindow() const noexcept override {
+    return true;
+  }
 
-  void applyCursor(Cursor::Shape shape) override { surface->applyCursor(shape); }
-  void setVisible(bool v) override { surface->show(v); }
+  std::string_view graphicsDriverName() const noexcept override {
+    return driver;
+  }
 
-  void setNativeMoveRegion(Rect region) override { surface->setMoveRegion(region); }
+  void applyCursor(Cursor::Shape shape) override {
+    surface->applyCursor(shape);
+  }
 
-  void setBordered(bool v) override { surface->border(desc.bordered = v); }
+  void setVisible(bool v) override {
+    surface->show(v);
+  }
 
-  bool isBordered() const noexcept override { return desc.bordered; }
+  void setNativeMoveRegion(Rect region) override {
+    surface->setMoveRegion(region);
+  }
 
-  bool applyIcon(const Image& icon) override { return surface->setIcon(icon); }
+  void setBordered(bool v) override {
+    surface->border(desc.bordered = v);
+  }
+
+  bool isBordered() const noexcept override {
+    return desc.bordered;
+  }
+
+  bool applyIcon(const Image& icon) override {
+    return surface->setIcon(icon);
+  }
 
   void setTitle(std::string v) override {
     surface->title(v.c_str());
@@ -131,22 +181,32 @@ struct Window final : RenderWindow {
     refresh();
   }
 
-  Vec2 position() const noexcept override { return surface->position(); }
+  Vec2 position() const noexcept override {
+    return surface->position();
+  }
 
-  void setPosition(int x, int y) override { surface->position(x, y); }
+  void setPosition(int x, int y) override {
+    surface->position(x, y);
+  }
 
-  unsigned parentWindowId() const noexcept override { return parent; }
+  unsigned parentWindowId() const noexcept override {
+    return parent;
+  }
 
-  unsigned nativeWindowId() const noexcept override { return surface->id; }
+  unsigned nativeWindowId() const noexcept override {
+    return surface->id;
+  }
 
   bool pollEvent(InputEvent& e) override {
     auto& q = surface->events;
     if (q.empty()) {
       surface->pump();
     }
+
     if (q.empty()) {
       return false;
     }
+
     e = std::move(q.front());
     q.pop_front();
     e.windowId = surface->id;
@@ -156,6 +216,7 @@ struct Window final : RenderWindow {
       e.x *= b.x / s.x;
       e.y *= b.y / s.y;
     }
+
     if (e.type == InputEventType::Resize || e.type == InputEventType::DpiChanged) {
       refresh();
       e.width = width();
@@ -163,12 +224,15 @@ struct Window final : RenderWindow {
       e.displayScale = metrics.displayScale;
       e.pixelDensity = metrics.pixelDensity;
     }
+
     return true;
   }
 
   void beginPass(const Color& c) override {
-    if (!isOpen())
+    if (!isOpen()) {
       return;
+    }
+
     refresh();
     active = this;
     frame.clear = c;
@@ -181,11 +245,15 @@ struct Window final : RenderWindow {
   }
 
   void endPass() override {
-    if (active != this)
+    if (active != this) {
       return;
+    }
+
     active = nullptr;
-    if (!isOpen() || !metrics.pixelWidth || !metrics.pixelHeight)
+    if (!isOpen() || !metrics.pixelWidth || !metrics.pixelHeight) {
       return;
+    }
+
     frame.ranges.resize(frame.rangeCount);
     frame.pixels.resize(frame.used);
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
@@ -193,8 +261,10 @@ struct Window final : RenderWindow {
   }
 
   bool setVSync(bool enabled) override {
-    if (!isOpen())
+    if (!isOpen()) {
       return false;
+    }
+
     const bool result = gpu->setVSync(enabled);
     return healthy() && result;
   }
@@ -214,8 +284,10 @@ struct Window final : RenderWindow {
   bool readPixelsRGBA8(std::vector<uint8_t>& p, unsigned& w, unsigned& h) const override {
     w = metrics.pixelWidth;
     h = metrics.pixelHeight;
-    if (!isOpen())
+    if (!isOpen()) {
       return false;
+    }
+
     const bool result = gpu->read(p);
     return healthy() && result;
   }
@@ -231,9 +303,13 @@ struct Device final : RenderDevice {
   explicit Device(const RendererConfig& c)
   : config(c) {}
 
-  BackendType backendType() const noexcept override { return config.backend; }
+  BackendType backendType() const noexcept override {
+    return config.backend;
+  }
 
-  std::string_view backendName() const noexcept override { return backendTypeName(config.backend); }
+  std::string_view backendName() const noexcept override {
+    return backendTypeName(config.backend);
+  }
 
   std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& d) override {
     auto window = std::make_unique<Window>(config, d, active, root);
@@ -241,29 +317,45 @@ struct Device final : RenderDevice {
       m_diagnostics.error("{} window creation failed: {}", backendName(), window->lastError());
       return {};
     }
+
     return window;
   }
 
-  std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& d) override { return StagedBuffer::create(next++, d, counters, m_diagnostics); }
+  std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& d) override {
+    return StagedBuffer::create(next++, d, counters, m_diagnostics);
+  }
 
-  std::unique_ptr<Texture2D> createTexture(const TextureDesc& d) override { return std::make_unique<StagedTexture2D>(next++, d); }
+  std::unique_ptr<Texture2D> createTexture(const TextureDesc& d) override {
+    return std::make_unique<StagedTexture2D>(next++, d);
+  }
 
-  std::unique_ptr<RenderPipeline> createPipeline(const PipelineDesc& d) override { return std::make_unique<StagedPipeline>(next++, d); }
+  std::unique_ptr<RenderPipeline> createPipeline(const PipelineDesc& d) override {
+    return std::make_unique<StagedPipeline>(next++, d);
+  }
 
-  std::unique_ptr<ShaderProgram> createShaderProgram(const ShaderProgramDesc& d) override { return std::make_unique<StagedShaderProgram>(next++, d, backendType()); }
+  std::unique_ptr<ShaderProgram> createShaderProgram(const ShaderProgramDesc& d) override {
+    return std::make_unique<StagedShaderProgram>(next++, d, backendType());
+  }
 
-  const RenderStats& stats() const noexcept override { return counters; }
+  const RenderStats& stats() const noexcept override {
+    return counters;
+  }
 
-  void resetStats() noexcept override { counters = {}; }
+  void resetStats() noexcept override {
+    counters = {};
+  }
 
   void drawIndexed(RenderPipeline&, GpuBuffer& vb, GpuBuffer& ib, Texture2D* tex, const DrawCommand& cmd) override {
     if (!active || !cmd.indexCount) {
       return;
     }
+
     auto& f = active->frame;
     auto& m = active->metrics;
-    if (!m.pixelWidth || !m.pixelHeight)
+    if (!m.pixelWidth || !m.pixelHeight) {
       return;
+    }
+
     auto scale = m.effectiveRenderScale();
     if (f.vertices.empty()) {
       auto* vertices = dynamic_cast<StagedBuffer*>(&vb);
@@ -272,6 +364,7 @@ struct Device final : RenderDevice {
         m_diagnostics.error("Invalid native buffers");
         return;
       }
+
       auto bytes = vertices->data();
       f.vertices.resize(bytes.size() / sizeof(Vertex2D));
       memcpy(f.vertices.data(), bytes.data(), f.vertices.size() * sizeof(Vertex2D));
@@ -280,13 +373,16 @@ struct Device final : RenderDevice {
         v.position.x = v.position.x * 2 * scale.x / m.pixelWidth - 1;
         v.position.y = 1 - v.position.y * 2 * scale.y / m.pixelHeight;
       }
+
       counters.vertexCount = unsigned(f.vertices.size());
     }
+
     const auto indices = f.indices.size() / sizeof(uint32_t);
     if (f.vertices.empty() || cmd.indexOffset > indices || cmd.indexCount > indices - cmd.indexOffset) {
       m_diagnostics.error("Invalid index range");
       return;
     }
+
     auto r = cmd.clipRect;
     int x = util::max(0, int(r.x * scale.x));
     int y = util::max(0, int(r.y * scale.y));
@@ -295,11 +391,13 @@ struct Device final : RenderDevice {
     if (w <= 0 || h <= 0) {
       return;
     }
+
     auto* texture = dynamic_cast<StagedTexture2D*>(tex);
     if (tex && !texture) {
       m_diagnostics.error("Invalid native texture");
       return;
     }
+
     auto [slot, inserted] = f.textures.try_emplace(texture);
     if (inserted) {
       TextureInfo info{0, 1, 1, 0};
@@ -310,15 +408,20 @@ struct Device final : RenderDevice {
         if (f.rangeCount == f.ranges.size() || f.ranges[f.rangeCount] != range) {
           f.ranges.resize(f.rangeCount + 1);
           f.ranges[f.rangeCount] = range;
-          if (f.used > f.pixels.size())
+          if (f.used > f.pixels.size()) {
             f.pixels.resize(f.used);
+          }
+
           memcpy(f.pixels.data() + range.offset, texture->pixels.data(), texture->pixels.size());
           ++f.pixelRevision;
         }
+
         ++f.rangeCount;
       }
+
       slot->second = info;
     }
+
     f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, slot->second, cmd.blendMode});
     ++counters.drawCalls;
     counters.indexCount += cmd.indexCount;
@@ -326,5 +429,7 @@ struct Device final : RenderDevice {
 };
 } // namespace
 
-std::unique_ptr<RenderDevice> createNativeDevice(const RendererConfig& cfg) { return std::make_unique<Device>(cfg); }
+std::unique_ptr<RenderDevice> createNativeDevice(const RendererConfig& cfg) {
+  return std::make_unique<Device>(cfg);
+}
 } // namespace glacier::render

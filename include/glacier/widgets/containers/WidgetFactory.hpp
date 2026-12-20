@@ -58,25 +58,30 @@ public:
       w.setText(std::string{});
       w.text();
     };
+
     info.placeholder = requires(T& w) { w.setPlaceholderText(std::string{}); };
     info.readOnly = requires(T& w) { w.setReadOnly(true); };
     info.clickable = requires(T& w) {
       w.clicked;
       w.click();
     };
+
     info.checkable = requires(T& w) {
       w.setChecked(true);
       w.isChecked();
     };
+
     info.tristate = requires(T& w) {
       w.setTristate(true);
       w.checkState();
     };
+
     info.numeric = requires(T& w) {
       w.setRange(0, 1);
       w.setValue(0);
       w.value();
     };
+
     info.step = requires(T& w) { w.setSingleStep(1); };
     info.icon = requires(T& w) { w.icon(); };
     info.selection = requires(T& w) { w.selectedRow(); } || requires(T& w) { w.currentIndex(); } || requires(T& w) { w.selectedItem(); };
@@ -90,6 +95,7 @@ public:
   }
 
   [[nodiscard]] const WidgetDescriptor* descriptor(std::string_view name) const;
+
   // Register only trusted classes selected by this host. A callback which
   // captures a live form can override local construction, but is never copied
   // into the designer by importNative().
@@ -97,12 +103,18 @@ public:
   size_t registerNative() {
     return (size_t(registerClass<T>()) + ... + 0u);
   }
+
   size_t importNative(const WidgetFactory& source);
-  [[nodiscard]] static bool isDesignerPreview() noexcept { return s_previewDepth != 0; }
+
+  [[nodiscard]] static bool isDesignerPreview() noexcept {
+    return s_previewDepth != 0;
+  }
 
   bool registerType(std::string name, Creator creator, std::string category = "Custom", std::string baseClass = {}) {
-    if (name.empty() || !creator || name == baseClass || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator), std::move(baseClass)).second)
+    if (name.empty() || !creator || name == baseClass || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator), std::move(baseClass)).second) {
       return false;
+    }
+
     auto& entry = m_creators.find(name)->second;
     entry.info = {name, category, entry.baseClass.empty() ? "Widget" : entry.baseClass, {}, false, true};
     m_types.push_back({std::move(name), std::move(category)});
@@ -113,8 +125,10 @@ public:
   // its original type information, including the fallback for custom widgets.
   bool overrideCreator(std::string_view name, Creator creator) {
     const auto it = m_creators.find(std::string(name));
-    if (it == m_creators.end() || !it->second.create || !creator)
+    if (it == m_creators.end() || !it->second.create || !creator) {
       return false;
+    }
+
     it->second.create = std::move(creator);
     return true;
   }
@@ -123,19 +137,27 @@ public:
   // subclass overrides styleType() or is supplied by a creator callback.
   [[nodiscard]] std::string_view baseClass(std::string_view name, const Widget* sample = nullptr) const {
     const auto it = m_creators.find(std::string(name));
-    if (it == m_creators.end())
+    if (it == m_creators.end()) {
       return findLayout(std::string(name)) ? "Widget" : "";
-    if (it->second.builtin)
+    }
+
+    if (it->second.builtin) {
       return {};
-    if (!it->second.baseClass.empty())
+    }
+
+    if (!it->second.baseClass.empty()) {
       return it->second.baseClass;
+    }
+
     if (sample) {
       for (const auto& entry : m_types) {
         const auto creator = m_creators.find(entry.name);
-        if (creator != m_creators.end() && creator->second.matches && creator->second.matches(*sample))
+        if (creator != m_creators.end() && creator->second.matches && creator->second.matches(*sample)) {
           return entry.name;
+        }
       }
     }
+
     return "Widget";
   }
 
@@ -149,7 +171,9 @@ public:
     std::string category;
   };
 
-  [[nodiscard]] const auto& types() const noexcept { return m_types; }
+  [[nodiscard]] const auto& types() const noexcept {
+    return m_types;
+  }
 
   [[nodiscard]] const Creator* find(const std::string& name) const {
     const auto it = m_creators.find(name);
@@ -160,18 +184,24 @@ public:
   bool registerType(std::string name, std::string category = "Custom", std::string baseClass = {}) {
     if constexpr (requires { T::designerType; }) {
       if (name == T::designerType.name) {
-        if (category == "Custom")
+        if (category == "Custom") {
           category = T::designerType.category;
-        if (baseClass.empty())
+        }
+
+        if (baseClass.empty()) {
           baseClass = T::designerType.baseClass;
+        }
       }
     }
+
     const bool registered = registerType(
         std::move(name),
         [](Widget& parent, const Properties& p) {
           auto* widget = parent.emplaceChild<T>();
-          if constexpr (requires { widget->setText(p.text); })
+          if constexpr (requires { widget->setText(p.text); }) {
             widget->setText(p.text);
+          }
+
           if constexpr (requires {
                           widget->setPlaceholderText(p.placeholder);
                           widget->setReadOnly(false);
@@ -179,6 +209,7 @@ public:
             widget->setPlaceholderText(p.placeholder);
             widget->setReadOnly(p.readOnly);
           }
+
           if constexpr (requires {
                           widget->setChecked(false);
                           widget->setCheckable(true);
@@ -188,39 +219,54 @@ public:
               widget->setChecked(*p.checked);
             }
           }
+
           if constexpr (requires {
                           widget->setTristate(true);
                           widget->setCheckState(widget->checkState());
                         }) {
             using State = decltype(widget->checkState());
-            if (p.tristate)
+            if (p.tristate) {
               widget->setTristate(*p.tristate);
+            }
+
             if (p.checkState) {
-              if (*p.checkState == "partial" && p.tristate == false)
+              if (*p.checkState == "partial" && p.tristate == false) {
                 return Control{};
+              }
+
               widget->setCheckState(*p.checkState == "partial" ? State::PartiallyChecked : *p.checkState == "checked" ? State::Checked : State::Unchecked);
             }
           } else if (p.tristate || p.checkState) {
             return Control{};
           }
+
           if constexpr (requires {
                           widget->setRange(p.minimum, p.maximum);
                           widget->setValue(p.value);
                         }) {
-            if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0)
+            if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0) {
               return Control{};
+            }
+
             if constexpr (requires {
                             { widget->value() } -> std::same_as<int>;
                           }) {
-              const auto integer = [](double value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() && std::trunc(value) == value; };
-              if (!integer(p.minimum) || !integer(p.maximum) || !integer(p.value) || !integer(p.step))
+              const auto integer = [](double value) {
+                return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() && std::trunc(value) == value;
+              };
+
+              if (!integer(p.minimum) || !integer(p.maximum) || !integer(p.value) || !integer(p.step)) {
                 return Control{};
+              }
             }
+
             widget->setRange(p.minimum, p.maximum);
             widget->setValue(p.value);
-            if constexpr (requires { widget->setSingleStep(p.step); })
+            if constexpr (requires { widget->setSingleStep(p.step); }) {
               widget->setSingleStep(p.step);
+            }
           }
+
           return describe(*widget);
         },
         std::move(category), std::move(baseClass));
@@ -230,14 +276,21 @@ public:
       if constexpr (requires { T::designerType; }) {
         if (reg.info.name == T::designerType.name) {
           reg.info.customRendering = T::designerType.customRendering;
-          reg.install = [](WidgetFactory& target) { return target.registerClass<T>(); };
+          reg.install = [](WidgetFactory& target) {
+            return target.registerClass<T>();
+          };
         }
       }
     }
+
     if constexpr (!std::same_as<T, Widget>) {
-      if (registered && !m_builtinsComplete)
-        m_creators.find(m_types.back().name)->second.matches = [](const Widget& widget) { return dynamic_cast<const T*>(&widget) != nullptr; };
+      if (registered && !m_builtinsComplete) {
+        m_creators.find(m_types.back().name)->second.matches = [](const Widget& widget) {
+          return dynamic_cast<const T*>(&widget) != nullptr;
+        };
+      }
     }
+
     return registered;
   }
 
@@ -245,22 +298,39 @@ public:
   static Control describe(T& widget) {
     Control result;
     result.widget = &widget;
-    if constexpr (requires { widget.setPlaceholderText(std::string{}); })
-      result.setPlaceholder = [&widget](std::string placeholder) { widget.setPlaceholderText(std::move(placeholder)); };
+    if constexpr (requires { widget.setPlaceholderText(std::string{}); }) {
+      result.setPlaceholder = [&widget](std::string placeholder) {
+        widget.setPlaceholderText(std::move(placeholder));
+      };
+    }
+
     if constexpr (requires {
                     widget.setText(std::string{});
                     widget.text();
                   }) {
-      result.setText = [&widget](std::string text) { widget.setText(std::move(text)); };
-      result.read = [&widget] { return std::string(widget.text()); };
+      result.setText = [&widget](std::string text) {
+        widget.setText(std::move(text));
+      };
+
+      result.read = [&widget] {
+        return std::string(widget.text());
+      };
+
       result.readText = result.read;
-      if constexpr (requires { widget.textChanged; })
-        result.subscribeText = [&widget](auto send) { widget.textChanged.connect([send](auto&&...) { send(); }); };
+      if constexpr (requires { widget.textChanged; }) {
+        result.subscribeText = [&widget](auto send) {
+          widget.textChanged.connect([send](auto&&...) {
+            send();
+          });
+        };
+      }
+
       result.write = [&widget](std::string_view text) {
         widget.setText(std::string(text));
         return true;
       };
     }
+
     if constexpr (requires {
                     widget.isTristate();
                     widget.checkStateChanged;
@@ -271,20 +341,30 @@ public:
         result.checkable = true;
         result.tristate = true;
         result.signal = "checkStateChanged";
-        result.subscribe = [&widget](auto send) { widget.checkStateChanged.connect([send](State) { send(); }); };
+        result.subscribe = [&widget](auto send) {
+          widget.checkStateChanged.connect([send](State) {
+            send();
+          });
+        };
+
         result.read = [&widget] {
           const auto state = widget.checkState();
           return state == State::PartiallyChecked ? "partial" : state == State::Checked ? "true" : "false";
         };
+
         result.write = [&widget](std::string_view value) {
-          if (value != "false" && value != "partial" && value != "true")
+          if (value != "false" && value != "partial" && value != "true") {
             return false;
+          }
+
           widget.setCheckState(value == "partial" ? State::PartiallyChecked : value == "true" ? State::Checked : State::Unchecked);
           return true;
         };
+
         return result;
       }
     }
+
     if constexpr (requires {
                     widget.isCheckable();
                     widget.toggled;
@@ -294,23 +374,43 @@ public:
       if (widget.isCheckable()) {
         result.checkable = true;
         result.signal = "toggled";
-        result.subscribe = [&widget](auto send) { widget.toggled.connect([send](bool) { send(); }); };
-        result.read = [&widget] { return widget.isChecked() ? "true" : "false"; };
+        result.subscribe = [&widget](auto send) {
+          widget.toggled.connect([send](bool) {
+            send();
+          });
+        };
+
+        result.read = [&widget] {
+          return widget.isChecked() ? "true" : "false";
+        };
+
         result.write = [&widget](std::string_view value) {
-          if (value != "true" && value != "false")
+          if (value != "true" && value != "false") {
             return false;
+          }
+
           widget.setChecked(value == "true");
           return true;
         };
+
         return result;
       }
     }
+
     if constexpr (requires { widget.clicked; }) {
       result.signal = "clicked";
-      result.subscribe = [&widget](auto send) { widget.clicked.connect([send](auto&&...) { send(); }); };
+      result.subscribe = [&widget](auto send) {
+        widget.clicked.connect([send](auto&&...) {
+          send();
+        });
+      };
     } else if constexpr (requires { widget.textChanged; }) {
       result.signal = "textChanged";
-      result.subscribe = [&widget](auto send) { widget.textChanged.connect([send](auto&&...) { send(); }); };
+      result.subscribe = [&widget](auto send) {
+        widget.textChanged.connect([send](auto&&...) {
+          send();
+        });
+      };
     } else if constexpr (requires {
                            widget.valueChanged;
                            widget.value();
@@ -318,26 +418,41 @@ public:
                          }) {
       result.numeric = true;
       result.signal = "valueChanged";
-      result.subscribe = [&widget](auto send) { widget.valueChanged.connect([send](auto&&...) { send(); }); };
-      result.read = [&widget] { return std::format("{}", widget.value()); };
+      result.subscribe = [&widget](auto send) {
+        widget.valueChanged.connect([send](auto&&...) {
+          send();
+        });
+      };
+
+      result.read = [&widget] {
+        return std::format("{}", widget.value());
+      };
+
       result.write = [&widget](std::string_view value) {
-        if (value.empty())
+        if (value.empty()) {
           return false;
+        }
+
         using Value = decltype(widget.value());
         // A numeric wire may carry a fractional value from a slider or dial.
         std::conditional_t<std::same_as<Value, int>, double, Value> number{};
         const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
-        if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number))
+        if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number)) {
           return false;
+        }
+
         if constexpr (std::same_as<Value, int>) {
           number = std::round(number);
-          if (number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max())
+          if (number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max()) {
             return false;
+          }
         }
+
         widget.setValue(static_cast<Value>(number));
         return true;
       };
     }
+
     return result;
   }
 
@@ -347,10 +462,17 @@ private:
   // Constructors of composite controls can load nested forms. Suppress
   // registration as live application windows only during this scoped load.
   static inline thread_local unsigned s_previewDepth{};
+
   struct PreviewScope {
-    PreviewScope() { ++s_previewDepth; }
-    ~PreviewScope() { --s_previewDepth; }
+    PreviewScope() {
+      ++s_previewDepth;
+    }
+
+    ~PreviewScope() {
+      --s_previewDepth;
+    }
   };
+
   template <class T>
   bool registerClass() {
     constexpr auto type = T::designerType;
@@ -365,29 +487,44 @@ private:
     WidgetDescriptor info{};
     bool (*install)(WidgetFactory&){};
   };
+
   void finishBuiltins() {
     for (auto& [name, registration] : m_creators) {
       registration.builtin = true;
       auto& info = registration.info;
-      if (name == "Widget")
+      if (name == "Widget") {
         info.baseClass.clear();
-      if (name == "PushButton" || name == "CheckBox" || name == "RadioButton")
+      }
+
+      if (name == "PushButton" || name == "CheckBox" || name == "RadioButton") {
         info.baseClass = "AbstractButton";
-      if (name == "Slider" || name == "Dial" || name == "ScrollBar")
+      }
+
+      if (name == "Slider" || name == "Dial" || name == "ScrollBar") {
         info.baseClass = "AbstractSlider";
-      if (name == "ListWidget")
+      }
+
+      if (name == "ListWidget") {
         info.baseClass = "TableView";
-      if (name == "HeaderedGroupBox")
+      }
+
+      if (name == "HeaderedGroupBox") {
         info.baseClass = "GroupBox";
-      if (name == "GroupBox" || name == "HeaderedGroupBox" || name == "Viewport")
+      }
+
+      if (name == "GroupBox" || name == "HeaderedGroupBox" || name == "Viewport") {
         info.capabilities.container = true;
+      }
     }
+
     m_builtinsComplete = true;
   }
 
   bool registerLayout(std::string name, const LayoutDefinition& definition, std::string category) {
-    if (name.empty() || m_creators.contains(name) || !m_layouts.try_emplace(name, definition).second)
+    if (name.empty() || m_creators.contains(name) || !m_layouts.try_emplace(name, definition).second) {
       return false;
+    }
+
     m_creators[name].info = {name, category, "Widget", {.container = true}, false, true};
     m_types.push_back({std::move(name), std::move(category)});
     return true;

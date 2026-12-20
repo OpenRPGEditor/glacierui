@@ -25,24 +25,33 @@ std::vector<Widget*> FocusChain::controls() const {
     if (!w->isVisible() || !w->isEnabled()) {
       return;
     }
+
     if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) ||
         dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
+
     for (auto& child : w->children()) {
       if (auto* widget = dynamic_cast<Widget*>(child.get())) {
         self(self, widget);
       }
     }
   };
+
   visit(visit, &m_root);
   return result;
 }
 
 std::vector<Widget*> FocusChain::tabStops() const {
   auto items = controls();
-  std::erase_if(items, [](const Widget* widget) { return !widget->tabStop().value_or(true); });
-  std::ranges::stable_sort(items, {}, [](const Widget* widget) { return widget->tabIndex() < 0 ? std::numeric_limits<int>::max() : widget->tabIndex(); });
+  std::erase_if(items, [](const Widget* widget) {
+    return !widget->tabStop().value_or(true);
+  });
+
+  std::ranges::stable_sort(items, {}, [](const Widget* widget) {
+    return widget->tabIndex() < 0 ? std::numeric_limits<int>::max() : widget->tabIndex();
+  });
+
   return items;
 }
 
@@ -52,6 +61,7 @@ Widget* FocusChain::current() const {
       return w;
     }
   }
+
   return nullptr;
 }
 
@@ -64,10 +74,12 @@ void FocusChain::select(Widget* next) {
       }
     }
   };
+
   visit(visit, &m_root);
   if (!next) {
     return;
   }
+
   for (auto* p = next->parentWidget(); p; p = p->parentWidget()) {
     if (auto* scroll = dynamic_cast<ScrollArea*>(p)) {
       const auto item = next->geometry();
@@ -85,57 +97,81 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     auto items = controls();
     for (auto* item : items | std::views::reverse) {
       const auto route = [&](auto* spin) {
-        if (!spin)
+        if (!spin) {
           return false;
+        }
+
         // Wheel events contain deltas. The last pointer motion identifies the target.
-        if (key == MouseWheel)
+        if (key == MouseWheel) {
           return spin->isHovered() && spin->handleWheel(event.y, util::rectCenter(spin->geometry()));
-        if (key == MouseMove)
+        }
+
+        if (key == MouseMove) {
           spin->handleMouseMove({event.x, event.y});
-        else
+        } else {
           spin->setHovered(false);
+        }
+
         return false;
       };
-      if (route(dynamic_cast<SpinBox*>(item)) || route(dynamic_cast<DoubleSpinBox*>(item)))
+
+      if (route(dynamic_cast<SpinBox*>(item)) || route(dynamic_cast<DoubleSpinBox*>(item))) {
         return true;
+      }
     }
+
     return false;
   }
+
   if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
     return false;
   }
+
   auto items = key == KeyTab ? tabStops() : controls();
   if (items.empty()) {
     return false;
   }
+
   if (key == MouseDown) {
     Widget* hit = nullptr;
     for (auto* w : items) {
       if (!w->geometry().contains({event.x, event.y})) {
         continue;
       }
+
       bool visible = true;
       for (auto* p = w->parentWidget(); p; p = p->parentWidget()) {
         if (auto* scroll = dynamic_cast<ScrollArea*>(p); scroll && !scroll->geometry().contains({event.x, event.y})) {
           visible = false;
         }
       }
+
       if (visible) {
         hit = w;
       }
     }
+
     if (!hit) {
       const auto buddy = [&](auto&& self, Widget& parent) -> uint64_t {
-        if (!parent.isVisible() || !parent.isEnabled())
+        if (!parent.isVisible() || !parent.isEnabled()) {
           return 0;
-        if (const auto* label = dynamic_cast<Label*>(&parent); label && label->geometry().contains({event.x, event.y}))
+        }
+
+        if (const auto* label = dynamic_cast<Label*>(&parent); label && label->geometry().contains({event.x, event.y})) {
           return label->buddyId();
-        for (const auto& child : parent.children())
-          if (auto* widget = dynamic_cast<Widget*>(child.get()))
-            if (const auto id = self(self, *widget))
+        }
+
+        for (const auto& child : parent.children()) {
+          if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+            if (const auto id = self(self, *widget)) {
               return id;
+            }
+          }
+        }
+
         return 0;
       };
+
       if (const auto id = buddy(buddy, m_root)) {
         const auto it = std::ranges::find(items, id, &Widget::objectId);
         if (it != items.end()) {
@@ -144,47 +180,67 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
         }
       }
     }
+
     select(hit);
     return false;
   }
-  auto it = std::ranges::find_if(items, [](auto* w) { return w->isFocused(); });
+
+  auto it = std::ranges::find_if(items, [](auto* w) {
+    return w->isFocused();
+  });
+
   if (key == KeyTab) {
     const auto n = items.size();
     auto pos = it == items.end() ? (event.shift ? 0 : n - 1) : size_t(it - items.begin());
     select(items[(pos + (event.shift ? n - 1 : 1)) % n]);
     return true;
   }
+
   if (it == items.end()) {
     return false;
   }
+
   auto* w = *it;
-  if (auto* tree = dynamic_cast<TreeView*>(w))
+  if (auto* tree = dynamic_cast<TreeView*>(w)) {
     return tree->handleEvent(event);
+  }
+
   if (key == KeySpace || key == KeyEnter) {
     if (auto* button = dynamic_cast<AbstractButton*>(w)) {
       button->click();
     } else if (auto* combo = dynamic_cast<ComboBox*>(w)) {
-      if (!renderer)
+      if (!renderer) {
         return false;
+      }
+
       combo->showPopup(*renderer);
     } else {
       return false;
     }
+
     return true;
   }
+
   int step = key == KeyLeft || key == KeyDown ? -1 : 1;
   const auto adjust = [&](auto& spin) {
-    if (key == KeyHome)
+    if (key == KeyHome) {
       spin.setValue(spin.minimum());
-    else if (key == KeyEnd)
+    } else if (key == KeyEnd) {
       spin.setValue(spin.maximum());
-    else
+    } else {
       step > 0 ? spin.stepUp() : spin.stepDown();
+    }
   };
-  auto index = [&](int start, int count) { return key == KeyHome ? 0 : key == KeyEnd ? count - 1 : util::clamp(start + step, 0, util::max(0, count - 1)); };
+
+  auto index = [&](int start, int count) {
+    return key == KeyHome ? 0 : key == KeyEnd ? count - 1 : util::clamp(start + step, 0, util::max(0, count - 1));
+  };
+
   if (auto* slider = dynamic_cast<AbstractSlider*>(w)) {
-    if (dynamic_cast<ScrollBar*>(w) && (key == KeyDown || key == KeyUp))
+    if (dynamic_cast<ScrollBar*>(w) && (key == KeyDown || key == KeyUp)) {
       step = -step;
+    }
+
     slider->setValue(key == KeyHome ? slider->minimum() : key == KeyEnd ? slider->maximum() : slider->value() + step * slider->singleStep());
   } else if (auto* tabs = dynamic_cast<TabWidget*>(w)) {
     tabs->setCurrentIndex(index(tabs->currentIndex(), tabs->count()));
@@ -192,23 +248,34 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     if (key == KeyDown || key == KeyUp) {
       step = -step;
     }
+
     combo->setCurrentIndex(index(combo->currentIndex(), int(combo->items().size())));
   } else if (auto* table = dynamic_cast<TableView*>(w)) {
     if (key == KeyDown || key == KeyUp) {
       step = -step;
     }
-    if (key == KeyEnd)
+
+    if (key == KeyEnd) {
       step = -1;
+    }
+
     int row = index(table->selectedRow(), table->rowCount());
-    while (row >= 0 && row < table->rowCount() && !table->isRowEnabled(row))
+    while (row >= 0 && row < table->rowCount() && !table->isRowEnabled(row)) {
       row += step;
-    if (table->isRowEnabled(row))
+    }
+
+    if (table->isRowEnabled(row)) {
       table->setSelectedRow(row);
+    }
   } else if (auto* radio = dynamic_cast<RadioButton*>(w)) {
     if (key == KeyDown || key == KeyUp) {
       step = -step;
     }
-    std::erase_if(items, [&](Widget* item) { return !dynamic_cast<RadioButton*>(item) || item->parentWidget() != radio->parentWidget(); });
+
+    std::erase_if(items, [&](Widget* item) {
+      return !dynamic_cast<RadioButton*>(item) || item->parentWidget() != radio->parentWidget();
+    });
+
     auto pos = std::ranges::find(items, w) - items.begin();
     auto* next = static_cast<RadioButton*>(items[index(int(pos), int(items.size()))]);
     select(next);
@@ -220,6 +287,7 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   } else {
     return false;
   }
+
   return true;
 }
 } // namespace glacier

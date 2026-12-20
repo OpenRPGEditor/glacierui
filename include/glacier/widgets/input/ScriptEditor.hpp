@@ -20,15 +20,39 @@ struct LanguageDefinition {
 class ScriptEditor final : public Widget {
 public:
   explicit ScriptEditor(Widget* parent = nullptr);
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ScriptEditor"; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ScriptEditor";
+  }
+
   void setLineNumbersVisible(bool visible);
-  [[nodiscard]] bool lineNumbersVisible() const { return m_lineNumbers; }
-  void setLanguage(LanguageDefinition language) { m_language = std::move(language); }
-  [[nodiscard]] const LanguageDefinition& language() const { return m_language; }
+
+  [[nodiscard]] bool lineNumbersVisible() const {
+    return m_lineNumbers;
+  }
+
+  void setLanguage(LanguageDefinition language) {
+    m_language = std::move(language);
+  }
+
+  [[nodiscard]] const LanguageDefinition& language() const {
+    return m_language;
+  }
+
   void setText(std::string text);
-  [[nodiscard]] std::string_view text() const { return m_text; }
-  [[nodiscard]] size_t cursorPosition() const { return m_cursor; }
-  [[nodiscard]] size_t cursorLine() const { return row(); }
+
+  [[nodiscard]] std::string_view text() const {
+    return m_text;
+  }
+
+  [[nodiscard]] size_t cursorPosition() const {
+    return m_cursor;
+  }
+
+  [[nodiscard]] size_t cursorLine() const {
+    return row();
+  }
+
   void goToLine(size_t index);
   bool handleEvent(const render::InputEvent& event);
   Signal<std::string_view> textChanged;

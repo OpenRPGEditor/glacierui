@@ -4,16 +4,18 @@
 #include <cassert>
 
 int main() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  render::RendererConfig config;
-  config.backend = render::BackendType::Null;
-  render::Renderer renderer(config);
-  const auto theme = Theme::glacier();
+  using enum glacier::render::InputEventType;
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
+  glacier::render::Renderer renderer(config);
+  const auto theme = glacier::Theme::glacier();
   auto& window = renderer.window();
-  DesignerWindow designer(window);
+  glacier::DesignerWindow designer(window);
   int replacements = 0;
-  designer.documentChanging.connect([&] { ++replacements; });
+  designer.documentChanging.connect([&] {
+    ++replacements;
+  });
+
   assert(designer.open());
   designer.setDocument(R"([{"type":"LineEdit","id":"name","text":"Start"}])");
   assert(replacements == 2 && !designer.modified());
@@ -25,12 +27,13 @@ int main() {
     assert(designer.update(renderer, theme, false));
     assert(form.preview().value("name") == "Edited" && form.preview().widget("name")->objectId() == id);
   }
+
   assert(!designer.modified());
   form.addSpring();
   assert(designer.modified() && !designer.open());
   designer.requestClose();
   assert(designer.closePending() && designer.update(renderer, theme, false));
-  EditorPrompt prompt;
+  glacier::EditorPrompt prompt;
   int saved = 0;
   int discarded = 0;
   const auto ask = [&] {
@@ -40,9 +43,12 @@ int main() {
           ++saved;
           prompt.inform("Saved", "Updated");
         },
-        [&] { ++discarded; });
+        [&] {
+          ++discarded;
+        });
   };
-  const Rect screen{0, 0, 600, 400};
+
+  const glacier::Rect screen{0, 0, 600, 400};
   ask();
   prompt.handle({.type = KeyEscape}, screen);
   assert(!prompt.isOpen() && !saved && !discarded);
@@ -51,7 +57,10 @@ int main() {
   assert(prompt.isOpen() && saved == 1 && !discarded);
   prompt.handle({.type = KeySpace}, screen);
   assert(!prompt.isOpen());
-  prompt.ask("Invalid layout", "Discard edits?", {}, [&] { ++discarded; });
+  prompt.ask("Invalid layout", "Discard edits?", {}, [&] {
+    ++discarded;
+  });
+
   prompt.handle({.type = KeyEnter}, screen);
   assert(!prompt.isOpen() && !discarded);
 }

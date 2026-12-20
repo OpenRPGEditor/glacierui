@@ -3,6 +3,7 @@
 #include "SdlCursor.hpp"
 #include "SdlIcon.hpp"
 #include "SdlMoveRegion.hpp"
+
 namespace glacier::render::sdl {
 class SDL3RenderWindow final : public RenderWindow {
 public:
@@ -21,26 +22,35 @@ public:
         SDL_SetWindowTitle(m_window, m_title.c_str());
         SDL_SetWindowSize(m_window, static_cast<int>(desc.width), static_cast<int>(desc.height));
       }
+
       if (desc.hasPosition && !desc.popupMenu) {
         SDL_SetWindowPosition(m_window, desc.x, desc.y);
       }
+
       if (!desc.popupMenu) {
         SDL_StartTextInput(m_window);
       }
+
       m_state.windowsById[m_windowId] = this;
     }
+
     if (m_renderer) {
       if (const char* name = SDL_GetRendererName(m_renderer)) {
         m_driverName = name;
       }
+
       SDL_SetRenderDrawBlendMode(m_renderer, SDL_BLENDMODE_BLEND);
       SDL_SetRenderVSync(m_renderer, desc.vsync ? 1 : 0);
     }
+
     refreshMetrics();
   }
 
   SdlCursor m_pointer;
-  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(m_window, shape); }
+
+  void applyCursor(Cursor::Shape shape) override {
+    m_pointer.apply(m_window, shape);
+  }
 
   ~SDL3RenderWindow() override {
     m_pointer.release();
@@ -49,22 +59,27 @@ public:
       m_state.windowsById.erase(m_windowId);
       m_state.eventQueues.erase(m_windowId);
     }
+
     if (m_layer) {
       SDL_DestroyTexture(m_layer);
     }
+
     if (m_offscreenTarget) {
       SDL_SetRenderTarget(m_renderer, nullptr);
       SDL_DestroyTexture(m_offscreenTarget);
     }
+
     if (m_ownsNative) {
       if (m_renderer) {
         m_state.unregisterRenderer(m_renderer);
         if (m_state.activeRenderer == m_renderer) {
           m_state.activeRenderer = m_state.renderer;
         }
+
         SDL_DestroyRenderer(m_renderer);
         m_renderer = nullptr;
       }
+
       if (m_window) {
         SDL_DestroyWindow(m_window);
         m_window = nullptr;
@@ -72,13 +87,21 @@ public:
     }
   }
 
-  std::uint32_t width() const noexcept override { return m_metrics.logicalWidth; }
+  std::uint32_t width() const noexcept override {
+    return m_metrics.logicalWidth;
+  }
 
-  std::uint32_t height() const noexcept override { return m_metrics.logicalHeight; }
+  std::uint32_t height() const noexcept override {
+    return m_metrics.logicalHeight;
+  }
 
-  float dpiScale() const noexcept override { return m_metrics.effectiveContentScale(); }
+  float dpiScale() const noexcept override {
+    return m_metrics.effectiveContentScale();
+  }
 
-  const DisplayMetrics& displayMetrics() const noexcept override { return m_metrics; }
+  const DisplayMetrics& displayMetrics() const noexcept override {
+    return m_metrics;
+  }
 
   void setHiDpiMode(HiDpiMode mode) override {
     m_hiDpiMode = mode;
@@ -86,7 +109,9 @@ public:
     applyRenderScale();
   }
 
-  float userScale() const noexcept override { return m_metrics.userScale; }
+  float userScale() const noexcept override {
+    return m_metrics.userScale;
+  }
 
   void setUserScale(float scale) override {
     m_userScale = util::clamp((scale > 0.0f) ? scale : 1.0f, 0.25f, 8.0f);
@@ -94,14 +119,25 @@ public:
     applyRenderScale();
   }
 
-  std::string_view title() const noexcept override { return m_title; }
+  std::string_view title() const noexcept override {
+    return m_title;
+  }
 
-  bool isAltPressed() const noexcept override { return m_window && SDL_GetKeyboardFocus() == m_window && (SDL_GetModState() & SDL_KMOD_ALT); }
-  bool isOpen() const noexcept override { return m_open; }
+  bool isAltPressed() const noexcept override {
+    return m_window && SDL_GetKeyboardFocus() == m_window && (SDL_GetModState() & SDL_KMOD_ALT);
+  }
 
-  bool isNativeWindow() const noexcept override { return m_window != nullptr && m_renderer != nullptr; }
+  bool isOpen() const noexcept override {
+    return m_open;
+  }
 
-  std::string_view graphicsDriverName() const noexcept override { return m_driverName; }
+  bool isNativeWindow() const noexcept override {
+    return m_window != nullptr && m_renderer != nullptr;
+  }
+
+  std::string_view graphicsDriverName() const noexcept override {
+    return m_driverName;
+  }
 
   void setVisible(bool visible) override {
     if (m_window && visible != m_visible) {
@@ -110,11 +146,14 @@ public:
       } else {
         SDL_HideWindow(m_window);
       }
+
       m_visible = visible;
     }
   }
 
-  bool applyIcon(const Image& icon) override { return setSdlIcon(m_window, icon); }
+  bool applyIcon(const Image& icon) override {
+    return setSdlIcon(m_window, icon);
+  }
 
   void setTitle(std::string title) override {
     m_title = std::move(title);
@@ -127,10 +166,13 @@ public:
     if (m_window) {
       SDL_SetWindowSize(m_window, static_cast<int>(width), static_cast<int>(height));
     }
+
     refreshMetrics();
   }
 
-  void setNativeMoveRegion(Rect region) override { m_moveRegion.update(m_window, region); }
+  void setNativeMoveRegion(Rect region) override {
+    m_moveRegion.update(m_window, region);
+  }
 
   void setBordered(bool bordered) override {
     if (m_window) {
@@ -138,7 +180,9 @@ public:
     }
   }
 
-  bool isBordered() const noexcept override { return m_window && !(SDL_GetWindowFlags(m_window) & SDL_WINDOW_BORDERLESS); }
+  bool isBordered() const noexcept override {
+    return m_window && !(SDL_GetWindowFlags(m_window) & SDL_WINDOW_BORDERLESS);
+  }
 
   Vec2 position() const noexcept override {
     int x = 0;
@@ -146,6 +190,7 @@ public:
     if (m_window) {
       SDL_GetWindowPosition(m_window, &x, &y);
     }
+
     return {static_cast<float>(x), static_cast<float>(y)};
   }
 
@@ -160,14 +205,22 @@ public:
     return parent ? SDL_GetWindowID(parent) : 0;
   }
 
-  std::uint32_t nativeWindowId() const noexcept override { return m_windowId; }
+  std::uint32_t nativeWindowId() const noexcept override {
+    return m_windowId;
+  }
 
-  void syncMetricsFromEvent() { refreshMetrics(); }
+  void syncMetricsFromEvent() {
+    refreshMetrics();
+  }
 
-  void deferCloseRequests(bool enabled) override { m_deferClose = enabled; }
+  void deferCloseRequests(bool enabled) override {
+    m_deferClose = enabled;
+  }
+
   void markClosedFromEvent() {
-    if (!m_deferClose)
+    if (!m_deferClose) {
       m_open = false;
+    }
   }
 
   Vec2 windowToRenderCoords(float wx, float wy) const noexcept {
@@ -184,6 +237,7 @@ public:
     if (it == m_state.eventQueues.end() || it->second.empty()) {
       return false;
     }
+
     outEvent = std::move(it->second.front());
     it->second.pop_front();
     return true;
@@ -193,6 +247,7 @@ public:
     if (!m_renderer) {
       return;
     }
+
     m_state.activeRenderer = m_renderer;
     // SDL's offscreen GL pbuffer keeps its initial extent after window resizing.
     // A render target gives readback the same dimensions as the logical viewport.
@@ -202,12 +257,15 @@ public:
         if (m_offscreenTarget) {
           SDL_DestroyTexture(m_offscreenTarget);
         }
+
         m_targetWidth = m_metrics.pixelWidth;
         m_targetHeight = m_metrics.pixelHeight;
         m_offscreenTarget = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, static_cast<int>(m_targetWidth), static_cast<int>(m_targetHeight));
       }
+
       SDL_SetRenderTarget(m_renderer, m_offscreenTarget);
     }
+
     applyRenderScale();
     SDL_SetRenderDrawColorFloat(m_renderer, clearColor.r, clearColor.g, clearColor.b, clearColor.a);
     SDL_RenderClear(m_renderer);
@@ -220,12 +278,15 @@ public:
       SDL_DestroyTexture(m_layer);
       m_layer = nullptr;
     }
+
     if (!m_layer) {
       m_layer = SDL_CreateTexture(m_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w, h);
     }
+
     if (!m_layer || !SDL_SetRenderTarget(m_renderer, m_layer)) {
       return false;
     }
+
     m_layerUsed = true;
     applyRenderScale();
     SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 0);
@@ -249,24 +310,30 @@ public:
       SDL_DestroyTexture(m_layer);
       m_layer = nullptr;
     }
+
     m_layerUsed = false;
     if (m_renderer) {
       SDL_SetRenderClipRect(m_renderer, nullptr);
     }
   }
 
-  bool setVSync(bool enabled) override { return m_renderer && SDL_SetRenderVSync(m_renderer, enabled ? 1 : 0); }
+  bool setVSync(bool enabled) override {
+    return m_renderer && SDL_SetRenderVSync(m_renderer, enabled ? 1 : 0);
+  }
 
   void present() override {
     if (m_renderer) {
       if (m_offscreenTarget) {
         SDL_SetRenderTarget(m_renderer, nullptr);
       }
+
       SDL_RenderPresent(m_renderer);
     }
   }
 
-  void close() override { m_open = false; }
+  void close() override {
+    m_open = false;
+  }
 
   bool readPixelsRGBA8(std::vector<std::uint8_t>& outPixels, std::uint32_t& outWidth, std::uint32_t& outHeight) const override {
     outPixels.clear();
@@ -275,15 +342,18 @@ public:
     if (!m_renderer) {
       return false;
     }
+
     SDL_Surface* raw = SDL_RenderReadPixels(m_renderer, nullptr);
     if (!raw) {
       return false;
     }
+
     SDL_Surface* rgba = (raw->format == SDL_PIXELFORMAT_RGBA32) ? raw : SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32);
     if (!rgba) {
       SDL_DestroySurface(raw);
       return false;
     }
+
     outWidth = static_cast<std::uint32_t>(rgba->w);
     outHeight = static_cast<std::uint32_t>(rgba->h);
     const std::size_t rowBytes = static_cast<std::size_t>(rgba->w) * 4u;
@@ -292,9 +362,11 @@ public:
       const auto* src = static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch);
       std::memcpy(outPixels.data() + static_cast<std::size_t>(y) * rowBytes, src, rowBytes);
     }
+
     if (rgba != raw) {
       SDL_DestroySurface(rgba);
     }
+
     SDL_DestroySurface(raw);
     return true;
   }
@@ -313,6 +385,7 @@ private:
       density = SDL_GetWindowPixelDensity(m_window);
       scale = SDL_GetWindowDisplayScale(m_window);
     }
+
     m_metrics = DisplayMetrics::computeFromPlatform(static_cast<std::uint32_t>(util::max(1, logW)), static_cast<std::uint32_t>(util::max(1, logH)), static_cast<std::uint32_t>(util::max(1, pixW)),
                                                     static_cast<std::uint32_t>(util::max(1, pixH)), density, scale, m_platform, m_hiDpiMode, m_userScale);
   }
@@ -321,6 +394,7 @@ private:
     if (!m_renderer) {
       return;
     }
+
     const Vec2 rs = m_metrics.effectiveRenderScale();
     SDL_SetRenderScale(m_renderer, rs.x, rs.y);
   }

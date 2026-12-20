@@ -20,11 +20,14 @@ class OpenGL final : public Graphics {
   std::vector<std::byte> uniforms;
 
   bool activate() {
-    if (window.current())
+    if (window.current()) {
       return true;
+    }
+
     error = "OpenGL context activation failed";
     return false;
   }
+
   void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
     auto shader = glCreateShader(type);
     if (specialize) {
@@ -34,6 +37,7 @@ class OpenGL final : public Graphics {
       glShaderSource(shader, 1, &source, nullptr);
       glCompileShader(shader);
     }
+
     glAttachShader(program, shader);
     glDeleteShader(shader);
   }
@@ -41,8 +45,10 @@ class OpenGL final : public Graphics {
 public:
   explicit OpenGL(Surface& s)
   : window(s) {
-    if (!activate())
+    if (!activate()) {
       return;
+    }
+
     bool specialize = epoxy_has_gl_extension("GL_ARB_gl_spirv") && !std::getenv("GLACIER_FORCE_GLSL");
     auto* renderer = glGetString(GL_RENDERER);
     auto* version = glGetString(GL_VERSION);
@@ -50,6 +56,7 @@ public:
       error = "OpenGL driver information unavailable";
       return;
     }
+
     std::string identity(reinterpret_cast<const char*>(renderer));
     identity += reinterpret_cast<const char*>(version);
     const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::OpenGL);
@@ -58,6 +65,7 @@ public:
       error = vertex.error.empty() ? fragment.error : vertex.error;
       return;
     }
+
     if (specialize) {
       program = glCreateProgram();
       attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, true);
@@ -72,6 +80,7 @@ public:
         fprintf(stderr, "GlacierUI GL %s (SPIR-V%s)\n", glGetString(GL_RENDERER), vertex.cached && fragment.cached ? " cache" : "");
       }
     }
+
     if (!specialize) {
       ShaderCache fallback("gl-glsl", identity + vertex.source + fragment.source, vertex.spirv, fragment.spirv);
       auto bytes = fallback.load();
@@ -86,6 +95,7 @@ public:
           glDeleteProgram(program);
         }
       }
+
       while (!linked) {
         program = glCreateProgram();
         glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
@@ -104,15 +114,19 @@ public:
             memcpy(bytes.data(), &format, 4);
             fallback.store(bytes);
           }
+
           break;
         }
+
         char log[1024]{};
         glGetProgramInfoLog(program, sizeof(log), nullptr, log);
         error = std::format("OpenGL UI shader link failed: {}", log);
         return;
       }
+
       fprintf(stderr, "GlacierUI GL %s (%s)\n", glGetString(GL_RENDERER), linked ? "cache" : specialize ? "SPIR-V" : "GLSL");
     }
+
     GLint alignment = 1;
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
     uniformStride = (sizeof(TextureInfo) + alignment - 1) / alignment * alignment;
@@ -130,16 +144,20 @@ public:
   }
 
   ~OpenGL() {
-    if (!activate())
+    if (!activate()) {
       return;
+    }
+
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(4, buffers);
     glDeleteProgram(program);
   }
 
   void render(const Frame& f, unsigned w, unsigned h) override {
-    if (!activate())
+    if (!activate()) {
       return;
+    }
+
     width = w;
     height = h;
     glViewport(0, 0, w, h);
@@ -155,11 +173,14 @@ public:
     glBufferData(GL_ARRAY_BUFFER, f.vertices.size() * sizeof(Vertex2D), f.vertices.data(), GL_STREAM_DRAW);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, f.indices.size(), f.indices.data(), GL_STREAM_DRAW);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffers[2]);
-    if (f.pixelRevision != pixelRevision)
+    if (f.pixelRevision != pixelRevision) {
       glBufferData(GL_SHADER_STORAGE_BUFFER, f.pixels.size() * 4, f.pixels.data(), GL_STATIC_DRAW);
+    }
+
     pixelRevision = f.pixelRevision;
-    if (f.batches.empty())
+    if (f.batches.empty()) {
       return;
+    }
 
     // Pack the aligned uniform ranges once. A single upload avoids replacing
     // the storage backing an in-flight draw for every texture change.
@@ -168,6 +189,7 @@ public:
       const auto& info = f.batches[i].texture;
       std::memcpy(uniforms.data() + i * uniformStride, &info, sizeof(info));
     }
+
     glBindBuffer(GL_UNIFORM_BUFFER, buffers[3]);
     glBufferData(GL_UNIFORM_BUFFER, uniforms.size(), uniforms.data(), GL_STREAM_DRAW);
     size_t offset = 0;
@@ -176,15 +198,17 @@ public:
       if (b.blend != blend) {
         blend = b.blend;
         glBlendEquationSeparate(blend == BlendMode::Subtractive ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);
-        if (blend == BlendMode::Subtractive)
+        if (blend == BlendMode::Subtractive) {
           glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
-        else if (blend == BlendMode::Multiply)
+        } else if (blend == BlendMode::Multiply) {
           glBlendFuncSeparate(GL_ZERO, GL_SRC_COLOR, GL_ZERO, GL_ONE);
-        else if (blend == BlendMode::Opaque)
+        } else if (blend == BlendMode::Opaque) {
           glBlendFunc(GL_ONE, GL_ZERO);
-        else
+        } else {
           glBlendFuncSeparate(GL_SRC_ALPHA, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ONE, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+        }
       }
+
       glBindBufferRange(GL_UNIFORM_BUFFER, 1, buffers[3], offset, sizeof(TextureInfo));
       offset += uniformStride;
       glScissor(b.x, h - b.y - b.h, b.w, b.h);
@@ -192,27 +216,36 @@ public:
     }
   }
 
-  bool setVSync(bool enabled) override { return window.setSwapInterval(enabled); }
+  bool setVSync(bool enabled) override {
+    return window.setSwapInterval(enabled);
+  }
 
   void present() override {
-    if (!activate())
+    if (!activate()) {
       return;
+    }
+
     window.swap();
   }
 
   bool read(std::vector<uint8_t>& p) override {
-    if (!activate())
+    if (!activate()) {
       return false;
+    }
+
     size_t stride = width * 4;
     p.resize(stride * height);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
     for (unsigned y = 0; y < height / 2; y++) {
       std::swap_ranges(p.begin() + stride * y, p.begin() + stride * (y + 1), p.begin() + stride * (height - y - 1));
     }
+
     return glGetError() == GL_NO_ERROR;
   }
 };
 } // namespace
 
-std::unique_ptr<Graphics> createGL(Surface& s) { return std::make_unique<OpenGL>(s); }
+std::unique_ptr<Graphics> createGL(Surface& s) {
+  return std::make_unique<OpenGL>(s);
+}
 } // namespace glacier::render

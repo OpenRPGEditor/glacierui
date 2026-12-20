@@ -7,14 +7,26 @@ class HeaderedGroupBox final : public GroupBox {
 public:
   explicit HeaderedGroupBox(std::string title = {}, Widget* parent = nullptr);
   void setTitle(std::string title);
-  void setText(std::string text) { setTitle(std::move(text)); }
+
+  void setText(std::string text) {
+    setTitle(std::move(text));
+  }
+
   void setInlineHeaderWidth(float width) {
     m_inlineWidth = width;
     setGeometry(geometry());
   }
+
   void setCheckable(bool enabled);
-  [[nodiscard]] bool isCheckable() const noexcept { return m_toggle->isVisible(); }
-  [[nodiscard]] bool isChecked() const noexcept { return isCheckable() && m_toggle->isChecked(); }
+
+  [[nodiscard]] bool isCheckable() const noexcept {
+    return m_toggle->isVisible();
+  }
+
+  [[nodiscard]] bool isChecked() const noexcept {
+    return isCheckable() && m_toggle->isChecked();
+  }
+
   void setChecked(bool checked);
   Signal<bool> toggled;
   Signal<bool> clicked;
@@ -28,7 +40,10 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
-  [[nodiscard]] bool hasHeader() const { return isCheckable() || !title().empty(); }
+  [[nodiscard]] bool hasHeader() const {
+    return isCheckable() || !title().empty();
+  }
+
   float m_inlineWidth{};
   CheckBox* m_toggle;
 };

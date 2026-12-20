@@ -17,28 +17,59 @@ class ScrollBar;
 class LayoutEditor final : public Widget {
 public:
   explicit LayoutEditor(Widget* parent = nullptr);
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "LayoutEditor"; }
-  [[nodiscard]] Size sizeHint() const override { return {980, 600}; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "LayoutEditor";
+  }
+
+  [[nodiscard]] Size sizeHint() const override {
+    return {980, 600};
+  }
+
   void setGeometry(const Rect& rect) override;
   void render(render::Renderer& renderer, const Theme& theme) override;
   bool handleEvent(const render::InputEvent& event);
 
   // Invalid drafts remain editable. The preview keeps the last working layout.
   bool setSource(std::string source);
-  [[nodiscard]] std::string_view sourceHeader() const noexcept { return m_sourceHeader; }
+
+  [[nodiscard]] std::string_view sourceHeader() const noexcept {
+    return m_sourceHeader;
+  }
+
   bool setSourceHeader(std::string_view relativePath);
   [[nodiscard]] std::string_view source() const;
-  [[nodiscard]] bool isValid() const noexcept { return m_valid; }
-  [[nodiscard]] std::string_view error() const noexcept { return m_error; }
-  [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
+
+  [[nodiscard]] bool isValid() const noexcept {
+    return m_valid;
+  }
+
+  [[nodiscard]] std::string_view error() const noexcept {
+    return m_error;
+  }
+
+  [[nodiscard]] JsonLayout& preview() noexcept {
+    return *m_preview;
+  }
 
   void setPaletteVisible(bool visible);
   [[nodiscard]] bool paletteRequested() const noexcept;
   [[nodiscard]] bool isPaletteVisible() const noexcept;
   [[nodiscard]] Rect paletteItem(std::string_view type) const noexcept;
-  enum class Mode { Design, Connections, Buddies, TabOrder, Preview };
+  enum class Mode {
+    Design,
+    Connections,
+    Buddies,
+    TabOrder,
+    Preview
+  };
+
   void setMode(Mode mode);
-  [[nodiscard]] Mode mode() const noexcept { return m_mode; }
+
+  [[nodiscard]] Mode mode() const noexcept {
+    return m_mode;
+  }
+
   void setConnectionMode(bool enabled);
   [[nodiscard]] bool connectionMode() const noexcept;
   void setJsonVisible(bool visible);
@@ -47,7 +78,11 @@ public:
   [[nodiscard]] bool designMode() const noexcept;
   void setSnapToGrid(bool enabled);
   [[nodiscard]] bool snapToGrid() const noexcept;
-  [[nodiscard]] int selectedIndex() const noexcept { return m_selected; }
+
+  [[nodiscard]] int selectedIndex() const noexcept {
+    return m_selected;
+  }
+
   // Root child first. A single-control form has one implicit child at index zero.
   [[nodiscard]] std::vector<size_t> selectedPath() const;
   // Commit a complete edited document while keeping the current selection.
@@ -57,9 +92,19 @@ public:
   bool save(const std::filesystem::path& path);
   void setToolBarVisible(bool visible);
   void removeSelection();
-  void addSpring() { insert("Spring"); }
-  [[nodiscard]] bool canUndo() const { return m_position > 0; }
-  [[nodiscard]] bool canRedo() const { return m_position + 1 < m_history.size(); }
+
+  void addSpring() {
+    insert("Spring");
+  }
+
+  [[nodiscard]] bool canUndo() const {
+    return m_position > 0;
+  }
+
+  [[nodiscard]] bool canRedo() const {
+    return m_position + 1 < m_history.size();
+  }
+
   bool undo();
   bool redo();
 
@@ -88,6 +133,7 @@ private:
     Widget* control;
     Rect row{};
   };
+
   // Samples belong to a detached tree so focus, shortcuts and pointer
   // dispatch cannot activate them or leak into the live layout.
   friend class LayoutPalette;
@@ -95,11 +141,13 @@ private:
   Widget m_samples;
   std::deque<Sample> m_palette;
   PushButton* m_paletteButton{};
+
   struct PaletteGroup {
     std::string title;
     Rect row{};
     bool collapsed{};
   };
+
   std::vector<PaletteGroup> m_groups;
   LineEdit m_filter;
   Rect m_paletteArea{};
@@ -128,24 +176,33 @@ private:
   PushButton* m_tabOrder{};
   PushButton* m_spring{};
   PushButton* m_connect{};
+
   struct Wire {
     Widget* source{};
     Widget* target{};
     Vec2 point;
     Rect menu;
+
     struct Option {
       std::string_view signal;
       std::string_view slot;
       bool remove;
     };
+
     std::vector<Option> options;
     int button{};
     int first{};
     int selected{};
     int visible{};
     float rowHeight = 24;
-    [[nodiscard]] int count() const { return static_cast<int>(options.size()); }
-    [[nodiscard]] bool scrollable() const { return visible < count(); }
+
+    [[nodiscard]] int count() const {
+      return static_cast<int>(options.size());
+    }
+
+    [[nodiscard]] bool scrollable() const {
+      return visible < count();
+    }
   } m_wire;
 
   struct Drag {
@@ -155,6 +212,7 @@ private:
     Vec2 anchor;
     unsigned edges{};
   };
+
   std::optional<Drag> m_drag;
   std::optional<Vec2> m_pointer;
   int m_selected = -1;
@@ -175,11 +233,13 @@ private:
   bool m_valid{};
   bool m_restoring{};
   bool m_editingSelection{};
+
   struct Revision {
     std::string source;
     int selected = -1;
     std::vector<size_t> nestedPath;
   };
+
   std::deque<Revision> m_history;
   size_t m_position{};
   std::deque<std::string> m_events;
@@ -189,6 +249,7 @@ private:
   ScrollBar* m_vertical{};
   Vec2 m_grabOffset{};
 };
+
 // A host can put the same palette in a separate dock. Its editor must outlive it.
 class LayoutPalette final : public Widget {
 public:

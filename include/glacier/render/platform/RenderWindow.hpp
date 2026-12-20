@@ -98,8 +98,14 @@ struct InputEvent {
 class RenderWindow : public RenderStatus {
 public:
   virtual ~RenderWindow() = default;
-  [[nodiscard]] Cursor& cursor() noexcept { return m_cursor; }
-  [[nodiscard]] const Cursor& cursor() const noexcept { return m_cursor; }
+
+  [[nodiscard]] Cursor& cursor() noexcept {
+    return m_cursor;
+  }
+
+  [[nodiscard]] const Cursor& cursor() const noexcept {
+    return m_cursor;
+  }
 
   // Thread-safe submission. Each job runs once on the rendering thread.
   void schedule(RenderJob job);
@@ -110,19 +116,33 @@ public:
   [[nodiscard]] virtual const DisplayMetrics& displayMetrics() const noexcept = 0;
   virtual void setHiDpiMode(HiDpiMode mode) = 0;
 
-  [[nodiscard]] virtual float userScale() const noexcept { return displayMetrics().userScale; }
+  [[nodiscard]] virtual float userScale() const noexcept {
+    return displayMetrics().userScale;
+  }
 
-  virtual void setUserScale(float scale) { (void)scale; }
+  virtual void setUserScale(float scale) {
+    (void)scale;
+  }
 
   [[nodiscard]] virtual std::string_view title() const noexcept = 0;
-  [[nodiscard]] virtual bool isAltPressed() const noexcept { return false; }
+
+  [[nodiscard]] virtual bool isAltPressed() const noexcept {
+    return false;
+  }
+
   [[nodiscard]] virtual bool isOpen() const noexcept = 0;
 
-  [[nodiscard]] virtual bool isNativeWindow() const noexcept { return false; }
+  [[nodiscard]] virtual bool isNativeWindow() const noexcept {
+    return false;
+  }
 
-  [[nodiscard]] virtual std::string_view graphicsDriverName() const noexcept { return "none"; }
+  [[nodiscard]] virtual std::string_view graphicsDriverName() const noexcept {
+    return "none";
+  }
 
-  virtual void setVisible(bool visible) { (void)visible; }
+  virtual void setVisible(bool visible) {
+    (void)visible;
+  }
 
   virtual void setBordered(bool) {}
 
@@ -132,11 +152,14 @@ public:
     if (metrics.platform != PlatformKind::Wayland) {
       return;
     }
+
     const auto scale = metrics.effectiveRenderScale();
     setNativeMoveRegion(metrics.pixelToLogical(Rect{region.x * scale.x, region.y * scale.y, region.width * scale.x, region.height * scale.y}));
   }
 
-  [[nodiscard]] virtual bool isBordered() const noexcept { return true; }
+  [[nodiscard]] virtual bool isBordered() const noexcept {
+    return true;
+  }
 
   // Submit a square application icon on the window thread. The provider
   // copies the pixels and returns false when native icons are unavailable.
@@ -144,16 +167,22 @@ public:
   virtual void setTitle(std::string title) = 0;
   virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
 
-  [[nodiscard]] virtual Vec2 position() const noexcept { return {0.0f, 0.0f}; }
+  [[nodiscard]] virtual Vec2 position() const noexcept {
+    return {0.0f, 0.0f};
+  }
 
   virtual void setPosition(int x, int y) {
     (void)x;
     (void)y;
   }
 
-  [[nodiscard]] virtual std::uint32_t parentWindowId() const noexcept { return 0; }
+  [[nodiscard]] virtual std::uint32_t parentWindowId() const noexcept {
+    return 0;
+  }
 
-  [[nodiscard]] virtual std::uint32_t nativeWindowId() const noexcept { return 0; }
+  [[nodiscard]] virtual std::uint32_t nativeWindowId() const noexcept {
+    return 0;
+  }
 
   virtual bool pollEvent(InputEvent& outEvent) {
     (void)outEvent;
@@ -162,17 +191,25 @@ public:
 
   virtual void beginPass(const Color& clearColor) = 0;
 
-  virtual bool beginLayer() { return false; }
+  virtual bool beginLayer() {
+    return false;
+  }
 
   virtual void endLayer(float) {}
 
   virtual void endPass() = 0;
+
   // Returns false when the driver cannot honor the request.
-  virtual bool setVSync(bool) { return false; }
+  virtual bool setVSync(bool) {
+    return false;
+  }
+
   virtual void present() = 0;
+
   // Keep the window alive on a Quit event until the application calls close().
   // Providers that already deliver close requests without closing need no change.
   virtual void deferCloseRequests(bool) {}
+
   virtual void close() = 0;
 
   // Reads back the current window framebuffer as tightly packed RGBA8 pixels.
@@ -186,8 +223,13 @@ public:
 
 private:
   Cursor m_cursor;
-  virtual bool applyIcon(const Image&) { return false; }
+
+  virtual bool applyIcon(const Image&) {
+    return false;
+  }
+
   virtual void applyCursor(Cursor::Shape) {}
+
   virtual void setNativeMoveRegion(Rect) {}
 
   friend class Renderer;

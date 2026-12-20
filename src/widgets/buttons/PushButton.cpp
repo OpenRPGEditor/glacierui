@@ -37,6 +37,7 @@ void PushButton::drawContent(render::Renderer& renderer, const Rect& bounds, std
     drawCaption(renderer, bounds, text, ink, horizontal, vertical);
     return;
   }
+
   // Position the fitted icon and the label as one unit, then align each
   // caption line inside its share of the available width.
   iconSize = iconSize.boundedTo(bounds.size());
@@ -80,9 +81,11 @@ void PushButton::paint(render::Renderer& renderer, const Theme& theme) {
     textCol = theme.palette.textDisabled;
     break;
   }
+
   if (isChecked()) {
     fill = theme.palette.surfaceActive;
   }
+
   const Rect& g = geometry();
   const auto style = animatedStyle(renderer, theme, "PushButton", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius}, false, isChecked());
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);

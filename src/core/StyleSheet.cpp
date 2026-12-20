@@ -14,21 +14,26 @@ std::optional<Color> parseColor(View value) {
   if (value == "transparent") {
     return Color::rgba(0, 0, 0, 0);
   }
+
   if (value == "white") {
     return Color::fromHex(0xffffff);
   }
+
   if (value == "black") {
     return Color::fromHex(0);
   }
+
   if (!value.starts_with('#')) {
     return {};
   }
+
   value.remove_prefix(1);
   unsigned rgb = 0;
   const auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), rgb, 16);
   if (ec != std::errc{} || ptr != value.data() + value.size()) {
     return {};
   }
+
   if (value.size() == 3) {
     rgb = ((rgb & 0xf00) << 8 | (rgb & 0xf0) << 4 | (rgb & 0xf)) * 17;
   } else if (value.size() == 8) {
@@ -36,6 +41,7 @@ std::optional<Color> parseColor(View value) {
   } else if (value.size() != 6) {
     return {};
   }
+
   return Color::fromHex(rgb);
 }
 
@@ -43,11 +49,13 @@ std::optional<float> pixels(View text) {
   if (text.ends_with("px")) {
     text.remove_suffix(2);
   }
+
   float value = 0;
   const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
   if (ec != std::errc{} || ptr != text.data() + text.size() || !std::isfinite(value) || value < 0) {
     return {};
   }
+
   return value;
 }
 
@@ -57,41 +65,56 @@ using Handler = StyleSheet::Handler;
 Handler builtIn(View key, Tokens value) {
   if (key == "border") {
     if (value.size() == 1 && value[0].text == "none") {
-      return [](ControlStyle& s) { s.borderWidth = 0; };
+      return [](ControlStyle& s) {
+        s.borderWidth = 0;
+      };
     }
+
     if (value.size() != 3 || value[1].text != "solid") {
       return {};
     }
+
     auto width = pixels(value[0].text);
     auto ink = parseColor(value[2].text);
     if (!width || !ink) {
       return {};
     }
+
     return [w = *width, c = *ink](ControlStyle& s) {
       s.borderWidth = w;
       s.border = c;
     };
   }
+
   if (value.size() != 1) {
     return {};
   }
+
   if (key == "border-width" || key == "border-radius") {
     auto length = pixels(value[0].text);
     if (!length) {
       return {};
     }
+
     auto field = key == "border-width" ? &ControlStyle::borderWidth : &ControlStyle::radius;
-    return [field, n = *length](ControlStyle& s) { s.*field = n; };
+    return [field, n = *length](ControlStyle& s) {
+      s.*field = n;
+    };
   }
+
   auto ink = parseColor(value[0].text);
   if (!ink) {
     return {};
   }
+
   auto field = key == "color" ? &ControlStyle::foreground : key == "border-color" ? &ControlStyle::border : key == "background" || key == "background-color" ? &ControlStyle::background : nullptr;
   if (!field) {
     return {};
   }
-  return [field, c = *ink](ControlStyle& s) { s.*field = c; };
+
+  return [field, c = *ink](ControlStyle& s) {
+    s.*field = c;
+  };
 }
 
 struct Selector {
@@ -126,16 +149,20 @@ struct StyleSheet::Rule {
           s.type = tokens[i].text;
           ++specificity;
         }
+
         ++i;
       }
+
       if (i < tokens.size() && tokens[i].kind == Hash && (!i || !tokens[i].spaced)) {
         s.name = tokens[i++].text.substr(1);
         specificity += 100;
       }
+
       while (i < tokens.size() && tokens[i].kind == Colon && (!i || !tokens[i].spaced)) {
         if (++i == tokens.size() || tokens[i].kind != Identifier) {
           return false;
         }
+
         const auto pseudo = tokens[i++].text;
         if (pseudo == "hover") {
           s.state.hovered = true;
@@ -150,22 +177,28 @@ struct StyleSheet::Rule {
         } else {
           return false;
         }
+
         specificity += 10;
       }
+
       if (!i) {
         return false;
       }
+
       if (i == tokens.size()) {
         return true;
       }
+
       direct = tokens[i].kind == Child;
       if (direct) {
         ++i;
       } else if (!tokens[i].spaced) {
         return false;
       }
+
       tokens = tokens.subspan(i);
     }
+
     return false;
   }
 
@@ -173,26 +206,33 @@ struct StyleSheet::Rule {
     if (selectors.empty()) {
       return true;
     }
+
     if (!selectors.back().matches(type, name, state)) {
       return false;
     }
+
     auto ancestors = [&](auto&& self, size_t index, const Widget* child) -> bool {
       if (index == 0) {
         return true;
       }
+
       if (!child) {
         return false;
       }
+
       for (auto* parent = child->parentWidget(); parent; parent = parent->parentWidget()) {
         if (selectors[index - 1].matches(parent->styleType(), parent->objectName(), parent->styleState()) && self(self, index - 1, parent)) {
           return true;
         }
+
         if (selectors[index].direct) {
           break;
         }
       }
+
       return false;
     };
+
     return ancestors(ancestors, selectors.size() - 1, widget);
   }
 };
@@ -204,6 +244,7 @@ void StyleSheet::registerProperty(std::string name, Parser parser) {
   } else {
     properties->erase(name);
   }
+
   m_properties = properties;
 }
 
@@ -217,15 +258,21 @@ bool StyleSheet::parse(View source) {
     if (token.kind == Invalid) {
       return false;
     }
+
     if (token.kind == End) {
       break;
     }
+
     blocks |= token.kind == OpenBrace;
     tokens.push_back(token);
   }
+
   auto rules = std::make_shared<std::vector<Rule>>();
   size_t i = 0;
-  auto kind = [&] { return i < tokens.size() ? tokens[i].kind : End; };
+  auto kind = [&] {
+    return i < tokens.size() ? tokens[i].kind : End;
+  };
+
   while (kind() != End) {
     size_t first = rules->size();
     if (blocks) {
@@ -234,9 +281,11 @@ bool StyleSheet::parse(View source) {
         while (kind() != End && kind() != OpenBrace && kind() != Comma) {
           ++i;
         }
+
         if (kind() == End || !rules->emplace_back().parseSelector(Tokens(tokens).subspan(start, i - start))) {
           return false;
         }
+
         if (tokens[i++].kind == OpenBrace) {
           break;
         }
@@ -244,54 +293,70 @@ bool StyleSheet::parse(View source) {
     } else {
       rules->emplace_back();
     }
+
     while (kind() != End && kind() != CloseBrace) {
       if (kind() == Semicolon) {
         ++i;
         continue;
       }
+
       if (kind() != Identifier) {
         return false;
       }
+
       const std::string key(tokens[i++].text);
       if (kind() != Colon) {
         return false;
       }
+
       const size_t start = ++i;
       int depth = 0;
       while (kind() != End && kind() != CloseBrace && (depth || kind() != Semicolon)) {
         if (kind() == OpenBrace) {
           return false;
         }
+
         if (kind() == OpenParen) {
           ++depth;
         }
+
         if (kind() == CloseParen && --depth < 0) {
           return false;
         }
+
         ++i;
       }
+
       if (depth || i == start) {
         return false;
       }
+
       auto args = Tokens(tokens).subspan(start, i - start);
       auto handler = m_properties && m_properties->contains(key) ? m_properties->at(key)(args) : builtIn(key, args);
       if (!handler) {
         return false;
       }
+
       for (size_t j = first; j < rules->size(); ++j) {
         (*rules)[j].handlers.push_back(handler);
       }
     }
+
     if (blocks) {
       if (kind() != CloseBrace) {
         return false;
       }
+
       ++i;
     } else if (kind() != End) {
       return false;
     }
   }
-  std::stable_sort(rules->begin(), rules->end(), [](auto& a, auto& b) { return a.specificity < b.specificity; });
+
+  std::stable_sort(rules->begin(), rules->end(), [](auto& a, auto& b) {
+    return a.specificity < b.specificity;
+  });
+
   m_rules = rules->empty() ? nullptr : rules;
   return true;
 }
@@ -300,6 +365,7 @@ void StyleSheet::apply(ControlStyle& style, View type, View name, StyleState sta
   if (!m_rules) {
     return;
   }
+
   for (const auto& rule : *m_rules) {
     if (rule.matches(type, name, state, widget)) {
       for (const auto& handler : rule.handlers) {

@@ -1,52 +1,58 @@
 #include "glacier/Glacier.hpp"
 
 int main(int argc, char** argv) {
-  using namespace glacier;
-  using enum render::InputEventType;
+  using enum glacier::render::InputEventType;
 
-  Application app("Hello Glacier");
+  glacier::Application app("Hello Glacier");
   const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
-  render::RendererConfig config{.initialWidth = 420, .initialHeight = 240};
+  glacier::render::RendererConfig config{.initialWidth = 420, .initialHeight = 240};
 #if !GLACIER_WITH_SDL3
 #ifdef _WIN32
   config.backend = render::BackendType::Direct3D11;
 #else
-  if (smoke)
+  if (smoke) {
     config.backend = render::BackendType::Null;
+  }
 #endif
 #endif
-  render::Renderer renderer(config);
-  if (!renderer.isValid())
+  glacier::render::Renderer renderer(config);
+  if (!renderer.isValid()) {
     return 1;
-  auto& window = renderer.window();
-  const auto theme = Theme::system();
+  }
 
-  Widget panel;
-  auto* layout = panel.setLayout<VBoxLayout>();
-  auto* greeting = panel.emplaceChild<Label>(tr("Hello, Glacier!"));
-  auto* button = panel.emplaceChild<PushButton>(tr("Say hello"));
+  auto& window = renderer.window();
+  const auto theme = glacier::Theme::system();
+
+  glacier::Widget panel;
+  auto* layout = panel.setLayout<glacier::VBoxLayout>();
+  auto* greeting = panel.emplaceChild<glacier::Label>(glacier::tr("Hello, Glacier!"));
+  auto* button = panel.emplaceChild<glacier::PushButton>(glacier::tr("Say hello"));
   layout->addStretch(1);
-  layout->addWidget(greeting, 0, Alignment::Center);
-  layout->addWidget(button, 0, Alignment::Center);
+  layout->addWidget(greeting, 0, glacier::Alignment::Center);
+  layout->addWidget(button, 0, glacier::Alignment::Center);
   layout->addStretch(1);
 
   int clicks = 0;
-  auto connection = button->clicked.connectScoped([&] { greeting->setText(trFormat("Hello {}", ++clicks)); });
+  auto connection = button->clicked.connectScoped([&] {
+    greeting->setText(glacier::trFormat("Hello {}", ++clicks));
+  });
 
-  FocusChain focus(panel);
+  glacier::FocusChain focus(panel);
   do {
     const auto& display = window.displayMetrics();
     panel.setGeometry({0, 0, display.logicalViewportWidth(), display.logicalViewportHeight()});
     panel.updateLayout();
 
-    render::InputEvent event;
+    glacier::render::InputEvent event;
     while (window.pollEvent(event)) {
       if (event.type == Quit || event.type == KeyEscape) {
         return 0;
       }
+
       if (focus.handleEvent(renderer, event)) {
         continue;
       }
+
       const bool inside = button->geometry().contains({event.x, event.y});
       if (event.type == MouseMove) {
         button->setHovered(inside);
@@ -56,6 +62,7 @@ int main(int argc, char** argv) {
         if (inside && button->isPressed()) {
           button->click();
         }
+
         button->setPressed(false);
       }
     }

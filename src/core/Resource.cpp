@@ -29,11 +29,14 @@ bool validPath(std::string_view path) {
     if (component == "." || component == ".." || component.find_first_of("\\:") != std::string_view::npos || component.contains('\0')) {
       return false;
     }
+
     if (separator == std::string_view::npos) {
       break;
     }
+
     path.remove_prefix(separator + 1);
   }
+
   return true;
 }
 } // namespace
@@ -52,10 +55,12 @@ bool Resource::mount(std::span<const Entry> entries) {
     if (!validPath(entry.path) || entry.compressed.empty() || entry.size > ULONG_MAX || entry.compressed.size() > ULONG_MAX) {
       return false;
     }
+
     if (resources.files.contains(entry.path) || !pending.emplace(entry.path, entry).second) {
       return false;
     }
   }
+
   resources.files.merge(pending);
   return true;
 }
@@ -82,6 +87,7 @@ std::vector<std::string> Resource::children(std::string_view directory) {
       children.emplace_back(name);
     }
   }
+
   return children;
 }
 
@@ -94,6 +100,7 @@ std::optional<std::vector<std::uint8_t>> Resource::read(std::string_view path) {
     if (it == resources.files.end()) {
       return std::nullopt;
     }
+
     entry = it->second;
   }
 
@@ -104,6 +111,7 @@ std::optional<std::vector<std::uint8_t>> Resource::read(std::string_view path) {
   if (result != Z_OK || size != entry.size) {
     return std::nullopt;
   }
+
   bytes.resize(size);
   return bytes;
 }

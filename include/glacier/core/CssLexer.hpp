@@ -3,7 +3,26 @@
 #include <vector>
 
 namespace glacier {
-enum class CssKind { Identifier, Hash, String, Number, Dimension, Percentage, Star, Colon, Semicolon, Comma, Child, OpenBrace, CloseBrace, OpenParen, CloseParen, Delimiter, Invalid, End };
+enum class CssKind {
+  Identifier,
+  Hash,
+  String,
+  Number,
+  Dimension,
+  Percentage,
+  Star,
+  Colon,
+  Semicolon,
+  Comma,
+  Child,
+  OpenBrace,
+  CloseBrace,
+  OpenParen,
+  CloseParen,
+  Delimiter,
+  Invalid,
+  End
+};
 
 struct CssToken {
   CssKind kind;

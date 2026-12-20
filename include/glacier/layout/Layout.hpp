@@ -28,39 +28,55 @@ public:
 
   ~Layout() override = default;
 
-  [[nodiscard]] Widget* owner() const noexcept { return m_owner; }
+  [[nodiscard]] Widget* owner() const noexcept {
+    return m_owner;
+  }
 
-  void setOwner(Widget* owner) noexcept { m_owner = owner; }
+  void setOwner(Widget* owner) noexcept {
+    m_owner = owner;
+  }
 
   void setMargins(Margins margins) noexcept {
     m_margins = margins;
     invalidate();
   }
 
-  [[nodiscard]] Margins margins() const noexcept { return m_margins; }
+  [[nodiscard]] Margins margins() const noexcept {
+    return m_margins;
+  }
 
   void setSpacing(float spacing) noexcept {
     m_spacing = spacing;
     invalidate();
   }
 
-  [[nodiscard]] float spacing() const noexcept { return m_spacing; }
+  [[nodiscard]] float spacing() const noexcept {
+    return m_spacing;
+  }
 
   void setSizeConstraint(SizeConstraint constraint) noexcept {
     m_sizeConstraint = constraint;
     invalidate();
   }
 
-  [[nodiscard]] SizeConstraint sizeConstraint() const noexcept { return m_sizeConstraint; }
+  [[nodiscard]] SizeConstraint sizeConstraint() const noexcept {
+    return m_sizeConstraint;
+  }
 
   virtual void addWidget(Widget* widget) = 0;
   [[nodiscard]] virtual Size sizeHint() const = 0;
 
-  [[nodiscard]] virtual Size minimumSize() const { return sizeHint(); }
+  [[nodiscard]] virtual Size minimumSize() const {
+    return sizeHint();
+  }
 
-  [[nodiscard]] virtual Size maximumSize() const { return {100000.0f, 100000.0f}; }
+  [[nodiscard]] virtual Size maximumSize() const {
+    return {100000.0f, 100000.0f};
+  }
 
-  [[nodiscard]] virtual std::uint8_t expandingDirections() const noexcept { return 0; }
+  [[nodiscard]] virtual std::uint8_t expandingDirections() const noexcept {
+    return 0;
+  }
 
   virtual void setGeometry(const Rect& bounds) = 0;
 

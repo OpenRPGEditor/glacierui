@@ -29,11 +29,17 @@ void SpinBox::setRange(int minVal, int maxVal) {
   setValue(m_value);
 }
 
-Rect SpinBox::minusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Down); }
+Rect SpinBox::minusButtonRect() const noexcept {
+  return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Down);
+}
 
-Rect SpinBox::plusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up); }
+Rect SpinBox::plusButtonRect() const noexcept {
+  return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up);
+}
 
-bool SpinBox::handleWheel(float delta, Vec2 pointer) { return detail::spinWheel(*this, m_wheelRemainder, delta, pointer); }
+bool SpinBox::handleWheel(float delta, Vec2 pointer) {
+  return detail::spinWheel(*this, m_wheelRemainder, delta, pointer);
+}
 
 bool SpinBox::handleMouseMove(const Vec2& p) {
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
@@ -41,6 +47,7 @@ bool SpinBox::handleMouseMove(const Vec2& p) {
     setHovered(false);
     return false;
   }
+
   setHovered(true);
   if (util::rectContainsPoint(minusButtonRect(), p)) {
     m_hoveredButton = -1;
@@ -49,6 +56,7 @@ bool SpinBox::handleMouseMove(const Vec2& p) {
   } else {
     m_hoveredButton = 0;
   }
+
   return true;
 }
 
@@ -56,6 +64,7 @@ bool SpinBox::handleClick(const Vec2& p) {
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
     return false;
   }
+
   const Rect minusRect = minusButtonRect();
   if (minusRect.width > 0.0f && util::rectContainsPoint(minusRect, p)) {
     stepDown();
@@ -64,10 +73,13 @@ bool SpinBox::handleClick(const Vec2& p) {
   } else {
     return false;
   }
+
   return true;
 }
 
-Size SpinBox::sizeHint() const { return {140.0f, 28.0f}; }
+Size SpinBox::sizeHint() const {
+  return {140.0f, 28.0f};
+}
 
 void SpinBox::paint(render::Renderer& renderer, const Theme& theme) {
   const WidgetState st = interactionState();

@@ -5,8 +5,18 @@
 #include <optional>
 
 namespace glacier {
-enum class DialogAlignment { Left, Center, Right, Split };
-enum class DialogRole { Accept, Reject, Apply };
+enum class DialogAlignment {
+  Left,
+  Center,
+  Right,
+  Split
+};
+
+enum class DialogRole {
+  Accept,
+  Reject,
+  Apply
+};
 
 struct DialogButtonMetrics {
   float width = 80;
@@ -22,12 +32,26 @@ class DialogButtonBox {
 public:
   using Buttons = std::array<PushButton*, 3>;
   DialogButtonBox();
+
   // A user preference takes precedence over per-dialog client defaults.
-  static void setUserAlignment(std::optional<DialogAlignment> alignment) { s_userAlignment = alignment; }
-  static std::optional<DialogAlignment> userAlignment() { return s_userAlignment; }
+  static void setUserAlignment(std::optional<DialogAlignment> alignment) {
+    s_userAlignment = alignment;
+  }
+
+  static std::optional<DialogAlignment> userAlignment() {
+    return s_userAlignment;
+  }
+
   void refresh();
-  void setMetrics(DialogButtonMetrics metrics) { m_metrics = metrics; }
-  void setAlignment(std::optional<DialogAlignment> alignment) { m_alignment = alignment; }
+
+  void setMetrics(DialogButtonMetrics metrics) {
+    m_metrics = metrics;
+  }
+
+  void setAlignment(std::optional<DialogAlignment> alignment) {
+    m_alignment = alignment;
+  }
+
   [[nodiscard]] DialogButtonMetrics metrics() const;
   void layout(Rect bounds, Buttons buttons) const;
   // Preview a pending user choice without changing any other dialog. nullopt follows the system.

@@ -3,8 +3,10 @@
 
 namespace glacier::render {
 void GlfwCursor::apply(GLFWwindow* window, Cursor::Shape shape) {
-  if (shape == m_current)
+  if (shape == m_current) {
     return;
+  }
+
   // GLFW has no standard wait or progress cursors.
   static constexpr std::array types{GLFW_ARROW_CURSOR,     GLFW_IBEAM_CURSOR,       GLFW_POINTING_HAND_CURSOR, GLFW_CROSSHAIR_CURSOR,   GLFW_RESIZE_ALL_CURSOR, GLFW_RESIZE_EW_CURSOR,
                                     GLFW_RESIZE_NS_CURSOR, GLFW_RESIZE_NWSE_CURSOR, GLFW_RESIZE_NESW_CURSOR,   GLFW_NOT_ALLOWED_CURSOR, GLFW_ARROW_CURSOR,      GLFW_ARROW_CURSOR};
@@ -13,18 +15,23 @@ void GlfwCursor::apply(GLFWwindow* window, Cursor::Shape shape) {
   GLFWcursor* cursor = nullptr;
   if (index < types.size() && types[index] != GLFW_ARROW_CURSOR) {
     auto& handle = m_handles[index];
-    if (!handle)
+    if (!handle) {
       handle = glfwCreateStandardCursor(types[index]);
+    }
+
     cursor = handle;
   }
+
   glfwSetCursor(window, cursor);
   m_current = shape;
 }
 
 void GlfwCursor::release() {
   for (auto& handle : m_handles) {
-    if (handle)
+    if (handle) {
       glfwDestroyCursor(handle);
+    }
+
     handle = nullptr;
   }
 }

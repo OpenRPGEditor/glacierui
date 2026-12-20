@@ -9,11 +9,15 @@ namespace glacier {
 
 class GroupBox : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "GroupBox"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "GroupBox";
+  }
 
   explicit GroupBox(std::string title = {}, Widget* parent = nullptr);
 
-  [[nodiscard]] std::string_view title() const noexcept { return m_title; }
+  [[nodiscard]] std::string_view title() const noexcept {
+    return m_title;
+  }
 
   void setTitle(std::string title) {
     if (m_title != title) {
@@ -22,9 +26,16 @@ public:
       updateGeometry();
     }
   }
+
   Signal<std::string_view> textChanged;
-  [[nodiscard]] std::string_view text() const noexcept { return title(); }
-  void setText(std::string text) { setTitle(std::move(text)); }
+
+  [[nodiscard]] std::string_view text() const noexcept {
+    return title();
+  }
+
+  void setText(std::string text) {
+    setTitle(std::move(text));
+  }
 
   static constexpr float kTitleHeight = 20.0f;
 

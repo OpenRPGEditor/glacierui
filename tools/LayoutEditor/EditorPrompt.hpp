@@ -13,7 +13,11 @@ public:
   EditorPrompt();
   void ask(std::string title, std::string message, std::function<void()> save, std::function<void()> discard);
   void inform(std::string title, std::string message);
-  [[nodiscard]] bool isOpen() const { return m_dialog.isOpen(); }
+
+  [[nodiscard]] bool isOpen() const {
+    return m_dialog.isOpen();
+  }
+
   void handle(const render::InputEvent& event, Rect viewport);
   void render(render::Renderer& renderer, const Theme& theme, Rect viewport);
 

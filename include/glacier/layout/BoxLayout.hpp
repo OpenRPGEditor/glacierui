@@ -17,7 +17,9 @@ public:
 
   explicit BoxLayout(Orientation orientation, Widget* owner = nullptr);
 
-  [[nodiscard]] Orientation orientation() const noexcept { return m_orientation; }
+  [[nodiscard]] Orientation orientation() const noexcept {
+    return m_orientation;
+  }
 
   void addWidget(Widget* widget) override;
   void addWidget(Widget* widget, int stretch, Alignment alignment = Alignment::Stretch);
@@ -30,7 +32,9 @@ public:
   [[nodiscard]] std::uint8_t expandingDirections() const noexcept override;
   void setGeometry(const Rect& bounds) override;
 
-  [[nodiscard]] const std::vector<Item>& items() const noexcept { return m_items; }
+  [[nodiscard]] const std::vector<Item>& items() const noexcept {
+    return m_items;
+  }
 
 private:
   Orientation m_orientation;

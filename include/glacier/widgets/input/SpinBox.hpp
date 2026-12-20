@@ -8,11 +8,15 @@ namespace glacier {
 
 class SpinBox : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "SpinBox"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "SpinBox";
+  }
 
   explicit SpinBox(int minVal = 0, int maxVal = 100, int value = 0, Widget* parent = nullptr);
 
-  [[nodiscard]] int value() const noexcept { return m_value; }
+  [[nodiscard]] int value() const noexcept {
+    return m_value;
+  }
 
   static constexpr float kButtonWidth = 24.0f;
 
@@ -22,11 +26,14 @@ public:
   bool handleMouseMove(const Vec2& p);
   bool handleWheel(float delta, Vec2 pointer);
   void setValue(int value);
+
   template <std::floating_point T>
   void setValue(T value) {
-    if (std::isfinite(value))
+    if (std::isfinite(value)) {
       setValue(static_cast<int>(util::clamp<double>(std::round(value), m_min, m_max)));
+    }
   }
+
   void setRange(int minVal, int maxVal);
 
   void setSingleStep(int step) noexcept {
@@ -34,15 +41,34 @@ public:
       m_step = step;
     }
   }
-  [[nodiscard]] int singleStep() const noexcept { return m_step; }
-  [[nodiscard]] int minimum() const noexcept { return m_min; }
-  [[nodiscard]] int maximum() const noexcept { return m_max; }
-  void setWrapping(bool enabled) noexcept { m_wrapping = enabled; }
-  [[nodiscard]] bool wrapping() const noexcept { return m_wrapping; }
 
-  void stepUp() { setValue(m_wrapping && m_step > 0 && m_value == m_max ? m_min : static_cast<int>(util::min<std::int64_t>(m_max, static_cast<std::int64_t>(m_value) + m_step))); }
+  [[nodiscard]] int singleStep() const noexcept {
+    return m_step;
+  }
 
-  void stepDown() { setValue(m_wrapping && m_step > 0 && m_value == m_min ? m_max : static_cast<int>(util::max<std::int64_t>(m_min, static_cast<std::int64_t>(m_value) - m_step))); }
+  [[nodiscard]] int minimum() const noexcept {
+    return m_min;
+  }
+
+  [[nodiscard]] int maximum() const noexcept {
+    return m_max;
+  }
+
+  void setWrapping(bool enabled) noexcept {
+    m_wrapping = enabled;
+  }
+
+  [[nodiscard]] bool wrapping() const noexcept {
+    return m_wrapping;
+  }
+
+  void stepUp() {
+    setValue(m_wrapping && m_step > 0 && m_value == m_max ? m_min : static_cast<int>(util::min<std::int64_t>(m_max, static_cast<std::int64_t>(m_value) + m_step)));
+  }
+
+  void stepDown() {
+    setValue(m_wrapping && m_step > 0 && m_value == m_min ? m_max : static_cast<int>(util::max<std::int64_t>(m_min, static_cast<std::int64_t>(m_value) - m_step)));
+  }
 
   [[nodiscard]] Size sizeHint() const override;
   Signal<int> valueChanged;

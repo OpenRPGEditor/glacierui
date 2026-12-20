@@ -28,9 +28,13 @@ void ProgressBar::setRange(float minVal, float maxVal) noexcept {
   m_value = util::clamp(m_value, m_min, m_max);
 }
 
-float ProgressBar::progress() const noexcept { return util::invLerp(m_min, m_max, m_value); }
+float ProgressBar::progress() const noexcept {
+  return util::invLerp(m_min, m_max, m_value);
+}
 
-Size ProgressBar::sizeHint() const { return {180.0f, 22.0f}; }
+Size ProgressBar::sizeHint() const {
+  return {180.0f, 22.0f};
+}
 
 void ProgressBar::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect& g = geometry();
@@ -51,6 +55,7 @@ void ProgressBar::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawText(position, text, render::Renderer::ensureReadableText(palette.accentText, palette.accent));
     renderer.popClipRect();
   }
+
   renderer.popClipRect();
 }
 

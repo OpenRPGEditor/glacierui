@@ -29,8 +29,13 @@ BackendRegistry& BackendRegistry::instance() {
 }
 
 BackendRegistry::BackendRegistry() {
-  registerBackend(BackendType::SDL3, "SDL3", []() { return std::make_unique<SDL3RenderDevice>(); });
-  registerBackend(BackendType::Null, "Null", []() { return std::make_unique<NullRenderDevice>(); });
+  registerBackend(BackendType::SDL3, "SDL3", []() {
+    return std::make_unique<SDL3RenderDevice>();
+  });
+
+  registerBackend(BackendType::Null, "Null", []() {
+    return std::make_unique<NullRenderDevice>();
+  });
 }
 
 void BackendRegistry::registerBackend(BackendType type, std::string name, DeviceFactory factory) {
@@ -40,6 +45,7 @@ void BackendRegistry::registerBackend(BackendType type, std::string name, Device
       return;
     }
   }
+
   m_entries.push_back(Entry{type, std::move(name), std::move(factory)});
 }
 
@@ -47,6 +53,7 @@ std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig
   DiagnosticBag diagnostics;
   return createDevice(config, diagnostics);
 }
+
 std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config, DiagnosticBag& diagnostics) const {
 #ifdef GLACIER_NATIVE
   if (std::ranges::find(NativeBackends, config.backend) != std::end(NativeBackends)) {
@@ -54,13 +61,18 @@ std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig
   }
 #endif
   for (const auto& entry : m_entries) {
-    if (entry.type != config.backend || !entry.factory || (config.backend == BackendType::Custom && !config.customBackendName.empty() && entry.name != config.customBackendName))
+    if (entry.type != config.backend || !entry.factory || (config.backend == BackendType::Custom && !config.customBackendName.empty() && entry.name != config.customBackendName)) {
       continue;
+    }
+
     auto device = entry.factory();
-    if (!device)
+    if (!device) {
       diagnostics.error("Render backend {} returned no device", entry.name);
+    }
+
     return device;
   }
+
   diagnostics.error("Requested render backend is not registered: {}", config.backend == BackendType::Custom ? std::string_view(config.customBackendName) : backendTypeName(config.backend));
   return {};
 }
@@ -72,8 +84,9 @@ std::vector<std::string> BackendRegistry::registeredBackends() const {
     names.push_back(entry.name);
   }
 #ifdef GLACIER_NATIVE
-  for (const auto type : NativeBackends)
+  for (const auto type : NativeBackends) {
     names.emplace_back(backendTypeName(type));
+  }
 #endif
   return names;
 }

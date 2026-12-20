@@ -25,13 +25,12 @@ void require(bool passed, std::source_location location = std::source_location::
 }
 
 void checkTreePointer() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  DiagnosticBag diagnostics;
-  JsonLayout form;
+  using enum glacier::render::InputEventType;
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
   require(form.load(R"([{"type":"TreeView","id":"tree","stretch":1}])", diagnostics));
   form.setGeometry({20, 20, 300, 230});
-  auto* tree = dynamic_cast<TreeView*>(form.widget("tree"));
+  auto* tree = dynamic_cast<glacier::TreeView*>(form.widget("tree"));
   require(tree);
   auto& project = tree->addRootItem("Root");
   project.children = {{"One"}, {"Two"}};
@@ -40,8 +39,11 @@ void checkTreePointer() {
   require(form.handleEvent({.type = MouseDown, .x = x, .y = y, .button = 1}));
   require(tree->selectedRow() == 1);
   tree->setDragDropEnabled(true);
-  std::optional<TreeView::Drop> moved;
-  tree->moveRequested.connect([&](auto target) { moved = target; });
+  std::optional<glacier::TreeView::Drop> moved;
+  tree->moveRequested.connect([&](auto target) {
+    moved = target;
+  });
+
   for (const bool cancel : {true, false}) {
     require(form.handleEvent({.type = MouseDown, .x = x, .y = y, .button = 1}));
     form.handleEvent({.type = MouseMove, .x = x, .y = y + 20, .leftButtonHeld = true});
@@ -51,23 +53,25 @@ void checkTreePointer() {
       require(!tree->isDragging() && !moved);
     } else {
       require(form.handleEvent({.type = MouseUp, .x = x, .y = y + 20, .button = 1}));
-      require(!tree->isDragging() && moved == TreeView::Drop{1, 2, TreeView::DropPosition::Into});
+      require(!tree->isDragging() && moved == glacier::TreeView::Drop{1, 2, glacier::TreeView::DropPosition::Into});
     }
   }
 }
 
 void checkListWidget() {
-  using namespace glacier;
-  DiagnosticBag diagnostics;
-  JsonLayout form;
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
   form.setGeometry({0, 0, 200, 200});
   require(form.load(R"([{"type":"ListWidget","id":"files","stretch":1}])", diagnostics));
-  auto* list = dynamic_cast<ListWidget*>(form.widget("files"));
+  auto* list = dynamic_cast<glacier::ListWidget*>(form.widget("files"));
   require(list && list->count() == 0 && !list->isHeaderVisible());
   list->addItem("Battle");
   list->addItem("Theme");
   int selected = -1;
-  list->rowSelected.connect([&](int row) { selected = row; });
+  list->rowSelected.connect([&](int row) {
+    selected = row;
+  });
+
   list->setCurrentRow(1);
   require(selected == 1 && list->currentText() == "Theme");
   list->clear();
@@ -75,9 +79,8 @@ void checkListWidget() {
 }
 
 void checkHeaderedGroup() {
-  using namespace glacier;
-  DiagnosticBag diagnostics;
-  JsonLayout form;
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
   form.setGeometry({0, 0, 360, 120});
   require(form.load(R"([
     {"type":"HeaderedGroupBox","id":"filter","text":"Filter","checked":false,"padding":0,"stretch":1,
@@ -85,8 +88,8 @@ void checkHeaderedGroup() {
     {"type":"HeaderedGroupBox","id":"leaf","checked":true}
   ])",
                     diagnostics));
-  auto* group = dynamic_cast<HeaderedGroupBox*>(form.widget("filter"));
-  auto* leaf = dynamic_cast<HeaderedGroupBox*>(form.widget("leaf"));
+  auto* group = dynamic_cast<glacier::HeaderedGroupBox*>(form.widget("filter"));
+  auto* leaf = dynamic_cast<glacier::HeaderedGroupBox*>(form.widget("leaf"));
   auto* input = form.widget("query");
   require(leaf && leaf->isChecked() && !leaf->layout());
   require(group && group->isCheckable() && !group->isChecked() && group->title() == "Filter");
@@ -101,19 +104,23 @@ void checkHeaderedGroup() {
   require(form.load(R"({"type":"HeaderedGroupBox","text":"Filter","checked":false,"children":[{"type":"LineEdit","id":"input"}]})", diagnostics));
   require(form.childCount() == 1 && form.childAt(0) == form.widget("input") && !form.childAt(1));
   require(!form.widget("input")->isEnabled());
-  for (auto type : {render::InputEventType::MouseDown, render::InputEventType::MouseUp})
+  for (auto type : {glacier::render::InputEventType::MouseDown, glacier::render::InputEventType::MouseUp}) {
     require(form.handleEvent({.type = type, .x = 18, .y = 10, .button = 1}));
+  }
+
   require(form.widget("input")->isEnabled());
 }
 
 void checkPropertyWires() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout form;
+  using enum glacier::render::InputEventType;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
   form.setGeometry({0, 0, 500, 550});
   int actions = 0;
-  form.action.connect([&](const auto&) { ++actions; });
+  form.action.connect([&](const auto&) {
+    ++actions;
+  });
+
   require(form.registerLayout("Caption", R"([{"type":"LineEdit","id":"control"}])", diagnostics));
   require(form.load(R"({
     "children":[
@@ -140,11 +147,14 @@ void checkPropertyWires() {
     ]
   })",
                     diagnostics));
-  auto* option = dynamic_cast<CheckBox*>(form.widget("option"));
+  auto* option = dynamic_cast<glacier::CheckBox*>(form.widget("option"));
   require(option && option->text() == "Draft" && form.value("pin") == "true");
   require(form.value("label") == "Draft" && actions == 0);
   int changes = 0;
-  option->textChanged.connect([&](auto) { ++changes; });
+  option->textChanged.connect([&](auto) {
+    ++changes;
+  });
+
   for (int i = 0; i < 200; ++i) {
     const auto text = std::to_string(i) + " 日本語";
     require(form.setValue(i % 2 ? "label" : "name", text));
@@ -153,13 +163,16 @@ void checkPropertyWires() {
     require(form.setValue("pin", i % 2 ? "true" : "false"));
     require(option->isChecked() == bool(i % 2) && option->text() == text);
   }
+
   require(!actions && form.widget("label")->isVisible());
   require(form.handleEvent({.type = KeyTab}));
   require(form.handleEvent({.type = TextInput, .text = "!"}));
   require(form.value("label").ends_with("!") && !form.widget("label")->isVisible() && actions == 1);
-  const auto center = util::rectCenter(option->geometry());
-  for (auto type : {MouseDown, MouseUp})
+  const auto center = glacier::util::rectCenter(option->geometry());
+  for (auto type : {MouseDown, MouseUp}) {
     require(form.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+  }
+
   require(form.value("pin") == "false" && !option->isChecked() && actions == 2);
   require(form.load(R"({"children":[
     {"type":"CheckBox","id":"a","tristate":true,"checkState":"partial"},
@@ -182,8 +195,14 @@ void checkPropertyWires() {
     auto* b = form.widget("two");
     require(!b->isEnabled() && !a->isVisible());
     int count = 0;
-    a->visibilityChanged.connect([&](bool) { ++count; });
-    b->visibilityChanged.connect([&](bool) { ++count; });
+    a->visibilityChanged.connect([&](bool) {
+      ++count;
+    });
+
+    b->visibilityChanged.connect([&](bool) {
+      ++count;
+    });
+
     a->setVisible(true);
     b->setEnabled(true);
     require(b->isVisible() && a->isEnabled() && count == 2);
@@ -191,14 +210,14 @@ void checkPropertyWires() {
     a->setEnabled(false);
     require(!a->isVisible() && !b->isEnabled() && count == 4);
   }
+
   require(actions == 3);
 }
 
 void checkNumericWires() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout form;
+  using enum glacier::render::InputEventType;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
   form.setGeometry({0, 0, 500, 300});
   require(form.load(R"({
  "type":"Canvas","children":[
@@ -207,19 +226,28 @@ void checkNumericWires() {
  ],"connections":[["pan","valueChanged","amount","setValue"],["amount","valueChanged","pan","setValue"]]
  })",
                     diagnostics));
-  auto* dial = dynamic_cast<Dial*>(form.widget("pan"));
-  auto* spin = dynamic_cast<SpinBox*>(form.widget("amount"));
+  auto* dial = dynamic_cast<glacier::Dial*>(form.widget("pan"));
+  auto* spin = dynamic_cast<glacier::SpinBox*>(form.widget("amount"));
   require(dial && spin && spin->value() == 17);
   const auto old = dial->geometry();
   require(form.setCanvasPosition(*dial, {30, 25}));
   require(dial->geometry().x == old.x + 10 && dial->geometry().y == old.y + 5);
-  JsonLayout other;
+  glacier::JsonLayout other;
   require(!other.setCanvasPosition(*dial, {1, 2}));
   int emissions = 0;
   int actions = 0;
-  form.action.connect([&](const auto&) { ++actions; });
-  dial->valueChanged.connect([&](float) { ++emissions; });
-  spin->valueChanged.connect([&](int) { ++emissions; });
+  form.action.connect([&](const auto&) {
+    ++actions;
+  });
+
+  dial->valueChanged.connect([&](float) {
+    ++emissions;
+  });
+
+  spin->valueChanged.connect([&](int) {
+    ++emissions;
+  });
+
   for (int i = -400; i <= 400; ++i) {
     const float v = i * .25f;
     const int prior = spin->value();
@@ -229,27 +257,32 @@ void checkNumericWires() {
     require(spin->value() == expected && dial->value() == expected);
     require(emissions == before + (prior != expected ? 2 : 0));
   }
+
   for (int i = 100; i >= -100; --i) {
     spin->setValue(i);
     require(dial->value() == i);
   }
+
   require(form.setValue("amount", "-3.5") && dial->value() == -4);
   require(!form.setValue("amount", "2147483648") && !form.setValue("amount", "nan"));
   spin->setValue(3.5f);
   require(dial->value() == 4 && actions == 0);
-  auto click = [&](Vec2 point) {
+  auto click = [&](glacier::Vec2 point) {
     const auto before = emissions;
-    for (auto type : {MouseDown, MouseUp})
+    for (auto type : {MouseDown, MouseUp}) {
       require(form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}));
+    }
+
     require(emissions == before + 2 && spin->value() == dial->value());
   };
-  const auto center = util::rectCenter(dial->geometry());
+
+  const auto center = glacier::util::rectCenter(dial->geometry());
   click({center.x + 75, center.y});
   require(spin->value() == 67 && actions == 1);
-  click(util::rectCenter(spin->minusButtonRect()));
+  click(glacier::util::rectCenter(spin->minusButtonRect()));
   require(dial->value() == 66 && actions == 2);
   require(form.handleEvent({.type = KeyUp}) && dial->value() == 67 && actions == 3);
-  const auto spinCenter = util::rectCenter(spin->geometry());
+  const auto spinCenter = glacier::util::rectCenter(spin->geometry());
   form.handleEvent({.type = MouseMove, .x = spinCenter.x, .y = spinCenter.y});
   require(form.handleEvent({.type = MouseWheel, .y = 1}) && dial->value() == 68 && actions == 4);
   click({center.x - 75, center.y});
@@ -263,58 +296,63 @@ void checkNumericWires() {
 }
 
 void checkButtonSizing() {
-  using namespace glacier;
-  struct Sample : PushButton {
-    using AbstractButton::alignedOrigin;
+  struct Sample : glacier::PushButton {
+    using glacier::AbstractButton::alignedOrigin;
   };
+
   Sample button;
   button.setText("Next");
   const auto line = button.sizeHint();
   button.setText("Next\nNext");
   require(button.sizeHint().height > line.height && button.sizeHint().width == line.width);
   const std::array<std::uint8_t, 4> pixel{255, 255, 255, 255};
-  button.setIcon(Image::fromRGBA8(1, 1, pixel));
+  button.setIcon(glacier::Image::fromRGBA8(1, 1, pixel));
   button.setIconSize({32, 32});
-  button.setTextAlignment(Alignment::Trailing, Alignment::Leading);
-  require(button.alignedOrigin({20, 10, 100, 64}, {60, 32}, button.horizontalTextAlignment(), button.verticalTextAlignment()) == Vec2{60, 10});
+  button.setTextAlignment(glacier::Alignment::Trailing, glacier::Alignment::Leading);
+  require(button.alignedOrigin({20, 10, 100, 64}, {60, 32}, button.horizontalTextAlignment(), button.verticalTextAlignment()) == glacier::Vec2{60, 10});
   button.setFixedSize({90, 60});
   button.setGeometry({1, 2, 400, 400});
-  require(button.geometry() == Rect{1, 2, 90, 60} && button.sizeHint() == Size{90, 60});
-  RadioButton radio("Message");
+  require(button.geometry() == glacier::Rect{1, 2, 90, 60} && button.sizeHint() == glacier::Size{90, 60});
+  glacier::RadioButton radio("Message");
   radio.setFixedWidth(40);
   radio.setFixedHeight(38);
-  require(radio.sizeHint() == Size{40, 38});
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout form;
+  require(radio.sizeHint() == glacier::Size{40, 38});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
   for (auto layout : {"Grid", "HBox", "Canvas"}) {
     auto json = std::string(R"({"type":")") + layout + R"(","padding":0,"spacing":0,"children":[
       {"type":"PushButton","text":"Next\nPage","id":"go","width":96,"height":56,"horizontalTextAlignment":"right","verticalTextAlignment":"bottom"},
       {"type":"LineEdit","id":"next"}]})";
-    if (std::string_view(layout) == "Grid")
+    if (std::string_view(layout) == "Grid") {
       json.insert(1, R"("columns":2,)");
-    if (std::string_view(layout) == "Canvas")
+    }
+
+    if (std::string_view(layout) == "Canvas") {
       json = R"({"type":"Canvas","children":[{"type":"PushButton","id":"go","width":96,"height":56,"horizontalTextAlignment":"right","verticalTextAlignment":"bottom"}]})";
+    }
+
     require(form.load(json, diagnostics));
-    auto* go = dynamic_cast<PushButton*>(form.widget("go"));
-    require(go && go->horizontalTextAlignment() == Alignment::Trailing && go->verticalTextAlignment() == Alignment::Trailing);
+    auto* go = dynamic_cast<glacier::PushButton*>(form.widget("go"));
+    require(go && go->horizontalTextAlignment() == glacier::Alignment::Trailing && go->verticalTextAlignment() == glacier::Alignment::Trailing);
     for (float width : {500.f, 115.f}) {
       form.setGeometry({0, 0, width, 30});
-      require(go->geometry().size() == Size{96, 56});
-      if (auto* next = form.widget("next"))
+      require(go->geometry().size() == glacier::Size{96, 56});
+      if (auto* next = form.widget("next")) {
         require(next->geometry().x >= go->geometry().right());
+      }
     }
   }
+
   require(!form.load(R"({"type":"PushButton","horizontalTextAlignment":"top"})", diagnostics));
   require(!form.load(R"({"type":"PushButton","verticalTextAlignment":"left"})", diagnostics));
   require(!form.load(R"({"type":"Label","horizontalTextAlignment":"center"})", diagnostics));
 }
 
 void checkTranslatedText() {
-  using namespace glacier;
-  auto& service = translations();
+  auto& service = glacier::translations();
   const auto subscriptions = service.changed.slotCount();
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
   require(form.registerLayout("Choice", R"([{"type":"PushButton","id":"control","text":"Default","translatable":true}])", diagnostics));
   service.setPseudoTranslationEnabled(true);
   require(form.load(R"({
@@ -326,11 +364,11 @@ void checkTranslatedText() {
     ]
   })",
                     diagnostics));
-  auto* group = dynamic_cast<GroupBox*>(form.rootWidget());
-  require(group && group->title() == tr("Options") && form.value("caption") == tr("Title"));
-  require(form.value("save") == tr("Save") && form.value("name") == "Title" && form.value("field") == tr("Title"));
-  auto* field = dynamic_cast<LineEdit*>(form.widget("field"));
-  require(field && field->placeholderText() == tr("Enter text"));
+  auto* group = dynamic_cast<glacier::GroupBox*>(form.rootWidget());
+  require(group && group->title() == glacier::tr("Options") && form.value("caption") == glacier::tr("Title"));
+  require(form.value("save") == glacier::tr("Save") && form.value("name") == "Title" && form.value("field") == glacier::tr("Title"));
+  auto* field = dynamic_cast<glacier::LineEdit*>(form.widget("field"));
+  require(field && field->placeholderText() == glacier::tr("Enter text"));
   require(!form.load(R"({"text":"Bad","translatable":"true"})", diagnostics));
   require(!form.load(R"([{"text":"Discard","translatable":true},{"type":"Unknown"}])", diagnostics));
   service.setPseudoTranslationEnabled(false);
@@ -338,24 +376,26 @@ void checkTranslatedText() {
   require(field->placeholderText() == "Enter text");
   require(form.setValue("field", "Edited"));
   service.setPseudoTranslationEnabled(true);
-  require(field->placeholderText() == tr("Enter text"));
-  require(form.value("field") == "Edited" && form.value("save") == tr("Save"));
+  require(field->placeholderText() == glacier::tr("Enter text"));
+  require(form.value("field") == "Edited" && form.value("save") == glacier::tr("Save"));
   require(form.load(R"(["Next"])", diagnostics));
   require(service.changed.slotCount() == subscriptions);
 
   // A callback registered before the text bindings may reload the form during dispatch.
-  auto replace = service.changed.connectScoped([&] { require(form.load(R"({"id":"new","text":"New"})", diagnostics)); });
+  auto replace = service.changed.connectScoped([&] {
+    require(form.load(R"({"id":"new","text":"New"})", diagnostics));
+  });
+
   require(form.load(R"({"text":"Old","translatable":true})", diagnostics));
   service.setPseudoTranslationEnabled(false);
   require(form.value("new") == "New");
 }
 
 void checkTristate() {
-  using namespace glacier;
-  using enum render::InputEventType;
-  JsonLayout form;
+  using enum glacier::render::InputEventType;
+  glacier::JsonLayout form;
   form.setGeometry({0, 0, 360, 180});
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   require(form.registerLayout("Choice", R"([{"type":"CheckBox","id":"control","checked":true}])", diagnostics));
   require(form.load(R"({
     "children":[
@@ -372,8 +412,11 @@ void checkTristate() {
   require(form.value("all") == "partial" && form.value("all.control") == "partial");
   require(!form.setValue("binary", "partial"));
   require(!form.setValue("all", "other") && form.value("all") == "partial");
-  std::vector<JsonLayoutEvent> events;
-  auto connection = form.action.connectScoped([&](const auto& event) { events.push_back(event); });
+  std::vector<glacier::JsonLayoutEvent> events;
+  auto connection = form.action.connectScoped([&](const auto& event) {
+    events.push_back(event);
+  });
+
   require(form.handleEvent({.type = KeyTab}));
   for (auto value : {"true", "false", "partial"}) {
     require(form.handleEvent({.type = KeySpace}));
@@ -381,6 +424,7 @@ void checkTristate() {
     require(form.value("binary") == (std::string_view(value) == "false" ? "false" : "true"));
     require(!events.empty() && events.back().id == "all" && events.back().action == "checkStateChanged" && events.back().value == value);
   }
+
   require(form.setValue("all", "false") && form.setValue("all", "partial") && events.size() == 3);
   require(!diagnostics.hasErrors());
   auto* root = form.rootWidget();
@@ -391,40 +435,43 @@ void checkTristate() {
 }
 
 void checkBaseClass() {
-  using namespace glacier;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout form;
   require(form.load(R"({"type":"Panel","baseClass":"Grid","columns":2,"children":[
     {"type":"Volume","baseClass":"Dial","dialStyle":"volume","value":73,"id":"volume"},
     {"type":"Tool","baseClass":"PushButton","text":"Run","id":"tool","toolTip":"Preview","tabIndex":2,"enabled":false}
   ]})",
                     diagnostics));
-  const auto* dial = dynamic_cast<Dial*>(form.widget("volume"));
-  require(dial && dial->dialStyle() == dialStyleFromName("volume") && dial->value() == 73);
-  const auto* button = dynamic_cast<PushButton*>(form.widget("tool"));
+  const auto* dial = dynamic_cast<glacier::Dial*>(form.widget("volume"));
+  require(dial && dial->dialStyle() == glacier::dialStyleFromName("volume") && dial->value() == 73);
+  const auto* button = dynamic_cast<glacier::PushButton*>(form.widget("tool"));
   require(button && button->text() == "Run" && button->toolTip() == "Preview" && button->tabIndex() == 2 && !button->isEnabled());
   require(form.registerLayout("Tool", R"([{"type":"LineEdit","id":"control"}])", diagnostics));
   require(form.load(R"({"type":"Tool","baseClass":"PushButton","id":"tool","text":"Run"})", diagnostics));
-  require(dynamic_cast<LineEdit*>(form.widget("tool.control")) && form.value("tool") == "Run");
+  require(dynamic_cast<glacier::LineEdit*>(form.widget("tool.control")) && form.value("tool") == "Run");
   require(!diagnostics.hasErrors());
 
-  require(form.factory().registerType("Broken", [](Widget&, const WidgetFactory::Properties&) { return WidgetFactory::Control{}; }));
+  require(form.factory().registerType("Broken", [](glacier::Widget&, const glacier::WidgetFactory::Properties&) {
+    return glacier::WidgetFactory::Control{};
+  }));
   auto* original = form.rootWidget();
   for (const auto* invalid : {R"({"type":"Broken","baseClass":"Label"})", R"({"type":"Unknown","baseClass":"Missing"})", R"({"type":"Unknown","baseClass":false})",
                               R"({"type":"Unknown","baseClass":""})", R"({"baseClass":"Label"})"}) {
-    DiagnosticBag errors(DiagnosticBag::Sink{});
+    glacier::DiagnosticBag errors(glacier::DiagnosticBag::Sink{});
     require(!form.load(invalid, errors) && errors.hasErrors() && form.rootWidget() == original);
   }
 }
 
 void checkGridColumns() {
-  using namespace glacier;
-  JsonLayout grid;
+  glacier::JsonLayout grid;
   grid.setGeometry({20, 40, 340, 160});
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   require(grid.load(R"({"type":"Grid","columns":3,"padding":8,"spacing":6,"children":["A","A","A","A","A"]})", diagnostics));
   require(grid.childCount() == 5);
-  const auto cell = [&](int index) { return grid.childAt(index)->geometry(); };
+  const auto cell = [&](int index) {
+    return grid.childAt(index)->geometry();
+  };
+
   require(cell(0).x == 28 && cell(0).y == 48);
   require(cell(0).y == cell(1).y && cell(1).y == cell(2).y);
   require(cell(1).x >= cell(0).right() + 6 && cell(2).x >= cell(1).right() + 6);
@@ -434,14 +481,15 @@ void checkGridColumns() {
   grid.setGeometry({20, 40, 640, 160});
   require(cell(2).x > rightColumn && cell(4).x == cell(1).x);
 
-  DiagnosticBag invalid(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag invalid(glacier::DiagnosticBag::Sink{});
   auto* original = grid.rootWidget();
   for (const auto* source :
        {R"({"type":"Grid","columns":0})", R"({"type":"Grid","columns":-1})", R"({"type":"Grid","columns":2.5})", R"({"type":"Grid","columns":10001})", R"({"type":"VBox","columns":2})"}) {
     require(!grid.load(source, invalid));
     require(grid.rootWidget() == original);
   }
-  LayoutDefinition definition{.root = {.type = "Grid", .columns = 2, .children = {{.text = "A"}, {.text = "B"}, {.text = "C"}}}};
+
+  glacier::LayoutDefinition definition{.root = {.type = "Grid", .columns = 2, .children = {{.text = "A"}, {.text = "B"}, {.text = "C"}}}};
   require(grid.load(definition, diagnostics));
   require(cell(1).x > cell(0).x && cell(1).y == cell(0).y);
   require(cell(2).x == cell(0).x && cell(2).y > cell(0).y);
@@ -464,12 +512,13 @@ int main() {
   checkButtonSizing();
   checkTranslatedText();
   checkTristate();
-  using namespace glacier;
-  using enum render::InputEventType;
-  struct PluginButton final : PushButton {};
-  JsonLayout flow;
+  using enum glacier::render::InputEventType;
+
+  struct PluginButton final : glacier::PushButton {};
+
+  glacier::JsonLayout flow;
   flow.setGeometry({0, 0, 800, 100});
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   require(flow.load(
       R"({"type":"HBox","children":[{"text":"Name","buddy":"name"},{"type":"LineEdit","id":"name","tabIndex":2},{"type":"Spring"},{"type":"PushButton","id":"skip","tabStop":false},{"type":"PushButton","id":"go","tabIndex":1}]})",
       diagnostics));
@@ -482,10 +531,10 @@ int main() {
   const auto label = flow.childAt(0)->geometry();
   require(flow.handleEvent({.type = MouseDown, .x = label.x + 1, .y = label.y + 1, .button = 1}));
   require(flow.widget("name")->isFocused());
-  DiagnosticBag invalidBuddy(DiagnosticBag::Sink{});
+  glacier::DiagnosticBag invalidBuddy(glacier::DiagnosticBag::Sink{});
   require(!flow.load(R"([{"text":"Broken","buddy":"missing"}])", invalidBuddy));
   require(flow.widget("name")->isFocused());
-  JsonLayout plugin;
+  glacier::JsonLayout plugin;
   plugin.setGeometry({0, 0, 260, 100});
   require(plugin.factory().registerType<PluginButton>("RunTool"));
   require(!plugin.factory().registerType<PluginButton>("RunTool"));
@@ -494,10 +543,12 @@ int main() {
   require(plugin.handleEvent({.type = KeyTab}));
   require(plugin.handleEvent({.type = KeySpace}));
   require(plugin.value("message") == "Go");
-  JsonLayout form;
+  glacier::JsonLayout form;
   form.setGeometry({20, 40, 440, 260});
-  std::vector<JsonLayoutEvent> actions;
-  form.action.connect([&](const auto& event) { actions.push_back(event); });
+  std::vector<glacier::JsonLayoutEvent> actions;
+  form.action.connect([&](const auto& event) {
+    actions.push_back(event);
+  });
 
   constexpr auto source = R"([
     "Profile",
@@ -511,8 +562,8 @@ int main() {
   ])";
   require(form.load(source, diagnostics));
   require(!diagnostics.hasErrors());
-  auto* name = dynamic_cast<LineEdit*>(form.widget("name"));
-  auto* save = dynamic_cast<PushButton*>(form.widget("save"));
+  auto* name = dynamic_cast<glacier::LineEdit*>(form.widget("name"));
+  auto* save = dynamic_cast<glacier::PushButton*>(form.widget("save"));
   require(name && save && name->placeholderText() == "Your name");
   require(save->geometry().x > form.widget("enabled")->geometry().x);
   require(form.value("enabled") == "true" && form.value("volume") == "42");
@@ -521,8 +572,11 @@ int main() {
   require(!form.setValue("enabled", "maybe") && !form.setValue("missing", "1"));
   require(actions.empty());
 
-  auto send = [&](render::InputEventType type, Vec2 point = {}) { return form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}); };
-  require(send(KeyTab) && FocusChain(form).current() == name);
+  auto send = [&](glacier::render::InputEventType type, glacier::Vec2 point = {}) {
+    return form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+  };
+
+  require(send(KeyTab) && glacier::FocusChain(form).current() == name);
   require(form.handleEvent({.type = TextInput, .text = "é"}));
   require(actions.back().id == "name" && actions.back().action == "textChanged" && actions.back().value == "Anaé");
   require(send(KeyBackspace) && form.value("name") == "Ana");
@@ -536,7 +590,7 @@ int main() {
 
   const auto count = actions.size();
   const auto rect = save->geometry();
-  const Vec2 point{rect.x + 2, rect.y + 2};
+  const glacier::Vec2 point{rect.x + 2, rect.y + 2};
   require(!form.isCanvas() && form.childCount() == 5);
   require(form.indexAt(point) == 2 && form.widgetAt(point) == save);
   require(send(MouseDown, point) && save->isPressed());
@@ -544,10 +598,10 @@ int main() {
   require(send(MouseDown, point) && send(MouseUp, point));
   require(actions.size() == count + 1 && actions.back().action == "apply");
 
-  render::RendererConfig config;
-  config.backend = render::BackendType::Null;
-  render::Renderer renderer(config);
-  const auto theme = Theme::glacier();
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
+  glacier::render::Renderer renderer(config);
+  const auto theme = glacier::Theme::glacier();
   renderer.beginFrame(theme);
   form.render(renderer, theme);
   require(!renderer.drawList().vertices.empty());
@@ -559,6 +613,7 @@ int main() {
     require(!form.load(invalid, diagnostics));
     require(diagnostics.hasErrors() && form.widget("save") == save && form.value("name") == "Ana");
   }
+
   constexpr auto manual = R"([
     {"type":"PushButton","id":"back","x":10,"y":20,"width":140,"height":40},
     {"type":"PushButton","id":"front","x":50,"y":25,"text":"Save"},
@@ -566,17 +621,17 @@ int main() {
   ])";
   require(form.load(manual, diagnostics) && form.isCanvas());
   require(form.childCount() == 3 && !form.childAt(-1) && !form.childAt(3));
-  require(form.childAt(0)->geometry() == Rect{30, 60, 140, 40});
+  require(form.childAt(0)->geometry() == glacier::Rect{30, 60, 140, 40});
   require(form.childAt(1)->geometry().width == form.childAt(1)->sizeHint().width);
   require(form.indexAt({0, 0}) == -1 && form.indexAt({31, 61}) == 0);
-  const Vec2 overlap{75, 70};
+  const glacier::Vec2 overlap{75, 70};
   require(form.indexAt(overlap) == 1 && form.widgetAt(overlap) == form.widget("front"));
   send(MouseMove, overlap);
   require(!form.childAt(0)->isHovered() && form.childAt(1)->isHovered());
   require(send(MouseDown, overlap) && send(MouseUp, overlap));
   require(actions.back().id == "front");
   form.setGeometry({50, 60, 380, 200});
-  require(form.childAt(0)->geometry() == Rect{60, 80, 140, 40});
+  require(form.childAt(0)->geometry() == glacier::Rect{60, 80, 140, 40});
   require(form.load(R"({"type":"GroupBox","children":[{"type":"Canvas","x":10,"y":5,"children":[{"text":"Nested","x":2,"y":3}]}]})", diagnostics));
   require(form.isCanvas() && form.childAt(0)->geometry().y == form.rootWidget()->contentsRect().y + 5);
   require(form.widgetAt({63, form.rootWidget()->contentsRect().y + 9}) == form.childAt(0)->children().front().get());
@@ -616,6 +671,7 @@ int main() {
     require(!form.load(invalid, diagnostics));
     require(diagnostics.hasErrors() && form.rootWidget() == oldRoot);
   }
+
   // A deeply nested form must measure each child once per ancestor, not once per axis.
   const std::string nested = std::string(24, '[') + R"("Nested")" + std::string(24, ']');
   require(form.load(nested, diagnostics));
@@ -630,6 +686,7 @@ int main() {
     require(event.id.empty() && event.action == "clicked");
     require(form.load(R"(["Finished"])", diagnostics));
   });
+
   require(send(KeyTab) && send(KeySpace));
   require(!send(KeyTab));
   return 0;

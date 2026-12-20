@@ -27,15 +27,26 @@ public:
     }
   }
 
-  [[nodiscard]] Vec2 offset() const { return {m_x.value(), m_y.value()}; }
-  [[nodiscard]] bool dragging() const { return m_drag != nullptr; }
+  [[nodiscard]] Vec2 offset() const {
+    return {m_x.value(), m_y.value()};
+  }
+
+  [[nodiscard]] bool dragging() const {
+    return m_drag != nullptr;
+  }
+
   void scrollTo(float x, float y) {
     m_x.setValue(x);
     m_y.setValue(y);
   }
 
-  [[nodiscard]] Vec2 origin() const { return {m_view.x - m_x.value(), m_view.y - m_y.value()}; }
-  [[nodiscard]] Rect view() const { return m_view; }
+  [[nodiscard]] Vec2 origin() const {
+    return {m_view.x - m_x.value(), m_view.y - m_y.value()};
+  }
+
+  [[nodiscard]] Rect view() const {
+    return m_view;
+  }
 
   bool handle(const render::InputEvent& event, Vec2 pointer) {
     using enum render::InputEventType;
@@ -43,43 +54,57 @@ public:
       scrollTo(m_x.value() - (event.shift ? event.y : event.x) * 48, m_y.value() - (event.shift ? 0 : event.y) * 48);
       return true;
     }
+
     if (m_drag && (event.type == FocusLost || event.type == MouseUp || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false))) {
       m_drag->setPressed(false);
       m_drag = nullptr;
       return true;
     }
+
     const Vec2 pos{event.x, event.y};
     if (event.type == MouseMove && m_drag) {
       m_drag->setValueFromPoint({pos.x + m_offset.x, pos.y + m_offset.y});
       return true;
     }
+
     for (auto* bar : {&m_x, &m_y}) {
-      if (event.type == MouseLeave || event.type == FocusLost)
+      if (event.type == MouseLeave || event.type == FocusLost) {
         bar->setHovered(false);
-      if (bar->maximum() <= 0)
+      }
+
+      if (bar->maximum() <= 0) {
         continue;
+      }
+
       const bool inside = bar->geometry().contains(pos);
-      if (event.type == MouseMove)
+      if (event.type == MouseMove) {
         bar->setHovered(inside);
+      }
+
       if (event.type == MouseDown && event.button == 1 && inside) {
         m_drag = bar;
         m_drag->setPressed(true);
         const auto thumb = bar->thumbRect();
         m_offset = {};
-        if (thumb.contains(pos))
+        if (thumb.contains(pos)) {
           m_offset = {thumb.x + thumb.width / 2 - pos.x, thumb.y + thumb.height / 2 - pos.y};
-        else
+        } else {
           bar->setValueFromPoint(pos);
+        }
+
         return true;
       }
     }
+
     return false;
   }
 
   void render(render::Renderer& renderer, const Theme& theme) {
-    for (auto* bar : {&m_x, &m_y})
-      if (bar->maximum() > 0)
+    for (auto* bar : {&m_x, &m_y}) {
+      if (bar->maximum() > 0) {
         bar->render(renderer, theme);
+      }
+    }
   }
 
 private:

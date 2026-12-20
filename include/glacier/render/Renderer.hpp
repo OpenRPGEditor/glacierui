@@ -28,35 +28,70 @@ public:
 
   // Failed initialization leaves a closed headless window so existing
   // reference accessors are safe. Explicitly requesting Null is valid.
-  [[nodiscard]] bool isValid() const noexcept { return !diagnostics().hasErrors(); }
-  [[nodiscard]] const DiagnosticBag& diagnostics() const noexcept { return m_diagnostics.hasErrors() ? m_diagnostics : m_window->diagnostics(); }
-  [[nodiscard]] const std::string& lastError() const noexcept { return diagnostics().lastError(); }
+  [[nodiscard]] bool isValid() const noexcept {
+    return !diagnostics().hasErrors();
+  }
 
-  [[nodiscard]] RenderDevice& device() noexcept { return *m_device; }
+  [[nodiscard]] const DiagnosticBag& diagnostics() const noexcept {
+    return m_diagnostics.hasErrors() ? m_diagnostics : m_window->diagnostics();
+  }
 
-  [[nodiscard]] const RenderDevice& device() const noexcept { return *m_device; }
+  [[nodiscard]] const std::string& lastError() const noexcept {
+    return diagnostics().lastError();
+  }
 
-  void requestCursor(Cursor::Shape shape) { (m_activeWindow ? m_activeWindow : m_window.get())->cursor().request(shape); }
-  [[nodiscard]] RenderWindow& window() noexcept { return *m_window; }
+  [[nodiscard]] RenderDevice& device() noexcept {
+    return *m_device;
+  }
 
-  [[nodiscard]] const RenderWindow& window() const noexcept { return *m_window; }
+  [[nodiscard]] const RenderDevice& device() const noexcept {
+    return *m_device;
+  }
 
-  [[nodiscard]] GpuBuffer& vertexBuffer() noexcept { return *m_vertexBuffer; }
+  void requestCursor(Cursor::Shape shape) {
+    (m_activeWindow ? m_activeWindow : m_window.get())->cursor().request(shape);
+  }
 
-  [[nodiscard]] GpuBuffer& indexBuffer() noexcept { return *m_indexBuffer; }
+  [[nodiscard]] RenderWindow& window() noexcept {
+    return *m_window;
+  }
 
-  [[nodiscard]] GpuBuffer& uniformBuffer() noexcept { return *m_uniformBuffer; }
+  [[nodiscard]] const RenderWindow& window() const noexcept {
+    return *m_window;
+  }
 
-  [[nodiscard]] ShaderProgram& uiShaderProgram() noexcept { return *m_uiShader; }
+  [[nodiscard]] GpuBuffer& vertexBuffer() noexcept {
+    return *m_vertexBuffer;
+  }
 
-  [[nodiscard]] RenderPipeline& uiPipeline() noexcept { return *m_uiPipeline; }
+  [[nodiscard]] GpuBuffer& indexBuffer() noexcept {
+    return *m_indexBuffer;
+  }
 
-  [[nodiscard]] Texture2D& whiteTexture() noexcept { return *m_whiteTexture; }
+  [[nodiscard]] GpuBuffer& uniformBuffer() noexcept {
+    return *m_uniformBuffer;
+  }
 
-  [[nodiscard]] Texture2D& fontTexture() noexcept { return fontPage(); }
+  [[nodiscard]] ShaderProgram& uiShaderProgram() noexcept {
+    return *m_uiShader;
+  }
+
+  [[nodiscard]] RenderPipeline& uiPipeline() noexcept {
+    return *m_uiPipeline;
+  }
+
+  [[nodiscard]] Texture2D& whiteTexture() noexcept {
+    return *m_whiteTexture;
+  }
+
+  [[nodiscard]] Texture2D& fontTexture() noexcept {
+    return fontPage();
+  }
 
   // Non-null while a window owns the renderer's draw list and graphics pass.
-  [[nodiscard]] RenderWindow* recordingWindow() const noexcept { return m_activeWindow; }
+  [[nodiscard]] RenderWindow* recordingWindow() const noexcept {
+    return m_activeWindow;
+  }
 
   void beginFrame(const Theme& theme);
   void endFrame(bool presentFrame = true);
@@ -64,9 +99,13 @@ public:
   // Render an independent frame targeting any RenderWindow (e.g. detached native dock window).
   void beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameClock::time_point time = FrameClock::now());
 
-  [[nodiscard]] float transitionMs() const noexcept { return m_activeTheme.metrics.transitionMs; }
+  [[nodiscard]] float transitionMs() const noexcept {
+    return m_activeTheme.metrics.transitionMs;
+  }
 
-  [[nodiscard]] FrameClock::time_point frameTime() const noexcept { return m_frameTime; }
+  [[nodiscard]] FrameClock::time_point frameTime() const noexcept {
+    return m_frameTime;
+  }
 
   void endFrame(RenderWindow& targetWindow, bool presentFrame = true);
 
@@ -105,9 +144,13 @@ public:
   [[nodiscard]] Size measureText(std::string_view text, const FontDescriptor& font, const ShapingOptions& options = {}) const;
   [[nodiscard]] static Color ensureReadableText(const Color& fg, const Color& bg, float minContrast = 3.5f) noexcept;
 
-  [[nodiscard]] const DrawList& drawList() const noexcept { return m_drawList; }
+  [[nodiscard]] const DrawList& drawList() const noexcept {
+    return m_drawList;
+  }
 
-  [[nodiscard]] const RenderStats& lastFrameStats() const noexcept { return m_device->stats(); }
+  [[nodiscard]] const RenderStats& lastFrameStats() const noexcept {
+    return m_device->stats();
+  }
 
   [[nodiscard]] float pixelSize() const;
 
@@ -119,6 +162,7 @@ private:
     std::unique_ptr<Texture2D> texture;
     TextureFilter filter;
   };
+
   struct FontAtlas;
   Texture2D& fontPage() noexcept;
   void drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font, const Rect* center = nullptr);

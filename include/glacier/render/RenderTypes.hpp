@@ -92,7 +92,11 @@ struct RenderStats {
   std::uint64_t uploadedBytes = 0;
 };
 
-enum class WindowProvider { SDL3, GLFW, Win32 };
+enum class WindowProvider {
+  SDL3,
+  GLFW,
+  Win32
+};
 
 struct RendererConfig {
   BackendType backend = BackendType::SDL3;
@@ -126,6 +130,7 @@ struct RendererConfig {
   case BackendType::Custom:
     return "Custom";
   }
+
   return "Unknown";
 }
 

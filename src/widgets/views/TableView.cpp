@@ -9,21 +9,29 @@ TableView::TableView(Widget* parent)
 
 bool TableView::setFont(const FontDescriptor& font) {
   auto& manager = FontManager::current();
-  if (!manager.findFont(font.family, font.weight, font.italic) || !(font.pointSize >= 1 && font.pointSize <= 256))
+  if (!manager.findFont(font.family, font.weight, font.italic) || !(font.pointSize >= 1 && font.pointSize <= 256)) {
     return false;
+  }
+
   m_font = font;
   m_rowHeight = util::max(16.f, manager.metrics(font).lineHeight + 3);
   scrollToRow(m_selectedRow);
   return true;
 }
-int TableView::visibleRowCount() const noexcept { return util::max(1, int((geometry().height - headerHeight()) / m_rowHeight)); }
 
-int TableView::firstVisibleRow() const noexcept { return util::clamp(m_firstRow, 0, util::max(0, displayRowCount() - visibleRowCount())); }
+int TableView::visibleRowCount() const noexcept {
+  return util::max(1, int((geometry().height - headerHeight()) / m_rowHeight));
+}
+
+int TableView::firstVisibleRow() const noexcept {
+  return util::clamp(m_firstRow, 0, util::max(0, displayRowCount() - visibleRowCount()));
+}
 
 void TableView::scrollToRow(int row) {
   if (row < 0 || row >= displayRowCount()) {
     return;
   }
+
   m_firstRow = util::clamp(firstVisibleRow(), row - visibleRowCount() + 1, row);
   m_hoveredRow = -1;
 }
@@ -34,12 +42,17 @@ bool TableView::handleScrollBarEvent(const render::InputEvent& event) {
     m_columns.cancel();
     return false;
   }
+
   const auto g = geometry();
-  if (m_columns.handle({g.x, g.y, g.width, headerHeight()}, columnCount(), event))
+  if (m_columns.handle({g.x, g.y, g.width, headerHeight()}, columnCount(), event)) {
     return true;
+  }
+
   int first = firstVisibleRow();
-  if (!m_scroll.handle(scrollTrack(), event, first))
+  if (!m_scroll.handle(scrollTrack(), event, first)) {
     return false;
+  }
+
   m_firstRow = first;
   m_hoveredRow = -1;
   return true;
@@ -49,6 +62,7 @@ bool TableView::handleWheel(float delta, Vec2 position) {
   if (!isVisible() || !isEnabled() || !geometry().contains(position) || !std::isfinite(delta) || delta == 0) {
     return false;
   }
+
   const int old = firstVisibleRow();
   int steps = int(util::clamp(delta, -100.f, 100.f) * 3);
   m_firstRow = util::clamp(old - (steps ? steps : (delta > 0 ? 1 : -1)), 0, util::max(0, displayRowCount() - visibleRowCount()));
@@ -57,28 +71,37 @@ bool TableView::handleWheel(float delta, Vec2 position) {
 }
 
 void TableView::setCellIcon(int row, int column, Image icon) {
-  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size())) {
     return;
+  }
+
   auto& icons = m_rows[row].icons;
   if (column >= int(icons.size())) {
-    if (icon.isNull())
+    if (icon.isNull()) {
       return;
+    }
+
     icons.resize(column + 1);
   }
+
   icons[column] = std::move(icon);
 }
 
 const Image& TableView::cellIcon(int row, int column) const noexcept {
   static const Image empty;
-  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].icons.size()))
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].icons.size())) {
     return empty;
+  }
+
   return m_rows[row].icons[column];
 }
 
 Color TableView::readableRunColor(Color ink, Color background) noexcept {
   constexpr float minimum = 4.5f;
-  if (util::colorContrastRatio(ink, background) >= minimum)
+  if (util::colorContrastRatio(ink, background) >= minimum) {
     return ink;
+  }
+
   // Find the smallest tint or shade that reaches the contrast target.
   const auto black = Color::fromHex(0, ink.a);
   const auto white = Color::fromHex(0xffffff, ink.a);
@@ -87,25 +110,32 @@ Color TableView::readableRunColor(Color ink, Color background) noexcept {
   float high = 1;
   for (int i = 0; i < 8; ++i) {
     const float middle = (low + high) * .5f;
-    if (util::colorContrastRatio(util::colorLerp(ink, end, middle), background) < minimum)
+    if (util::colorContrastRatio(util::colorLerp(ink, end, middle), background) < minimum) {
       low = middle;
-    else
+    } else {
       high = middle;
+    }
   }
+
   return util::colorLerp(ink, end, high);
 }
 
 void TableView::setCellRuns(int row, int column, std::vector<TextRun> runs) {
-  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size())) {
     return;
+  }
+
   auto& item = m_rows[row];
   item.runs.resize(item.cells.size());
   auto& text = item.cells[column];
   text.clear();
-  for (const auto& run : runs)
+  for (const auto& run : runs) {
     text += run.text;
+  }
+
   item.runs[column] = std::move(runs);
 }
+
 void TableView::setSelectedRow(int row) {
   if ((row == -1 || isRowEnabled(row)) && m_selectedRow != row) {
     scrollToRow(row);
@@ -123,25 +153,32 @@ void TableView::setHoveredRow(int row) noexcept {
 }
 
 int TableView::rowAt(const Vec2& p) const noexcept {
-  if (scrollTrack().bounds.contains(p))
+  if (scrollTrack().bounds.contains(p)) {
     return -1;
+  }
+
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
     return -1;
   }
+
   const float localY = p.y - (geometry().y + headerHeight());
   if (localY < 0.0f) {
     return -1;
   }
+
   const int row = firstVisibleRow() + static_cast<int>(util::floor(localY / m_rowHeight));
   if (row >= 0 && row < displayRowCount()) {
     return row;
   }
+
   return -1;
 }
 
 void TableView::setDummyRow(DummyRowMode mode, std::string caption) {
-  if (isDummyRow(m_hoveredRow))
+  if (isDummyRow(m_hoveredRow)) {
     m_hoveredRow = -1;
+  }
+
   m_dummyMode = mode;
   m_dummyCaption = std::move(caption);
   m_firstRow = firstVisibleRow();
@@ -151,14 +188,18 @@ void TableView::setDummyRow(DummyRowMode mode, std::string caption) {
 bool TableView::handleClick(const Vec2& p, int clicks) {
   const int row = rowAt(p);
   if (isDummyRow(row)) {
-    if ((m_dummyMode == DummyRowMode::Click && clicks <= 1) || (m_dummyMode == DummyRowMode::DoubleClick && clicks == 2))
+    if ((m_dummyMode == DummyRowMode::Click && clicks <= 1) || (m_dummyMode == DummyRowMode::DoubleClick && clicks == 2)) {
       dummyRowActivated.emit();
+    }
+
     return true;
   }
+
   if (isRowEnabled(row)) {
     setSelectedRow(row);
     return true;
   }
+
   return false;
 }
 
@@ -168,6 +209,7 @@ bool TableView::handleMouseMove(const Vec2& p) {
     setHovered(false);
     return false;
   }
+
   const bool inside = util::rectContainsPoint(geometry(), p);
   setHovered(inside);
   setHoveredRow(inside ? rowAt(p) : -1);
@@ -178,14 +220,18 @@ std::string_view TableView::cellText(int row, int col) const noexcept {
   if (row < 0 || row >= rowCount() || col < 0) {
     return {};
   }
+
   const auto& r = m_rows[row].cells;
   if (static_cast<std::size_t>(col) >= r.size()) {
     return {};
   }
+
   return r[static_cast<std::size_t>(col)];
 }
 
-Size TableView::sizeHint() const { return {320.0f, 160.0f}; }
+Size TableView::sizeHint() const {
+  return {320.0f, 160.0f};
+}
 
 void TableView::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect& g = geometry();
@@ -193,27 +239,41 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRect(g, theme.palette.base, border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   renderer.pushClipRect(util::rectInset(g, Margins::uniform(theme.metrics.borderWidth)));
 
-  const auto measure = [&](std::string_view text) { return m_font ? renderer.measureText(text, *m_font) : renderer.measureText(text); };
-  const auto draw = [&](Vec2 pos, std::string_view text, Color color) {
-    if (m_font)
-      renderer.drawText(pos, text, color, *m_font);
-    else
-      renderer.drawText(pos, text, color);
+  const auto measure = [&](std::string_view text) {
+    return m_font ? renderer.measureText(text, *m_font) : renderer.measureText(text);
   };
+
+  const auto draw = [&](Vec2 pos, std::string_view text, Color color) {
+    if (m_font) {
+      renderer.drawText(pos, text, color, *m_font);
+    } else {
+      renderer.drawText(pos, text, color);
+    }
+  };
+
   m_columns.fit([&](int column) {
     float width = measure(m_headers[column]).width;
-    for (const auto& row : m_rows)
-      if (column < int(row.cells.size()))
+    for (const auto& row : m_rows) {
+      if (column < int(row.cells.size())) {
         width = util::max(width, measure(row.cells[column]).width + (column < int(row.icons.size()) && !row.icons[column].isNull() ? m_rowHeight : 0.f));
+      }
+    }
+
     return width + 14;
   });
+
   auto& edges = m_edges;
   edges.clear();
   edges.reserve(columnCount() + 1);
   edges.push_back(g.x);
-  for (int i = 0; i < columnCount(); ++i)
+  for (int i = 0; i < columnCount(); ++i) {
     edges.push_back(edges.back() + columnWidth(i));
-  const auto cell = [&](int column, float y, float height) { return Rect{edges[column], y, edges[column + 1] - edges[column], height}; };
+  }
+
+  const auto cell = [&](int column, float y, float height) {
+    return Rect{edges[column], y, edges[column + 1] - edges[column], height};
+  };
+
   const auto alignedX = [this](int column, const Rect& area, float width) {
     const auto extra = util::max(0.f, area.width - width);
     switch (columnAlignment(column)) {
@@ -225,6 +285,7 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       return area.x;
     }
   };
+
   const auto [headerRect, bodyRect] = util::rectSplitVertical(g, headerHeight(), 0.0f);
   if (m_headerVisible) {
 
@@ -240,6 +301,7 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       renderer.popClipRect();
     }
   }
+
   const int start = firstVisibleRow();
   const int end = util::min(displayRowCount(), start + visibleRowCount() + 1);
   for (int r = start; r < end; ++r) {
@@ -257,13 +319,17 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       background = theme.palette.alternateBase.value_or(theme.palette.surface);
       renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), background, theme.metrics.cornerRadius * .65f);
     }
+
     if (isDummyRow(r)) {
       const auto size = measure(m_dummyCaption);
       draw({rowRect.x + 6, util::centerTextInRect(rowRect, size).y}, m_dummyCaption, isEnabled() ? theme.palette.textSecondary : theme.palette.textDisabled);
       continue;
     }
-    if (!isRowEnabled(r))
+
+    if (!isRowEnabled(r)) {
       textCol = theme.palette.textDisabled;
+    }
+
     const auto& rowData = m_rows[r].cells;
     for (std::size_t c = 0; c < rowData.size() && static_cast<int>(c) < columnCount(); ++c) {
       const Rect cellRect = cell(static_cast<int>(c), rowY, m_rowHeight);
@@ -271,35 +337,47 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       const auto& icon = cellIcon(r, int(c));
       if (!icon.isNull()) {
         const float side = util::min(cellClip.width, m_rowHeight - 4);
-        if (side <= 0)
+        if (side <= 0) {
           continue;
+        }
+
         const auto size = icon.fittedSize({side, side});
         renderer.drawImage({cellClip.x + (side - size.width) * .5f, rowY + (m_rowHeight - size.height) * .5f, size.width, size.height}, icon, isEnabled() && isRowEnabled(r) ? 1.f : .4f);
-        if (cellClip.width <= side + 5)
+        if (cellClip.width <= side + 5) {
           continue;
+        }
+
         cellClip.x += side + 5;
         cellClip.width -= side + 5;
       }
+
       renderer.pushClipRect(cellClip);
       const auto& runs = m_rows[r].runs;
       if (c < runs.size() && !runs[c].empty()) {
         float width = 0;
-        if (columnAlignment(int(c)) != Alignment::Leading)
-          for (const auto& run : runs[c])
+        if (columnAlignment(int(c)) != Alignment::Leading) {
+          for (const auto& run : runs[c]) {
             width += util::max(0.f, run.leadingSpace) + measure(run.text).width;
+          }
+        }
+
         float x = alignedX(int(c), cellClip, width);
         for (const auto& run : runs[c]) {
           x += util::max(0.f, run.leadingSpace);
-          if (x >= cellClip.right())
+          if (x >= cellClip.right()) {
             break;
+          }
+
           const auto size = measure(run.text);
           auto color = textCol;
           if (isRowEnabled(r) && run.color) {
-            if (m_preserveRunColors)
+            if (m_preserveRunColors) {
               color = readableRunColor(*run.color, background);
-            else if (!isRowSelected(r))
+            } else if (!isRowSelected(r)) {
               color = *run.color;
+            }
           }
+
           draw({x, util::centerTextInRect(cellRect, size).y}, run.text, color);
           x += size.width;
         }
@@ -307,14 +385,17 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
         const auto size = measure(rowData[c]);
         draw({alignedX(int(c), cellClip, size.width), util::centerTextInRect(cellRect, size).y}, rowData[c], textCol);
       }
+
       renderer.popClipRect();
     }
   }
+
   float dividerX = g.x;
   for (int column = 0; column + 1 < columnCount(); ++column) {
     dividerX += columnWidth(column);
     m_columns.paintDivider(renderer, theme, column, dividerX, g, theme.palette.border);
   }
+
   m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
 }

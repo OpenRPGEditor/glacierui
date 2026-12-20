@@ -12,7 +12,6 @@
 
 namespace {
 namespace fs = std::filesystem;
-using namespace glacier;
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
   if (!passed) {
@@ -21,30 +20,34 @@ void require(bool passed, std::source_location location = std::source_location::
   }
 }
 
-bool listed(const FileDialog& dialog, std::string_view name) {
+bool listed(const glacier::FileDialog& dialog, std::string_view name) {
   for (const auto& child : dialog.children()) {
-    const auto* table = dynamic_cast<const TableView*>(child.get());
-    if (!table)
+    const auto* table = dynamic_cast<const glacier::TableView*>(child.get());
+    if (!table) {
       continue;
+    }
+
     for (int row = 0; row < table->rowCount(); ++row) {
       for (int column = 0; column < table->columnCount(); ++column) {
-        if (table->cellText(row, column).contains(name))
+        if (table->cellText(row, column).contains(name)) {
           return true;
+        }
       }
     }
   }
+
   return false;
 }
 } // namespace
 
 int main() {
-  FileDialog::Filter pair = "C++ source pair;*.hpp *.cpp";
+  glacier::FileDialog::Filter pair = "C++ source pair;*.hpp *.cpp";
   require(pair.extensions == "hpp;cpp" && pair.displayName() == "C++ source pair (*.hpp *.cpp)");
-  require(FileDialog::Filter("All files;*.*").displayName() == "All files (*)");
-  using enum render::InputEventType;
-  using enum FileDialog::Mode;
+  require(glacier::FileDialog::Filter("All files;*.*").displayName() == "All files (*)");
+  using enum glacier::render::InputEventType;
+  using enum glacier::FileDialog::Mode;
 
-  Application application("FileDialogTest");
+  glacier::Application application("FileDialogTest");
   std::error_code error;
   const auto temp = fs::temp_directory_path(error);
   require(!error);
@@ -52,19 +55,24 @@ int main() {
   require(fs::create_directory(root, error));
   require(fs::create_directory(root / "forms", error));
   const fs::path unicodeName(u8"café.json");
-  for (const auto& file : {root / "layout.json", root / "panel.GRC", root / "notes.txt", root / "forms" / unicodeName})
+  for (const auto& file : {root / "layout.json", root / "panel.GRC", root / "notes.txt", root / "forms" / unicodeName}) {
     require(bool(std::ofstream(file) << "original"));
+  }
 
-  FileDialog dialog;
-  std::vector<DialogCode> results;
-  dialog.finished.connect([&](DialogCode result) {
+  glacier::FileDialog dialog;
+  std::vector<glacier::DialogCode> results;
+  dialog.finished.connect([&](glacier::DialogCode result) {
     require(!dialog.isOpen() && dialog.result() == result);
-    require((result == DialogCode::Accepted) == !dialog.selectedPath().empty());
+    require((result == glacier::DialogCode::Accepted) == !dialog.selectedPath().empty());
     results.push_back(result);
   });
-  const auto send = [&](render::InputEventType type, std::string text = {}) { dialog.handle({.type = type, .text = std::move(text)}, {0, 0, 1000, 720}); };
-  const auto open = [&](FileDialog::Mode mode, fs::path name = {}, std::string extensions = "*") {
-    FileDialog::Options options;
+
+  const auto send = [&](glacier::render::InputEventType type, std::string text = {}) {
+    dialog.handle({.type = type, .text = std::move(text)}, {0, 0, 1000, 720});
+  };
+
+  const auto open = [&](glacier::FileDialog::Mode mode, fs::path name = {}, std::string extensions = "*") {
+    glacier::FileDialog::Options options;
     options.mode = mode;
     options.directory = root;
     options.fileName = std::move(name);
@@ -75,9 +83,9 @@ int main() {
   };
 
   // Opening the filter popup by pointer must keep keyboard navigation inside it.
-  const FileDialog::Filter layout = "Layouts;*.json";
-  const FileDialog::Filter cSource = "C source pair;*.h *.c";
-  FileDialog::Options save;
+  const glacier::FileDialog::Filter layout = "Layouts;*.json";
+  const glacier::FileDialog::Filter cSource = "C source pair;*.h *.c";
+  glacier::FileDialog::Options save;
   save.mode = SaveFile;
   save.directory = root;
   save.filters = {layout, pair, cSource};
@@ -89,16 +97,19 @@ int main() {
   send(TextInput, "project.panel.json");
   const auto openFilters = [&](std::string_view label) {
     send(MouseMove);
-    const PushButton* button = nullptr;
+    const glacier::PushButton* button = nullptr;
     for (const auto& child : dialog.children()) {
-      const auto* item = dynamic_cast<const PushButton*>(child.get());
-      if (item && item->text() == label)
+      const auto* item = dynamic_cast<const glacier::PushButton*>(child.get());
+      if (item && item->text() == label) {
         button = item;
+      }
     }
+
     require(button && button->isVisible());
-    const auto point = util::rectCenter(button->geometry());
+    const auto point = glacier::util::rectCenter(button->geometry());
     dialog.handle({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}, {0, 0, 1000, 720});
   };
+
   openFilters(layout.displayName());
   send(KeyDown);
   send(KeyEnter);
@@ -110,13 +121,14 @@ int main() {
   const auto accept = [&](const fs::path& path) {
     const auto count = results.size();
     send(KeyEnter);
-    require(results.size() == count + 1 && results.back() == DialogCode::Accepted);
+    require(results.size() == count + 1 && results.back() == glacier::DialogCode::Accepted);
     require(dialog.selectedPath().filename() == path.filename());
     require(fs::equivalent(dialog.selectedPath().parent_path(), path.parent_path(), error));
     send(KeyEnter);
     dialog.poll();
     require(results.size() == count + 1);
   };
+
   accept(root / "project.panel.hpp");
 
   dialog.open(save);
@@ -154,8 +166,9 @@ int main() {
   const auto cancel = [&] {
     const auto count = results.size();
     send(KeyEscape);
-    require(results.size() == count + 1 && results.back() == DialogCode::Rejected);
+    require(results.size() == count + 1 && results.back() == glacier::DialogCode::Rejected);
   };
+
   cancel();
 
   open(Directory);

@@ -9,6 +9,7 @@ using Json = nlohmann::ordered_json;
 namespace {
 constexpr auto primary = "application/test-Primary";
 constexpr auto secondary = "application/test-Secondary";
+
 const void* SDLCALL provide(void*, const char* type, size_t* size) {
   const char* data = std::strcmp(type, primary) == 0 ? "{broken" : "[42]";
   *size = std::strlen(data);

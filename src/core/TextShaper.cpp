@@ -12,18 +12,21 @@ bool decodeNextUtf8(std::string_view text, std::size_t& pos, std::uint32_t& outC
   if (pos >= text.size()) {
     return false;
   }
+
   const auto b0 = static_cast<std::uint8_t>(text[pos]);
   if ((b0 & 0x80u) == 0) {
     outCp = b0;
     pos += 1;
     return true;
   }
+
   if ((b0 & 0xE0u) == 0xC0u && pos + 1 < text.size()) {
     const auto b1 = static_cast<std::uint8_t>(text[pos + 1]);
     outCp = ((b0 & 0x1Fu) << 6) | (b1 & 0x3Fu);
     pos += 2;
     return true;
   }
+
   if ((b0 & 0xF0u) == 0xE0u && pos + 2 < text.size()) {
     const auto b1 = static_cast<std::uint8_t>(text[pos + 1]);
     const auto b2 = static_cast<std::uint8_t>(text[pos + 2]);
@@ -31,6 +34,7 @@ bool decodeNextUtf8(std::string_view text, std::size_t& pos, std::uint32_t& outC
     pos += 3;
     return true;
   }
+
   if ((b0 & 0xF8u) == 0xF0u && pos + 3 < text.size()) {
     const auto b1 = static_cast<std::uint8_t>(text[pos + 1]);
     const auto b2 = static_cast<std::uint8_t>(text[pos + 2]);
@@ -39,6 +43,7 @@ bool decodeNextUtf8(std::string_view text, std::size_t& pos, std::uint32_t& outC
     pos += 4;
     return true;
   }
+
   outCp = 0xFFFDu;
   pos += 1;
   return true;
@@ -63,7 +68,9 @@ bool isJapaneseCodepoint(std::uint32_t cp) noexcept {
 
 } // namespace
 
-bool TextShaper::isHarfBuzzAvailable() noexcept { return true; }
+bool TextShaper::isHarfBuzzAvailable() noexcept {
+  return true;
+}
 
 TextDirection TextShaper::detectDirection(std::string_view utf8) noexcept {
   std::size_t pos = 0;
@@ -72,10 +79,12 @@ TextDirection TextShaper::detectDirection(std::string_view utf8) noexcept {
     if (isRtlCodepoint(cp)) {
       return TextDirection::RightToLeft;
     }
+
     if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || isJapaneseCodepoint(cp)) {
       return TextDirection::LeftToRight;
     }
   }
+
   return TextDirection::LeftToRight;
 }
 
@@ -86,16 +95,20 @@ TextScript TextShaper::detectScript(std::string_view utf8) noexcept {
     if (isRtlCodepoint(cp)) {
       return TextScript::Arabic;
     }
+
     if (cp >= 0x0D80 && cp <= 0x0DFF) {
       return TextScript::Sinhala;
     }
+
     if (isJapaneseCodepoint(cp)) {
       return TextScript::Japanese;
     }
+
     if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')) {
       return TextScript::Latin;
     }
   }
+
   return TextScript::Common;
 }
 

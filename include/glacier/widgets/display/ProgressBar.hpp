@@ -6,11 +6,15 @@ namespace glacier {
 
 class ProgressBar : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ProgressBar"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ProgressBar";
+  }
 
   explicit ProgressBar(float minVal = 0.0f, float maxVal = 100.0f, float value = 0.0f, Widget* parent = nullptr);
 
-  [[nodiscard]] float value() const noexcept { return m_value; }
+  [[nodiscard]] float value() const noexcept {
+    return m_value;
+  }
 
   void setValue(float value);
   void setRange(float minVal, float maxVal) noexcept;

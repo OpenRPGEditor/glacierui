@@ -9,21 +9,33 @@ namespace glacier {
 
 class LineEdit : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "LineEdit"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "LineEdit";
+  }
 
   explicit LineEdit(std::string text = {}, Widget* parent = nullptr);
 
-  [[nodiscard]] std::string_view text() const noexcept { return m_text; }
+  [[nodiscard]] std::string_view text() const noexcept {
+    return m_text;
+  }
 
   void setText(std::string text);
 
-  [[nodiscard]] std::string_view placeholderText() const noexcept { return m_placeholder; }
+  [[nodiscard]] std::string_view placeholderText() const noexcept {
+    return m_placeholder;
+  }
 
-  void setPlaceholderText(std::string placeholder) { m_placeholder = std::move(placeholder); }
+  void setPlaceholderText(std::string placeholder) {
+    m_placeholder = std::move(placeholder);
+  }
 
-  [[nodiscard]] bool isReadOnly() const noexcept { return m_readOnly; }
+  [[nodiscard]] bool isReadOnly() const noexcept {
+    return m_readOnly;
+  }
 
-  void setReadOnly(bool readOnly) noexcept { m_readOnly = readOnly; }
+  void setReadOnly(bool readOnly) noexcept {
+    m_readOnly = readOnly;
+  }
 
   [[nodiscard]] Size sizeHint() const override;
 

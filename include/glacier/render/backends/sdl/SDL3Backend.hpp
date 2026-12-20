@@ -17,11 +17,17 @@ public:
   SDL3RenderDevice(const SDL3RenderDevice&) = delete;
   SDL3RenderDevice& operator=(const SDL3RenderDevice&) = delete;
 
-  [[nodiscard]] BackendType backendType() const noexcept override { return BackendType::SDL3; }
+  [[nodiscard]] BackendType backendType() const noexcept override {
+    return BackendType::SDL3;
+  }
 
-  [[nodiscard]] std::string_view backendName() const noexcept override { return "SDL3"; }
+  [[nodiscard]] std::string_view backendName() const noexcept override {
+    return "SDL3";
+  }
 
-  [[nodiscard]] bool isNativeSDL3Active() const noexcept { return m_nativeActive; }
+  [[nodiscard]] bool isNativeSDL3Active() const noexcept {
+    return m_nativeActive;
+  }
 
   [[nodiscard]] std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& desc) override;
   [[nodiscard]] std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& desc) override;
@@ -31,9 +37,13 @@ public:
 
   void drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBuffer, GpuBuffer& indexBuffer, Texture2D* texture, const DrawCommand& command) override;
 
-  [[nodiscard]] const RenderStats& stats() const noexcept override { return m_stats; }
+  [[nodiscard]] const RenderStats& stats() const noexcept override {
+    return m_stats;
+  }
 
-  void resetStats() noexcept override { m_stats = {}; }
+  void resetStats() noexcept override {
+    m_stats = {};
+  }
 
 private:
   bool m_nativeActive = false;

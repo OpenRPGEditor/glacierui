@@ -1,4 +1,5 @@
 #include "glacier/render/ShaderCompiler.hpp"
+
 namespace glacier::render {
 ShaderBinary compileShader(const ShaderSource&, BackendType) {
   ShaderBinary result;

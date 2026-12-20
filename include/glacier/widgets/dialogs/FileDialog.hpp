@@ -7,17 +7,25 @@
 namespace glacier {
 class FileDialog final : public Dialog {
 public:
-  enum class Mode { OpenFile, SaveFile, Directory };
+  enum class Mode {
+    OpenFile,
+    SaveFile,
+    Directory
+  };
+
   struct Filter {
     Filter() = default;
     Filter(std::string_view description, std::string_view patterns);
     Filter(std::string_view specification);
+
     Filter(const char* specification)
     : Filter(std::string_view(specification)) {}
+
     [[nodiscard]] std::string displayName() const;
     std::string label;
     std::string extensions; // Semicolon-separated extensions without dots, or "*".
   };
+
   struct Options {
     Mode mode = Mode::OpenFile;
     std::string title;
@@ -29,7 +37,10 @@ public:
 
   explicit FileDialog(Widget* parent = nullptr);
   ~FileDialog() override;
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "FileDialog"; }
+
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "FileDialog";
+  }
 
   void open(Options options, render::RenderWindow* owner = nullptr);
   void poll();

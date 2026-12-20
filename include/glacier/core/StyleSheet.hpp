@@ -39,7 +39,9 @@ public:
   // Invalid input leaves the previous rules in place.
   bool parse(std::string_view source);
 
-  [[nodiscard]] bool empty() const noexcept { return !m_rules; }
+  [[nodiscard]] bool empty() const noexcept {
+    return !m_rules;
+  }
 
   void apply(ControlStyle& style, std::string_view type, std::string_view name, StyleState state, const Widget* widget = nullptr) const;
 

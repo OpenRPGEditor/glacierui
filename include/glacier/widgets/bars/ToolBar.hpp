@@ -11,28 +11,48 @@ namespace glacier {
 
 class ToolBar : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "ToolBar"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "ToolBar";
+  }
 
   explicit ToolBar(Widget* parent = nullptr)
   : Widget(parent, "ToolBar") {}
 
   static constexpr float kDefaultButtonSize = 32.f;
   void setButtonSize(float size) noexcept;
-  [[nodiscard]] float buttonSize() const noexcept { return m_buttonSize; }
-  void setIconOnly(bool icons) noexcept { m_iconOnly = icons; }
-  void addAction(Action* action) { m_items.push_back(action); }
+
+  [[nodiscard]] float buttonSize() const noexcept {
+    return m_buttonSize;
+  }
+
+  void setIconOnly(bool icons) noexcept {
+    m_iconOnly = icons;
+  }
+
+  void addAction(Action* action) {
+    m_items.push_back(action);
+  }
+
   void removeAction(Action* action) {
-    if (action && std::erase(m_items, action))
+    if (action && std::erase(m_items, action)) {
       clearHover();
+    }
   }
 
 #if GLACIER_DEV_LAYOUTS
   [[nodiscard]] Rect localBounds(const Action& action) const;
-  void setLocalBounds(std::vector<Rect> bounds) { m_bounds = std::move(bounds); }
-#endif
-  void addSeparator() { m_items.push_back(nullptr); }
 
-  [[nodiscard]] const std::vector<Action*>& items() const noexcept { return m_items; }
+  void setLocalBounds(std::vector<Rect> bounds) {
+    m_bounds = std::move(bounds);
+  }
+#endif
+  void addSeparator() {
+    m_items.push_back(nullptr);
+  }
+
+  [[nodiscard]] const std::vector<Action*>& items() const noexcept {
+    return m_items;
+  }
 
   [[nodiscard]] const Action* actionAt(Vec2 point) const {
     const int index = itemAt(point);
@@ -51,7 +71,9 @@ public:
   using Area = dock::DockArea;
   void setAllowedAreas(std::initializer_list<Area> areas);
 
-  [[nodiscard]] Area dockArea() const noexcept { return m_area; }
+  [[nodiscard]] Area dockArea() const noexcept {
+    return m_area;
+  }
 
   bool setDockArea(Area area);
   [[nodiscard]] Rect layoutIn(Rect workspace);
@@ -63,9 +85,13 @@ public:
     }
   }
 
-  [[nodiscard]] bool isFloating() const noexcept { return bool(m_window); }
+  [[nodiscard]] bool isFloating() const noexcept {
+    return bool(m_window);
+  }
 
-  [[nodiscard]] render::RenderWindow* floatingWindow() const noexcept { return m_window.get(); }
+  [[nodiscard]] render::RenderWindow* floatingWindow() const noexcept {
+    return m_window.get();
+  }
 
   bool floatAt(render::Renderer& renderer, Vec2 position);
   void redock();
@@ -73,7 +99,9 @@ public:
   void pollFloatingEvents();
   void renderPreview(render::Renderer& renderer, const Theme& theme);
 
-  [[nodiscard]] Rect dropPreview() const noexcept { return m_preview; }
+  [[nodiscard]] Rect dropPreview() const noexcept {
+    return m_preview;
+  }
 
   void renderFloating(render::Renderer& renderer, const Theme& theme, bool present = true);
   void setGeometry(const Rect& rect) override;
@@ -89,7 +117,11 @@ private:
   size_t m_insertIndex = 0;
   float m_buttonSize = kDefaultButtonSize;
   [[nodiscard]] float buttonWidth(const Action& action) const;
-  [[nodiscard]] Size iconSize() const { return {m_buttonSize * .625f, m_buttonSize * .625f}; }
+
+  [[nodiscard]] Size iconSize() const {
+    return {m_buttonSize * .625f, m_buttonSize * .625f};
+  }
+
   bool m_iconOnly = false;
   bool m_movable = true;
   Area m_area = Area::Top;

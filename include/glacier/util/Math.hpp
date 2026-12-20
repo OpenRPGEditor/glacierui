@@ -33,7 +33,9 @@ constexpr void swap(T& a, T& b) noexcept {
   b = tmp;
 }
 
-[[nodiscard]] constexpr float saturate(float f) noexcept { return (f < 0.0f) ? 0.0f : (f > 1.0f) ? 1.0f : f; }
+[[nodiscard]] constexpr float saturate(float f) noexcept {
+  return (f < 0.0f) ? 0.0f : (f > 1.0f) ? 1.0f : f;
+}
 
 template <typename T>
 [[nodiscard]] constexpr T lerp(T a, T b, float t) noexcept {
@@ -45,6 +47,7 @@ template <typename T>
   if (abs(span) <= 1e-6f) {
     return 0.0f;
   }
+
   return saturate((value - a) / span);
 }
 
@@ -52,24 +55,35 @@ template <typename T>
   if (current < target) {
     return min(current + speed, target);
   }
+
   if (current > target) {
     return max(current - speed, target);
   }
+
   return current;
 }
 
-[[nodiscard]] inline float floor(float f) noexcept { return std::floor(f); }
+[[nodiscard]] inline float floor(float f) noexcept {
+  return std::floor(f);
+}
 
-[[nodiscard]] inline float ceil(float f) noexcept { return std::ceil(f); }
+[[nodiscard]] inline float ceil(float f) noexcept {
+  return std::ceil(f);
+}
 
-[[nodiscard]] inline float round(float f) noexcept { return std::floor(f + 0.5f); }
+[[nodiscard]] inline float round(float f) noexcept {
+  return std::floor(f + 0.5f);
+}
 
-[[nodiscard]] constexpr bool isPowerOfTwo(int v) noexcept { return v > 0 && std::has_single_bit(static_cast<unsigned>(v)); }
+[[nodiscard]] constexpr bool isPowerOfTwo(int v) noexcept {
+  return v > 0 && std::has_single_bit(static_cast<unsigned>(v));
+}
 
 [[nodiscard]] constexpr int upperPowerOfTwo(int v) noexcept {
   if (v <= 0 || v > (std::numeric_limits<int>::max() / 2 + 1)) {
     return 0;
   }
+
   return static_cast<int>(std::bit_ceil(static_cast<unsigned>(v)));
 }
 

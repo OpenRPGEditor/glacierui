@@ -9,27 +9,40 @@ namespace glacier {
 
 class Window : public Widget {
 public:
-  [[nodiscard]] std::string_view styleType() const noexcept override { return "Window"; }
+  [[nodiscard]] std::string_view styleType() const noexcept override {
+    return "Window";
+  }
 
   static constexpr float kTitleBarHeight = 28.0f;
 
   explicit Window(std::string title, Rect initialBounds = {40.0f, 40.0f, 480.0f, 360.0f}, Widget* parent = nullptr);
 
-  [[nodiscard]] std::string_view title() const noexcept { return m_title; }
+  [[nodiscard]] std::string_view title() const noexcept {
+    return m_title;
+  }
 
-  void setTitle(std::string title) { m_title = std::move(title); }
+  void setTitle(std::string title) {
+    m_title = std::move(title);
+  }
 
-  [[nodiscard]] bool isOpen() const noexcept { return m_open; }
+  [[nodiscard]] bool isOpen() const noexcept {
+    return m_open;
+  }
 
   void setOpen(bool open) noexcept {
     m_open = open;
     m_hotClose = m_pressClose = false;
   }
+
   void setClosable(bool enabled) noexcept {
     m_closable = enabled;
     m_hotClose = m_pressClose = false;
   }
-  [[nodiscard]] bool isClosable() const noexcept { return m_closable; }
+
+  [[nodiscard]] bool isClosable() const noexcept {
+    return m_closable;
+  }
+
   bool handleTitleBar(const render::InputEvent& event);
 
   [[nodiscard]] Rect contentsRect() const noexcept override;

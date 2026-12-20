@@ -31,6 +31,7 @@ struct Frame {
     size_t offset;
     bool operator==(const Range&) const = default;
   };
+
   std::vector<Range> ranges;
   std::vector<unsigned> pixels{~0u};
   size_t used = 1;
@@ -47,10 +48,16 @@ struct Graphics {
   std::string error;
   virtual ~Graphics() = default;
   virtual void render(const Frame&, unsigned, unsigned) = 0;
-  virtual bool setVSync(bool) { return false; }
+
+  virtual bool setVSync(bool) {
+    return false;
+  }
+
   virtual void present() = 0;
 
-  virtual bool read(std::vector<uint8_t>&) { return false; }
+  virtual bool read(std::vector<uint8_t>&) {
+    return false;
+  }
 };
 
 std::unique_ptr<Graphics> createGL(Surface&);

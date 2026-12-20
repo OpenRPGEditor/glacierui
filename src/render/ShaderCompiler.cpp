@@ -26,20 +26,28 @@ namespace {
 struct Runtime {
   bool glslangReady = glslang::InitializeProcess();
   bool crossReady = glslangReady && SDL_ShaderCross_Init();
+
   ~Runtime() {
-    if (crossReady)
+    if (crossReady) {
       SDL_ShaderCross_Quit();
-    if (glslangReady)
+    }
+
+    if (glslangReady) {
       glslang::FinalizeProcess();
+    }
   }
 };
 
 std::string readSource(const std::string& path) {
-  if (const auto bytes = Resource::read(":/" + path))
+  if (const auto bytes = Resource::read(":/" + path)) {
     return {bytes->begin(), bytes->end()};
+  }
+
   std::ifstream file(std::filesystem::path(GLACIER_ASSET_ROOT) / path);
-  if (!file)
+  if (!file) {
     return {};
+  }
+
   return {std::istreambuf_iterator<char>(file), {}};
 }
 
@@ -58,6 +66,7 @@ bool compileModule(CompiledShader& result, const ShaderSource& input, bool gl) {
       return true;
     }
   }
+
   result.spirv.clear();
   result.cached = false;
   glslang::TShader shader(stage);
@@ -74,23 +83,30 @@ bool compileModule(CompiledShader& result, const ShaderSource& input, bool gl) {
   const auto flags = static_cast<EShMessages>(EShMsgSpvRules | (gl ? EShMsgDefault : EShMsgVulkanRules) | (hlsl ? EShMsgReadHlsl : EShMsgDefault));
   if (!shader.parse(GetDefaultResources(), 450, false, flags)) {
     result.error = shader.getInfoLog();
-    if (result.error.empty())
+    if (result.error.empty()) {
       result.error = "Shader parsing failed";
+    }
+
     return false;
   }
+
   glslang::TProgram program;
   program.addShader(&shader);
   if (!program.link(flags) || !program.mapIO() || !program.getIntermediate(stage) || std::string_view(program.getInfoLog()).contains("Entry point not found")) {
     result.error = program.getInfoLog();
-    if (result.error.empty())
+    if (result.error.empty()) {
       result.error = "Shader linking failed";
+    }
+
     return false;
   }
+
   glslang::GlslangToSpv(*program.getIntermediate(stage), result.spirv);
   if (result.spirv.empty()) {
     result.error = "No SPIR-V emitted";
     return false;
   }
+
   cache.store({reinterpret_cast<const uint8_t*>(result.spirv.data()), result.spirv.size() * 4});
   return true;
 }
@@ -102,6 +118,7 @@ bool desktopSource(CompiledShader& result) {
     result.error = "Cannot start SPIRV-Cross";
     return false;
   }
+
   std::unique_ptr<spvc_context_s, decltype(&spvc_context_destroy)> owner(context, spvc_context_destroy);
   spvc_parsed_ir ir{};
   spvc_compiler compiler{};
@@ -114,10 +131,13 @@ bool desktopSource(CompiledShader& result) {
       spvc_compiler_install_compiler_options(compiler, options) != SPVC_SUCCESS || spvc_compiler_build_dummy_sampler_for_combined_images(compiler, &dummy) != SPVC_SUCCESS ||
       spvc_compiler_build_combined_image_samplers(compiler) != SPVC_SUCCESS || spvc_compiler_compile(compiler, &output) != SPVC_SUCCESS) {
     result.error = spvc_context_get_last_error_string(context);
-    if (result.error.empty())
+    if (result.error.empty()) {
       result.error = "GLSL translation failed";
+    }
+
     return false;
   }
+
   result.source = output;
   return true;
 }
@@ -131,16 +151,22 @@ CompiledShader translate(const ShaderSource& input, ShaderTarget target) {
     result.error = "Cannot initialize glslang and SDL_shadercross";
     return result;
   }
+
   const bool gl = target == ShaderTarget::OpenGL;
   const bool hlsl = input.language == ShaderLanguage::HLSL;
   result.source = input.code;
-  if (!compileModule(result, input, gl && !hlsl))
-    return result;
-  if (gl && hlsl) {
-    if (desktopSource(result))
-      compileModule(result, {input.stage, result.source}, true);
+  if (!compileModule(result, input, gl && !hlsl)) {
     return result;
   }
+
+  if (gl && hlsl) {
+    if (desktopSource(result)) {
+      compileModule(result, {input.stage, result.source}, true);
+    }
+
+    return result;
+  }
+
   if (target == ShaderTarget::Metal || target == ShaderTarget::DirectX) {
     const auto stage = input.stage == ShaderStage::Vertex     ? SDL_SHADERCROSS_SHADERSTAGE_VERTEX
                        : input.stage == ShaderStage::Fragment ? SDL_SHADERCROSS_SHADERSTAGE_FRAGMENT
@@ -149,20 +175,26 @@ CompiledShader translate(const ShaderSource& input, ShaderTarget target) {
     auto* text = target == ShaderTarget::Metal ? SDL_ShaderCross_TranspileMSLFromSPIRV(&info) : SDL_ShaderCross_TranspileHLSLFromSPIRV(&info);
     if (!text) {
       result.error = SDL_GetError();
-      if (result.error.empty())
+      if (result.error.empty()) {
         result.error = "ShaderCross translation failed";
+      }
+
       return result;
     }
+
     std::unique_ptr<void, decltype(&SDL_free)> owner(text, SDL_free);
     result.source = static_cast<const char*>(text);
     if (target == ShaderTarget::DirectX) {
       // D3D shader model 5.0 uses one register space.
-      for (auto pos = result.source.find(", space0"); pos != std::string::npos; pos = result.source.find(", space0"))
+      for (auto pos = result.source.find(", space0"); pos != std::string::npos; pos = result.source.find(", space0")) {
         result.source.erase(pos, 8);
+      }
     }
   }
+
   return result;
 }
+
 ShaderBinary failure(std::string error) {
   ShaderBinary result;
   result.error = std::move(error);
@@ -178,14 +210,19 @@ CompiledShader compileShader(ShaderStageKind stage, ShaderTarget target) {
     result.error = "Missing shader " + path;
     return result;
   }
+
   return translate({stage, std::move(source)}, target);
 }
 
 ShaderBinary compileShader(const ShaderSource& shader, BackendType backend) {
-  if (shader.language == ShaderLanguage::MSL && backend != BackendType::Metal)
+  if (shader.language == ShaderLanguage::MSL && backend != BackendType::Metal) {
     return failure("MSL requires the Metal renderer");
-  if (shader.code.empty() || shader.code.contains(char(0)) || shader.entryPoint.empty() || shader.entryPoint.contains(char(0)))
+  }
+
+  if (shader.code.empty() || shader.code.contains(char(0)) || shader.entryPoint.empty() || shader.entryPoint.contains(char(0))) {
     return failure("Invalid shader source or entry point");
+  }
+
   ShaderTarget target;
   switch (backend) {
   case BackendType::OpenGL:
@@ -204,8 +241,10 @@ ShaderBinary compileShader(const ShaderSource& shader, BackendType backend) {
 #endif
   case BackendType::Metal:
 #ifdef __APPLE__
-    if (shader.language == ShaderLanguage::MSL)
+    if (shader.language == ShaderLanguage::MSL) {
       return compileMetal(shader);
+    }
+
     target = ShaderTarget::Metal;
     break;
 #else
@@ -214,12 +253,15 @@ ShaderBinary compileShader(const ShaderSource& shader, BackendType backend) {
   default:
     return failure("Renderer has no native shader compiler");
   }
+
   auto translated = translate(shader, target);
-  if (!translated.error.empty())
+  if (!translated.error.empty()) {
     return failure(std::move(translated.error));
+  }
 #ifdef __APPLE__
-  if (target == ShaderTarget::Metal)
+  if (target == ShaderTarget::Metal) {
     return compileMetal({shader.stage, std::move(translated.source), "main0", ShaderLanguage::MSL});
+  }
 #endif
   ShaderBinary result;
 #ifdef _WIN32
@@ -230,12 +272,15 @@ ShaderBinary compileShader(const ShaderSource& shader, BackendType backend) {
     result.cached = !result.bytecode.empty();
     if (!result.cached) {
       Microsoft::WRL::ComPtr<ID3DBlob> blob, errors;
-      if (FAILED(D3DCompile(translated.source.data(), translated.source.size(), nullptr, nullptr, nullptr, "main", profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, &errors)))
+      if (FAILED(D3DCompile(translated.source.data(), translated.source.size(), nullptr, nullptr, nullptr, "main", profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, &errors))) {
         return failure(errors ? static_cast<const char*>(errors->GetBufferPointer()) : "DXBC compilation failed");
+      }
+
       const auto* data = static_cast<const uint8_t*>(blob->GetBufferPointer());
       result.bytecode.assign(data, data + blob->GetBufferSize());
       cache.store(result.bytecode);
     }
+
     result.format = ShaderFormat::DXBC;
     return result;
   }

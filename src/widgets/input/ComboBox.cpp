@@ -17,6 +17,7 @@ void ComboBox::addItem(std::string item) {
   if (m_currentIndex < 0) {
     m_currentIndex = 0;
   }
+
   updateGeometry();
 }
 
@@ -32,6 +33,7 @@ void ComboBox::setCurrentIndex(int index) {
     m_currentIndex = -1;
     return;
   }
+
   const int clamped = util::clamp(index, 0, static_cast<int>(m_items.size()) - 1);
   if (clamped != m_currentIndex) {
     m_currentIndex = clamped;
@@ -43,6 +45,7 @@ std::string_view ComboBox::currentText() const noexcept {
   if (m_currentIndex < 0 || static_cast<std::size_t>(m_currentIndex) >= m_items.size()) {
     return {};
   }
+
   return m_items[static_cast<std::size_t>(m_currentIndex)];
 }
 
@@ -51,6 +54,7 @@ Size ComboBox::sizeHint() const {
   for (const auto& item : m_items) {
     maxTextW = util::max(maxTextW, measureDefaultText(item).width);
   }
+
   const float preferredW = util::max(maxTextW + 44.0f, 120.0f);
   const float preferredH = 28.0f;
   return Size{preferredW, preferredH}.expandedTo(minimumSize()).boundedTo(maximumSize());
@@ -64,6 +68,7 @@ void ComboBox::showPopup(render::Renderer& renderer) {
   if (isPopupVisible() || !isEnabled() || !isVisible() || m_items.empty()) {
     return;
   }
+
   const auto& dm = renderer.window().displayMetrics();
   const auto& g = geometry();
   m_rows = util::min(8, static_cast<int>(m_items.size()));
@@ -90,8 +95,9 @@ void ComboBox::showPopup(render::Renderer& renderer) {
     desc.vsync = false;
     desc.popupMenu = true;
     m_popup = renderer.device().createWindow(desc);
-    if (m_popup && !m_popup->isOpen())
+    if (m_popup && !m_popup->isOpen()) {
       m_popup.reset();
+    }
   }
 }
 
@@ -106,21 +112,26 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
   if (!isPopupVisible()) {
     return false;
   }
+
   if (!isVisible() || !isEnabled() || e.type == KeyEscape || e.type == Quit || (native && e.type == FocusLost)) {
     hidePopup();
     return true;
   }
+
   if (!native && (e.type == Resize || e.type == DpiChanged || e.type == WindowMoved)) {
     hidePopup();
     return false;
   }
+
   const int last = static_cast<int>(m_items.size()) - 1;
   if (e.type == KeyDown || e.type == KeyUp) {
     m_highlight = util::clamp(m_highlight + (e.type == KeyDown ? 1 : -1), 0, last);
   }
+
   if (e.type == MouseWheel && e.y != 0) {
     m_highlight = util::clamp(m_highlight + (e.y < 0 ? 1 : -1), 0, last);
   }
+
   bool accept = e.type == KeyEnter;
   if (e.type == MouseMove || e.type == MouseDown) {
     const Vec2 point{e.x, e.y};
@@ -128,35 +139,44 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
       if (e.type == MouseDown) {
         hidePopup();
       }
+
       return true;
     }
+
     const float y = e.y - (native ? 0.f : m_popupRect.y) - 2;
     const float x = e.x - (native ? 0.f : m_popupRect.x);
     if (y < 0 || y >= rowHeight * m_rows || x < 0 || x >= m_popupRect.width) {
       if (e.type == MouseDown) {
         hidePopup();
       }
+
       return true;
     }
+
     m_highlight = m_first + static_cast<int>(y / rowHeight);
     accept = e.type == MouseDown && e.button == 1;
   }
+
   m_first = util::clamp(m_first, m_highlight - m_rows + 1, m_highlight);
   if (accept) {
     const int index = m_highlight;
     hidePopup();
     setCurrentIndex(index);
   }
+
   return true;
 }
 
-bool ComboBox::handlePopupEvent(const render::InputEvent& event) { return popupInput(event, false); }
+bool ComboBox::handlePopupEvent(const render::InputEvent& event) {
+  return popupInput(event, false);
+}
 
 void ComboBox::pollPopupEvents() {
   render::InputEvent event;
   while (m_popup && m_popup->pollEvent(event)) {
     popupInput(event, true);
   }
+
   if (m_popup && !m_popup->isOpen()) {
     hidePopup();
   }
@@ -172,12 +192,15 @@ void ComboBox::drawItems(render::Renderer& renderer, const Theme& theme, Rect bo
     if (index == m_highlight) {
       detail::rowHighlight(renderer, row, theme, true);
     }
+
     if (index == m_currentIndex) {
       renderer.drawCheckmark({row.x + 4, row.y + 5, 16, 16}, p.systemColors && index == m_highlight ? p.accentText : p.accent, 2.f);
     }
+
     const auto& label = m_items[index];
     renderer.drawText({row.x + 26, util::centerTextInRect(row, renderer.measureText(label)).y}, label, p.systemColors && index == m_highlight ? p.accentText : p.viewText.value_or(p.textPrimary));
   }
+
   renderer.popClipRect();
 }
 
@@ -185,16 +208,19 @@ void ComboBox::renderPopup(render::Renderer& renderer, const Theme& theme, bool 
   if (!isPopupVisible()) {
     return;
   }
+
   if (m_popup) {
     // A native popup has its own pass. Opening it while the parent is
     // recording would clear the parent draw list and replace its projection.
     if (auto* owner = renderer.recordingWindow()) {
       owner->schedule({render::RenderStage::AfterFrame, [this, popup = std::weak_ptr(m_popup), theme, present](render::Renderer& target, render::RenderWindow&) {
-                         if (!popup.expired())
+                         if (!popup.expired()) {
                            renderPopup(target, theme, present);
+                         }
                        }});
       return;
     }
+
     const auto& dm = m_popup->displayMetrics();
     renderer.beginFrame(*m_popup, theme);
     drawItems(renderer, theme, {0, 0, dm.logicalViewportWidth(), dm.logicalViewportHeight()});

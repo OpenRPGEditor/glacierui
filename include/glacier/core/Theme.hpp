@@ -57,12 +57,16 @@ struct Theme {
   StyleMetrics metrics;
   StyleSheet styleSheet;
 
-  bool setStyleSheet(std::string_view source) { return styleSheet.parse(source); }
+  bool setStyleSheet(std::string_view source) {
+    return styleSheet.parse(source);
+  }
 
   // Default GlacierUI theme: deep arctic slate with crisp ice-cyan accents.
   static Theme glacier() noexcept;
 
-  static Theme defaultTheme() noexcept { return glacier(); }
+  static Theme defaultTheme() noexcept {
+    return glacier();
+  }
 
   // Polar dark preset (alias of glacier() for explicit light/dark switching).
   static Theme dark() noexcept;

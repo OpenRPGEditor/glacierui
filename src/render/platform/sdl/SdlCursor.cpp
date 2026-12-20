@@ -3,8 +3,10 @@
 namespace glacier::render {
 void SdlCursor::apply(SDL_Window* window, Cursor::Shape shape) {
   // SDL's cursor belongs to the process. Background windows must not change it.
-  if (!window || SDL_GetMouseFocus() != window)
+  if (!window || SDL_GetMouseFocus() != window) {
     return;
+  }
+
   static constexpr std::array types{SDL_SYSTEM_CURSOR_DEFAULT,     SDL_SYSTEM_CURSOR_TEXT,        SDL_SYSTEM_CURSOR_POINTER,   SDL_SYSTEM_CURSOR_CROSSHAIR,
                                     SDL_SYSTEM_CURSOR_MOVE,        SDL_SYSTEM_CURSOR_EW_RESIZE,   SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE,
                                     SDL_SYSTEM_CURSOR_NESW_RESIZE, SDL_SYSTEM_CURSOR_NOT_ALLOWED, SDL_SYSTEM_CURSOR_WAIT,      SDL_SYSTEM_CURSOR_PROGRESS};
@@ -13,20 +15,27 @@ void SdlCursor::apply(SDL_Window* window, Cursor::Shape shape) {
   auto* cursor = SDL_GetDefaultCursor();
   if (index > 0 && index < types.size()) {
     auto& handle = m_handles[index];
-    if (!handle)
+    if (!handle) {
       handle = SDL_CreateSystemCursor(types[index]);
-    if (handle)
+    }
+
+    if (handle) {
       cursor = handle;
+    }
   }
-  if (cursor && cursor != SDL_GetCursor())
+
+  if (cursor && cursor != SDL_GetCursor()) {
     SDL_SetCursor(cursor);
+  }
 }
 
 void SdlCursor::release() {
   for (auto& handle : m_handles) {
     if (handle) {
-      if (handle == SDL_GetCursor())
+      if (handle == SDL_GetCursor()) {
         SDL_SetCursor(SDL_GetDefaultCursor());
+      }
+
       SDL_DestroyCursor(handle);
       handle = nullptr;
     }
