@@ -450,6 +450,23 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   }
 
   m_connections = std::move(builder.connections);
+  // Quantize before emitting. Returning to the same integer produces no
+  // spin-box signal, so relying on the reverse wire would leave the dial off-grid.
+  const auto numericLink = [](const Connection& link) { return !link.value && link.signal == "valueChanged" && link.slot == "setValue" && !link.receiver.empty(); };
+  std::vector<const Connection*> initial;
+  for (const auto& link : m_connections) {
+    if (!numericLink(link))
+      continue;
+    auto* slider = dynamic_cast<AbstractSlider*>(staging.findChild(link.sender));
+    auto* spin = dynamic_cast<SpinBox*>(staging.findChild(link.receiver));
+    if (!slider || !spin)
+      continue;
+    const auto reverse = std::ranges::find_if(m_connections, [&](const Connection& other) { return numericLink(other) && other.sender == link.receiver && other.receiver == link.sender; });
+    if (reverse == m_connections.end())
+      continue;
+    slider->setIntegralValues(true);
+    initial.push_back(&link < &*reverse ? &link : &*reverse);
+  }
   m_proxies = std::move(builder.proxies);
   m_pressed = nullptr;
   auto previous = takeChild(m_root);
@@ -463,11 +480,23 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
     if (name.empty())
       name = control.signal;
     control.subscribe([this, &control, name = std::move(name)] {
-      if (m_pending)
-        m_pending->push_back({{std::string(control.widget->objectName()), name, control.read ? control.read() : std::string{}}, control.signal});
+      if (!m_pending && (!control.numeric || m_connections.empty()))
+        return;
+      PendingAction change{{std::string(control.widget->objectName()), name, control.read ? control.read() : std::string{}}, control.signal};
+      if (m_pending) {
+        m_pending->push_back(std::move(change));
+        return;
+      }
+      // Programmatic value changes keep numerical peers in sync without
+      // reporting user input or executing unrelated host commands.
+      std::vector<PendingAction> pending;
+      pending.push_back(std::move(change));
+      propagate(pending, false);
     });
   }
   root->setGeometry(contentsRect());
+  for (const auto* link : initial)
+    setValue(link->receiver, value(link->sender));
   updateGeometry();
   return true;
 }
@@ -585,9 +614,15 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
   // Dispatch actions once the native controls have finished updating. Plugins
   // can rebuild the form from an action without destroying the sender mid-click.
   std::vector<PendingAction> pending;
-  const auto tree = m_root->objectId();
   m_pending = &pending;
   const bool handled = dispatch(event);
+  propagate(pending, true);
+  return handled;
+}
+
+void JsonLayout::propagate(std::vector<PendingAction>& pending, bool notifyHost) {
+  const auto tree = m_root->objectId();
+  m_pending = &pending;
   // A slot may change another control. Queue those signals, allowing each
   // wire to fire once per input so cycles cannot recurse into the form.
   const auto direct = pending.size();
@@ -601,6 +636,8 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
     for (;;) {
       for (size_t index = 0; index < m_connections.size(); ++index) {
         const auto& link = m_connections[index];
+        if (!notifyHost && (link.signal != "valueChanged" || link.slot != "setValue" || link.value || link.receiver.empty()))
+          continue;
         if (fired[index] || link.sender != message.id || link.signal != signal)
           continue;
         fired[index] = true;
@@ -615,7 +652,7 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
         break;
       message.id = proxy->second;
     }
-    if (i < direct && outgoing.size() == count)
+    if (notifyHost && i < direct && outgoing.size() == count)
       outgoing.push_back(std::move(message));
   }
   m_pending = nullptr;
@@ -624,7 +661,6 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
     if (m_root->objectId() != tree)
       break;
   }
-  return handled;
 }
 
 bool JsonLayout::dispatch(const render::InputEvent& event) {

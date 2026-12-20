@@ -1,4 +1,5 @@
 #include "glacier/widgets/input/AbstractSlider.hpp"
+#include <cmath>
 
 namespace glacier {
 AbstractSlider::AbstractSlider(float low, float high, float value, Widget* parent)
@@ -8,6 +9,8 @@ AbstractSlider::AbstractSlider(float low, float high, float value, Widget* paren
 , m_value(util::clamp(value, low, m_max)) {}
 
 void AbstractSlider::setValue(float value) {
+  if (m_integralValues)
+    value = std::round(value);
   const float result = util::clamp(value, m_min, m_max);
   if (result != m_value) {
     m_value = result;

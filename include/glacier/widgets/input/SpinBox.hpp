@@ -1,6 +1,8 @@
 #pragma once
 
 #include "glacier/widgets/core/Widget.hpp"
+#include <cmath>
+#include <concepts>
 
 namespace glacier {
 
@@ -20,6 +22,11 @@ public:
   bool handleMouseMove(const Vec2& p);
   bool handleWheel(float delta, Vec2 pointer);
   void setValue(int value);
+  template <std::floating_point T>
+  void setValue(T value) {
+    if (std::isfinite(value))
+      setValue(static_cast<int>(util::clamp<double>(std::round(value), m_min, m_max)));
+  }
   void setRange(int minVal, int maxVal);
 
   void setSingleStep(int step) noexcept {

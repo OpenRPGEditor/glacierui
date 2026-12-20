@@ -338,6 +338,12 @@ with the inspector’s `dialStyle` property. For a volume knob, use
 `{"type":"Dial","dialStyle":"volume","value":50}` or call
 `dial.setDialStyle(glacier::Dial::Style::Volume)`.
 
+See [Volume.json](examples/layouts/Volume.json) for a two-way connection.
+The dial and integer spin box share whole numbers, rounded to the nearest
+integer with ties away from zero. The first direction supplies the initial
+value. Use `DoubleSpinBox` for fractional values. Programmatic changes
+synchronize numeric controls without sending user actions to the host.
+
 Add `"toolTip": "Save the current project"` to a layout node to show help on
 hover. Set `"translatable": true` to translate the hint with its caption.
 In C++, call `setToolTip()` on a widget or toolbar action. Keep a
