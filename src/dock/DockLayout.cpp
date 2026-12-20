@@ -1,5 +1,6 @@
 #include "glacier/dock/DockManager.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/GripStyle.hpp"
 
 #include <algorithm>
 #include <array>
@@ -784,15 +785,15 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
     const bool hover = !m_pressed && !m_resizing && m_edge == DockArea::None && m_hoverPoint && contains(bar, *m_hoverPoint);
     if (hover || grabbed)
       renderer.requestCursor(vertical ? Cursor::Shape::ResizeHorizontal : Cursor::Shape::ResizeVertical);
-    const float intensity = fade.sample(grabbed || hover ? 1.f : 0.f, renderer.frameTime(), grabbed ? 0.f : renderer.transitionMs());
-    const Color track = grabbed ? palette.accent : util::colorLerp(palette.windowBg, palette.accent, .55f * intensity);
-    renderer.drawRectFilled(bar, track);
+    const auto grip = glacier::detail::GripStyle::sample(renderer, theme, fade, hover, grabbed, palette.border);
+    const float inset = util::max(0.f, ((vertical ? bar.width : bar.height) - 4 - grip.hover - 2 * grip.held) * .5f);
+    grip.paint(renderer, vertical ? Rect{bar.x + inset, bar.y, bar.width - 2 * inset, bar.height} : Rect{bar.x, bar.y + inset, bar.width, bar.height - 2 * inset}, vertical);
     const auto center = util::rectCenter(bar);
     const float length = util::min(36.f, (vertical ? bar.height : bar.width) * .5f);
     const float width = util::min(3.f, vertical ? bar.width : bar.height);
     const float w = vertical ? width : length;
     const float h = vertical ? length : width;
-    renderer.drawRectFilled({center.x - w * .5f, center.y - h * .5f, w, h}, grabbed ? palette.accentText : util::colorLerp(palette.border, palette.accent, intensity), width * .5f);
+    renderer.drawRectFilled({center.x - w * .5f, center.y - h * .5f, w, h}, grip.mark, width * .5f);
   };
   const auto paint = [&](auto&& self, Node& node) -> void {
     if (!node.visible()) {

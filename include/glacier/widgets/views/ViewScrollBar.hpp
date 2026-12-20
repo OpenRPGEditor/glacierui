@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/widgets/core/GripStyle.hpp"
 #include <optional>
 
 #include "glacier/util/Utilities.hpp"
@@ -56,19 +57,25 @@ public:
     }
     return m_hovered;
   }
-  void paint(render::Renderer& renderer, const Theme& theme, Track t, int first) const {
+  void paint(render::Renderer& renderer, const Theme& theme, Track t, int first) {
     if (!t.maximum)
       return;
-    const bool active = m_hovered || m_grab;
-    const float width = util::min(active ? 10.f : 3.f, t.bounds.width);
+    const auto grip = GripStyle::sample(renderer, theme, m_fade, m_hovered, m_grab.has_value(), theme.palette.border);
+    const float width = util::min(5.f + grip.hover * 4.f + grip.held * 2.f, t.bounds.width);
     const float x = t.bounds.right() - width - 2;
     const float y = t.top + (t.bounds.height - t.length) * first / t.maximum;
-    if (active)
-      renderer.drawRectFilled(t.bounds, theme.palette.base, 4);
-    renderer.drawRectFilled({x, y, width, t.length}, m_grab ? theme.palette.accentHover : m_hovered ? theme.palette.accent : theme.palette.textDisabled, width * .5f);
+    auto track = theme.palette.base;
+    track.a *= grip.hover;
+    if (grip.hover > 0)
+      renderer.drawRectFilled(t.bounds, track, 4);
+    renderer.drawRectFilled({x, y, width, t.length}, grip.face, width * .5f);
+    renderer.drawRectBorderGradient({x, y, width, t.length}, util::colorLerp(grip.face, grip.mark, .35f), theme.palette.base, renderer.pixelSize(), width * .5f);
+    if (grip.held > 0)
+      renderer.drawRectFilled({x + width * .4f, y + t.length * .25f, width * .2f, t.length * .5f}, util::colorLerp(grip.face, grip.mark, grip.held), 1);
   }
 
 private:
+  Transition<float> m_fade;
   bool m_hovered{};
   std::optional<float> m_grab;
 };

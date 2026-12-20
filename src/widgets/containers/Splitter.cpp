@@ -1,5 +1,6 @@
 #include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/GripStyle.hpp"
 
 #include <array>
 
@@ -173,10 +174,11 @@ void Splitter::render(render::Renderer& renderer, const Theme& theme) {
     renderer.requestCursor(m_hotGrip ? Cursor::Shape::Pointer : horizontal ? Cursor::Shape::ResizeHorizontal : Cursor::Shape::ResizeVertical);
   }
   const Rect bar = handleRect();
-  renderer.drawRectFilled(bar, m_dragging || isHovered() ? theme.palette.surfaceHover : theme.palette.surface, 3.f);
+  const auto handle = detail::GripStyle::sample(renderer, theme, m_gripFade, isHovered() && !m_hotGrip, m_dragging, theme.palette.border);
+  handle.paint(renderer, bar, horizontal);
   if (!m_collapsed && (horizontal ? bar.height : bar.width) >= 48.f && util::min(bar.width, bar.height) >= 3.f) {
     const Vec2 center = util::rectCenter(bar);
-    const Color ink = m_dragging || (isHovered() && !m_hotGrip) ? theme.palette.accent : theme.palette.textSecondary;
+    const Color ink = handle.mark;
     for (float offset : {-5.f, 0.f, 5.f}) {
       const float x = center.x + (horizontal ? 0.f : offset);
       const float y = center.y + (horizontal ? offset : 0.f);

@@ -3,6 +3,7 @@
 #include "glacier/widgets/bars/MenuBar.hpp"
 #include "glacier/widgets/bars/ToolBarManager.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/core/GripStyle.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -427,6 +428,7 @@ int ToolBar::itemAt(Vec2 pos) const {
 bool ToolBar::handleMouseMove(const Vec2& pos) {
   m_hoveredIndex = itemAt(pos);
   setHovered(isEnabled() && isVisible() && geometry().contains(pos));
+  m_gripHovered = isHovered() && (vertical() ? pos.y < geometry().y + 16 : pos.x < geometry().x + 16);
   return isHovered();
 }
 
@@ -449,9 +451,13 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled({icon.x, icon.y, 4.f, icon.height}, theme.palette.accent);
   }
   if (m_movable) {
+    const auto grip = detail::GripStyle::sample(renderer, theme, m_gripFade, m_gripHovered, m_dragging, theme.palette.border);
+    const auto strip = vertical() ? Rect{g.x + 4, g.y + 3, g.width - 8, 11} : Rect{g.x + 3, g.y + 4, 11, g.height - 8};
+    renderer.drawRectBorderGradient(strip, util::colorLerp(grip.face, grip.mark, .26f), theme.palette.base, 1, 3);
+    renderer.drawRectFilled(strip.inset(Margins::uniform(1)), util::colorLerp(theme.palette.surface, grip.face, .26f + .65f * grip.hover), 2);
     for (float y = -6; y <= 6; y += 4) {
       for (float x : {5.f, 9.f}) {
-        renderer.drawRectFilled(vertical() ? Rect{g.x + g.width * .5f + y - 1, g.y + x, 2, 2} : Rect{g.x + x, g.y + g.height * .5f + y - 1, 2, 2}, theme.palette.textSecondary, 1);
+        renderer.drawRectFilled(vertical() ? Rect{g.x + g.width * .5f + y - 1, g.y + x, 2, 2} : Rect{g.x + x, g.y + g.height * .5f + y - 1, 2, 2}, grip.mark, 1);
       }
     }
   }
