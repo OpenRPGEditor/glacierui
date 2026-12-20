@@ -22,20 +22,23 @@
 
 namespace glacier {
 WidgetFactory::WidgetFactory() {
-  registerType<Label>("Label");
-  registerType<PushButton>("PushButton");
-  registerType<CheckBox>("CheckBox");
-  registerType<RadioButton>("RadioButton");
-  registerType<LineEdit>("LineEdit");
-  registerType<Slider>("Slider");
-  registerType<Dial>("Dial");
-  registerType<ProgressBar>("ProgressBar");
-  registerType<Spring>("Spring");
-  registerType("Spacer", [](Widget& parent, const Properties&) {
-    auto* spacer = parent.emplaceChild<Widget>();
-    spacer->setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
-    return describe(*spacer);
-  });
+  registerType<Label>("Label", "Display");
+  registerType<PushButton>("PushButton", "Buttons");
+  registerType<CheckBox>("CheckBox", "Buttons");
+  registerType<RadioButton>("RadioButton", "Buttons");
+  registerType<LineEdit>("LineEdit", "Input");
+  registerType<Slider>("Slider", "Input");
+  registerType<Dial>("Dial", "Input");
+  registerType<ProgressBar>("ProgressBar", "Display");
+  registerType<Spring>("Spring", "Layout");
+  registerType(
+      "Spacer",
+      [](Widget& parent, const Properties&) {
+        auto* spacer = parent.emplaceChild<Widget>();
+        spacer->setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
+        return describe(*spacer);
+      },
+      "Layout");
 }
 
 namespace {
@@ -110,7 +113,8 @@ bool validProperty(std::string_view name, const Json& value) {
 class Builder {
 public:
   Builder(DiagnosticBag& diagnostics, const WidgetFactory& factory)
-  : m_diagnostics(diagnostics), m_factory(factory) {}
+  : m_diagnostics(diagnostics)
+  , m_factory(factory) {}
 
   Widget* add(Widget& parent, const Json& node, std::string_view path, unsigned depth = 0) {
     if (depth > 32 || ++m_count > 4096) {
@@ -255,9 +259,7 @@ std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const
   return {it->second.signal};
 }
 
-std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const {
-  return slotsForControl(m_controls, widget);
-}
+std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const { return slotsForControl(m_controls, widget); }
 
 bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
   const auto document = Json::parse(json, nullptr, false);
