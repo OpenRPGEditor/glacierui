@@ -22,8 +22,13 @@ struct GripStyle {
     return {util::colorLerp(util::colorLerp(idle, hot, hover), active, held), util::colorLerp(p.textPrimary, p.accentText, held), hover, held};
   }
 
-  void paint(render::Renderer& renderer, Rect rect, bool vertical) const {
-    const float px = renderer.pixelSize();
+  // Center the visual ridge inside the larger interaction target.
+  void paint(render::Renderer& renderer, Rect bounds, bool vertical) const {
+    const float pixel = renderer.pixelSize();
+    const float width = util::min(vertical ? bounds.width : bounds.height, std::round((2.f + hover + held) / pixel) * pixel);
+    const auto center = util::rectCenter(bounds);
+    const auto start = std::round(((vertical ? center.x : center.y) - width * .5f) / pixel) * pixel;
+    const Rect rect = vertical ? Rect{start, bounds.y, width, bounds.height} : Rect{bounds.x, start, bounds.width, width};
     const float span = vertical ? rect.width : rect.height;
     if (span <= 0)
       return;
@@ -32,7 +37,7 @@ struct GripStyle {
       renderer.drawRectFilled(area, color);
     };
     stripe(0, span, face);
-    const float rim = util::min(px, span * .5f);
+    const float rim = util::min(pixel, span * .5f);
     stripe(0, rim, util::colorLerp(face, Color::fromHex(0xffffff), .18f + .14f * hover));
     stripe(span - rim, rim, util::colorLerp(face, Color::fromHex(0), .48f));
     if (held > 0)

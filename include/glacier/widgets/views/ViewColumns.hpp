@@ -41,10 +41,7 @@ public:
   void paintDivider(render::Renderer& renderer, const Theme& theme, int column, float x, Rect bounds, Color border) {
     auto& fade = ensure(column).fade;
     const auto grip = GripStyle::sample(renderer, theme, fade, m_hover == column, m_drag == column, border);
-    const float pixel = renderer.pixelSize();
-    const float width = std::round((3 + grip.hover + 2 * grip.held) / pixel) * pixel;
-    const float left = std::round((x - width * .5f) / pixel) * pixel;
-    grip.paint(renderer, {left, bounds.y, width, bounds.height}, true);
+    grip.paint(renderer, {x - 4, bounds.y, 8, bounds.height}, true);
     if (m_drag == column || m_hover == column)
       renderer.requestCursor(Cursor::Shape::ResizeHorizontal);
   }
