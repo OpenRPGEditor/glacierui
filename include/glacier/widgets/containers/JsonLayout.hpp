@@ -1,7 +1,9 @@
 #pragma once
 
 #include "glacier/core/DiagnosticBag.hpp"
-#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/containers/WidgetFactory.hpp"
+
+#include <optional>
 
 namespace glacier {
 
@@ -34,6 +36,13 @@ public:
   [[nodiscard]] int indexAt(Vec2 point) const noexcept;
   [[nodiscard]] Widget* widgetAt(Vec2 point) const noexcept;
 
+  WidgetFactory& factory() noexcept { return m_factory; }
+
+  // Connections are [sender, signal, receiver, slot, optional value].
+  // An empty receiver routes the named action to the host.
+  [[nodiscard]] std::vector<std::string_view> signalsFor(const Widget& widget) const;
+  [[nodiscard]] std::vector<std::string_view> slotsFor(const Widget& widget) const;
+
   [[nodiscard]] std::string value(std::string_view id) const;
   bool setValue(std::string_view id, std::string_view value);
 
@@ -46,12 +55,30 @@ public:
   // Only user input emits actions. A handler can safely replace the layout.
   Signal<const JsonLayoutEvent&> action;
 
+  struct Connection {
+    std::string sender;
+    std::string signal;
+    std::string receiver;
+    std::string slot;
+    std::optional<std::string> value;
+  };
+
+  const auto& connections() const noexcept { return m_connections; }
+
 private:
-  void bind(Widget& control, std::string name);
+  struct PendingAction {
+    JsonLayoutEvent event;
+    std::string_view signal;
+  };
+
+  WidgetFactory m_factory;
+  std::unordered_map<const Widget*, WidgetFactory::Control> m_controls;
+  void invoke(const Connection& connection, std::string_view value);
   bool dispatch(const render::InputEvent& event);
   Widget* m_root = nullptr;
   Widget* m_pressed = nullptr;
-  std::vector<JsonLayoutEvent>* m_pending = nullptr;
+  std::vector<Connection> m_connections;
+  std::vector<PendingAction>* m_pending = nullptr;
 };
 
 } // namespace glacier
