@@ -79,7 +79,10 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
   const int w = static_cast<int>(util::max(1u, desc.width));
   const int h = static_cast<int>(util::max(1u, desc.height));
   if (desc.popupMenu) {
-    secWindow = SDL_CreatePopupWindow(parent, desc.x, desc.y, w, h, SDL_WINDOW_POPUP_MENU | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    // Match the parent's graphics surface up front. Recreating an already
+    // visible popup in SDL_CreateRenderer can generate an immediate focus loss.
+    const auto surface = SDL_GetWindowFlags(parent) & (SDL_WINDOW_OPENGL | SDL_WINDOW_VULKAN | SDL_WINDOW_METAL);
+    secWindow = SDL_CreatePopupWindow(parent, desc.x, desc.y, w, h, SDL_WINDOW_POPUP_MENU | SDL_WINDOW_HIGH_PIXEL_DENSITY | surface);
   } else {
     const auto props = SDL_CreateProperties();
     if (!props) {
