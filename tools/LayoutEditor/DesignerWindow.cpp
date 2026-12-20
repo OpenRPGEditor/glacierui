@@ -2,6 +2,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/dock/DockManager.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
@@ -29,6 +30,73 @@ struct DesignerWindow::Impl {
   DockWidget propertyDock{tr("Properties")};
   DockWidget widgetDock{tr("Widgets")};
   std::unique_ptr<WindowManager> windows;
+#if GLACIER_DEV_LAYOUTS
+  Action editModes{trKey("Edit mode toolbar")}, editTools{trKey("Edit tools toolbar")}, editFiles{trKey("Edit file toolbar")};
+  std::unique_ptr<DesignerWindow> live;
+  render::RenderWindow* child = nullptr;
+  bool closeAfterChild = false;
+  bool attached = false;
+  bool liveSnapshot = false;
+  void editToolbar(ToolBar& bar) {
+    if (live || !windows)
+      return;
+    LayoutDefinition snapshot{.root = {.type = "Canvas", .id = "toolbar"}};
+    for (auto* action : bar.items()) {
+      const auto rect = bar.localBounds(*action);
+      snapshot.root.children.push_back({.type = "PushButton",
+                                        .id = "action" + std::to_string(snapshot.root.children.size()),
+                                        .text = std::string(action->text()),
+                                        .toolTip = std::string(action->toolTip()),
+                                        .x = rect.x,
+                                        .y = rect.y,
+                                        .width = rect.width,
+                                        .height = rect.height});
+    }
+    child = windows->createWindow({.title = tr("Live designer"), .width = 1120, .height = 640});
+    if (!child) {
+      message = tr("Could not open the live designer");
+      return;
+    }
+    live = std::make_unique<DesignerWindow>(*child);
+    live->setDocument(snapshot.toJson());
+    live->m_impl->message = tr("Live toolbar — edit positions, sizes, labels and tooltips");
+    attached = true;
+    live->m_impl->liveSnapshot = true;
+    live->documentChanging.connect([this] {
+      attached = false;
+      live->m_impl->liveSnapshot = false;
+    });
+    live->editor().sourceChanged.connect([this, &bar](std::string_view) {
+      if (!attached || !live->editor().isValid())
+        return;
+      auto& preview = live->editor().preview();
+      auto* root = preview.rootWidget();
+      if (!root || root->children().size() != bar.items().size()) {
+        live->m_impl->message = tr("Keep all original toolbar buttons and IDs");
+        return;
+      }
+      const auto origin = root->contentsRect();
+      std::vector<Rect> bounds;
+      std::vector<PushButton*> buttons;
+      for (size_t i = 0; i < bar.items().size(); ++i) {
+        auto* button = dynamic_cast<PushButton*>(preview.widget("action" + std::to_string(i)));
+        if (!button || button->parent() != root) {
+          live->m_impl->message = tr("Keep all original toolbar buttons and IDs");
+          return;
+        }
+        const auto rect = button->geometry();
+        bounds.push_back({rect.x - origin.x, rect.y - origin.y, rect.width, rect.height});
+        buttons.push_back(button);
+      }
+      for (size_t i = 0; i < buttons.size(); ++i) {
+        bar.items()[i]->setText(std::string(buttons[i]->text()));
+        bar.items()[i]->setToolTip(std::string(buttons[i]->toolTip()));
+      }
+      bar.setLocalBounds(std::move(bounds));
+      live->m_impl->message = tr("Live toolbar");
+    });
+  }
+#endif
   DockManager docks;
   ToolTip tips;
   MenuBar menu;
@@ -121,6 +189,11 @@ struct DesignerWindow::Impl {
     addMenu(trKey("&File"), {&newLayout, &openLayout, &save, &saveAs, &reload, &exportCpp, &exportC, &updateSources, &quit});
     addMenu(trKey("&Edit"), {&undo, &redo, &remove, &spring, &snap});
     addMenu(trKey("&View"), {&designMode, &connections, &preview, &resourceModeAction, &widgets, &json, &vsync});
+#if GLACIER_DEV_LAYOUTS
+    editModes.triggered.connect([this](bool) { editToolbar(modes); });
+    editTools.triggered.connect([this](bool) { editToolbar(tools); });
+    editFiles.triggered.connect([this](bool) { editToolbar(files); });
+#endif
     addMenu(trKey("&Help"), {&help, &about});
 #ifdef __APPLE__
     const std::string command = "Cmd+";
@@ -396,6 +469,13 @@ struct DesignerWindow::Impl {
     std::function<void()> saveChanges;
     if (editor.isValid())
       saveChanges = [this, next] { saveLayout(next); };
+#if GLACIER_DEV_LAYOUTS
+    if (liveSnapshot)
+      next = [this, proceed = std::move(next)] {
+        editor.setSource(saved);
+        proceed();
+      };
+#endif
     prompt.ask(tr("Unsaved layout"),
                editor.isValid() ? trFormat("Save changes to {}?", file.empty() ? tr("Untitled") : file.filename().string())
                                 : tr("This layout contains errors. Cancel to correct them or discard the changes."),
@@ -405,6 +485,13 @@ struct DesignerWindow::Impl {
   void requestClose() {
     if (modal() || finished)
       return;
+#if GLACIER_DEV_LAYOUTS
+    if (live) {
+      closeAfterChild = true;
+      live->requestClose();
+      return;
+    }
+#endif
     closing = true;
     menu.closeMenus();
     guardLayout([this] {
@@ -495,6 +582,13 @@ struct DesignerWindow::Impl {
     if (!windows) {
       windows = std::make_unique<WindowManager>(renderer.device());
       docks.setWindowManager(windows.get());
+#if GLACIER_DEV_LAYOUTS
+      if (&window == &renderer.window()) {
+        auto* dev = menu.addMenu(trKey("&Developer"));
+        for (auto* action : {&editModes, &editTools, &editFiles})
+          dev->addAction(action);
+      }
+#endif
     }
     constexpr auto translationInterval = std::chrono::milliseconds(500);
     const auto start = Clock::now();
@@ -528,17 +622,20 @@ struct DesignerWindow::Impl {
     const auto width = metrics.logicalViewportWidth();
     const auto height = metrics.logicalViewportHeight();
     menu.setGeometry({0, 0, width, menu.sizeHint().height});
+    float rowHeight = 0;
     float y = menu.geometry().bottom() + 5;
     for (auto* bar : bars) {
       const auto size = bar->sizeHint();
       if (x > 0 && x + size.width > width) {
         x = 0;
-        y += size.height;
+        y += rowHeight;
+        rowHeight = 0;
       }
+      rowHeight = util::max(rowHeight, size.height);
       bar->setGeometry({x, y, bar == &files ? width - x : size.width, size.height});
       x += size.width;
     }
-    const float top = resourceMode ? modes.geometry().bottom() : files.geometry().bottom();
+    const float top = resourceMode ? modes.geometry().bottom() : y + rowHeight;
     if (resourceMode)
       resources.layout({0, top, width, util::max(0.f, height - top)});
     else
@@ -598,6 +695,19 @@ struct DesignerWindow::Impl {
     renderer.endFrame(window, present);
     if (!resourceMode)
       docks.renderFloatingWindows(renderer, theme);
+#if GLACIER_DEV_LAYOUTS
+    if (live) {
+      if (!live->update(renderer, theme, present)) {
+        live.reset();
+        windows->removeWindow(child);
+        child = nullptr;
+        if (closeAfterChild)
+          requestClose();
+        closeAfterChild = false;
+      } else if (!live->closePending())
+        closeAfterChild = false;
+    }
+#endif
     return true;
   }
 };

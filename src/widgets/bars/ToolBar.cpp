@@ -113,6 +113,14 @@ float ToolBar::buttonWidth(const Action& action) const {
 }
 
 Size ToolBar::sizeHint() const {
+#if GLACIER_DEV_LAYOUTS
+  if (!m_bounds.empty()) {
+    Size extent{80, m_buttonSize + 6};
+    for (const auto& rect : m_bounds)
+      extent = extent.expandedTo({rect.right() + 8, rect.bottom() + 3});
+    return extent;
+  }
+#endif
   float width = m_movable ? 20.f : 10.f;
   for (auto* action : m_items) {
     width += action ? buttonWidth(*action) + 6.f : 12.f;
@@ -362,6 +370,18 @@ void ToolBar::renderFloating(render::Renderer& renderer, const Theme& theme, boo
   renderer.endFrame(*m_window, present);
 }
 
+#if GLACIER_DEV_LAYOUTS
+Rect ToolBar::localBounds(const Action& action) const {
+  float cursor = m_movable ? 18.f : 8.f;
+  for (auto* item : m_items) {
+    auto r = nextItem(cursor, item);
+    if (item == &action)
+      return {r.x - geometry().x, r.y - geometry().y, r.width, r.height};
+  }
+  return {};
+}
+#endif
+
 Rect ToolBar::nextItem(float& cursor, const Action* action) const {
   const auto& g = geometry();
   if (!action) {
@@ -377,6 +397,17 @@ Rect ToolBar::nextItem(float& cursor, const Action* action) const {
   const float width = buttonWidth(*action);
   const Rect r{g.x + cursor, g.y + 3, width, g.height - 6};
   cursor += width + 6;
+#if GLACIER_DEV_LAYOUTS
+  if (!m_bounds.empty()) {
+    const auto index = size_t(std::ranges::find(m_items, action) - m_items.begin());
+    if (index < m_bounds.size()) {
+      auto custom = m_bounds[index];
+      custom.x += g.x;
+      custom.y += g.y;
+      return custom;
+    }
+  }
+#endif
   return r;
 }
 

@@ -26,6 +26,10 @@ public:
       clearHover();
   }
 
+#if GLACIER_DEV_LAYOUTS
+  [[nodiscard]] Rect localBounds(const Action& action) const;
+  void setLocalBounds(std::vector<Rect> bounds) { m_bounds = std::move(bounds); }
+#endif
   void addSeparator() { m_items.push_back(nullptr); }
 
   [[nodiscard]] const std::vector<Action*>& items() const noexcept { return m_items; }
@@ -106,6 +110,9 @@ private:
   Rect m_docked{};
   std::unique_ptr<render::RenderWindow> m_window;
   void updateFloatingGeometry();
+#if GLACIER_DEV_LAYOUTS
+  std::vector<Rect> m_bounds;
+#endif
   std::vector<Action*> m_items;
   int m_hoveredIndex = -1;
 };
