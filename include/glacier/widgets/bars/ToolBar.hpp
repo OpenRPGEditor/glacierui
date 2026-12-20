@@ -42,7 +42,10 @@ public:
   bool handleClick(const Vec2& pos);
   bool handleMouseMove(const Vec2& pos);
 
-  void clearHover() noexcept { m_hoveredIndex = -1; }
+  void clearHover() noexcept {
+    m_hoveredIndex = -1;
+    m_gripHovered = false;
+  }
 
   [[nodiscard]] Size sizeHint() const override;
   using Area = dock::DockArea;
@@ -97,6 +100,8 @@ private:
   bool vertical() const;
   Rect nextItem(float& cursor, const Action* action) const;
   int itemAt(Vec2 pos) const;
+  Transition<float> m_gripFade;
+  bool m_gripHovered{};
   bool m_dragging = false;
   Vec2 m_press{};
   Vec2 m_offset{};

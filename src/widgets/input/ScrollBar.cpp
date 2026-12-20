@@ -24,11 +24,15 @@ void ScrollBar::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto style = animatedStyle(renderer, theme, "ScrollBar",
                                    {!isEnabled()  ? p.textDisabled
-                                    : isPressed() ? p.accentHover
-                                    : isHovered() ? p.accent
-                                                  : util::colorLerp(p.border, p.accent, .5f),
+                                    : isPressed() ? p.accent
+                                    : isHovered() ? util::colorLerp(p.textSecondary, p.accent, .5f)
+                                                  : util::colorLerp(p.border, p.textPrimary, .35f),
                                     p.base, p.border, 1, util::min(geometry().width, geometry().height) * .5f});
   renderer.drawRect(geometry(), style.background, style.border, style.radius, style.borderWidth);
-  renderer.drawRectFilled(util::rectInset(thumbRect(), Margins::uniform(3)), style.foreground, style.radius);
+  const auto thumb = util::rectInset(thumbRect(), Margins::uniform(2));
+  renderer.drawRectFilled(thumb, style.foreground, style.radius);
+  renderer.drawRectBorderGradient(thumb, util::colorLerp(style.foreground, p.textPrimary, .38f), style.background, renderer.pixelSize(), style.radius);
+  if (isEnabled() && isPressed())
+    renderer.drawRectFilled(thumb.inset(Margins::uniform(3)), p.accentText, style.radius);
 }
 } // namespace glacier

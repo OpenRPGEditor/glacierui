@@ -37,7 +37,9 @@ void Dial::paint(render::Renderer& renderer, const Theme& theme) {
   if (r < 3) {
     return;
   }
-  const auto style = animatedStyle(renderer, theme, "Dial", {p.accent, isHovered() ? p.surfaceHover : p.surface, p.border, 1, r});
+  const bool held = isEnabled() && isPressed();
+  const auto rim = held ? p.focusBorder.value_or(p.accent) : isHovered() ? p.hoverBorder.value_or(p.textSecondary) : p.border;
+  const auto style = animatedStyle(renderer, theme, "Dial", {p.accent, held ? p.surfaceActive : isHovered() ? p.surfaceHover : p.surface, rim, held ? 2.f : 1.f, r});
   const Vec2 c = util::rectCenter(g);
   renderer.drawRect({c.x - r, c.y - r, 2 * r, 2 * r}, style.background, style.border, style.radius, style.borderWidth);
   auto ray = [&](float t, float length) {

@@ -40,7 +40,7 @@ Size Slider::sizeHint() const { return {util::max(140.0f, minimumSize().width), 
 
 void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
-  const auto ink = !isEnabled() ? p.textDisabled : isPressed() || isHovered() ? p.accentHover : p.accent;
+  const auto ink = !isEnabled() ? p.textDisabled : isPressed() ? p.accent : isHovered() ? util::colorLerp(p.accent, p.textPrimary, .28f) : util::colorLerp(p.accent, p.textSecondary, .35f);
   const auto style = animatedStyle(renderer, theme, "Slider", {ink, p.base, p.border, 1.f, 3.f});
   const auto track = trackRect();
   const auto knob = knobRect();
@@ -48,6 +48,9 @@ void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   const auto center = util::rectCenter(knob);
   renderer.drawRectFilled({track.x, track.y, center.x - track.x, track.height}, style.foreground, style.radius);
   detail::valueMarker(renderer, center, knob.width * .5f, style.foreground, style.background);
+  renderer.drawRectBorderGradient(knob, util::colorLerp(style.foreground, p.textPrimary, .5f), style.border, renderer.pixelSize(), knob.width * .5f);
+  if (isEnabled() && isPressed())
+    detail::dot(renderer, center, knob.width * .17f, p.accentText);
 }
 
 void Slider::paintFocus(render::Renderer& renderer, const Theme& theme) {

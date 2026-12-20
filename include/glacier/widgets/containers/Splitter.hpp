@@ -54,6 +54,7 @@ private:
   Widget* m_first = nullptr;
   Widget* m_second = nullptr;
   float m_ratio = 0.5f;
+  Transition<float> m_gripFade;
   bool m_dragging = false;
 };
 

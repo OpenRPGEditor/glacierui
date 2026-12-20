@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/GripStyle.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <cmath>
 #include <vector>
@@ -37,22 +38,15 @@ public:
     cancel();
   }
   bool resizable() const { return m_enabled; }
-  void paintDivider(render::Renderer& renderer, const Theme& theme, int column, float x, Rect bounds, Color border) const {
-    const auto& palette = theme.palette;
-    const auto stripe = [&](float width, Color color) {
-      const auto pixel = renderer.pixelSize();
-      const float left = std::round((x - width * .5f) / pixel) * pixel;
-      renderer.drawRectFilled({left, bounds.y, width, bounds.height}, color);
-    };
-    if (m_drag == column) {
-      stripe(6.f, palette.focusBorder.value_or(palette.accent));
-      stripe(2.f, palette.accentText);
-    } else if (m_hover == column) {
-      stripe(3.f, palette.hoverBorder.value_or(palette.accentHover));
-    } else {
-      const auto ink = palette.systemColors ? border : util::colorLerp(border, palette.textPrimary, .32f);
-      stripe(2.f, ink);
-    }
+  void paintDivider(render::Renderer& renderer, const Theme& theme, int column, float x, Rect bounds, Color border) {
+    auto& fade = ensure(column).fade;
+    const auto grip = GripStyle::sample(renderer, theme, fade, m_hover == column, m_drag == column, border);
+    const float pixel = renderer.pixelSize();
+    const float width = std::round((3 + grip.hover + 2 * grip.held) / pixel) * pixel;
+    const float left = std::round((x - width * .5f) / pixel) * pixel;
+    grip.paint(renderer, {left, bounds.y, width, bounds.height}, true);
+    if (m_drag == column || m_hover == column)
+      renderer.requestCursor(Cursor::Shape::ResizeHorizontal);
   }
   void cancel() { m_drag = m_hover = m_fit = -1; }
   template <class Measure>
@@ -114,6 +108,7 @@ public:
 
 private:
   struct Column {
+    Transition<float> fade;
     float width{};
     Alignment alignment = Alignment::Leading;
   };
