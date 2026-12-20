@@ -619,7 +619,6 @@ int main(int argc, char** argv) try {
       return;
     }
 
-    (void)menuBar->handleMouseMove(mp);
     if (!toolBar->isFloating()) {
       (void)toolBar->handleMouseMove(mp);
     }
@@ -737,7 +736,7 @@ int main(int argc, char** argv) try {
         return;
       }
     }
-    if (!aboutDialog.isOpen() && menuBar->handleKey(ev)) {
+    if (!aboutDialog.isOpen() && menuBar->handleEvent(ev)) {
       return;
     }
     if (!aboutDialog.isOpen() && menuBar->openMenuIndex() < 0 && (toolBar->handleEvent(renderer, ev) || dockManager.handleEvent(ev))) {
@@ -799,9 +798,6 @@ int main(int argc, char** argv) try {
     if (ev.type == render::InputEventType::MouseDown && ev.button == 1) {
       const Vec2 p{ev.x, ev.y};
       lastMousePos = p;
-      if (menuBar->handleClick(p)) {
-        return;
-      }
       if (!toolBar->isFloating() && toolBar->handleClick(p)) {
         return;
       }
