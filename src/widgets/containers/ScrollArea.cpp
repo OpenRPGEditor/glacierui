@@ -21,7 +21,7 @@ float ScrollArea::maxScrollY() const noexcept {
 
 Rect ScrollArea::scrollbarTrackRect() const noexcept {
   const Rect& g = geometry();
-  if (maxScrollY() <= 0.0f || g.height <= 8.0f) {
+  if ((m_autoHide && maxScrollY() <= 0.0f) || g.height <= 8.0f) {
     return {};
   }
   return {g.right() - 8.0f, g.y + 2.0f, 6.0f, util::max(0.0f, g.height - 4.0f)};
@@ -31,7 +31,7 @@ Rect ScrollArea::scrollbarThumbRect() const noexcept {
   const Rect track = scrollbarTrackRect();
   const float maxS = maxScrollY();
   if (track.height <= 0.0f || maxS <= 0.0f) {
-    return {};
+    return track;
   }
   const Rect& g = geometry();
   const float contentH = g.height + maxS;
@@ -64,7 +64,7 @@ void ScrollArea::updateContentGeometry() {
   const float maxS = maxScrollY();
   m_scrollOffsetY = util::clamp(m_scrollOffsetY, 0.0f, maxS);
   const float contentH = util::max(g.height, util::max(m_content->sizeHint().height, m_content->minimumSizeHint().height));
-  const float scrollbarReserve = (maxS > 0.0f) ? 10.0f : 0.0f;
+  const float scrollbarReserve = (!m_autoHide || maxS > 0.0f) ? 10.0f : 0.0f;
   m_content->setGeometry({g.x, g.y - m_scrollOffsetY, util::max(0.0f, g.width - scrollbarReserve), contentH});
 }
 

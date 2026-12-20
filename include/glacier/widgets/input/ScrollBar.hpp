@@ -10,6 +10,15 @@ public:
   : AbstractSlider(0, 100, 0, parent)
   , m_vertical(orientation == Orientation::Vertical) {}
 
+  void setAutoHide(bool enabled) {
+    if (m_autoHide != enabled) {
+      m_autoHide = enabled;
+      updateGeometry();
+    }
+  }
+  [[nodiscard]] bool autoHide() const noexcept { return m_autoHide; }
+  [[nodiscard]] bool isVisible() const noexcept override { return Widget::isVisible() && (!m_autoHide || maximum() > minimum()); }
+
   void setPageStep(float page) noexcept {
     if (page > 0) {
       m_page = page;
@@ -26,6 +35,7 @@ protected:
   void paint(render::Renderer&, const Theme&) override;
 
 private:
+  bool m_autoHide = true;
   bool m_vertical;
   float m_page = 20;
 };

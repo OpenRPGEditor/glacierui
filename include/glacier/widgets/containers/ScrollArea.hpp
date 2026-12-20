@@ -16,6 +16,12 @@ public:
 
   [[nodiscard]] float scrollOffsetY() const noexcept { return m_scrollOffsetY; }
 
+  void setAutoHideScrollBar(bool enabled) {
+    m_autoHide = enabled;
+    updateContentGeometry();
+  }
+  [[nodiscard]] bool autoHideScrollBar() const noexcept { return m_autoHide; }
+
   void setScrollOffsetY(float offset);
   [[nodiscard]] float maxScrollY() const noexcept;
   [[nodiscard]] Rect scrollbarTrackRect() const noexcept;
@@ -28,6 +34,7 @@ public:
 private:
   void updateContentGeometry();
 
+  bool m_autoHide = true;
   Widget* m_content = nullptr;
   float m_scrollOffsetY = 0.0f;
 };

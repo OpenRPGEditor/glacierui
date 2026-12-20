@@ -16,8 +16,11 @@ void AbstractSlider::setValue(float value) {
 }
 
 void AbstractSlider::setRange(float low, float high) {
+  const bool visible = isVisible();
   m_min = low;
   m_max = util::max(low, high);
+  if (visible != isVisible())
+    updateGeometry();
   setValue(m_value);
 }
 
