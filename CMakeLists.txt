@@ -16,6 +16,7 @@ add_library(glacier_ui STATIC
   src/core/Application.cpp
   src/core/MoLoader.cpp
   src/core/Translation.cpp
+  src/core/LineDiff.cpp
   src/core/ClipboardManager.cpp
   src/core/Cursor.cpp
   src/core/DiagnosticBag.cpp
@@ -198,6 +199,11 @@ if(GLACIER_BUILD_TESTS)
   add_executable(glacier_headered_group_tests tests/test_headered_group_box.cpp)
   target_link_libraries(glacier_headered_group_tests PRIVATE glacier_ui)
   add_test(NAME glacier_headered_group_tests COMMAND glacier_headered_group_tests)
+
+  add_executable(glacier_line_diff_tests tests/test_line_diff.cpp)
+  target_link_libraries(glacier_line_diff_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_line_diff_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_line_diff COMMAND glacier_line_diff_tests)
 
   add_executable(glacier_core_tests tests/test_core.cpp)
   target_link_libraries(glacier_core_tests PRIVATE glacier_ui)
