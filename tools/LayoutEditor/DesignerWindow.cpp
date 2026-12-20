@@ -627,6 +627,10 @@ void DesignerWindow::setDocument(std::string source) {
   d.message = tr("New layout");
   d.refreshPair();
 }
+void DesignerWindow::markClean() {
+  m_impl->saved = m_impl->editor.source();
+  m_impl->message.clear();
+}
 void DesignerWindow::requestClose() { m_impl->requestClose(); }
 bool DesignerWindow::modified() const { return m_impl->layoutDirty() || m_impl->resources.dirty(); }
 bool DesignerWindow::closePending() const { return m_impl->closing; }

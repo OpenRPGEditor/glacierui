@@ -14,6 +14,7 @@ public:
   void requestClose();
   [[nodiscard]] bool closePending() const;
   void setDocument(std::string source);
+  void markClean();
   Signal<> documentChanging;
   [[nodiscard]] bool modified() const;
   [[nodiscard]] LayoutEditor& editor();
