@@ -1,5 +1,7 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
+#include "glacier/core/String.hpp"
+#include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
@@ -13,10 +15,12 @@
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/Slider.hpp"
+#include "LayoutDecoder.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <unordered_set>
 
@@ -90,25 +94,48 @@ private:
   std::vector<Item> m_items;
 };
 
-bool positioned(const Json& node) { return node.contains("x") || node.contains("y"); }
+bool positioned(const LayoutNode& node) { return node.x || node.y; }
 
-bool validProperty(std::string_view name, const Json& value) {
-  if (name == "buddy" || name == "type" || name == "id" || name == "action" || name == "text" || name == "placeholder" || name == "styleSheet")
-    return value.is_string();
-  if (name == "tabStop" || name == "visible" || name == "enabled" || name == "checked" || name == "readOnly")
-    return value.is_boolean();
-  if (name == "children")
-    return value.is_array();
-  if (name == "x" || name == "y")
-    return value.is_number() && value >= -100000 && value <= 100000;
-  if (name == "tabIndex" || name == "stretch")
-    return value.is_number_integer() && value >= 0 && value <= 10000;
-  if (name == "padding" || name == "spacing" || name == "width" || name == "height")
-    return value.is_number() && value >= 0 && value <= 100000;
-  if (name == "min" || name == "max" || name == "step" || name == "value")
-    return value.is_number() && std::isfinite(value.get<float>());
-  return false;
+// Keep the binding with its widget, including on a failed load. Signal::emit
+// snapshots subscribers, so an earlier callback can replace the form before
+// this callback runs.
+void bindText(Widget& widget, String source, std::function<void(std::string)> apply, const WidgetFactory::Control* control = nullptr) {
+  struct Binding {
+    ScopedConnection changed;
+    bool updating{};
+  };
+  auto binding = std::make_shared<Binding>();
+  binding->changed = translations().changed.connectScoped([weak = std::weak_ptr(binding), source = std::move(source), apply = std::move(apply)] {
+    if (auto current = weak.lock(); current && current->changed.connected()) {
+      current->updating = true;
+      apply(source.str());
+      current->updating = false;
+    }
+  });
+  widget.destroyed.connect([binding](Object*) { binding->changed.disconnect(); });
+  // A translated default becomes literal data as soon as the field is edited.
+  if (control && control->signal == "textChanged" && control->subscribe)
+    control->subscribe([binding] {
+      if (!binding->updating)
+        binding->changed.disconnect();
+    });
 }
+
+struct Instance {
+  std::string prefix;
+  std::optional<std::string> text;
+  bool translatable;
+  std::optional<std::string> horizontal;
+  std::optional<std::string> vertical;
+  std::optional<float> value;
+  std::optional<bool> checked;
+  std::optional<bool> tristate;
+  std::optional<std::string> checkState;
+  std::string action;
+  Widget* control{};
+
+  std::string qualify(const std::string& name) const { return name.empty() ? name : prefix + name; }
+};
 
 class Builder {
 public:
@@ -116,108 +143,177 @@ public:
   : m_diagnostics(diagnostics)
   , m_factory(factory) {}
 
-  Widget* add(Widget& parent, const Json& node, std::string_view path, unsigned depth = 0) {
-    if (depth > 32 || ++m_count > 4096) {
+  Widget* add(Widget& parent, const LayoutNode& node, std::string_view path, unsigned depth = 0, Instance* instance = nullptr) {
+    if (depth > layout_detail::MaxDepth || ++m_count > layout_detail::MaxWidgets) {
       m_diagnostics.error("{} exceeds the layout depth or widget limit", path);
       return nullptr;
     }
-    if (node.is_string())
-      return parent.emplaceChild<Label>(node.get<std::string>());
-    if (!node.is_array() && !node.is_object()) {
-      m_diagnostics.error("{} must be a widget, a layout or a label", path);
+    if (!layout_detail::validProperties(node)) {
+      m_diagnostics.error("{} has invalid properties", path);
       return nullptr;
     }
-
-    const auto& properties = node.is_array() ? m_defaults : node;
-    for (const auto& [key, value] : properties.items()) {
-      if (key == "connections" && !depth && value.is_array())
-        continue;
-      if (!validProperty(key, value)) {
-        m_diagnostics.error("Unknown or invalid property {}.{}", path, key);
-        return nullptr;
-      }
-    }
-    const auto id = properties.value("id", "");
+    const auto id = instance ? instance->qualify(node.id) : node.id;
+    const auto* proxy = instance && node.id == "control" ? instance : nullptr;
     if (!id.empty() && !m_ids.insert(id).second) {
       m_diagnostics.error("{} reuses widget id '{}'", path, id);
       return nullptr;
     }
-    const auto& children = node.is_array() ? node : properties.contains("children") ? properties["children"] : m_empty;
-    auto type = properties.value("type", "");
+    const auto& children = node.children;
+    auto type = node.type;
     if (type.empty()) {
-      if (properties.contains("text"))
+      if (node.text)
         type = "Label";
       else
         type = std::ranges::any_of(children, positioned) ? "Canvas" : "VBox";
     }
-    const auto text = properties.value("text", "");
+    const auto& text = proxy && proxy->text ? proxy->text : node.text;
+    const bool translatable = proxy && proxy->text ? proxy->translatable : node.translatable;
+    const auto& horizontal = proxy && proxy->horizontal ? proxy->horizontal : node.horizontalTextAlignment;
+    const auto& vertical = proxy && proxy->vertical ? proxy->vertical : node.verticalTextAlignment;
+    const auto caption = [&] { return translatable && text ? tr(*text) : text.value_or(""); };
+    const bool overrideState = proxy && (proxy->checked || proxy->checkState);
+    const auto checked = overrideState ? proxy->checked : node.checked;
+    const auto& checkState = overrideState ? proxy->checkState : node.checkState;
+    const auto tristate = proxy && proxy->tristate ? proxy->tristate : node.tristate;
+    const auto value = proxy && proxy->value ? proxy->value : node.value;
+    const auto& action = proxy && !proxy->action.empty() ? proxy->action : node.action;
     Widget* widget = nullptr;
-    if (type == "Canvas" || type == "VBox" || type == "HBox" || type == "GroupBox") {
-      widget = type == "GroupBox" ? parent.emplaceChild<GroupBox>(text) : parent.emplaceChild<Widget>();
+    if (layout_detail::isContainer(node)) {
+      if (tristate || checkState) {
+        m_diagnostics.error("{} requires a check box for tristate or checkState", path);
+        return nullptr;
+      }
+      if (type == "GroupBox") {
+        auto* group = parent.emplaceChild<GroupBox>(caption());
+        if (translatable && text)
+          bindText(*group, String::tr(*text), [group](std::string title) { group->setTitle(std::move(title)); });
+        widget = group;
+      } else {
+        widget = parent.emplaceChild<Widget>();
+      }
       CanvasLayout* canvas = nullptr;
+      GridLayout* grid = nullptr;
+      const int columns = node.columns.value_or(1);
       BoxLayout* box = nullptr;
       if (type == "Canvas" || (type == "GroupBox" && std::ranges::any_of(children, positioned))) {
         canvas = widget->setLayout<CanvasLayout>();
+      } else if (type == "Grid") {
+        grid = widget->setLayout<GridLayout>();
+        grid->setSpacing(node.spacing.value_or(grid->spacing()));
+        grid->setMargins(Margins::uniform(node.padding.value_or(grid->margins().left)));
+        for (int column = 0; column < columns; ++column)
+          grid->setColumnStretch(column, 1);
       } else {
         if (type == "HBox")
           box = widget->setLayout<HBoxLayout>();
         else
           box = widget->setLayout<VBoxLayout>();
-        box->setSpacing(properties.value("spacing", box->spacing()));
-        box->setMargins(Margins::uniform(properties.value("padding", box->margins().left)));
+        box->setSpacing(node.spacing.value_or(box->spacing()));
+        box->setMargins(Margins::uniform(node.padding.value_or(box->margins().left)));
       }
       for (size_t i = 0; i < children.size(); ++i) {
         const auto& child = children[i];
-        auto* item = add(*widget, child, std::format("{}{}[{}]", path, node.is_array() ? "" : ".children", i), depth + 1);
+        auto* item = add(*widget, child, std::format("{}.children[{}]", path, i), depth + 1, instance);
         if (!item)
           return nullptr;
-        const auto& props = child.is_object() ? child : m_defaults;
         if (canvas)
-          canvas->addWidget(item, {props.value("x", 0.f), props.value("y", 0.f)});
+          canvas->addWidget(item, {child.x.value_or(0.f), child.y.value_or(0.f)});
+        else if (grid)
+          grid->addWidget(item, int(i) / columns, int(i) % columns);
         else
-          box->addWidget(item, props.value("stretch", dynamic_cast<Spring*>(item) ? 1 : 0));
+          box->addWidget(item, child.stretch.value_or(dynamic_cast<Spring*>(item) ? 1 : 0));
       }
-    } else if (properties.contains("children")) {
+    } else if (!children.empty()) {
       m_diagnostics.error("{} cannot contain children of type {}", path, type);
       return nullptr;
+    } else if (const auto* definition = m_factory.findLayout(type)) {
+      if (!m_active.insert(type).second) {
+        m_diagnostics.error("{} recursively instantiates '{}'", path, type);
+        return nullptr;
+      }
+      Instance nested{id.empty() ? std::format("@{}.", m_count) : id + ".", text, translatable, horizontal, vertical, value, checked, tristate, checkState, action};
+      widget = parent.emplaceChild<Widget>();
+      auto* layout = widget->setLayout<VBoxLayout>();
+      layout->setMargins({});
+      auto* body = add(*widget, definition->root, std::format("{}.{}", path, type), depth + 1, &nested);
+      m_active.erase(type);
+      if (!body)
+        return nullptr;
+      layout->addWidget(body);
+      for (auto link : definition->connections) {
+        link.sender = nested.qualify(link.sender);
+        link.receiver = nested.qualify(link.receiver);
+        connections.push_back(std::move(link));
+      }
+      if (!nested.control && (horizontal || vertical)) {
+        m_diagnostics.error("{} has no control for text alignment", path);
+        return nullptr;
+      }
+      if (nested.control) {
+        const auto it = controls.find(nested.control);
+        if (it == controls.end()) {
+          m_diagnostics.error("{} must designate a control with widget properties", path);
+          return nullptr;
+        }
+        auto forwarded = it->second;
+        forwarded.widget = widget;
+        controls.emplace(widget, std::move(forwarded));
+        proxies.emplace(nested.control->objectName(), id);
+      }
     } else if (const auto* create = m_factory.find(type)) {
       WidgetFactory::Properties args;
-      args.text = text;
-      args.placeholder = properties.value("placeholder", "");
-      args.readOnly = properties.value("readOnly", false);
-      if (properties.contains("checked"))
-        args.checked = properties["checked"].get<bool>();
-      args.minimum = properties.value("min", 0.f);
-      args.maximum = properties.value("max", 100.f);
-      args.value = properties.value("value", args.minimum);
-      args.step = properties.value("step", 1.f);
+      args.text = caption();
+      args.placeholder = node.placeholder;
+      args.readOnly = node.readOnly;
+      args.checked = checked;
+      args.tristate = tristate;
+      args.checkState = checkState;
+      args.minimum = node.minimum;
+      args.maximum = node.maximum;
+      args.value = value.value_or(args.minimum);
+      args.step = node.step;
       auto control = (*create)(parent, args);
       widget = control.widget;
       if (!widget || widget->parentWidget() != &parent) {
         m_diagnostics.error("{} has invalid properties for {}", path, type);
         return nullptr;
       }
+      if (translatable && text && control.setText)
+        bindText(*widget, String::tr(*text), control.setText, &control);
       controls.emplace(widget, std::move(control));
-      actions.emplace_back(widget, properties.value("action", ""));
+      actions.emplace_back(widget, action);
     } else {
       m_diagnostics.error("{} has unknown widget type '{}'", path, type);
       return nullptr;
     }
 
+    if ((horizontal || vertical) && !m_factory.findLayout(type)) {
+      auto* button = dynamic_cast<AbstractButton*>(widget);
+      if (!button) {
+        m_diagnostics.error("{} requires a button for text alignment", path);
+        return nullptr;
+      }
+      if (horizontal)
+        button->setHorizontalTextAlignment(*horizontal == "left" ? Alignment::Leading : *horizontal == "right" ? Alignment::Trailing : Alignment::Center);
+      if (vertical)
+        button->setVerticalTextAlignment(*vertical == "top" ? Alignment::Leading : *vertical == "bottom" ? Alignment::Trailing : Alignment::Center);
+    }
+    if (proxy)
+      instance->control = widget;
     widget->setObjectName(id);
-    if (properties.contains("buddy"))
-      buddies.emplace_back(dynamic_cast<Label*>(widget), properties["buddy"].get<std::string>());
-    if (properties.contains("tabIndex"))
-      widget->setTabIndex(properties["tabIndex"].get<int>());
-    if (properties.contains("tabStop"))
-      widget->setTabStop(properties["tabStop"].get<bool>());
-    widget->setEnabled(properties.value("enabled", true));
-    widget->setVisible(properties.value("visible", true));
-    if (properties.contains("width"))
-      widget->setFixedWidth(properties["width"].get<float>());
-    if (properties.contains("height"))
-      widget->setFixedHeight(properties["height"].get<float>());
-    if (properties.contains("styleSheet") && !widget->setStyleSheet(properties["styleSheet"].get_ref<const std::string&>())) {
+    if (node.buddy)
+      buddies.emplace_back(dynamic_cast<Label*>(widget), instance ? instance->qualify(*node.buddy) : *node.buddy);
+    if (node.tabIndex)
+      widget->setTabIndex(*node.tabIndex);
+    if (node.tabStop)
+      widget->setTabStop(*node.tabStop);
+    widget->setEnabled(node.enabled);
+    widget->setVisible(node.visible);
+    if (node.width)
+      widget->setFixedWidth(*node.width);
+    if (node.height)
+      widget->setFixedHeight(*node.height);
+    if (node.styleSheet && !widget->setStyleSheet(*node.styleSheet)) {
       m_diagnostics.error("{} has an invalid style sheet", path);
       return nullptr;
     }
@@ -225,6 +321,8 @@ public:
   }
 
   std::unordered_map<const Widget*, WidgetFactory::Control> controls;
+  std::vector<LayoutConnection> connections;
+  std::unordered_map<std::string, std::string> proxies;
   std::vector<std::pair<Label*, std::string>> buddies;
   std::vector<std::pair<Widget*, std::string>> actions;
 
@@ -232,8 +330,7 @@ private:
   DiagnosticBag& m_diagnostics;
   const WidgetFactory& m_factory;
   std::unordered_set<std::string> m_ids;
-  const Json m_defaults = Json::object();
-  const Json m_empty = Json::array();
+  std::unordered_set<std::string> m_active;
   size_t m_count = 0;
 };
 
@@ -245,6 +342,8 @@ auto slotsForControl(const auto& controls, const Widget& widget) {
       slots.insert(slots.end(), {"setText", "clear"});
     if (control.checkable)
       slots.insert(slots.end(), {"toggle", "setChecked"});
+    if (control.tristate)
+      slots.push_back("setCheckState");
     if (control.numeric)
       slots.push_back("setValue");
   }
@@ -261,16 +360,46 @@ std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const
 
 std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const { return slotsForControl(m_controls, widget); }
 
-bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
+namespace {
+bool parseLayout(std::string_view json, LayoutDefinition& definition, DiagnosticBag& diagnostics) {
   const auto document = Json::parse(json, nullptr, false);
   if (document.is_discarded()) {
     diagnostics.error("Invalid layout JSON");
     return false;
   }
 
+  std::string error;
+  if (!decodeLayout(document, definition, error)) {
+    diagnostics.error("{}", error);
+    return false;
+  }
+  return true;
+}
+} // namespace
+
+bool JsonLayout::registerLayout(std::string name, std::string_view json, DiagnosticBag& diagnostics, std::string category) {
+  LayoutDefinition definition;
+  return parseLayout(json, definition, diagnostics) && registerLayout(std::move(name), definition, diagnostics, std::move(category));
+}
+
+bool JsonLayout::registerLayout(std::string name, const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string category) {
+  if (name.empty() || layout_detail::isContainer(LayoutNode{.type = name}) || !m_factory.registerLayout(name, definition, std::move(category))) {
+    diagnostics.error("Invalid or duplicate widget type '{}'", name);
+    return false;
+  }
+  return true;
+}
+
+bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
+  LayoutDefinition definition;
+  return parseLayout(json, definition, diagnostics) && load(definition, diagnostics);
+}
+
+bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnostics) {
   Widget staging;
   Builder builder(diagnostics, m_factory);
-  auto* root = builder.add(staging, document, "$");
+  builder.connections = definition.connections;
+  auto* root = builder.add(staging, definition.root, "$");
   if (!root)
     return false;
 
@@ -283,38 +412,23 @@ bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
     label->setBuddy(target);
   }
 
-  std::vector<Connection> connections;
-  if (document.contains("connections")) {
-    const auto contains = [](const auto& names, std::string_view key) { return std::ranges::find(names, key) != names.end(); };
-    for (const auto& [index, link] : document["connections"].items()) {
-      if (!link.is_array() || link.size() < 4 || link.size() > 5 || !link[0].is_string() || !link[1].is_string() || !link[2].is_string() || !link[3].is_string()) {
-        diagnostics.error("Expected [sender, signal, receiver, slot] at connections[{}]", index);
-        return false;
-      }
-      Connection connection{link[0].get<std::string>(), link[1].get<std::string>(), link[2].get<std::string>(), link[3].get<std::string>(), {}};
-      const auto* sender = dynamic_cast<Widget*>(staging.findChild(connection.sender));
-      if (connection.sender.empty() || !sender || connection.signal.empty() || !builder.controls.contains(sender) || builder.controls.at(sender).signal != connection.signal) {
-        diagnostics.error("Invalid sender or signal '{}.{}' at connections[{}]", connection.sender, connection.signal, index);
-        return false;
-      }
-      const auto* receiver = dynamic_cast<Widget*>(staging.findChild(connection.receiver));
-      if (connection.slot.empty() || (!connection.receiver.empty() && (!receiver || !contains(slotsForControl(builder.controls, *receiver), connection.slot)))) {
-        diagnostics.error("Invalid receiver or slot '{}.{}' at connections[{}]", connection.receiver, connection.slot, index);
-        return false;
-      }
-      if (link.size() == 5) {
-        const auto& value = link[4];
-        if (!value.is_string() && !value.is_boolean() && !value.is_number()) {
-          diagnostics.error("Expected a string, number or boolean argument at connections[{}]", index);
-          return false;
-        }
-        connection.value = value.is_string() ? value.get<std::string>() : value.dump();
-      }
-      connections.push_back(std::move(connection));
+  const auto contains = [](const auto& names, std::string_view key) { return std::ranges::find(names, key) != names.end(); };
+  for (std::size_t index = 0; index < builder.connections.size(); ++index) {
+    const auto& connection = builder.connections[index];
+    const auto* sender = dynamic_cast<Widget*>(staging.findChild(connection.sender));
+    if (connection.sender.empty() || !sender || connection.signal.empty() || !builder.controls.contains(sender) || builder.controls.at(sender).signal != connection.signal) {
+      diagnostics.error("Invalid sender or signal '{}.{}' at connections[{}]", connection.sender, connection.signal, index);
+      return false;
+    }
+    const auto* receiver = dynamic_cast<Widget*>(staging.findChild(connection.receiver));
+    if (connection.slot.empty() || (!connection.receiver.empty() && (!receiver || !contains(slotsForControl(builder.controls, *receiver), connection.slot)))) {
+      diagnostics.error("Invalid receiver or slot '{}.{}' at connections[{}]", connection.receiver, connection.slot, index);
+      return false;
     }
   }
 
-  m_connections = std::move(connections);
+  m_connections = std::move(builder.connections);
+  m_proxies = std::move(builder.proxies);
   m_pressed = nullptr;
   auto previous = takeChild(m_root);
   m_root = root;
@@ -418,12 +532,14 @@ void JsonLayout::invoke(const Connection& connection, std::string_view value) {
     target->setEnabled(slot == "enable");
   else if (slot == "toggleVisible")
     target->setVisible(!target->isVisible());
-  else if (slot == "toggle")
-    setValue(connection.receiver, this->value(connection.receiver) == "true" ? "false" : "true");
-  else if (slot == "setVisible" || slot == "setEnabled" || slot == "setChecked") {
-    if (value != "true" && value != "false" && value != "1" && value != "0")
+  else if (slot == "toggle") {
+    const auto state = this->value(connection.receiver);
+    const bool tristate = m_controls.at(target).tristate;
+    setValue(connection.receiver, state == "true" ? "false" : (tristate && state == "false") ? "partial" : "true");
+  } else if (slot == "setVisible" || slot == "setEnabled" || slot == "setChecked") {
+    if (value != "true" && value != "partial" && value != "false" && value != "1" && value != "0")
       return;
-    const bool flag = value == "true" || value == "1";
+    const bool flag = value == "true" || value == "1" || value == "partial";
     if (slot == "setVisible")
       target->setVisible(flag);
     else if (slot == "setEnabled")
@@ -435,7 +551,7 @@ void JsonLayout::invoke(const Connection& connection, std::string_view value) {
       value = {};
     if (auto it = m_controls.find(target); it != m_controls.end() && it->second.setText)
       it->second.setText(std::string(value));
-  } else if (slot == "setValue") {
+  } else if (slot == "setValue" || slot == "setCheckState") {
     setValue(connection.receiver, value);
   }
 }
@@ -456,14 +572,22 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
   std::vector<JsonLayoutEvent> outgoing;
   for (auto& [message, signal] : pending) {
     const auto count = outgoing.size();
-    for (const auto& link : m_connections) {
-      if (link.sender != message.id || link.signal != signal)
-        continue;
-      const auto& value = link.value ? *link.value : message.value;
-      if (link.receiver.empty())
-        outgoing.push_back({message.id, link.slot, value});
-      else
-        invoke(link, value);
+    // Run internal connections before forwarding through each enclosing
+    // instance. Only the outermost id emits the default action.
+    for (;;) {
+      for (const auto& link : m_connections) {
+        if (link.sender != message.id || link.signal != signal)
+          continue;
+        const auto& value = link.value ? *link.value : message.value;
+        if (link.receiver.empty())
+          outgoing.push_back({message.id, link.slot, value});
+        else
+          invoke(link, value);
+      }
+      const auto proxy = m_proxies.find(message.id);
+      if (proxy == m_proxies.end())
+        break;
+      message.id = proxy->second;
     }
     if (outgoing.size() == count)
       outgoing.push_back(std::move(message));

@@ -1,4 +1,7 @@
+#include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -14,9 +17,172 @@ void require(bool passed, std::source_location location = std::source_location::
     std::exit(EXIT_FAILURE);
   }
 }
+
+void checkButtonSizing() {
+  using namespace glacier;
+  struct Sample : PushButton {
+    using AbstractButton::alignedOrigin;
+  };
+  Sample button;
+  button.setText("Next");
+  const auto line = button.sizeHint();
+  button.setText("Next\nNext");
+  require(button.sizeHint().height > line.height && button.sizeHint().width == line.width);
+  const std::array<std::uint8_t, 4> pixel{255, 255, 255, 255};
+  button.setIcon(Image::fromRGBA8(1, 1, pixel));
+  button.setIconSize({32, 32});
+  button.setTextAlignment(Alignment::Trailing, Alignment::Leading);
+  require(button.alignedOrigin({20, 10, 100, 64}, {60, 32}, button.horizontalTextAlignment(), button.verticalTextAlignment()) == Vec2{60, 10});
+  button.setFixedSize({90, 60});
+  button.setGeometry({1, 2, 400, 400});
+  require(button.geometry() == Rect{1, 2, 90, 60} && button.sizeHint() == Size{90, 60});
+  RadioButton radio("Message");
+  radio.setFixedWidth(40);
+  radio.setFixedHeight(38);
+  require(radio.sizeHint() == Size{40, 38});
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  for (auto layout : {"Grid", "HBox", "Canvas"}) {
+    auto json = std::string(R"({"type":")") + layout + R"(","padding":0,"spacing":0,"children":[
+      {"type":"PushButton","text":"Next\nPage","id":"go","width":96,"height":56,"horizontalTextAlignment":"right","verticalTextAlignment":"bottom"},
+      {"type":"LineEdit","id":"next"}]})";
+    if (std::string_view(layout) == "Grid")
+      json.insert(1, R"("columns":2,)");
+    if (std::string_view(layout) == "Canvas")
+      json = R"({"type":"Canvas","children":[{"type":"PushButton","id":"go","width":96,"height":56,"horizontalTextAlignment":"right","verticalTextAlignment":"bottom"}]})";
+    require(form.load(json, diagnostics));
+    auto* go = dynamic_cast<PushButton*>(form.widget("go"));
+    require(go && go->horizontalTextAlignment() == Alignment::Trailing && go->verticalTextAlignment() == Alignment::Trailing);
+    for (float width : {500.f, 115.f}) {
+      form.setGeometry({0, 0, width, 30});
+      require(go->geometry().size() == Size{96, 56});
+      if (auto* next = form.widget("next"))
+        require(next->geometry().x >= go->geometry().right());
+    }
+  }
+  require(!form.load(R"({"type":"PushButton","horizontalTextAlignment":"top"})", diagnostics));
+  require(!form.load(R"({"type":"PushButton","verticalTextAlignment":"left"})", diagnostics));
+  require(!form.load(R"({"type":"Label","horizontalTextAlignment":"center"})", diagnostics));
+}
+
+void checkTranslatedText() {
+  using namespace glacier;
+  auto& service = translations();
+  const auto subscriptions = service.changed.slotCount();
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  require(form.registerLayout("Choice", R"([{"type":"PushButton","id":"control","text":"Default","translatable":true}])", diagnostics));
+  service.setPseudoTranslationEnabled(true);
+  require(form.load(R"({
+    "type":"GroupBox","text":"Options","translatable":true,"children":[
+      {"id":"caption","text":"Title","translatable":true},
+      {"type":"Choice","id":"save","text":"Save","translatable":true},
+      {"type":"Choice","id":"name","text":"Title"},
+      {"type":"LineEdit","id":"field","text":"Title","translatable":true}
+    ]
+  })",
+                    diagnostics));
+  auto* group = dynamic_cast<GroupBox*>(form.rootWidget());
+  require(group && group->title() == tr("Options") && form.value("caption") == tr("Title"));
+  require(form.value("save") == tr("Save") && form.value("name") == "Title" && form.value("field") == tr("Title"));
+  require(!form.load(R"({"text":"Bad","translatable":"true"})", diagnostics));
+  require(!form.load(R"([{"text":"Discard","translatable":true},{"type":"Unknown"}])", diagnostics));
+  service.setPseudoTranslationEnabled(false);
+  require(group->title() == "Options" && form.value("caption") == "Title" && form.value("save") == "Save" && form.value("field") == "Title");
+  require(form.setValue("field", "Edited"));
+  service.setPseudoTranslationEnabled(true);
+  require(form.value("field") == "Edited" && form.value("save") == tr("Save"));
+  require(form.load(R"(["Next"])", diagnostics));
+  require(service.changed.slotCount() == subscriptions);
+
+  // A callback registered before the text bindings may reload the form during dispatch.
+  auto replace = service.changed.connectScoped([&] { require(form.load(R"({"id":"new","text":"New"})", diagnostics)); });
+  require(form.load(R"({"text":"Old","translatable":true})", diagnostics));
+  service.setPseudoTranslationEnabled(false);
+  require(form.value("new") == "New");
+}
+
+void checkTristate() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  form.setGeometry({0, 0, 360, 180});
+  require(form.registerLayout("Choice", R"([{"type":"CheckBox","id":"control","checked":true}])", diagnostics));
+  require(form.load(R"({
+    "children":[
+      {"type":"Choice","id":"all","tristate":true,"checkState":"partial"},
+      {"type":"CheckBox","id":"mirror","tristate":true},
+      {"type":"CheckBox","id":"binary"}
+    ],
+    "connections":[
+      ["all","checkStateChanged","mirror","setCheckState"],
+      ["all","checkStateChanged","binary","setChecked"]
+    ]
+  })",
+                    diagnostics));
+  require(form.value("all") == "partial" && form.value("all.control") == "partial");
+  require(!form.setValue("binary", "partial"));
+  require(!form.setValue("all", "other") && form.value("all") == "partial");
+  std::vector<JsonLayoutEvent> events;
+  auto connection = form.action.connectScoped([&](const auto& event) { events.push_back(event); });
+  require(form.handleEvent({.type = KeyTab}));
+  for (auto value : {"true", "false", "partial"}) {
+    require(form.handleEvent({.type = KeySpace}));
+    require(form.value("all") == value && form.value("mirror") == value);
+    require(form.value("binary") == (std::string_view(value) == "false" ? "false" : "true"));
+    require(!events.empty() && events.back().id == "all" && events.back().action == "checkStateChanged" && events.back().value == value);
+  }
+  require(form.setValue("all", "false") && form.setValue("all", "partial") && events.size() == 3);
+  require(!diagnostics.hasErrors());
+  auto* root = form.rootWidget();
+  for (auto invalid : {R"({"type":"CheckBox","checkState":"invalid"})", R"({"type":"CheckBox","checked":false,"checkState":"partial"})",
+                       R"({"type":"CheckBox","tristate":false,"checkState":"partial"})", R"({"type":"RadioButton","tristate":true})", R"({"type":"CheckBox","tristate":"true"})"}) {
+    require(!form.load(invalid, diagnostics) && form.rootWidget() == root);
+  }
+}
+
+void checkGridColumns() {
+  using namespace glacier;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout grid;
+  grid.setGeometry({20, 40, 340, 160});
+  require(grid.load(R"({"type":"Grid","columns":3,"padding":8,"spacing":6,"children":["A","A","A","A","A"]})", diagnostics));
+  require(grid.childCount() == 5);
+  const auto cell = [&](int index) { return grid.childAt(index)->geometry(); };
+  require(cell(0).x == 28 && cell(0).y == 48);
+  require(cell(0).y == cell(1).y && cell(1).y == cell(2).y);
+  require(cell(1).x >= cell(0).right() + 6 && cell(2).x >= cell(1).right() + 6);
+  require(cell(3).x == cell(0).x && cell(4).x == cell(1).x);
+  require(cell(3).y >= cell(0).bottom() + 6 && cell(4).y == cell(3).y);
+  const float rightColumn = cell(2).x;
+  grid.setGeometry({20, 40, 640, 160});
+  require(cell(2).x > rightColumn && cell(4).x == cell(1).x);
+
+  DiagnosticBag invalid(DiagnosticBag::Sink{});
+  auto* original = grid.rootWidget();
+  for (const auto* source :
+       {R"({"type":"Grid","columns":0})", R"({"type":"Grid","columns":-1})", R"({"type":"Grid","columns":2.5})", R"({"type":"Grid","columns":10001})", R"({"type":"VBox","columns":2})"}) {
+    require(!grid.load(source, invalid));
+    require(grid.rootWidget() == original);
+  }
+  LayoutDefinition definition{.root = {.type = "Grid", .columns = 2, .children = {{.text = "A"}, {.text = "B"}, {.text = "C"}}}};
+  require(grid.load(definition, diagnostics));
+  require(cell(1).x > cell(0).x && cell(1).y == cell(0).y);
+  require(cell(2).x == cell(0).x && cell(2).y > cell(0).y);
+  definition.root.columns.reset();
+  require(grid.load(definition, diagnostics));
+  require(cell(0).x == cell(1).x && cell(1).x == cell(2).x);
+  require(cell(0).y < cell(1).y && cell(1).y < cell(2).y);
+  require(!diagnostics.hasErrors());
+}
 } // namespace
 
 int main() {
+  checkGridColumns();
+  checkButtonSizing();
+  checkTranslatedText();
+  checkTristate();
   using namespace glacier;
   using enum render::InputEventType;
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});

@@ -48,6 +48,7 @@ add_library(glacier_ui STATIC
   src/widgets/containers/GroupBox.cpp
   src/widgets/containers/JsonLayout.cpp
   src/widgets/containers/LayoutEditor.cpp
+  src/widgets/containers/LayoutProperties.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
   src/widgets/containers/TabWidget.cpp
@@ -229,7 +230,22 @@ if(GLACIER_BUILD_TESTS)
 endif()
 
 include(cmake/GlacierResources.cmake)
-target_link_libraries(glacier_ui PRIVATE nlohmann_json::nlohmann_json)
+include(cmake/LayoutCompiler.cmake)
+include(cmake/ProjectLayouts.cmake)
+if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_c_layout_tests tests/test_layout_c.c)
+  target_compile_features(glacier_c_layout_tests PRIVATE c_std_11)
+  glacier_compile_layout(glacier_c_layout_tests examples/layouts/Workspace.json WorkspaceC C)
+  add_test(NAME glacier_c_layout COMMAND glacier_c_layout_tests)
+  add_executable(glacier_compiled_layout_tests tests/test_compiled_layout.cpp)
+  target_link_libraries(glacier_compiled_layout_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_compiled_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
+  glacier_compile_project(glacier_compiled_layout_tests ROOTS examples/layouts tests/fixtures)
+  add_test(NAME glacier_compiled_layout COMMAND glacier_compiled_layout_tests
+    "${CMAKE_CURRENT_SOURCE_DIR}/examples/layouts/Workspace.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/Badge.widget.json")
+  set_tests_properties(glacier_compiled_layout PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+endif()
+target_link_libraries(glacier_ui PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(glacier_ui PRIVATE ZLIB::ZLIB)
 add_subdirectory(tools)
 if(GLACIER_WITH_GRC)
@@ -275,6 +291,9 @@ if(GLACIER_BUILD_EDITOR)
   add_subdirectory(tools/LayoutEditor)
 endif()
 if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_layout_properties_tests tests/test_layout_properties.cpp)
+  target_link_libraries(glacier_layout_properties_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_layout_properties COMMAND glacier_layout_properties_tests)
   add_executable(glacier_layout_editor_tests tests/test_layout_editor.cpp)
   target_link_libraries(glacier_layout_editor_tests PRIVATE glacier_ui)
   target_compile_options(glacier_layout_editor_tests PRIVATE ${GLACIER_ASSERTIONS})

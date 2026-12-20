@@ -1,5 +1,5 @@
 add_executable(glacier_editor main.cpp)
-target_link_libraries(glacier_editor PRIVATE Glacier::UI)
+target_link_libraries(glacier_editor PRIVATE Glacier::UI glacier_layout_compiler)
 if(TARGET glacier_example_assets)
   target_link_libraries(glacier_editor PRIVATE glacier_example_assets)
 endif()

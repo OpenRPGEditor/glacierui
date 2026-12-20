@@ -8,6 +8,7 @@
 #include <optional>
 
 namespace glacier {
+class AbstractButton;
 class PushButton;
 class ScriptEditor;
 class Splitter;
@@ -29,6 +30,7 @@ public:
   [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
 
   void setPaletteVisible(bool visible);
+  [[nodiscard]] bool paletteRequested() const noexcept;
   [[nodiscard]] bool isPaletteVisible() const noexcept;
   [[nodiscard]] Rect paletteItem(std::string_view type) const noexcept;
   void setConnectionMode(bool enabled);
@@ -40,9 +42,18 @@ public:
   void setSnapToGrid(bool enabled);
   [[nodiscard]] bool snapToGrid() const noexcept;
   [[nodiscard]] int selectedIndex() const noexcept { return m_selected; }
+  // Root child first. A single-control form has one implicit child at index zero.
+  [[nodiscard]] std::vector<size_t> selectedPath() const;
+  // Commit a complete edited document while keeping the current selection.
+  bool replaceSelection(std::string newSource);
 
   bool load(const std::filesystem::path& path);
   bool save(const std::filesystem::path& path);
+  void setToolBarVisible(bool visible);
+  void removeSelection();
+  void addSpring() { insert("Spring"); }
+  [[nodiscard]] bool canUndo() const { return m_position > 0; }
+  [[nodiscard]] bool canRedo() const { return m_position + 1 < m_history.size(); }
   bool undo();
   bool redo();
 
@@ -56,8 +67,7 @@ private:
   void refresh(std::string_view source);
   void insert(std::string_view type);
   void arrangePreview();
-  void select(int index);
-  void removeSelection();
+  void select(int index, std::vector<size_t> nestedPath = {});
   void place(Rect rect, std::string_view type = {});
   void paintSelection(render::Renderer& renderer, const Theme& theme);
   bool designEvent(const render::InputEvent& event);
@@ -70,6 +80,8 @@ private:
   };
   // Samples belong to a detached tree so focus, shortcuts and pointer
   // dispatch cannot activate them or leak into the live layout.
+  friend class LayoutPalette;
+  bool m_externalPalette{};
   Widget m_samples;
   std::deque<Sample> m_palette;
   PushButton* m_paletteButton{};
@@ -85,6 +97,7 @@ private:
   std::optional<float> m_scrollDrag;
   [[nodiscard]] Rect paletteThumb() const noexcept;
   size_t m_knownTypes{};
+  [[nodiscard]] Size placementSize(std::string_view type) const;
   void arrangePalette(Rect area);
   void drawPalette(render::Renderer& renderer, const Theme& theme);
   bool paletteEvent(const render::InputEvent& event);
@@ -111,22 +124,43 @@ private:
   std::optional<Drag> m_drag;
   std::optional<Vec2> m_pointer;
   int m_selected = -1;
+  std::vector<size_t> m_nestedPath;
   PushButton* m_json{};
   PushButton* m_design{};
   PushButton* m_snap{};
   PushButton* m_remove{};
+  bool m_internalTools = true;
 
   ScriptEditor* m_source{};
   JsonLayout* m_preview{};
   Splitter* m_splitter{};
-  std::vector<PushButton*> m_buttons;
+  std::vector<AbstractButton*> m_buttons;
+  ScopedConnection m_languageChanged;
   PushButton* m_undo{};
   PushButton* m_redo{};
   bool m_valid{};
   bool m_restoring{};
-  std::deque<std::string> m_history;
+  bool m_editingSelection{};
+  struct Revision {
+    std::string source;
+    int selected = -1;
+    std::vector<size_t> nestedPath;
+  };
+  std::deque<Revision> m_history;
   size_t m_position{};
   std::deque<std::string> m_events;
   std::string m_error;
+};
+// A host can put the same palette in a separate dock. Its editor must outlive it.
+class LayoutPalette final : public Widget {
+public:
+  explicit LayoutPalette(LayoutEditor& editor);
+  ~LayoutPalette() override;
+  void setGeometry(const Rect& rect) override;
+  void render(render::Renderer& renderer, const Theme& theme) override;
+  bool handleEvent(const render::InputEvent& event);
+
+private:
+  LayoutEditor& m_editor;
 };
 } // namespace glacier

@@ -1,0 +1,19 @@
+{
+  "type": "HBox",
+  "children": [
+    {
+      "id": "caption",
+      "text": "Badge",
+      "translatable": true
+    },
+    {
+      "type": "PushButton",
+      "id": "control",
+      "text": "Default",
+      "width": 110,
+      "height": 42,
+      "horizontalTextAlignment": "left",
+      "verticalTextAlignment": "top"
+    }
+  ]
+}

@@ -1,5 +1,13 @@
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/containers/LayoutProperties.hpp"
+#include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+
+#if GLACIER_WITH_SDL3
+#include "../src/render/platform/sdl/SdlKeys.hpp"
+#endif
 
 #include <cassert>
 #include <chrono>
@@ -9,6 +17,32 @@
 int main() {
   using namespace glacier;
   using enum render::InputEventType;
+
+#if GLACIER_WITH_SDL3
+#ifdef __APPLE__
+  constexpr auto command = SDL_KMOD_LGUI;
+#else
+  constexpr auto command = SDL_KMOD_LCTRL;
+#endif
+  const auto decode = [](SDL_Keycode key, SDL_Keymod modifiers) {
+    SDL_KeyboardEvent input{};
+    input.key = key;
+    input.mod = modifiers;
+    render::InputEvent result;
+    if (!render::sdl::decodeKeyDown(input, result))
+      return std::optional<render::InputEvent>{};
+    return std::optional{result};
+  };
+  assert(!decode(SDLK_Z, SDL_KMOD_NONE) && !decode(SDLK_Y, SDL_KMOD_LSHIFT));
+  assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
+  const auto undo = decode(SDLK_Z, command);
+  const auto redo = decode(SDLK_Z, command | SDL_KMOD_RSHIFT);
+  const auto alternate = decode(SDLK_Y, command);
+  assert(undo && undo->type == KeyUndo && undo->control && !undo->shift);
+  assert(redo && redo->type == KeyRedo && redo->control && redo->shift);
+  assert(alternate && alternate->type == KeyRedo && alternate->control && !alternate->shift);
+  assert(decode(SDLK_LEFT, command)->control);
+#endif
 
   Widget panel;
   auto* editor = panel.emplaceChild<LayoutEditor>();
@@ -38,8 +72,8 @@ int main() {
   assert(editor->handleEvent({.type = TextInput, .text = "#"}));
   assert(!editor->isValid() && !editor->error().empty());
   assert(editor->preview().widget("run") == run);
-  assert(editor->undo() && editor->isValid() && editor->source() == layout);
-  assert(editor->redo() && !editor->isValid());
+  assert(editor->handleEvent({.type = KeyUndo}) && editor->isValid() && editor->source() == layout);
+  assert(editor->handleEvent({.type = KeyRedo}) && !editor->isValid());
   assert(editor->undo());
   assert(!editor->undo());
 
@@ -137,9 +171,85 @@ int main() {
   assert(editor->paletteItem("Dial").width > 0 && editor->paletteItem("Label").width == 0);
   for (int i = 0; i < 4; ++i)
     assert(editor->handleEvent({.type = KeyBackspace}));
+  // A composite can depend on another palette entry registered later. Only
+  // valid samples can be dropped, and they retain their type on reload.
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  auto& preview = editor->preview();
+  assert(preview.registerLayout("Badge", R"(["Status",{"id":"control","type":"BadgeButton"}])", diagnostics));
+  assert(preview.registerLayout("Recursive", R"({"type":"Recursive"})", diagnostics));
+  assert(editor->setSource("[]"));
+  assert(!editor->paletteItem("Badge").width && !editor->paletteItem("Recursive").width);
+  assert(preview.registerLayout("BadgeButton", LayoutDefinition{.root = {.type = "PushButton", .id = "control", .text = "Ready"}}, diagnostics));
+  assert(editor->setSource("[]"));
+  assert(editor->paletteItem("Badge").width && !editor->paletteItem("Recursive").width);
+  assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
+  assert(editor->handleEvent({.type = TextInput, .text = "badge"}));
+  const auto badge = editor->paletteItem("Badge");
+  assert(badge.width > 0 && badge.height > 34);
+  drag(badge.pos() + Vec2{12, 12}, preview.geometry().pos() + Vec2{32, 48});
+  assert(editor->isValid() && editor->selectedIndex() == 0);
+  assert(preview.childCount() == 1 && preview.isCanvas());
+  assert(editor->source().contains(R"("Badge")") && !editor->source().contains("BadgeButton"));
+  const std::string saved(editor->source());
+  assert(editor->undo() && preview.childCount() == 0);
+  assert(editor->setSource(saved) && preview.childCount() == 1);
+  assert(preview.childAt(0)->geometry().height > 32);
+  assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
+  for (int i = 0; i < 5; ++i)
+    assert(editor->handleEvent({.type = KeyBackspace}));
+
+  {
+    LayoutEditor captions;
+    captions.setGeometry({0, 0, 1060, 560});
+    captions.setDesignMode(true);
+    assert(!captions.findChild("translatable"));
+    LayoutProperties inspector(captions);
+    inspector.setGeometry({1080, 0, 320, 720});
+    auto mark = [&] {
+      auto rect = inspector.propertyRect("translatable");
+      assert(rect.width > 0);
+      assert(inspector.handleEvent({.type = MouseDown, .x = rect.right() - 50, .y = rect.y + 10, .button = 1}));
+    };
+    auto press = [&](const Widget& target) {
+      const auto center = util::rectCenter(target.geometry());
+      for (const auto type : {MouseDown, MouseUp})
+        assert(captions.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+    };
+    constexpr auto original = R"([{"type":"HBox","children":["Name",{"type":"Slider","id":"level"}]}])";
+    assert(captions.setSource(original));
+    const auto label = [&]() { return dynamic_cast<Label*>(captions.preview().childAt(0)->children()[0].get()); };
+    press(*label());
+    assert((captions.selectedPath() == std::vector<size_t>{0, 0}));
+
+    mark();
+    assert(captions.source().contains("translatable"));
+    const auto marked = std::string(captions.source());
+    translations().setPseudoTranslationEnabled(true);
+    assert(label()->text() == tr("Name") && label()->text() != "Name");
+    assert(captions.source() == marked);
+    assert(captions.undo() && captions.source() == original);
+    assert(label()->text() == "Name");
+    assert(captions.redo());
+    assert((captions.selectedPath() == std::vector<size_t>{0, 0}));
+    assert(!captions.replaceSelection("{") && captions.source() == marked && captions.isValid());
+    mark();
+    assert(!captions.source().contains("translatable") && label()->text() == "Name");
+    translations().setPseudoTranslationEnabled(false);
+    press(*captions.preview().widget("level"));
+    assert(!inspector.propertyRect("translatable").width);
+    assert((captions.selectedPath() == std::vector<size_t>{0, 1}));
+    assert(captions.setSource(R"({"type":"PushButton","id":"save","text":"Save"})"));
+    press(*captions.preview().widget("save"));
+    mark();
+    assert(captions.preview().widget("save"));
+    assert(!captions.replaceSelection("[]"));
+    captions.setDesignMode(false);
+    assert(captions.selectedPath().empty());
+  }
+
   editor->setGeometry({0, 0, 800, 360});
   const auto startY = editor->paletteItem("Dial").y;
-  editor->handleEvent({.type = MouseMove, .x = 70, .y = 180});
+  editor->handleEvent({.type = MouseMove, .x = editor->paletteItem("Dial").x + 12, .y = 180});
   assert(editor->handleEvent({.type = MouseWheel, .y = -3}));
   assert(editor->paletteItem("Dial").y < startY);
 }

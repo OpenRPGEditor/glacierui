@@ -1,0 +1,467 @@
+#include "glacier/widgets/containers/LayoutProperties.hpp"
+
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <nlohmann/json.hpp>
+#include <set>
+
+namespace glacier {
+namespace {
+using Json = nlohmann::ordered_json;
+using Path = std::vector<size_t>;
+constexpr float RowHeight = 25;
+constexpr float ResetWidth = 23;
+
+Json* selectedNode(Json& document, const Path& path) {
+  Json* node = &document;
+  for (const auto index : path) {
+    if (node->contains("children"))
+      node = &node->at("children");
+    if (!node->is_array())
+      return node == &document && path.size() == 1 && index == 0 ? node : nullptr;
+    if (index >= node->size())
+      return nullptr;
+    node = &node->at(index);
+  }
+  return path.empty() ? nullptr : node;
+}
+
+enum class Kind { Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
+struct Property {
+  std::string key;
+  Kind kind;
+  std::string value;
+  bool specified{};
+};
+
+// The inspector describes the properties accepted by LayoutDecoder. Derived
+// groups come first, followed by the fields shared with each base class.
+std::vector<Property> describe(const Json& node, const std::string& type) {
+  std::vector<Property> rows;
+  const auto group = [&](std::string name) { rows.push_back({std::move(name), Kind::Group, {}}); };
+  const auto add = [&](const char* name, Kind kind, std::string fallback = {}) {
+    const auto entry = node.find(name);
+    const bool specified = entry != node.end();
+    if (specified)
+      fallback = entry->is_string() ? entry->get<std::string>() : entry->dump();
+    rows.push_back({name, kind, std::move(fallback), specified});
+  };
+  const auto flag = [&](const char* name, bool enabled = false) { add(name, Kind::Boolean, enabled ? "true" : "false"); };
+  const auto caption = [&] {
+    add("text", Kind::Text);
+    flag("translatable");
+  };
+  const bool button = type == "PushButton" || type == "RadioButton" || type == "CheckBox";
+  const bool range = type == "Slider" || type == "Dial" || type == "ProgressBar" || type == "SpinBox";
+  const bool box = type == "VBox" || type == "HBox" || type == "Grid" || type == "GroupBox";
+  if (type == "CheckBox") {
+    group(type);
+    flag("tristate", node.value("checkState", "") == "partial");
+    add("checkState", Kind::CheckState, node.value("checked", false) ? "checked" : "unchecked");
+  }
+  if (button) {
+    group("AbstractButton");
+    caption();
+    add("horizontalTextAlignment", Kind::Horizontal, type == "PushButton" ? "center" : "left");
+    add("verticalTextAlignment", Kind::Vertical, "center");
+    flag("checked", node.value("checkState", "unchecked") != "unchecked");
+    add("action", Kind::Text);
+  } else if (range) {
+    group(type == "Slider" || type == "Dial" ? "AbstractSlider" : type);
+    add("min", Kind::Number, "0");
+    add("max", Kind::Number, "100");
+    add("value", Kind::Number, node.contains("min") ? node.at("min").dump() : "0");
+    if (type != "ProgressBar")
+      add("step", Kind::Number, "1");
+    add("action", Kind::Text);
+  } else if (box) {
+    group(type);
+    if (type == "GroupBox")
+      caption();
+    if (type == "Grid")
+      add("columns", Kind::Number, "1");
+    add("spacing", Kind::Number, "6");
+    add("padding", Kind::Number, "8");
+  } else if (type != "Canvas" && type != "Spring" && type != "Spacer") {
+    group(type);
+    caption();
+    if (type == "Label")
+      add("buddy", Kind::Text);
+    if (type == "LineEdit") {
+      add("placeholder", Kind::Text);
+      flag("readOnly");
+    }
+    if (type != "Label")
+      add("action", Kind::Text);
+  }
+  group("Widget");
+  add("id", Kind::Text);
+  flag("enabled", true);
+  flag("visible", true);
+  for (auto name : {"x", "y", "width", "height"})
+    add(name, Kind::Number);
+  flag("tabStop", button || type == "LineEdit" || type == "Slider" || type == "Dial" || type == "SpinBox" || node.contains("tabIndex"));
+  add("tabIndex", Kind::Number);
+  add("stretch", Kind::Number, type == "Spring" ? "1" : "0");
+  add("styleSheet", Kind::Text);
+  return rows;
+}
+
+std::string typeName(const Json& node) {
+  if (node.contains("type"))
+    return node.at("type").get<std::string>();
+  if (node.contains("text"))
+    return "Label";
+  const auto& children = node.contains("children") ? node.at("children") : node;
+  return std::ranges::any_of(children, [](const auto& child) { return child.contains("x") || child.contains("y"); }) ? "Canvas" : "VBox";
+}
+
+size_t advance(std::string_view text, size_t pos, bool right) {
+  do {
+    if (right && pos < text.size())
+      ++pos;
+    else if (!right && pos)
+      --pos;
+    else
+      break;
+  } while (pos < text.size() && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80);
+  return pos;
+}
+} // namespace
+
+struct LayoutProperties::Model {
+  explicit Model(LayoutEditor& editor)
+  : editor(editor) {}
+  LayoutEditor& editor;
+  std::string source, type;
+  Path path;
+  std::set<std::string> collapsed;
+  std::vector<Property> rows;
+  ScrollBar scroll;
+  Rect area;
+  Vec2 pointer{-1, -1};
+  int editing = -1;
+  std::string draft;
+  size_t cursor{};
+  bool selected{}, error{};
+
+  void arrange(Rect bounds) {
+    area = bounds;
+    area.y += RowHeight;
+    area.height = std::max(0.f, area.height - 2 * RowHeight);
+    scroll.setPageStep(area.height);
+    scroll.setRange(0, rows.size() * RowHeight - area.height);
+    scroll.setGeometry({area.right() - 14, area.y, 14, area.height});
+    if (scroll.isVisible())
+      area.width = std::max(0.f, area.width - 14);
+  }
+
+  Rect row(int index) const { return {area.x, area.y + RowHeight * index - scroll.value(), area.width, RowHeight}; }
+
+  void sync(Rect bounds, bool force = false) {
+    const auto next = editor.selectedPath();
+    if (!force && next == path && editor.source() == source)
+      return;
+    if (next != path)
+      scroll.setValue(0);
+    path = next;
+    source = editor.source();
+    editing = -1;
+    error = false;
+    rows.clear();
+    type.clear();
+    if (editor.isValid() && !path.empty()) {
+      auto document = Json::parse(source, nullptr, false);
+      if (auto* node = selectedNode(document, path)) {
+        if (node->is_string())
+          *node = Json{{"text", *node}};
+        type = typeName(*node);
+        bool hidden = false;
+        for (auto& property : describe(*node, type)) {
+          if (property.kind == Kind::Group)
+            hidden = collapsed.contains(property.key);
+          if (!hidden || property.kind == Kind::Group)
+            rows.push_back(std::move(property));
+        }
+      }
+    }
+    arrange(bounds);
+  }
+
+  bool change(int index, bool reset = false) {
+    if (!reset && editing == index && draft == rows[index].value)
+      return true;
+    auto document = Json::parse(source, nullptr, false);
+    auto* node = selectedNode(document, path);
+    if (!node)
+      return false;
+    if (node->is_string())
+      *node = Json{{"text", *node}};
+    if (node->is_array())
+      *node = Json{{"children", *node}};
+    const auto& property = rows[index];
+    const auto& key = property.key;
+    if (reset) {
+      if (key == "text" && !node->contains("type"))
+        (*node)["type"] = "Label";
+      node->erase(key);
+    } else if (property.kind == Kind::Number) {
+      const auto parsed = Json::parse(draft, nullptr, false);
+      if (!parsed.is_number())
+        return false;
+      (*node)[key] = parsed;
+    } else if (property.kind == Kind::Boolean) {
+      const bool enabled = property.value != "true";
+      if (key == "checked")
+        node->erase("checkState");
+      if (key == "tristate" && !enabled && node->value("checkState", "") == "partial")
+        (*node)["checkState"] = "checked";
+      if (key == "translatable" && !enabled)
+        node->erase(key);
+      else
+        (*node)[key] = enabled;
+    } else if (property.kind == Kind::Horizontal || property.kind == Kind::Vertical) {
+      const bool horizontal = property.kind == Kind::Horizontal;
+      const auto* start = horizontal ? "left" : "top";
+      const auto* end = horizontal ? "right" : "bottom";
+      (*node)[key] = property.value == start ? "center" : property.value == "center" ? end : start;
+    } else if (property.kind == Kind::CheckState) {
+      node->erase("checked");
+      const bool partial = property.value == "unchecked";
+      if (partial)
+        (*node)["tristate"] = true;
+      (*node)[key] = partial ? "partial" : property.value == "partial" ? "checked" : "unchecked";
+    } else {
+      (*node)[key] = draft;
+    }
+    return editor.replaceSelection(document.dump(2));
+  }
+};
+
+LayoutProperties::LayoutProperties(LayoutEditor& editor)
+: Widget(nullptr, "LayoutProperties")
+, m_model(std::make_unique<Model>(editor)) {}
+LayoutProperties::~LayoutProperties() = default;
+
+void LayoutProperties::setGeometry(const Rect& rect) {
+  Widget::setGeometry(rect);
+  m_model->arrange(geometry());
+}
+
+Rect LayoutProperties::propertyRect(std::string_view key) {
+  auto& m = *m_model;
+  m.sync(geometry());
+  for (size_t i = 0; i < m.rows.size(); ++i)
+    if (m.rows[i].key == key)
+      return m.row(int(i));
+  return {};
+}
+
+bool LayoutProperties::handleEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (!isVisible() || !isEnabled())
+    return false;
+  auto& m = *m_model;
+  const auto bounds = geometry();
+  m.sync(bounds);
+  const Vec2 point{event.x, event.y};
+  if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp)
+    m.pointer = point;
+  if (event.type == MouseLeave || event.type == FocusLost)
+    m.pointer = {-1, -1};
+  if (event.type == MouseUp || event.type == FocusLost || event.type == MouseLeave)
+    m.scroll.setPressed(false);
+  const auto commit = [&](int index, bool reset = false) {
+    if (!m.change(index, reset)) {
+      m.error = true;
+      return false;
+    }
+    m.sync(bounds, true);
+    return true;
+  };
+  if (event.type == FocusLost || (event.type == MouseDown && !bounds.contains(point))) {
+    if (m.editing >= 0 && !commit(m.editing))
+      m.editing = -1;
+    setFocused(false);
+    return false;
+  }
+  if (event.type == MouseMove) {
+    m.scroll.setHovered(m.scroll.geometry().contains(point));
+    if (m.scroll.isPressed() && event.leftButtonHeld != false)
+      m.scroll.setValueFromPoint(point);
+    return bounds.contains(point);
+  }
+  if (event.type == MouseWheel && bounds.contains(m.pointer)) {
+    m.scroll.setValue(m.scroll.value() - event.y * RowHeight * 2);
+    return true;
+  }
+  if (event.type == MouseDown && bounds.contains(point)) {
+    if (event.button != 1)
+      return true;
+    setFocused(true);
+    if (m.scroll.isVisible() && m.scroll.geometry().contains(point)) {
+      m.scroll.setPressed(true);
+      m.scroll.setValueFromPoint(point);
+      return true;
+    }
+    if (!m.area.contains(point))
+      return true;
+    const int index = int((point.y - m.area.y + m.scroll.value()) / RowHeight);
+    if (m.editing >= 0 && m.editing != index && !commit(m.editing))
+      return true;
+    if (index >= int(m.rows.size()))
+      return true;
+    const auto& property = m.rows[index];
+    m.error = false;
+    if (property.kind == Kind::Group) {
+      if (!m.collapsed.erase(property.key))
+        m.collapsed.insert(property.key);
+      m.sync(bounds, true);
+    } else if (point.x >= m.area.right() - ResetWidth && property.specified) {
+      commit(index, true);
+    } else if (property.kind != Kind::Number && property.kind != Kind::Text) {
+      commit(index);
+    } else {
+      m.editing = index;
+      m.draft = property.value;
+      m.cursor = m.draft.size();
+      m.selected = true;
+    }
+    return true;
+  }
+  if (m.editing < 0)
+    return false;
+  if (event.type == KeyEscape) {
+    m.editing = -1;
+    m.error = false;
+    return true;
+  }
+  if (event.type == KeyEnter || event.type == KeyTab) {
+    commit(m.editing);
+    return true;
+  }
+  auto& text = m.draft;
+  auto& cursor = m.cursor;
+  if (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete) {
+    if (m.selected) {
+      text.clear();
+      cursor = 0;
+    } else if (event.type == KeyBackspace) {
+      const auto prev = advance(text, cursor, false);
+      text.erase(prev, cursor - prev);
+      cursor = prev;
+    } else if (event.type == KeyDelete) {
+      text.erase(cursor, advance(text, cursor, true) - cursor);
+    }
+    if (event.type == TextInput) {
+      text.insert(cursor, event.text);
+      cursor += event.text.size();
+    }
+  } else if (event.type == KeyLeft || event.type == KeyRight) {
+    cursor = advance(text, cursor, event.type == KeyRight);
+  } else if (event.type == KeyHome || event.type == KeyEnd) {
+    cursor = event.type == KeyHome ? 0 : text.size();
+  } else if ((event.type == KeyUp || event.type == KeyDown) && m.rows[m.editing].kind == Kind::Number) {
+    const auto value = Json::parse(text, nullptr, false);
+    const auto n = value.is_number() ? value.get<double>() : 0.;
+    text = std::format("{}", n + (event.type == KeyUp ? 1 : -1) * (event.shift ? 10 : 1));
+    cursor = text.size();
+  } else
+    return event.type == KeySpace || event.type == KeyUp || event.type == KeyDown;
+  m.error = false;
+  m.selected = false;
+  return true;
+}
+
+void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
+  if (!isVisible())
+    return;
+  auto& m = *m_model;
+  const auto bounds = geometry();
+  m.sync(bounds);
+  const auto& p = theme.palette;
+  renderer.pushClipRect(bounds);
+  renderer.drawRectFilled(bounds, p.base);
+  if (m.rows.empty()) {
+    renderer.drawText({bounds.x + 10, bounds.y + 10}, tr(m.editor.isValid() ? "Select a widget in Design mode" : "Fix the layout JSON to edit properties"), p.textSecondary);
+    renderer.popClipRect();
+    return;
+  }
+  const auto area = m.area;
+  const float split = area.x + area.width * .46f;
+  renderer.drawRectFilled({bounds.x, bounds.y, bounds.width, RowHeight}, p.surface);
+  renderer.pushClipRect({bounds.x, bounds.y, split - bounds.x, RowHeight});
+  renderer.drawText({bounds.x + 8, bounds.y + 3}, m.type, p.textPrimary);
+  renderer.popClipRect();
+  renderer.drawText({split + 6, bounds.y + 3}, tr("Value"), p.textSecondary);
+  renderer.pushClipRect(area);
+  for (int i = 0; i < int(m.rows.size()); ++i) {
+    const auto rect = m.row(i);
+    if (rect.bottom() <= area.y || rect.y >= area.bottom())
+      continue;
+    const auto& property = m.rows[i];
+    const bool hover = rect.contains(m.pointer);
+    if (property.kind == Kind::Group) {
+      renderer.drawRectFilled(rect, hover ? p.surfaceActive : p.surfaceHover);
+      const bool collapsed = m.collapsed.contains(property.key);
+      const Vec2 center{rect.x + 12, rect.y + 12};
+      for (float s : {-4.f, 4.f})
+        renderer.drawLine(center + (collapsed ? Vec2{2, 0} : Vec2{0, 2}), center + (collapsed ? Vec2{-2, s} : Vec2{s, -2}), p.textPrimary);
+      renderer.drawText({rect.x + 24, rect.y + 3}, property.key, p.textPrimary);
+      continue;
+    }
+    const bool editing = i == m.editing;
+    if (hover)
+      renderer.drawRectFilled(rect, p.surfaceHover);
+    renderer.drawLine({split, rect.y}, {split, rect.bottom()}, p.border, 1);
+    renderer.pushClipRect({rect.x, rect.y, split - rect.x, RowHeight});
+    const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : property.key;
+    renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
+    renderer.popClipRect();
+    const Rect field{split, rect.y, std::max(0.f, rect.right() - split - ResetWidth), RowHeight};
+    if (editing)
+      renderer.drawRect(field, m.selected ? p.surfaceActive : p.base, m.error ? p.danger : p.accent, 2);
+    renderer.pushClipRect(field);
+    float x = split + 6;
+    if (property.kind == Kind::Boolean) {
+      const bool on = property.value == "true";
+      renderer.drawRect({x, rect.y + 6, 13, 13}, on ? p.accent : p.base, on ? p.accent : p.border, 3);
+      if (on) {
+        renderer.drawLine({x + 3, rect.y + 12}, {x + 6, rect.y + 15}, p.base, 2);
+        renderer.drawLine({x + 6, rect.y + 15}, {x + 10, rect.y + 9}, p.base, 2);
+      }
+      x += 19;
+    }
+    const auto& value = editing ? m.draft : property.value;
+    if (editing) {
+      const float width = renderer.measureText(std::string_view(value).substr(0, m.cursor)).width;
+      x -= std::max(0.f, x + width - field.right() + 5);
+      renderer.drawLine({x + width, rect.y + 4}, {x + width, rect.bottom() - 4}, p.accent, 1);
+    }
+    const auto color = editing || property.specified ? p.textPrimary : p.textSecondary;
+    if (value.empty() && !editing)
+      renderer.drawText({x, rect.y + 3}, tr(property.kind == Kind::Number ? "Auto" : "Empty"), color);
+    else
+      renderer.drawText({x, rect.y + 3}, value, color);
+    renderer.popClipRect();
+    if (property.specified) {
+      const Vec2 arrow{rect.right() - 17, rect.y + 9};
+      const auto c = hover && m.pointer.x >= field.right() ? p.accent : p.textSecondary;
+      renderer.drawLine(arrow, arrow + Vec2{10, 0}, c);
+      renderer.drawLine(arrow + Vec2{10, 0}, arrow + Vec2{10, 8}, c);
+      renderer.drawLine(arrow + Vec2{10, 8}, arrow + Vec2{2, 8}, c);
+      for (float dy : {-4.f, 4.f})
+        renderer.drawLine(arrow, arrow + Vec2{4, dy}, c);
+    }
+  }
+  renderer.popClipRect();
+  m.scroll.render(renderer, theme);
+  const auto hint = m.error ? "Invalid value" : m.editing >= 0 ? "Enter to apply · Esc to cancel" : "Click a value · Arrow to reset";
+  renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, tr(hint), m.error ? p.danger : p.textSecondary);
+  renderer.popClipRect();
+}
+} // namespace glacier

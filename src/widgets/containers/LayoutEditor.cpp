@@ -1,5 +1,7 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
@@ -87,8 +89,10 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_splitter->setWidgets(m_source, m_preview);
   m_splitter->setRatio(.32f);
 
+  std::vector<std::string> captions;
   const auto button = [&](std::string text, auto callback) {
-    auto* control = emplaceChild<PushButton>(std::move(text));
+    captions.push_back(text);
+    auto* control = emplaceChild<PushButton>(tr(text));
     control->clicked.connect(callback);
     m_buttons.push_back(control);
     return control;
@@ -106,7 +110,7 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_snap->setChecked(true);
   m_remove = button("Remove", [this] { removeSelection(); });
   button("Spring", [this] { insert("Spring"); });
-  m_filter.setPlaceholderText("Filter widgets");
+  m_filter.setPlaceholderText(tr("Filter widgets"));
   m_paletteButton = button("Widgets", [this] { setGeometry(geometry()); });
   m_paletteButton->setCheckable(true);
   m_paletteButton->setChecked(true);
@@ -127,15 +131,30 @@ LayoutEditor::LayoutEditor(Widget* parent)
       m_events.pop_back();
     action.emit(event);
   });
+  m_languageChanged = translations().changed.connectScoped([this, captions = std::move(captions)] {
+    for (size_t i = 0; i < captions.size(); ++i)
+      m_buttons[i]->setText(tr(captions[i]));
+    m_design->setText(designMode() ? tr("Preview") : tr("Design"));
+    m_filter.setPlaceholderText(tr("Filter widgets"));
+    setGeometry(geometry());
+  });
   setSource("[]");
 }
 
+void LayoutEditor::setToolBarVisible(bool visible) {
+  m_internalTools = visible;
+  for (auto* button : m_buttons)
+    button->setVisible(visible);
+  for (auto* button : {m_paletteButton, m_connect, m_snap, m_remove})
+    button->setVisible(visible && designMode());
+  setGeometry(geometry());
+}
 void LayoutEditor::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
   const auto area = rect.inset(Margins::uniform(Gap));
-  const bool showPalette = designMode() && m_paletteButton->isChecked() && area.width >= 460;
+  const bool showPalette = paletteRequested() && (m_externalPalette || area.width >= 460);
   for (size_t i = 0; i < Tools.size(); ++i)
-    m_buttons[i]->setVisible(!showPalette);
+    m_buttons[i]->setVisible(m_internalTools && !showPalette);
   float x = area.x + (showPalette ? 0 : 56);
   float y = area.y;
   for (auto* control : m_buttons) {
@@ -149,12 +168,13 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     control->setGeometry({x, y, width, 28});
     x += width + Gap;
   }
-  const float top = y + 64;
+  const float top = m_internalTools ? y + 64 : y + ((isJsonVisible() || !m_valid) ? 28 : 0);
   const float height = util::max(0.f, area.bottom() - top - 30);
-  const float paletteWidth = showPalette ? 190.f : 0.f;
+  const float paletteWidth = showPalette && !m_externalPalette ? 190.f : 0.f;
   const float offset = paletteWidth ? paletteWidth + Gap : 0;
-  arrangePalette({area.x, top, paletteWidth, height});
-  m_splitter->setGeometry({area.x + offset, top, area.width - offset, height});
+  if (!m_externalPalette)
+    arrangePalette({area.right() - paletteWidth, top, paletteWidth, height});
+  m_splitter->setGeometry({area.x, top, area.width - offset, height});
   arrangePreview();
 }
 
@@ -163,6 +183,7 @@ void LayoutEditor::setPaletteVisible(bool visible) {
   setGeometry(geometry());
 }
 
+bool LayoutEditor::paletteRequested() const noexcept { return designMode() && m_paletteButton->isChecked(); }
 bool LayoutEditor::isPaletteVisible() const noexcept { return m_paletteArea.width > 0 && m_paletteArea.height > 0; }
 
 Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
@@ -172,22 +193,56 @@ Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
   return {};
 }
 
+Size LayoutEditor::placementSize(std::string_view type) const {
+  if (type == "Dial")
+    return {80, 80};
+  const auto item = std::ranges::find(m_palette, type, &Sample::name);
+  if (item != m_palette.end() && dynamic_cast<JsonLayout*>(item->control))
+    return item->control->sizeHint().expandedTo({144, 32});
+  return {144, 32};
+}
+
 void LayoutEditor::arrangePalette(Rect area) {
   m_paletteArea = area;
   if (!isPaletteVisible())
     return;
   const auto& factory = m_preview->factory();
-  while (m_knownTypes < factory.types().size()) {
-    const auto& [name, category] = factory.types()[m_knownTypes++];
-    if (std::ranges::find(m_groups, category, &PaletteGroup::title) == m_groups.end())
-      m_groups.push_back({category});
-    WidgetFactory::Properties props;
-    props.text = name == "Label" ? "Caption" : name == "PushButton" ? "Button" : name == "LineEdit" ? "" : "Option";
-    props.placeholder = "Enter text";
-    props.value = 58;
-    auto sample = (*factory.find(name))(m_samples, props);
-    if (sample.widget)
-      m_palette.push_back({name, category, sample.widget});
+  if (m_knownTypes != factory.types().size()) {
+    // An earlier definition may become usable after a dependency is registered.
+    // Keep existing samples stable during drags and retry unresolved entries.
+    m_knownTypes = factory.types().size();
+    std::optional<WidgetFactory> snapshot;
+    for (const auto& [name, category] : factory.types()) {
+      if (std::ranges::find(m_palette, name, &Sample::name) != m_palette.end())
+        continue;
+      Widget* sample = nullptr;
+      if (const auto* create = factory.find(name)) {
+        WidgetFactory::Properties props;
+        props.text = name == "Label" ? "Caption" : name == "PushButton" ? "Button" : name == "LineEdit" ? "" : "Option";
+        props.placeholder = "Enter text";
+        props.value = 58;
+        sample = (*create)(m_samples, props).widget;
+      } else if (factory.findLayout(name)) {
+        // Use the same widget registry as the preview without retaining a
+        // complete copy of all definitions for every thumbnail.
+        if (!snapshot)
+          snapshot.emplace(factory);
+        auto form = std::make_unique<JsonLayout>();
+        form->factory() = std::move(*snapshot);
+        DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+        const bool loaded = form->load(LayoutDefinition{.root = {.type = name}}, diagnostics);
+        *snapshot = std::move(form->factory());
+        if (loaded) {
+          sample = form.get();
+          m_samples.adoptChild(std::move(form));
+        }
+      }
+      if (!sample)
+        continue;
+      if (std::ranges::find(m_groups, category, &PaletteGroup::title) == m_groups.end())
+        m_groups.push_back({category});
+      m_palette.push_back({name, category, sample});
+    }
   }
   m_filter.setGeometry({area.x + 5, area.y + 4, area.width - 10, 28});
   m_sampleArea = {area.x, area.y + 36, area.width, util::max(0.f, area.height - 38)};
@@ -208,8 +263,11 @@ void LayoutEditor::arrangePalette(Rect area) {
       }
       if (group.collapsed)
         continue;
-      item.row = {area.x + 3, y, area.width - 9, 34};
-      y += 34;
+      float height = 34;
+      if (dynamic_cast<JsonLayout*>(item.control))
+        height = util::clamp(item.control->sizeHint().height + 6, 34.f, 96.f);
+      item.row = {area.x + 3, y, area.width - 9, height};
+      y += height;
     }
   }
   m_maxScroll = util::max(0.f, y - m_sampleArea.bottom());
@@ -323,7 +381,8 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
 void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto area = m_paletteArea;
-  renderer.drawText({area.x, area.y - 25}, "Widgets", p.textPrimary);
+  if (!m_externalPalette)
+    renderer.drawText({area.x, area.y - 25}, tr("Widgets"), p.textPrimary);
   renderer.drawRect(area, p.surface, p.border, theme.metrics.cornerRadius);
   renderer.pushClipRect(area);
   m_filter.render(renderer, theme);
@@ -411,11 +470,16 @@ std::string_view LayoutEditor::source() const { return m_source->text(); }
 void LayoutEditor::refresh(std::string_view source) {
   if (!m_restoring) {
     if (!m_history.empty()) {
-      if (m_history[m_position] == source)
+      if (m_history[m_position].source == source)
         return;
       m_history.resize(m_position + 1);
     }
-    m_history.emplace_back(source);
+    m_history.push_back({std::string(source), -1, {}});
+    if (m_editingSelection) {
+      m_history.back().selected = m_selected;
+      m_history.back().nestedPath = m_nestedPath;
+      m_editingSelection = false;
+    }
     if (m_history.size() > MaxHistory)
       m_history.pop_front();
     m_position = m_history.size() - 1;
@@ -425,12 +489,17 @@ void LayoutEditor::refresh(std::string_view source) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   m_wire = {};
   m_valid = m_preview->load(source, diagnostics);
+  if (m_knownTypes != m_preview->factory().types().size())
+    arrangePalette(m_paletteArea);
   m_error = diagnostics.lastError();
   for (auto* button : m_buttons)
     if (button != m_undo && button != m_redo && button != m_design && button != m_json)
       button->setEnabled(m_valid);
   m_drag.reset();
-  select(-1);
+  if (m_valid && designMode() && !connectionMode() && m_history[m_position].selected >= 0)
+    select(m_history[m_position].selected, m_history[m_position].nestedPath);
+  else
+    select(-1);
   if (m_valid)
     m_events.clear();
   sourceChanged.emit(source);
@@ -440,7 +509,7 @@ bool LayoutEditor::undo() {
   if (m_position == 0)
     return false;
   m_restoring = true;
-  m_source->setText(m_history[--m_position]);
+  m_source->setText(m_history[--m_position].source);
   m_restoring = false;
   return true;
 }
@@ -449,7 +518,7 @@ bool LayoutEditor::redo() {
   if (m_position + 1 >= m_history.size())
     return false;
   m_restoring = true;
-  m_source->setText(m_history[++m_position]);
+  m_source->setText(m_history[++m_position].source);
   m_restoring = false;
   return true;
 }
@@ -460,7 +529,8 @@ void LayoutEditor::insert(std::string_view type) {
     return;
   if (designMode() && type != "Spring") {
     const float offset = 16 + 32 * (m_preview->childCount() % 7);
-    place(type == "Dial" ? Rect{16, offset, 80, 80} : Rect{16, offset, 144, 32}, type);
+    const auto size = placementSize(type);
+    place({16, offset, size.width, size.height}, type);
     return;
   }
   auto node = type == "Spring" ? Json{{"type", "Spring"}} : newNode(type);
@@ -475,12 +545,12 @@ void LayoutEditor::insert(std::string_view type) {
 
 void LayoutEditor::setDesignMode(bool enabled) {
   m_design->setChecked(enabled);
-  m_design->setText(enabled ? "Preview" : "Design");
-  m_paletteButton->setVisible(enabled);
-  m_connect->setVisible(enabled);
+  m_design->setText(enabled ? tr("Preview") : tr("Design"));
+  m_paletteButton->setVisible(m_internalTools && enabled);
+  m_connect->setVisible(m_internalTools && enabled);
   setConnectionMode(false);
-  m_snap->setVisible(enabled);
-  m_remove->setVisible(enabled);
+  m_snap->setVisible(m_internalTools && enabled);
+  m_remove->setVisible(m_internalTools && enabled);
   m_drag.reset();
   select(-1);
   m_preview->handleEvent({.type = render::InputEventType::FocusLost});
@@ -493,9 +563,49 @@ void LayoutEditor::setSnapToGrid(bool enabled) { m_snap->setChecked(enabled); }
 
 bool LayoutEditor::snapToGrid() const noexcept { return m_snap->isChecked(); }
 
-void LayoutEditor::select(int index) {
+void LayoutEditor::select(int index, std::vector<size_t> nestedPath) {
   m_selected = index;
   m_remove->setEnabled(index >= 0);
+  m_nestedPath = std::move(nestedPath);
+}
+
+std::vector<size_t> LayoutEditor::selectedPath() const {
+  if (m_selected < 0 || m_history.empty())
+    return {};
+  auto path = m_nestedPath;
+  path.insert(path.begin(), size_t(m_selected));
+  return path;
+}
+
+bool LayoutEditor::replaceSelection(std::string newSource) {
+  if (!m_valid || m_selected < 0 || m_history.empty())
+    return false;
+  if (source() == newSource)
+    return true;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout candidate;
+  candidate.factory() = m_preview->factory();
+  if (!candidate.load(newSource, diagnostics)) {
+    m_error = diagnostics.lastError();
+    return false;
+  }
+  const auto index = m_selected;
+  const auto path = m_nestedPath;
+  auto* target = candidate.childAt(index);
+  for (size_t child : path) {
+    if (!target || child >= target->children().size())
+      return false;
+    target = dynamic_cast<Widget*>(target->children()[child].get());
+  }
+  if (!target)
+    return false;
+  // Property edits preserve the selected control across undo and redo. A
+  // placement edit still starts with no active resize handles on restoration.
+  m_history[m_position].selected = index;
+  m_history[m_position].nestedPath = path;
+  m_editingSelection = true;
+  m_source->setText(std::move(newSource));
+  return m_valid;
 }
 
 void LayoutEditor::removeSelection() {
@@ -506,7 +616,7 @@ void LayoutEditor::removeSelection() {
     if (size_t(m_selected) >= children->size())
       return;
     if (root.contains("connections")) {
-      const auto id = m_preview->childAt(m_selected)->objectName();
+      const std::string id(m_preview->childAt(m_selected)->objectName());
       auto& connections = root["connections"];
       if (!id.empty() && connections.is_array()) {
         std::erase_if(connections.get_ref<Json::array_t&>(), [&](const auto& wire) { return wire.is_array() && wire.size() >= 3 && (wire[0] == id || wire[2] == id); });
@@ -638,8 +748,18 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       for (auto handle : handles(selected->geometry()))
         if (handle.rect.contains(pointer))
           edges = handle.edges;
-    if (!edges)
-      select(m_preview->indexAt(pointer));
+    if (!edges) {
+      const int index = m_preview->indexAt(pointer);
+      auto* selectedItem = m_preview->childAt(index);
+      std::vector<size_t> path;
+      for (auto* child = m_preview->widgetAt(pointer); child && child != selectedItem; child = child->parentWidget()) {
+        const auto& siblings = child->parentWidget()->children();
+        const auto it = std::ranges::find_if(siblings, [child](const auto& item) { return item.get() == child; });
+        path.push_back(size_t(it - siblings.begin()));
+      }
+      std::ranges::reverse(path);
+      select(index, std::move(path));
+    }
     if (auto* target = m_preview->childAt(m_selected)) {
       auto bounds = target->geometry();
       bounds.x -= area.x;
@@ -655,9 +775,8 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   const auto delta = local - drag.anchor;
   auto bounds = drag.original;
   if (!drag.type.empty()) {
-    const float w = drag.type == "Dial" ? 80 : 144;
-    const float h = drag.type == "Dial" ? 80 : 32;
-    bounds = {local.x, local.y, util::min(w, area.width), util::min(h, area.height)};
+    const auto size = placementSize(drag.type).boundedTo(area.size());
+    bounds = {local.x, local.y, size.width, size.height};
   } else if (!drag.edges) {
     bounds.x += delta.x;
     bounds.y += delta.y;
@@ -997,7 +1116,11 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
     return false;
-  if (isPaletteVisible() && !m_drag && !m_wire.source && !m_splitter->isDragging() && paletteEvent(event))
+  if (event.type == KeyUndo)
+    return undo();
+  if (event.type == KeyRedo)
+    return redo();
+  if (!m_externalPalette && isPaletteVisible() && !m_drag && !m_wire.source && !m_splitter->isDragging() && paletteEvent(event))
     return true;
   if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && (connectionMode() ? connectionEvent(event) : designEvent(event)))
     return true;
@@ -1069,8 +1192,11 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
     return;
   renderer.pushClipRect(geometry());
   Widget::render(renderer, theme);
-  if (isPaletteVisible())
+  if (!m_externalPalette && isPaletteVisible()) {
+    if (m_knownTypes != m_preview->factory().types().size())
+      arrangePalette(m_paletteArea);
     drawPalette(renderer, theme);
+  }
   if (designMode() && m_preview->isVisible() && m_valid) {
     paintLinks(renderer, theme);
     paintSelection(renderer, theme);
@@ -1085,13 +1211,14 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto area = geometry().inset(Margins::uniform(Gap));
   const auto sourceRect = m_source->geometry();
   const auto previewRect = m_preview->geometry();
-  if (!isPaletteVisible())
+  if (m_internalTools && !paletteRequested())
     renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
   if (isJsonVisible())
     renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
   if (!m_preview->isVisible())
     return;
-  renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? "Last valid preview" : designMode() ? "Design surface" : "Live preview", p.textPrimary);
+  if (m_internalTools || isJsonVisible() || !m_valid)
+    renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? "Last valid preview" : designMode() ? "Design surface" : "Live preview", p.textPrimary);
   renderer.drawRect(previewRect, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   if (designMode()) {
     if (snapToGrid() && m_valid) {
@@ -1130,5 +1257,29 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
   }
   renderer.drawText({area.x, area.bottom() - 21}, m_error.empty() ? "Layout valid" : m_error, m_error.empty() ? p.success : p.danger);
+}
+LayoutPalette::LayoutPalette(LayoutEditor& editor)
+: m_editor(editor) {
+  m_editor.m_externalPalette = true;
+  m_editor.setGeometry(m_editor.geometry());
+}
+LayoutPalette::~LayoutPalette() {
+  m_editor.m_externalPalette = false;
+  m_editor.setGeometry(m_editor.geometry());
+}
+void LayoutPalette::setGeometry(const Rect& rect) {
+  Widget::setGeometry(rect);
+  m_editor.arrangePalette(rect);
+}
+void LayoutPalette::render(render::Renderer& renderer, const Theme& theme) {
+  if (isVisible() && m_editor.paletteRequested())
+    m_editor.drawPalette(renderer, theme);
+}
+bool LayoutPalette::handleEvent(const render::InputEvent& event) {
+  if (!isEnabled() || !isVisible() || !m_editor.paletteRequested() || m_editor.m_wire.source)
+    return false;
+  if (m_editor.m_drag)
+    return false;
+  return m_editor.paletteEvent(event);
 }
 } // namespace glacier

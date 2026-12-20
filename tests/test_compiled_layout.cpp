@@ -1,0 +1,206 @@
+#include "Badge.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "GlacierWidgets.hpp"
+#include "Tristate.hpp"
+#include "Workspace.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+using namespace glacier;
+
+void require(bool passed, std::source_location location = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "Compiled layout check failed at %s:%u\n", location.file_name(), location.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+
+void compareTrees(const Widget* runtime, const Widget* compiled) {
+  require(runtime && compiled);
+  require(runtime->styleType() == compiled->styleType());
+  require(runtime->objectName() == compiled->objectName());
+  require(runtime->geometry() == compiled->geometry());
+  require(runtime->tabIndex() == compiled->tabIndex() && runtime->tabStop() == compiled->tabStop());
+  require(runtime->isEnabled() == compiled->isEnabled() && runtime->isVisible() == compiled->isVisible());
+  require(runtime->children().size() == compiled->children().size());
+  for (size_t i = 0; i < runtime->children().size(); ++i)
+    compareTrees(dynamic_cast<const Widget*>(runtime->children()[i].get()), dynamic_cast<const Widget*>(compiled->children()[i].get()));
+}
+
+std::vector<JsonLayoutEvent> exercise(JsonLayout& form) {
+  using enum render::InputEventType;
+  require(form.isCanvas() && form.childCount() == 7 && form.connections().size() == 2);
+  require(form.childAt(2) == form.widget("name"));
+  require(form.childAt(6)->children().size() == 3);
+  require(form.childAt(6)->geometry() == Rect{76, 368, 766, 56});
+  require(form.value("name") == "Winter garden" && form.value("heading") == "Winter garden");
+  require(form.value("auto") == "false" && form.value("interval") == "40");
+
+  std::vector<JsonLayoutEvent> events;
+  auto connection = form.action.connectScoped([&](const JsonLayoutEvent& event) { events.push_back(event); });
+  require(form.setValue("name", "Garden") && events.empty());
+  const auto label = form.childAt(1)->geometry();
+  require(form.handleEvent({.type = MouseDown, .x = label.x + 1, .y = label.y + 1, .button = 1}));
+  require(form.widget("name")->isFocused());
+  require(form.handleEvent({.type = TextInput, .text = "s"}));
+  require(form.value("name") == "Gardens" && form.value("heading") == "Gardens");
+  require(form.handleEvent({.type = KeyTab}) && form.widget("auto")->isFocused());
+  for (bool checked : {true, false, true}) {
+    require(form.handleEvent({.type = KeySpace}));
+    require(form.value("auto") == (checked ? "true" : "false"));
+    require(form.widget("interval")->isEnabled() == checked);
+  }
+  require(form.handleEvent({.type = KeyTab}) && form.widget("interval")->isFocused());
+  require(form.handleEvent({.type = KeyRight}) && form.value("interval") == "41");
+
+  auto* more = form.widget("more");
+  require(more);
+  const auto bounds = more->geometry();
+  const Vec2 point{bounds.x + 4, bounds.y + 4};
+  require(form.indexAt(point) == 6 && form.widgetAt(point) == more);
+  const auto count = events.size();
+  for (auto type : {MouseDown, MouseUp})
+    require(form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}));
+  require(events.size() == count + 1 && events.back().id == "more" && events.back().action == "clicked");
+  return events;
+}
+
+std::string readJson(const char* path) {
+  std::ifstream file(path, std::ios::binary);
+  require(file.is_open());
+  const std::string json(std::istreambuf_iterator<char>(file), {});
+  require(!file.bad() && !json.empty());
+  return json;
+}
+
+void exerciseWidgets(JsonLayout& form, DiagnosticBag& diagnostics) {
+  using enum render::InputEventType;
+  require(generated::registerWidgets(form.factory()));
+  form.setGeometry({0, 0, 480, 300});
+  require(form.load(R"([
+    {"type":"CustomLabel","id":"title","text":"Awards"},
+    {"type":"Badge","id":"first","text":"Gold","action":"award"},
+    {"type":"Badge","id":"second"}
+  ])",
+                    diagnostics));
+  require(form.childCount() == 3);
+  auto* title = dynamic_cast<demo::CustomLabel*>(form.widget("title"));
+  require(title && title->text() == "Awards");
+  require(form.value("first.caption") == "Badge" && form.value("second.caption") == "Badge");
+  require(form.widget("first.control") && form.widget("second.control"));
+  const auto* control = dynamic_cast<const PushButton*>(form.widget("first.control"));
+  require(control && control->horizontalTextAlignment() == Alignment::Leading && control->verticalTextAlignment() == Alignment::Leading);
+  require(control->geometry().size() == Size{110, 42});
+  require(form.widget("first.control") != form.widget("second.control"));
+  require(form.value("first") == "Gold" && form.value("second") == "Default");
+  require(form.setValue("second", "Silver"));
+  require(form.value("first") == "Gold" && form.value("second") == "Silver");
+
+  std::vector<JsonLayoutEvent> events;
+  auto connection = form.action.connectScoped([&](const JsonLayoutEvent& event) { events.push_back(event); });
+  require(form.handleEvent({.type = KeyTab}) && form.widget("first.control")->isFocused());
+  require(form.handleEvent({.type = KeyEnter}));
+  require(events.size() == 1 && events.front().id == "first" && events.front().action == "award" && events.front().value == "Gold");
+  require(form.handleEvent({.type = KeyTab}) && form.widget("second.control")->isFocused());
+  require(form.handleEvent({.type = KeyEnter}));
+  require(events.size() == 2 && events.back().id == "second" && events.back().action == "clicked" && events.back().value == "Silver");
+}
+
+void checkCustomWidgets(std::string_view badge) {
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout runtime, compiled;
+  require(runtime.registerLayout("Badge", badge, diagnostics));
+  require(compiled.registerLayout("Badge", generated::Badge, diagnostics));
+  exerciseWidgets(runtime, diagnostics);
+  exerciseWidgets(compiled, diagnostics);
+  compareTrees(runtime.rootWidget(), compiled.rootWidget());
+  translations().setPseudoTranslationEnabled(true);
+  require(runtime.value("first.caption") == tr("Badge") && compiled.value("first.caption") == tr("Badge"));
+  require(compiled.value("second") == "Silver");
+  translations().setPseudoTranslationEnabled(false);
+  require(compiled.value("first.caption") == "Badge");
+
+  DiagnosticBag errors(DiagnosticBag::Sink{});
+  require(!runtime.registerLayout("Badge", badge, errors));
+  require(!runtime.registerLayout("Invalid", "{", errors));
+  require(!runtime.registerLayout("Label", badge, errors));
+  require(runtime.registerLayout("Recursive", R"([{"type":"Recursive"}])", errors));
+  auto* previous = runtime.rootWidget();
+  require(!runtime.load(R"([{"type":"Recursive"}])", errors));
+  require(runtime.rootWidget() == previous && runtime.value("second") == "Silver");
+}
+
+void benchmark(auto reloadJson, auto reloadCompiled) {
+  for (int i = 0; i < 10; ++i) {
+    reloadJson();
+    reloadCompiled();
+  }
+  auto measure = [](auto reload) {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    reload();
+    return std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+  };
+  constexpr size_t samples = 201;
+  std::array<double, samples> json{}, compiled{};
+  for (size_t i = 0; i < samples; ++i) {
+    if (i % 2 == 0)
+      json[i] = measure(reloadJson);
+    compiled[i] = measure(reloadCompiled);
+    if (i % 2 != 0)
+      json[i] = measure(reloadJson);
+  }
+  std::ranges::sort(json);
+  std::ranges::sort(compiled);
+  std::printf("Workspace warm reload median (%zu samples) JSON %.2f us, compiled %.2f us\n", samples, json[samples / 2], compiled[samples / 2]);
+}
+} // namespace
+
+int main(int argc, char** argv) {
+  using namespace glacier;
+  if (argc != 3 && !(argc == 4 && std::string_view(argv[3]) == "--benchmark")) {
+    std::fprintf(stderr, "Usage: %s Workspace.json Badge.widget.json [--benchmark]\n", argv[0]);
+    return EXIT_FAILURE;
+  }
+  const auto json = readJson(argv[1]);
+  checkCustomWidgets(readJson(argv[2]));
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout runtime, compiled;
+  compiled.setGeometry({0, 0, 320, 140});
+  require(compiled.load(generated::Tristate, diagnostics));
+  require(compiled.value("source") == "partial" && compiled.value("target") == "false");
+  require(compiled.setValue("source", "false"));
+  require(compiled.handleEvent({.type = render::InputEventType::KeyTab}));
+  require(compiled.handleEvent({.type = render::InputEventType::KeySpace}));
+  require(compiled.value("source") == "partial" && compiled.value("target") == "partial");
+  auto reloadJson = [&] { require(runtime.load(json, diagnostics)); };
+  auto reloadCompiled = [&] { require(compiled.load(generated::Workspace, diagnostics)); };
+  for (int pass = 0; pass < 2; ++pass) {
+    runtime.setGeometry({20, 40, 960, 520});
+    compiled.setGeometry(runtime.geometry());
+    reloadJson();
+    reloadCompiled();
+    compareTrees(runtime.rootWidget(), compiled.rootWidget());
+    const auto expected = exercise(runtime);
+    const auto actual = exercise(compiled);
+    require(std::ranges::equal(expected, actual, [](const auto& a, const auto& b) { return a.id == b.id && a.action == b.action && a.value == b.value; }));
+    runtime.setGeometry({11, 23, 1200, 666});
+    compiled.setGeometry(runtime.geometry());
+    compareTrees(runtime.rootWidget(), compiled.rootWidget());
+  }
+  if (argc == 4)
+    benchmark(reloadJson, reloadCompiled);
+}

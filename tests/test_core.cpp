@@ -1,8 +1,13 @@
 #include "glacier/Glacier.hpp"
 #include "TestSupport.hpp"
 
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 int main() try {
   useHeadlessDefaults();
@@ -103,10 +108,62 @@ int main() try {
 
   // 5. Widget state & signals
   CheckBox cb("Active");
+  cb.setGeometry({1, 2, 100, 28});
+  const auto full = cb.sizeHint();
+  cb.setIndicatorScale(.75f);
+  CHECK((cb.indicatorRect() == Rect{1, 9.25f, 13.5f, 13.5f}));
+  CHECK(cb.sizeHint().width < full.width && cb.sizeHint().height == full.height);
+  cb.setIndicatorScale(0.f);
+  CHECK(cb.indicatorScale() == .75f);
+  cb.setIndicatorScale(1.f);
   bool toggledValue = false;
   auto cbConn = cb.toggled.connectScoped([&](bool v) { toggledValue = v; });
   cb.setChecked(true);
   CHECK(cb.isChecked() && toggledValue);
+  CHECK(!cb.isTristate() && cb.checkState() == CheckState::Checked);
+  cb.click();
+  CHECK(!cb.isChecked() && !toggledValue && cb.checkState() == CheckState::Unchecked);
+  cb.click();
+  CHECK(cb.checkState() == CheckState::Checked && toggledValue);
+
+  {
+    using enum CheckState;
+    CheckBox selection("Select all");
+    AbstractButton& button = selection;
+    std::vector<CheckState> states;
+    std::vector<bool> toggles;
+    int clicks = 0;
+    selection.checkStateChanged.connect([&](CheckState state) { states.push_back(state); });
+    button.toggled.connect([&](bool checked) { toggles.push_back(checked); });
+    button.clicked.connect([&] { ++clicks; });
+    selection.setTristate();
+    button.click();
+    CHECK(button.isChecked() && selection.checkState() == PartiallyChecked);
+    button.click();
+    CHECK(button.isChecked() && selection.checkState() == Checked);
+    button.click();
+    CHECK(!button.isChecked() && selection.checkState() == Unchecked);
+    CHECK((states == std::vector<CheckState>{PartiallyChecked, Checked, Unchecked}));
+    CHECK((toggles == std::vector<bool>{true, false}));
+    CHECK(clicks == 3);
+
+    selection.setTristate(false);
+    selection.setCheckState(PartiallyChecked);
+    selection.setCheckState(PartiallyChecked);
+    CHECK(selection.isTristate() && states.size() == 4 && toggles.size() == 3);
+    button.setChecked(true);
+    CHECK(states.size() == 5 && states.back() == Checked && toggles.size() == 3);
+    selection.setCheckState(PartiallyChecked);
+    selection.setTristate(false);
+    CHECK(!selection.isTristate() && selection.checkState() == Checked && toggles.size() == 3);
+    selection.setCheckState(PartiallyChecked);
+    selection.setEnabled(false);
+    button.click();
+    CHECK(selection.checkState() == PartiallyChecked && clicks == 3);
+    button.setCheckable(false);
+    selection.setCheckState(PartiallyChecked);
+    CHECK(selection.checkState() == Unchecked && !button.isChecked() && !toggles.back());
+  }
 
   Slider slider(0.0f, 10.0f, 5.0f);
   slider.setValue(99.0f);
@@ -318,6 +375,35 @@ int main() try {
   for (const auto& glyph : mixed.glyphs) {
     CHECK(glyph.glyphId != 0);
     CHECK(!fonts.rasterize(glyph, fonts.defaultFont()).coverage.empty());
+  }
+  auto dynamicFont = fonts.defaultFont();
+  dynamicFont.hinting = FontHinting::Slight;
+  for (float size : {14.f, 24.5f, 28.f, 14.f}) {
+    dynamicFont.pointSize = size;
+    dynamicFont.supersample = true;
+    auto source = dynamicFont;
+    source.pointSize *= 2;
+    source.supersample = false;
+    const auto run = fonts.shape("jA ", dynamicFont);
+    for (const auto& glyph : run.glyphs) {
+      const auto small = fonts.rasterize(glyph, dynamicFont);
+      const auto large = fonts.rasterize(glyph, source);
+      CHECK(small.coverage.size() == small.width * small.height);
+      for (unsigned y = 0; y < small.height; ++y) {
+        for (unsigned x = 0; x < small.width; ++x) {
+          unsigned sum = 0;
+          for (int i = 0; i < 4; ++i) {
+            int sx = 2 * (int(x) + small.left) - large.left + i % 2;
+            int sy = 2 * (int(y) - small.top) + large.top + i / 2;
+            if (sx >= 0 && sx < int(large.width) && sy >= 0 && sy < int(large.height))
+              sum += large.coverage[sy * large.width + sx];
+          }
+          CHECK(small.coverage[y * small.width + x] == (sum + 2) / 4);
+        }
+      }
+    }
+    dynamicFont.supersample = false;
+    CHECK(fonts.shape("jA ", dynamicFont).totalAdvance == run.totalAdvance);
   }
   // Reference clusters shaped directly with HarfBuzz and the bundled Noto Sans Sinhala Regular.
   CHECK(fonts.registerFont({.family = "Noto Sans Sinhala", .assetPath = "assets/fonts/NotoSansSinhala-Regular.ttf"}));
@@ -554,9 +640,25 @@ int main() try {
 
   TableView table;
   table.setHeaders({"Key", "Value"});
+  table.setColumnAlignment(0, Alignment::Trailing);
+  table.setColumnAlignment(1, Alignment::Center);
+  table.setColumnAlignment(-1, Alignment::Center);
+  CHECK(table.columnAlignment(0) == Alignment::Trailing && table.columnAlignment(1) == Alignment::Center);
+  CHECK(table.columnAlignment(-1) == Alignment::Leading && table.columnAlignment(2) == Alignment::Leading);
   table.addRow({"Font", "Noto Sans"});
+  table.setCellRuns(0, 1, {{"Noto ", {}}, {"Sans", Color::fromHex(0xabcdef)}});
+  CHECK(table.cellText(0, 1) == "Noto Sans");
   table.setSelectedRow(0);
   CHECK(table.rowCount() == 1 && table.selectedRow() == 0);
+
+  table.addRow({"Player Start", "000"}, false);
+  table.setSelectedRow(1);
+  table.setHoveredRow(1);
+  CHECK(table.selectedRow() == 0 && table.hoveredRow() == -1);
+  table.setCellText(0, 1, "Noto");
+  CHECK(table.cellText(0, 1) == "Noto");
+  table.clearRows();
+  CHECK(table.selectedRow() == -1 && !table.isRowEnabled(0));
 
   Dialog dlg("Confirm");
   bool accepted = false;
@@ -807,6 +909,83 @@ int main() try {
     CHECK(en.script == TextScript::Latin);
     CHECK(en.glyphs.size() == 9);
   }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+  // Isolate the Plasma fallback from the user's session bus and configuration.
+  {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const auto root = fs::temp_directory_path(ec) / ("glacier-plasma-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(!ec && fs::create_directory(root, ec));
+    CHECK(fs::create_directory(root / ".config", ec));
+    CHECK(bool(std::ofstream(root / ".config/kdeglobals") << "[Colors:Window]\nBackgroundNormal=231,232,233\n"));
+    CHECK(bool(std::ofstream(root / "kdeglobals") << "[Colors:Window]\nBackgroundNormal = 14, 25, 36\r\nForegroundNormal=244,245,246\nForegroundInactive=255,255,255,127\n"
+                                                     "BackgroundAlternate=10,20,30\nForegroundPositive=11,22,44\nForegroundNeutral=22,33,55\nForegroundNegative=33,44,66\n"
+                                                     "[Colors:View]\nBackgroundNormal=4,5,6\nBackgroundAlternate=7,8,9\nForegroundNormal=88,99,111\n"
+                                                     "[Colors:Button]\nBackgroundNormal=700,1,2\nForegroundNormal=250,251,252\nBackgroundAlternate=10,11,12\n"
+                                                     "DecorationHover=50,60,70\nDecorationFocus=60,70,80\n"
+                                                     "[Colors:Selection]\nBackgroundNormal=102,119,136\nForegroundNormal=11,22,33\nDecorationHover=10,30,50\n"
+                                                     "[Colors:Header]\nBackgroundNormal=111,112,113\nForegroundNormal=220,221,222\n"
+                                                     "[WM]\nactiveFrame=20,30,40\nactiveBackground=80,90,100\nactiveForeground=200,201,202\n"));
+    CHECK(fs::create_directory(root / "gtk-3.0", ec));
+    CHECK(bool(std::ofstream(root / "gtk-3.0/colors.css") << "@define-color borders_breeze #abc123;\n"));
+    struct SavedVariable {
+      const char* key;
+      std::optional<std::string> value;
+      explicit SavedVariable(const char* name)
+      : key(name) {
+        if (const auto* original = std::getenv(name))
+          value = original;
+      }
+      ~SavedVariable() {
+        if (value)
+          setenv(key, value->c_str(), 1);
+        else
+          unsetenv(key);
+      }
+    };
+    const SavedVariable bus("DBUS_SESSION_BUS_ADDRESS"), desktop("XDG_CURRENT_DESKTOP"), homeDir("HOME"), config("XDG_CONFIG_HOME");
+    CHECK(unsetenv("DBUS_SESSION_BUS_ADDRESS") == 0);
+    CHECK(setenv("XDG_CURRENT_DESKTOP", "KDE", 1) == 0);
+    CHECK(setenv("HOME", root.c_str(), 1) == 0);
+    CHECK(setenv("XDG_CONFIG_HOME", root.c_str(), 1) == 0);
+    const auto palette = Theme::system().palette;
+    CHECK(palette.windowBg == Color::fromHex(0x0e1924));
+    CHECK(palette.textPrimary == Color::fromHex(0xf4f5f6));
+    CHECK(palette.textDisabled == Color::fromHex(0xffffff, 127.f / 255.f));
+    CHECK(palette.base == Color::fromHex(0x040506));
+    CHECK(palette.surface == Theme::dark().palette.surface);
+    CHECK(palette.accent == Color::fromHex(0x667788));
+    CHECK(palette.accentText == Color::fromHex(0x0b1621));
+    CHECK(palette.accentHover == Color::fromHex(0x0a1e32));
+    CHECK(palette.textSecondary == palette.textDisabled);
+    CHECK(palette.buttonText == Color::fromHex(0xfafbfc));
+    CHECK(palette.viewText == Color::fromHex(0x58636f));
+    CHECK(palette.alternateBase == Color::fromHex(0x070809));
+    CHECK(palette.border == Color::fromHex(0x141e28));
+    CHECK(palette.hoverBorder == Color::fromHex(0x323c46));
+    CHECK(palette.focusBorder == Color::fromHex(0x3c4650));
+    CHECK(palette.surfaceHover == util::colorLerp(palette.surface, Color::fromHex(0x323c46), .18f));
+    CHECK(palette.surfaceActive == Color::fromHex(0x0a0b0c));
+    CHECK(palette.titleBar == Color::fromHex(0x6f7071));
+    CHECK(palette.titleText == Color::fromHex(0xdcddde));
+    CHECK(palette.success == Color::fromHex(0x0b162c));
+    CHECK(palette.warning == Color::fromHex(0x162137));
+    CHECK(palette.danger == Color::fromHex(0x212c42));
+    CHECK(bool(std::ofstream(root / "kdeglobals") << "[Colors:Window]\nBackgroundAlternate=10,20,30\n[WM]\nactiveBackground=80,90,100\nactiveForeground=200,201,202\n"));
+    const auto exported = Theme::system().palette;
+    CHECK(exported.border == Color::fromHex(0xabc123));
+    CHECK(exported.titleBar == Color::fromHex(0x505a64));
+    CHECK(exported.titleText == Color::fromHex(0xc8c9ca));
+    CHECK(bool(std::ofstream(root / "gtk-3.0/colors.css") << "@define-color borders_breeze #12nope;\n"));
+    CHECK(Theme::system().palette.border == Color::fromHex(0x0a141e));
+    CHECK(unsetenv("XDG_CONFIG_HOME") == 0);
+    const auto home = Theme::system().palette;
+    CHECK(home.windowBg == Color::fromHex(0xe7e8e9));
+    CHECK(home.textPrimary == Theme::light().palette.textPrimary);
+    CHECK(fs::remove_all(root, ec) > 0 && !ec);
+  }
+#endif
 
   std::cout << "All GlacierUI core, app, settings, font, Qt, sizing policy, docking, multi-window & Hi-DPI tests passed.\n";
   return 0;

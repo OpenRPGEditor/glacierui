@@ -1,0 +1,190 @@
+#pragma once
+
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
+
+#include <cmath>
+#include <format>
+#include <nlohmann/json.hpp>
+#include <string_view>
+
+namespace glacier {
+namespace layout_detail {
+using Json = nlohmann::json;
+
+inline constexpr unsigned MaxDepth = 32;
+inline constexpr std::size_t MaxWidgets = 4096;
+
+inline bool isContainer(const LayoutNode& node) {
+  return (node.type.empty() && !node.text) || node.type == "Canvas" || node.type == "VBox" || node.type == "Grid" || node.type == "HBox" || node.type == "GroupBox";
+}
+
+inline bool validProperties(const LayoutNode& node) {
+  if (node.horizontalTextAlignment && *node.horizontalTextAlignment != "left" && *node.horizontalTextAlignment != "center" && *node.horizontalTextAlignment != "right")
+    return false;
+  if (node.verticalTextAlignment && *node.verticalTextAlignment != "top" && *node.verticalTextAlignment != "center" && *node.verticalTextAlignment != "bottom")
+    return false;
+  if (node.checkState &&
+      (node.checked || (*node.checkState != "checked" && *node.checkState != "unchecked" && *node.checkState != "partial") || (*node.checkState == "partial" && node.tristate == false)))
+    return false;
+  const auto inRange = [](auto field, int lower, int upper) { return !field || (*field >= lower && *field <= upper); };
+  return inRange(node.columns, 1, 10000) && inRange(node.tabIndex, 0, 10000) && inRange(node.stretch, 0, 10000) && inRange(node.x, -100000, 100000) && inRange(node.y, -100000, 100000) &&
+         inRange(node.width, 0, 100000) && inRange(node.height, 0, 100000) && inRange(node.spacing, 0, 100000) && inRange(node.padding, 0, 100000) && std::isfinite(node.minimum) &&
+         std::isfinite(node.maximum) && std::isfinite(node.step) && (!node.value || std::isfinite(*node.value));
+}
+
+inline bool readProperty(LayoutNode& node, std::string_view key, const Json& value) {
+  if (value.is_string()) {
+    const auto& text = value.get_ref<const std::string&>();
+    if (key == "type")
+      node.type = text;
+    else if (key == "id")
+      node.id = text;
+    else if (key == "text")
+      node.text = text;
+    else if (key == "horizontalTextAlignment")
+      node.horizontalTextAlignment = text;
+    else if (key == "verticalTextAlignment")
+      node.verticalTextAlignment = text;
+    else if (key == "checkState")
+      node.checkState = text;
+    else if (key == "action")
+      node.action = text;
+    else if (key == "placeholder")
+      node.placeholder = text;
+    else if (key == "buddy")
+      node.buddy = text;
+    else if (key == "styleSheet")
+      node.styleSheet = text;
+    else
+      return false;
+  } else if (value.is_boolean()) {
+    const bool flag = value.get<bool>();
+    if (key == "readOnly")
+      node.readOnly = flag;
+    else if (key == "translatable")
+      node.translatable = flag;
+    else if (key == "checked")
+      node.checked = flag;
+    else if (key == "tristate")
+      node.tristate = flag;
+    else if (key == "enabled")
+      node.enabled = flag;
+    else if (key == "visible")
+      node.visible = flag;
+    else if (key == "tabStop")
+      node.tabStop = flag;
+    else
+      return false;
+  } else if (value.is_number()) {
+    if (key == "columns" || key == "stretch" || key == "tabIndex") {
+      if (!value.is_number_integer() || value < 0 || value > 10000)
+        return false;
+      (key == "columns" ? node.columns : key == "stretch" ? node.stretch : node.tabIndex) = value.get<int>();
+      return true;
+    }
+    const auto number = value.get<float>();
+    if (key == "x")
+      node.x = number;
+    else if (key == "y")
+      node.y = number;
+    else if (key == "width")
+      node.width = number;
+    else if (key == "height")
+      node.height = number;
+    else if (key == "spacing")
+      node.spacing = number;
+    else if (key == "padding")
+      node.padding = number;
+    else if (key == "min")
+      node.minimum = number;
+    else if (key == "max")
+      node.maximum = number;
+    else if (key == "step")
+      node.step = number;
+    else if (key == "value")
+      node.value = number;
+    else
+      return false;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+inline bool readNode(const Json& source, LayoutNode& node, std::string_view path, unsigned depth, std::size_t& count, std::string& error) {
+  if (depth > MaxDepth || ++count > MaxWidgets) {
+    error = std::format("{} exceeds the layout depth or widget limit", path);
+    return false;
+  }
+  if (source.is_string()) {
+    node.text = source.get<std::string>();
+    return true;
+  }
+  const Json* children = nullptr;
+  if (source.is_array()) {
+    children = &source;
+  } else if (source.is_object()) {
+    for (const auto& [key, value] : source.items()) {
+      if (depth == 0 && key == "connections" && value.is_array())
+        continue;
+      if (key == "children" && value.is_array()) {
+        children = &value;
+        continue;
+      }
+      if (!readProperty(node, key, value) || !validProperties(node)) {
+        error = std::format("Unknown or invalid property {}.{}", path, key);
+        return false;
+      }
+    }
+  } else {
+    error = std::format("{} must be a widget, a layout or a label", path);
+    return false;
+  }
+  if (node.columns && node.type != "Grid") {
+    error = std::format("{}.columns requires a Grid", path);
+    return false;
+  }
+  if (!children)
+    return true;
+  if (!isContainer(node)) {
+    error = std::format("{} cannot contain children", path);
+    return false;
+  }
+  for (std::size_t i = 0; i < children->size(); ++i) {
+    const auto childPath = std::format("{}{}[{}]", path, source.is_array() ? "" : ".children", i);
+    if (!readNode((*children)[i], node.children.emplace_back(), childPath, depth + 1, count, error))
+      return false;
+  }
+  return true;
+}
+} // namespace layout_detail
+
+// Shared by the runtime loader and guic. Widget types are resolved by the
+// destination factory so generated forms can use plugin controls.
+inline bool decodeLayout(const nlohmann::json& document, LayoutDefinition& definition, std::string& error) {
+  LayoutDefinition result;
+  std::size_t count = 0;
+  if (!layout_detail::readNode(document, result.root, "$", 0, count, error))
+    return false;
+  if (document.contains("connections")) {
+    for (const auto& [index, link] : document["connections"].items()) {
+      if (!link.is_array() || link.size() < 4 || link.size() > 5 || !link[0].is_string() || !link[1].is_string() || !link[2].is_string() || !link[3].is_string()) {
+        error = std::format("Expected [sender, signal, receiver, slot] at connections[{}]", index);
+        return false;
+      }
+      LayoutConnection connection{link[0].get<std::string>(), link[1].get<std::string>(), link[2].get<std::string>(), link[3].get<std::string>()};
+      if (link.size() == 5) {
+        const auto& value = link[4];
+        if (!value.is_string() && !value.is_boolean() && !value.is_number()) {
+          error = std::format("Expected a string, number or boolean argument at connections[{}]", index);
+          return false;
+        }
+        connection.value = value.is_string() ? value.get<std::string>() : value.dump();
+      }
+      result.connections.push_back(std::move(connection));
+    }
+  }
+  definition = std::move(result);
+  return true;
+}
+} // namespace glacier
