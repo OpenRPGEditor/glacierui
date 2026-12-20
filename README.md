@@ -143,6 +143,7 @@ the group a different name in the resource tree, or `alias` to rename a file.
   "prefix": "/app",
   "files": [
     "about.txt",
+    {"path": "designer.ui.json", "embed": false},
     {"path": "icons", "prefix": "toolbar", "files": [
       "save.svg",
       {"path": "tools", "files": [{"path": "brush.svg", "alias": "paint.svg"}]}
@@ -152,6 +153,9 @@ the group a different name in the resource tree, or `alias` to rename a file.
 ```
 
 This mounts `icons/tools/brush.svg` at `:/app/toolbar/tools/paint.svg`.
+Set `"embed": false` on a file or group to keep it in the manifest while
+excluding it from the binary. The compiler skips the whole group, including
+its dependencies. Omit the flag to embed the entry as usual.
 See the gallery’s [JSON manifest](assets/glacier.grc).
 
 ## Build a small panel

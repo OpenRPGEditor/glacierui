@@ -6,6 +6,10 @@ int main() {
     if (!Resource::exists(path))
       return 10;
   }
+  for (const auto* path : {":/test/gallery/icons/excluded.svg", ":/test/unused/reset.svg", ":/test/unused/apply.svg", ":/test/missing.ui.json"}) {
+    if (Resource::exists(path))
+      return 11;
+  }
   if (Resource::mount({}) || Resource::read(":/missing") || !Resource::exists(":/direct/apply.png")) {
     return 6;
   }
