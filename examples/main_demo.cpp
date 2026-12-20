@@ -209,6 +209,7 @@ int main(int argc, char** argv) try {
   auto* hierarchyTree = hierarchyDock.emplaceChild<TreeView>();
   auto& sceneRoot = hierarchyTree->addRootItem(tr("Scene"));
   sceneRoot.children.push_back(TreeNode{"GlacierHero", true, {}});
+  sceneRoot.children.back().icon = aboutAction->icon();
   sceneRoot.children.push_back(TreeNode{"MainCamera", true, {}});
   sceneRoot.children.push_back(TreeNode{"SunLight", true, {}});
   sceneRoot.children.push_back(TreeNode{"SnowParticles", true, {}});

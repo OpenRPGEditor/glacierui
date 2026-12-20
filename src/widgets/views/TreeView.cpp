@@ -32,8 +32,8 @@ auto* visibleNode(Nodes& nodes, int& row, int* depth = nullptr, int* parent = nu
 TreeView::TreeView(Widget* parent)
 : Widget(parent, "TreeView") {}
 
-TreeNode& TreeView::addRootItem(std::string label) {
-  m_roots.push_back(TreeNode{std::move(label), true, {}, {}, {}});
+TreeNode& TreeView::addRootItem(std::string label, Image icon) {
+  m_roots.push_back(TreeNode{std::move(label), true, {}, {}, {}, std::move(icon)});
   return m_roots.back();
 }
 
@@ -367,7 +367,14 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       const auto fg = theme.palette.systemColors && row == m_selectedRow                 ? theme.palette.accentText
                       : continues.empty() || row == m_selectedRow || row == m_hoveredRow ? style.foreground
                                                                                          : theme.palette.textSecondary;
-      renderer.drawText({axis + 11.f, util::centerTextInRect(bounds, renderer.measureText(node.label)).y}, node.label, fg);
+      float labelX = axis + 11.f;
+      if (node.children.empty() && !node.icon.isNull()) {
+        constexpr float side = kRowHeight - 4.f;
+        const auto size = node.icon.fittedSize({side, side});
+        renderer.drawImage({labelX + (side - size.width) * .5f, cursorY + (kRowHeight - size.height) * .5f, size.width, size.height}, node.icon, isEnabled() ? 1.f : .4f);
+        labelX += side + 4.f;
+      }
+      renderer.drawText({labelX, util::centerTextInRect(bounds, renderer.measureText(node.label)).y}, node.label, fg);
       renderer.popClipRect();
       float cellX = bounds.x + width;
       for (int col = 1; col < columnCount(); ++col) {
