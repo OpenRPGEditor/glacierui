@@ -285,8 +285,12 @@ void previewInput() {
       auto before = form.value(id);
       mouse(MouseMove, point(id, .9f), true);
       check(form.value(id) != before);
+      const auto liveValue = form.value(id);
+      const auto widgetId = form.widget(id)->objectId();
       editor.setDesignMode(true);
-      check(form.value("flag") == "false");
+      editor.setConnectionMode(true);
+      check(form.value("flag") == "true" && form.value(id) == liveValue);
+      check(form.widget(id)->objectId() == widgetId);
       check(!form.widget(id)->isPressed());
       editor.setDesignMode(false);
       before = form.value(id);

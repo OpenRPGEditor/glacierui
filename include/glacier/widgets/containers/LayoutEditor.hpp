@@ -160,7 +160,6 @@ private:
   PushButton* m_undo{};
   PushButton* m_redo{};
   bool m_valid{};
-  bool m_previewChanged{};
   bool m_restoring{};
   bool m_editingSelection{};
   struct Revision {
