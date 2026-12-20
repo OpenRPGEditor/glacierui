@@ -682,6 +682,10 @@ int main() try {
   properties.setExpanded(0, true);
   CHECK(properties.handleWheel(-1, {20, 50}));
   CHECK(properties.firstVisibleRow() == 2 && properties.rowAt({30, 40}) == 2);
+  CHECK(properties.handleEvent({.type = render::InputEventType::MouseDown, .x = 319, .y = 85, .button = 1}));
+  CHECK(properties.handleEvent({.type = render::InputEventType::MouseMove, .x = 350, .y = 5}));
+  CHECK(properties.firstVisibleRow() == 0 && properties.selectedRow() == 0);
+  CHECK(properties.handleEvent({.type = render::InputEventType::MouseUp, .x = 350, .y = 5, .button = 1}));
   properties.clear();
   CHECK(properties.selectedRow() == -1 && properties.rowCount() == 0);
 
@@ -706,6 +710,20 @@ int main() try {
   CHECK(table.cellText(0, 1) == "Noto");
   table.clearRows();
   CHECK(table.selectedRow() == -1 && !table.isRowEnabled(0));
+
+  table.setGeometry({0, 0, 200, 150});
+  for (int i = 0; i < 100; ++i)
+    table.addRow({std::to_string(i)});
+  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 188, .y = 35}));
+  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
+  CHECK(table.firstVisibleRow() == 0 && table.rowAt({188, 35}) == -1);
+  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 240, .y = 200}));
+  CHECK(table.firstVisibleRow() == 100 - table.visibleRowCount());
+  CHECK(table.handleScrollBarEvent({.type = render::InputEventType::MouseUp, .x = 240, .y = 200, .button = 1}));
+  CHECK(!table.handleScrollBarEvent({.type = render::InputEventType::MouseMove, .x = 240, .y = 20}));
+  CHECK(table.firstVisibleRow() == 100 - table.visibleRowCount() && table.selectedRow() == -1);
+  table.clearRows();
+  CHECK(!table.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
 
   Dialog dlg("Confirm");
   bool accepted = false;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "glacier/core/Font.hpp"
-#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
 #include <string>
@@ -75,6 +75,7 @@ public:
   [[nodiscard]] int visibleRowCount() const noexcept;
   [[nodiscard]] int firstVisibleRow() const noexcept;
   void scrollToRow(int row);
+  bool handleScrollBarEvent(const render::InputEvent& event);
   bool handleWheel(float delta, Vec2 position);
   void setSelectedRow(int row);
   void setHoveredRow(int row) noexcept;
@@ -116,6 +117,8 @@ private:
   std::vector<Row> m_rows;
   int m_selectionFirst = -1;
   int m_selectionLast = -1;
+  detail::ViewScrollBar m_scroll;
+  detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), rowCount(), visibleRowCount()); }
   int m_firstRow = 0;
   int m_selectedRow = -1;
   int m_hoveredRow = -1;
