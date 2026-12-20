@@ -16,7 +16,7 @@
 //   - Bottom: DockWidget ("Console") + StatusBar
 //   - Modal:  Dialog overlay ("About GlacierUI")
 //
-// Uses zero SDL3 headers; runs interactively when SDL3 is found and headlessly otherwise.
+// Uses the selected render backend without requiring platform headers.
 
 #include "glacier/Glacier.hpp"
 
@@ -39,7 +39,7 @@ void popBackUtf8(std::string& s) {
 
 } // namespace
 
-int main(int argc, char** argv) try {
+int main(int argc, char** argv) {
   using namespace glacier;
 
   CommandLineParser cli("glacier_demo [options]");
@@ -86,6 +86,8 @@ int main(int argc, char** argv) try {
   if (cli.has("--glfw"))
     config.provider = render::WindowProvider::GLFW;
   render::Renderer renderer(config);
+  if (!renderer.isValid())
+    return 1;
   bool systemColors = settingsManager.value("theme") == "system";
   bool darkMode = settingsManager.value("theme", "dark") != "light";
   bool animations = settingsManager.value("animations", "1") != "0";
@@ -936,23 +938,28 @@ int main(int argc, char** argv) try {
       std::uint32_t width;
       std::uint32_t height;
       if (!renderer.window().readPixelsRGBA8(pixels, width, height) || pixels.size() != std::size_t(width) * height * 4) {
-        throw std::runtime_error("Cannot read the gallery framebuffer");
+        std::cerr << "Cannot read the gallery framebuffer\n";
+        return false;
       }
       std::ofstream image(screenshot, std::ios::binary);
-      image.exceptions(std::ios::failbit | std::ios::badbit);
       image << "P6\n" << width << " " << height << "\n255\n";
       for (std::size_t i = 0; i < pixels.size(); i += 4) {
         image.write(reinterpret_cast<const char*>(pixels.data() + i), 3);
       }
       image.close();
+      if (!image) {
+        std::cerr << "Cannot write screenshot to " << screenshot << '\n';
+        return false;
+      }
       renderer.window().present();
-      return;
+      return renderer.isValid();
     }
     dockManager.renderFloatingWindows(renderer, theme);
     toolBar->renderFloating(renderer, theme);
     if (modeCombo->popupWindow()) {
       modeCombo->renderPopup(renderer, theme);
     }
+    return renderer.isValid();
   };
 
   while (renderer.window().isNativeWindow() && renderer.window().isOpen()) {
@@ -994,14 +1001,12 @@ int main(int argc, char** argv) try {
       }
     });
     layoutShell(renderer.window().displayMetrics().logicalViewportWidth(), renderer.window().displayMetrics().logicalViewportHeight());
-    renderFrame();
+    if (!renderFrame())
+      return 1;
     if (!screenshot.empty())
       return 0;
   }
   dockManager.saveLayout(settingsManager.settings());
   (void)settingsManager.save();
   return 0;
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 1;
 }

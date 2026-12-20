@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/render/RenderStatus.hpp"
 
 #include "glacier/render/RenderTypes.hpp"
 
@@ -18,7 +19,7 @@ struct BufferDesc {
 };
 
 // Separate GPU primitive representing a vertex, index, or uniform buffer.
-class GpuBuffer {
+class GpuBuffer : public RenderStatus {
 public:
   virtual ~GpuBuffer() = default;
 

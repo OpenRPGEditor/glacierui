@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/render/RenderStatus.hpp"
 
 #include "glacier/render/GpuBuffer.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -15,7 +16,7 @@ namespace glacier::render {
 
 // Abstract multi-backend GPU device factory. Each GPU primitive is created and
 // managed independently (buffers, shader programs, textures, pipelines, windows).
-class RenderDevice {
+class RenderDevice : public RenderStatus {
 public:
   virtual ~RenderDevice() = default;
 

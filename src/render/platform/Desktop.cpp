@@ -16,7 +16,7 @@ std::unique_ptr<Surface> createSurface(const RendererConfig& config, const Rende
   case WindowProvider::SDL3:
     return createSdlWindow(desc, openGL, parent);
   default:
-    throw std::runtime_error("Unsupported window provider");
+    return {};
   }
 }
 } // namespace glacier::render

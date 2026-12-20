@@ -143,7 +143,7 @@ void ToolBar::updateFloatingGeometry() {
 }
 
 bool ToolBar::floatAt(render::Renderer& renderer, Vec2 position) {
-  if (!m_movable || isFloating()) {
+  if (!renderer.isValid() || !m_movable || isFloating()) {
     return false;
   }
   auto size = sizeHint();
@@ -159,10 +159,11 @@ bool ToolBar::floatAt(render::Renderer& renderer, Vec2 position) {
   desc.x = static_cast<int>(position.x);
   desc.y = static_cast<int>(position.y);
   desc.userScale = main.userScale();
-  m_window = renderer.device().createWindow(desc);
-  if (!m_window) {
+  auto window = renderer.device().createWindow(desc);
+  if (!window || !window->isOpen()) {
     return false;
   }
+  m_window = std::move(window);
   m_dragging = false;
   clearHover();
   updateFloatingGeometry();

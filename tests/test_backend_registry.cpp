@@ -1,11 +1,62 @@
 #include "glacier/render/BackendRegistry.hpp"
 
+#include "glacier/render/Renderer.hpp"
+#if GLACIER_WITH_SDL3
+#include <SDL3/SDL.h>
+#endif
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <limits>
 
 int main(int argc, char** argv) {
   if (argc != 3)
     return 2;
+  using namespace glacier::render;
+  auto& registry = BackendRegistry::instance();
+  RendererConfig custom{.backend = BackendType::Custom, .customBackendName = "Missing"};
+  glacier::DiagnosticBag errors(nullptr);
+  if (registry.createDevice(custom, errors) || !errors.hasErrors() || !errors.lastError().contains("Missing"))
+    return 3;
+  Renderer unavailable(custom);
+  if (unavailable.isValid() || unavailable.lastError().empty() || unavailable.window().isOpen())
+    return 4;
+  unavailable.beginFrame(glacier::Theme::dark());
+  unavailable.endFrame();
+  registry.registerBackend(BackendType::Custom, "Missing", [] { return std::unique_ptr<RenderDevice>{}; });
+  Renderer failed(custom);
+  if (failed.isValid() || failed.window().isOpen() || failed.lastError().empty())
+    return 5;
+  Renderer noDevice(std::unique_ptr<RenderDevice>{});
+  if (noDevice.isValid() || noDevice.lastError().empty())
+    return 6;
+  Renderer headless({.backend = BackendType::Null});
+  if (!headless.isValid() || !headless.window().isOpen())
+    return 7;
+  auto& buffer = headless.vertexBuffer();
+  auto size = buffer.byteSize();
+  std::array<std::byte, 4> pixel{};
+  buffer.upload(pixel, std::numeric_limits<size_t>::max());
+  if (buffer.lastError().empty() || buffer.byteSize() != size)
+    return 8;
+  if (headless.device().createBuffer({.byteSize = std::numeric_limits<size_t>::max()}) || headless.device().lastError().empty())
+    return 12;
+  auto image = headless.device().createTexture({.width = 1, .height = 1});
+  image->uploadRGBA8(pixel, 1, 1);
+  image->uploadRGBA8(pixel, UINT32_MAX, UINT32_MAX);
+  if (image->lastError().empty() || image->width() != 1 || image->height() != 1)
+    return 9;
+#if GLACIER_WITH_SDL3
+  SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "glacier-no-video-driver", SDL_HINT_OVERRIDE);
+#endif
+  Renderer noDisplay({.backend = BackendType::SDL3});
+  if (noDisplay.isValid() || noDisplay.lastError().empty() || noDisplay.window().isOpen())
+    return 10;
+  for (auto api : {BackendType::OpenGL, BackendType::Vulkan}) {
+    Renderer native({.backend = api, .provider = WindowProvider::SDL3});
+    if (native.isValid() || native.lastError().empty() || native.window().isOpen())
+      return 11;
+  }
   const auto names = glacier::render::BackendRegistry::instance().registeredBackends();
   const auto matches = [&](std::string_view name, std::string_view enabled) {
     const auto count = std::ranges::count(names, name);

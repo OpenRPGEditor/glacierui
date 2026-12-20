@@ -2,26 +2,23 @@
 #include "TestSupport.hpp"
 
 #include <array>
+#include <charconv>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
+#include <limits>
 
 using namespace glacier;
 using namespace glacier::render;
 
 namespace {
-void require(bool ok, const char* message) {
-  if (!ok) {
-    throw std::runtime_error(message);
-  }
-}
-
 void checkNativePopup(Renderer& renderer) {
   ComboBox combo;
   combo.setItems({"First", "Second"});
   combo.setGeometry({32, 24, 190, 28});
   combo.showPopup(renderer);
   if (!combo.popupWindow()) {
+    CHECK(combo.isPopupVisible());
+    CHECK(!renderer.device().diagnostics().hasErrors());
     return;
   }
   const auto theme = Theme::defaultTheme();
@@ -30,12 +27,12 @@ void checkNativePopup(Renderer& renderer) {
     renderer.drawRectFilled({0, 0, 220, 160}, Color::fromHex(0xff00ff));
     const auto count = renderer.drawList().vertices.size();
     combo.renderPopup(renderer, theme);
-    require(renderer.recordingWindow() == &renderer.window() && renderer.drawList().vertices.size() == count, "Popup replaced the parent pass");
+    CHECK(renderer.recordingWindow() == &renderer.window() && renderer.drawList().vertices.size() == count);
     if (frame == 1) {
       combo.hidePopup();
     }
     renderer.endFrame();
-    require(!renderer.recordingWindow(), "Unfinished popup pass");
+    CHECK(!renderer.recordingWindow());
   }
 }
 
@@ -50,17 +47,17 @@ void checkWaylandPlacement(Renderer& renderer) {
   const auto& metrics = renderer.window().displayMetrics();
   manager.layout({0, 0, metrics.logicalViewportWidth(), metrics.logicalViewportHeight()});
   manager.floatDockWidget(&panel, {140, 150, 300, 200});
-  require(manager.hasNativeFloatingWindow(&panel), "Missing floating Wayland surface");
-  auto send = [&](InputEventType type, Vec2 point, DockWidget* source) { require(manager.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}, source), "Unhandled placement event"); };
+  CHECK(manager.hasNativeFloatingWindow(&panel));
+  auto send = [&](InputEventType type, Vec2 point, DockWidget* source) { CHECK(manager.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}, source)); };
   const Vec2 center = util::rectCenter(target.geometry());
   send(InputEventType::MouseDown, {20, 10}, &panel);
   send(InputEventType::MouseMove, center, &panel);
 
-  require(panel.isFloating() && manager.dropPreview().width == 0, "Floating-local position was interpreted as workspace coordinates");
+  CHECK(panel.isFloating() && manager.dropPreview().width == 0);
   send(InputEventType::MouseMove, center, nullptr);
-  require(manager.dropPreview() == target.geometry(), "Placement preview missed the workspace target");
+  CHECK(manager.dropPreview() == target.geometry());
   send(InputEventType::MouseUp, {40, 30}, &panel);
-  require(!panel.isFloating() && manager.isDockActive(&panel) && panel.geometry() == target.geometry(), "Wayland tab placement failed");
+  CHECK(!panel.isFloating() && manager.isDockActive(&panel) && panel.geometry() == target.geometry());
   std::cout << "Wayland placement passed at density " << metrics.pixelDensity << std::endl;
 }
 
@@ -71,14 +68,14 @@ void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) 
   window.setUserScale(scales[frame % 12]);
   InputEvent ev;
   while (window.pollEvent(ev)) {
-    require(ev.type != InputEventType::Quit, "Unexpected window close");
+    CHECK(ev.type != InputEventType::Quit);
   }
   const auto dm = window.displayMetrics();
   const auto theme = frame % 2 ? Theme::light() : Theme::dark();
   renderer.beginFrame(window, theme);
   const float w = dm.logicalViewportWidth();
   const float h = dm.logicalViewportHeight();
-  require(renderer.currentClipRect() == Rect{0, 0, w, h}, "Incorrect logical viewport");
+  CHECK((renderer.currentClipRect() == Rect{0, 0, w, h}));
   renderer.drawRect({w * .05f, h * .05f, w * .9f, h * .9f}, theme.palette.base, theme.palette.border, 9.f, 1.f);
   renderer.pushClipRect({w * .1f, h * .1f, w * .8f, h * .55f});
   for (int i = 0; i < 6; ++i) {
@@ -96,14 +93,14 @@ void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) 
     std::vector<std::uint8_t> pixels;
     unsigned pw = 0;
     unsigned ph = 0;
-    require(window.readPixelsRGBA8(pixels, pw, ph), "Readback failed");
-    require(pw == dm.pixelWidth && ph == dm.pixelHeight, "Wrong backing size");
+    CHECK(window.readPixelsRGBA8(pixels, pw, ph));
+    CHECK(pw == dm.pixelWidth && ph == dm.pixelHeight);
     const auto marker = [&](unsigned x, unsigned y) {
       auto i = 4 * (pw * y + x);
       return pixels[i] > 245 && pixels[i + 1] < 10 && pixels[i + 2] > 245;
     };
-    require(marker(pw / 50, ph / 50), "Clipped top of framebuffer");
-    require(marker(pw * 13 / 16, ph * 13 / 16) && !marker(pw * 11 / 16, ph * 13 / 16) && !marker(pw * 15 / 16, ph * 13 / 16), "Scaled clipping failed");
+    CHECK(marker(pw / 50, ph / 50));
+    CHECK(marker(pw * 13 / 16, ph * 13 / 16) && !marker(pw * 11 / 16, ph * 13 / 16) && !marker(pw * 15 / 16, ph * 13 / 16));
     unsigned ink = 0;
     for (unsigned y = ph / 10; y < ph * 6 / 10; ++y) {
       for (unsigned x = pw / 10; x < pw * 9 / 10; ++x) {
@@ -113,7 +110,7 @@ void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) 
         }
       }
     }
-    require(ink > 10, "Missing glyphs");
+    CHECK(ink > 10);
     if (frame == 0 || frame == 3) {
       std::cout << "Backing " << pw << "x" << ph << " density " << dm.pixelDensity << " display " << dm.displayScale << " render " << scale.x << "x" << scale.y << std::endl;
     }
@@ -122,27 +119,36 @@ void exercise(Renderer& renderer, RenderWindow& window, int frame, bool verify) 
 }
 } // namespace
 
-int main(int argc, char** argv) try {
+int main(int argc, char** argv) {
   useHeadlessDefaults();
-  const int repeats = argc > 1 ? std::stoi(argv[1]) : 1;
-  require(repeats > 0, "Invalid repeat count");
+  int repeats = 1;
+  if (argc > 1) {
+    const std::string_view arg(argv[1]);
+    const auto result = std::from_chars(arg.data(), arg.data() + arg.size(), repeats);
+    if (result.ec != std::errc{} || result.ptr != arg.data() + arg.size() || repeats < 1 || repeats > std::numeric_limits<int>::max() / 96) {
+      std::cerr << "Invalid repeat count\n";
+      return 2;
+    }
+  }
   RendererConfig config{};
   config.initialWidth = 960;
   config.initialHeight = 640;
   config.vsync = false;
   Renderer renderer(config);
+  CHECK(renderer.isValid());
   auto& primary = renderer.window();
   std::cout << "Platform " << platformKindName(primary.displayMetrics().platform) << " renderer " << primary.graphicsDriverName() << std::endl;
-  require(primary.isNativeWindow(), "Native backend unavailable");
+  CHECK(primary.isNativeWindow());
   if (const char* expected = std::getenv("SDL_RENDER_DRIVER")) {
-    require(primary.graphicsDriverName() == expected, "Unexpected renderer fallback");
+    CHECK(primary.graphicsDriverName() == expected);
   }
   checkNativePopup(renderer);
   if (primary.displayMetrics().platform == PlatformKind::Wayland) {
     checkWaylandPlacement(renderer);
   }
   auto secondary = renderer.device().createWindow({.title = "HiDPI tool window", .width = 480, .height = 320, .vsync = false});
-  require(secondary && secondary->isNativeWindow() && secondary->graphicsDriverName() == primary.graphicsDriverName(), "Secondary window unavailable");
+  CHECK(secondary && secondary->isNativeWindow() && secondary->graphicsDriverName() == primary.graphicsDriverName());
+  CHECK(secondary->parentWindowId() == primary.nativeWindowId());
   if (primary.displayMetrics().platform == PlatformKind::Headless && primary.graphicsDriverName() == "opengl") {
     primary.resize(2560, 1520);
     exercise(renderer, primary, 7, true);
@@ -158,7 +164,4 @@ int main(int argc, char** argv) try {
     }
   }
   std::cout << 96 * repeats << " frames passed across two windows, 12 scales and four DPI modes" << std::endl;
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 1;
 }

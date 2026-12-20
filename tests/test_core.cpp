@@ -11,7 +11,7 @@
 #include <iostream>
 #include <optional>
 #include <string>
-int main() try {
+int main() {
   useHeadlessDefaults();
   using namespace glacier;
 
@@ -292,12 +292,16 @@ int main() try {
   // 8. Default SDL3 backend + separate GPU primitives
   render::RendererConfig cfg{};
   CHECK(cfg.backend == render::BackendType::SDL3);
+#if !GLACIER_WITH_SDL3
+  cfg.backend = render::BackendType::Null;
+#endif
   cfg.initialWidth = 800;
   cfg.initialHeight = 600;
   cfg.windowTitle = "UnitTestWindow";
 
   render::Renderer defaultRenderer(cfg);
-  CHECK(defaultRenderer.device().backendType() == render::BackendType::SDL3);
+  CHECK(defaultRenderer.isValid());
+  CHECK(defaultRenderer.device().backendType() == cfg.backend);
   CHECK(defaultRenderer.window().width() == 800 && defaultRenderer.window().height() == 600);
   CHECK(defaultRenderer.vertexBuffer().type() == render::BufferType::Vertex);
   CHECK(defaultRenderer.indexBuffer().type() == render::BufferType::Index);
@@ -1130,7 +1134,7 @@ int main() try {
     CHECK(Application::instance() == &app);
     CHECK(app.deviceName() == "ArcticLabs - FrostStudio");
 
-    render::Renderer appRenderer{};
+    render::Renderer appRenderer({.backend = cfg.backend});
     CHECK(appRenderer.device().deviceName() == "ArcticLabs - FrostStudio");
 
     const auto winDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::Windows, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
@@ -1322,7 +1326,4 @@ int main() try {
 
   std::cout << "All GlacierUI core, app, settings, font, Qt, sizing policy, docking, multi-window & Hi-DPI tests passed.\n";
   return 0;
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 1;
 }

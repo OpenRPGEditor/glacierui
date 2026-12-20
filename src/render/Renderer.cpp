@@ -1,6 +1,7 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/render/BackendRegistry.hpp"
+#include "glacier/render/backends/null/NullBackend.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <algorithm>
@@ -87,9 +88,12 @@ struct Renderer::FontAtlas {
     addPage();
   }
 
-  void addPage() {
-    auto& page = pages.emplace_back();
-    page.texture = device.createTexture({.width = extent, .height = extent, .filter = TextureFilter::Nearest, .debugName = "GlacierUI.Glyphs"});
+  bool addPage() {
+    auto texture = device.createTexture({.width = extent, .height = extent, .filter = TextureFilter::Nearest, .debugName = "GlacierUI.Glyphs"});
+    if (!texture)
+      return false;
+    pages.emplace_back().texture = std::move(texture);
+    return true;
   }
 
   const Entry& lookup(const ShapedGlyph& glyph, const FontDescriptor& font) {
@@ -108,9 +112,8 @@ struct Renderer::FontAtlas {
       last.y += last.row + 2;
       last.row = 0;
     }
-    if (last.y + bitmap.height >= extent) {
-      addPage();
-    }
+    if (last.y + bitmap.height >= extent && !addPage())
+      return entry;
     auto& page = pages.back();
     for (unsigned y = 0; y < bitmap.height; ++y) {
       for (unsigned x = 0; x < bitmap.width; ++x) {
@@ -149,16 +152,38 @@ Renderer::~Renderer() = default;
 Texture2D& Renderer::fontPage() noexcept { return *m_atlas->pages.front().texture; }
 
 Renderer::Renderer(const RendererConfig& config)
-: m_device(BackendRegistry::instance().createDevice(config)) {
-  initializePrimitives(config);
+: m_device(BackendRegistry::instance().createDevice(config, m_diagnostics)) {
+  initialize(config);
 }
 
 Renderer::Renderer(std::unique_ptr<RenderDevice> device, const RendererConfig& config)
 : m_device(std::move(device)) {
-  initializePrimitives(config);
+  initialize(config);
 }
 
-void Renderer::initializePrimitives(const RendererConfig& config) {
+void Renderer::initialize(const RendererConfig& config) {
+  if (m_device && !m_device->diagnostics().hasErrors() && initializePrimitives(config))
+    return;
+  if (!m_diagnostics.hasErrors()) {
+    if (m_device && m_device->diagnostics().hasErrors())
+      m_diagnostics = m_device->diagnostics();
+    else
+      m_diagnostics.error("Renderer initialization failed: {}", m_device ? "incomplete device resources" : "missing render device");
+  }
+  // Release children before the owning backend, including on partial setup.
+  m_atlas.reset();
+  m_whiteTexture.reset();
+  m_uiPipeline.reset();
+  m_uiShader.reset();
+  m_uniformBuffer.reset();
+  m_indexBuffer.reset();
+  m_vertexBuffer.reset();
+  m_window.reset();
+  m_device = std::make_unique<NullRenderDevice>();
+  initializePrimitives({.backend = BackendType::Null, .initialWidth = config.initialWidth, .initialHeight = config.initialHeight, .windowTitle = config.windowTitle});
+  m_window->close();
+}
+bool Renderer::initializePrimitives(const RendererConfig& config) {
   std::string effectiveDeviceName = config.deviceName;
   std::string effectiveTitle = config.windowTitle;
   if (const Application* app = Application::instance()) {
@@ -180,6 +205,8 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
       .vsync = config.vsync,
   });
 
+  if (!m_window || !m_window->isOpen())
+    return false;
   m_vertexBuffer = m_device->createBuffer(BufferDesc{
       .type = BufferType::Vertex,
       .usage = BufferUsage::Stream,
@@ -207,6 +234,12 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
       .builtInUI = true,
   });
 
+  if (!m_vertexBuffer || !m_indexBuffer || !m_uniformBuffer || !m_uiShader)
+    return false;
+  if (!m_uiShader->isLinked()) {
+    m_diagnostics.error("UI shader link failed: {}", m_uiShader->lastError());
+    return false;
+  }
   m_uiPipeline = m_device->createPipeline(PipelineDesc{
       .debugName = "GlacierUI.Basic2DPipeline",
       .shaderProgram = m_uiShader.get(),
@@ -223,6 +256,8 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
       .wrap = TextureWrap::ClampToEdge,
       .debugName = "GlacierUI.WhitePixel",
   });
+  if (!m_whiteTexture || !m_uiPipeline)
+    return false;
   const std::array<std::byte, 4> whitePixel{
       std::byte{0xFF},
       std::byte{0xFF},
@@ -231,7 +266,10 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
   };
   m_whiteTexture->uploadRGBA8(whitePixel, 1, 1);
 
+  if (m_whiteTexture->diagnostics().hasErrors())
+    return false;
   m_atlas = std::make_unique<FontAtlas>(*m_device);
+  return !m_atlas->pages.empty() && !m_device->diagnostics().hasErrors();
 }
 
 void Renderer::updateProjectionUniform() {

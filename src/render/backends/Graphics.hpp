@@ -4,6 +4,13 @@
 #include <unordered_map>
 
 namespace glacier::render {
+struct TextureInfo {
+  int offset;
+  int width;
+  int height;
+  int linear;
+};
+
 struct Batch {
   int x;
   int y;
@@ -11,15 +18,8 @@ struct Batch {
   int h;
   unsigned first;
   unsigned count;
-  const StagedTexture2D* texture;
+  TextureInfo texture;
   BlendMode blend;
-};
-
-struct TextureInfo {
-  int offset;
-  int width;
-  int height;
-  int linear;
 };
 
 struct Frame {
@@ -44,6 +44,7 @@ struct Frame {
 };
 
 struct Graphics {
+  std::string error;
   virtual ~Graphics() = default;
   virtual void render(const Frame&, unsigned, unsigned) = 0;
   virtual bool setVSync(bool) { return false; }

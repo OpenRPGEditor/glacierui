@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/render/RenderStatus.hpp"
 
 #include "glacier/render/RenderTypes.hpp"
 
@@ -19,7 +20,7 @@ struct TextureDesc {
 };
 
 // Separate GPU primitive representing a 2D image/atlas texture.
-class Texture2D {
+class Texture2D : public RenderStatus {
 public:
   virtual ~Texture2D() = default;
 

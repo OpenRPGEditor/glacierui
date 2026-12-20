@@ -1,5 +1,6 @@
 #pragma once
-#include <stdexcept>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 #if GLACIER_WITH_SDL3
 #include <SDL3/SDL_hints.h>
@@ -15,6 +16,8 @@ inline void useHeadlessDefaults() {
 
 #define CHECK(expression)                                                                                                                                                                              \
   do {                                                                                                                                                                                                 \
-    if (!(expression))                                                                                                                                                                                 \
-      throw std::runtime_error(std::string(__FILE__) + "(" + std::to_string(__LINE__) + ") failed " #expression);                                                                                      \
+    if (!(expression)) {                                                                                                                                                                               \
+      std::fprintf(stderr, "%s(%d) failed %s\n", __FILE__, __LINE__, #expression);                                                                                                                     \
+      std::exit(EXIT_FAILURE);                                                                                                                                                                         \
+    }                                                                                                                                                                                                  \
   } while (false)

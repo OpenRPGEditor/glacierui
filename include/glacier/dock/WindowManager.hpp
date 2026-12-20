@@ -26,7 +26,7 @@ public:
 
   render::RenderWindow* createWindow(const render::RenderWindowDesc& desc) {
     auto win = m_device.createWindow(desc);
-    if (!win) {
+    if (!win || !win->isOpen()) {
       return nullptr;
     }
     render::RenderWindow* raw = win.get();

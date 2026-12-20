@@ -17,7 +17,7 @@ struct Surface {
   virtual void pump() = 0;
   virtual void setMoveRegion(Rect) {}
 
-  virtual void current() {}
+  virtual bool current() { return false; }
 
   virtual bool setSwapInterval(bool) { return false; }
   virtual void swap() {}
@@ -30,6 +30,7 @@ struct Surface {
 
   std::deque<InputEvent> events;
   unsigned id = 0;
+  std::string error;
 };
 
 std::unique_ptr<Surface> createSurface(const RendererConfig&, const RenderWindowDesc&, Surface*);

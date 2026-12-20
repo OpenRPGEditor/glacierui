@@ -16,15 +16,18 @@ using enum InputEventType;
 
 struct SdlWindow final : Surface {
   SdlMoveRegion moveRegion;
-  SDL_Window* win;
+  SDL_Window* win{};
+  bool video{};
 #ifdef GLACIER_HAVE_OPENGL
   SDL_GLContext ctx{};
 #endif
   static inline std::unordered_map<unsigned, SdlWindow*> windows;
 
   SdlWindow(const RenderWindowDesc& d, bool gl, Surface* parent) {
-    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-      throw std::runtime_error(SDL_GetError());
+    video = SDL_InitSubSystem(SDL_INIT_VIDEO);
+    if (!video) {
+      error = std::format("SDL video initialization failed: {}", SDL_GetError());
+      return;
     }
 #ifdef GLACIER_HAVE_OPENGL
     if (gl) {
@@ -47,18 +50,15 @@ struct SdlWindow final : Surface {
       }
     }
     if (!win) {
-      std::string error = SDL_GetError();
-      SDL_QuitSubSystem(SDL_INIT_VIDEO);
-      throw std::runtime_error(error);
+      error = std::format("SDL window creation failed: {}", SDL_GetError());
+      return;
     }
 #ifdef GLACIER_HAVE_OPENGL
     if (gl) {
       ctx = SDL_GL_CreateContext(win);
       if (!ctx) {
-        std::string error = SDL_GetError();
-        SDL_DestroyWindow(win);
-        SDL_QuitSubSystem(SDL_INIT_VIDEO);
-        throw std::runtime_error(error);
+        error = std::format("SDL context creation failed: {}", SDL_GetError());
+        return;
       }
       SDL_GL_SetSwapInterval(d.vsync);
     }
@@ -79,19 +79,21 @@ struct SdlWindow final : Surface {
       SDL_GL_DestroyContext(ctx);
     }
 #endif
-    SDL_DestroyWindow(win);
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    if (win)
+      SDL_DestroyWindow(win);
+    if (video)
+      SDL_QuitSubSystem(SDL_INIT_VIDEO);
   }
 
 #ifdef GLACIER_HAVE_OPENGL
-  void current() override { SDL_GL_MakeCurrent(win, ctx); }
+  bool current() override { return SDL_GL_MakeCurrent(win, ctx); }
 
-  bool setSwapInterval(bool enabled) override {
-    current();
-    return SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+  bool setSwapInterval(bool enabled) override { return current() && SDL_GL_SetSwapInterval(enabled ? 1 : 0); }
+
+  void swap() override {
+    if (!SDL_GL_SwapWindow(win))
+      error = std::format("SDL swap failed: {}", SDL_GetError());
   }
-
-  void swap() override { SDL_GL_SwapWindow(win); }
 #endif
 
   void show(bool v) override {
@@ -136,7 +138,8 @@ struct SdlWindow final : Surface {
     unsigned n;
     auto a = SDL_Vulkan_GetInstanceExtensions(&n);
     if (!a) {
-      throw std::runtime_error(SDL_GetError());
+      error = std::format("SDL Vulkan setup failed: {}", SDL_GetError());
+      return {};
     }
     return {a, a + n};
   }
@@ -144,7 +147,8 @@ struct SdlWindow final : Surface {
   uint64_t createSurface(void* i) override {
     VkSurfaceKHR s{};
     if (!SDL_Vulkan_CreateSurface(win, VkInstance(i), nullptr, &s)) {
-      throw std::runtime_error(SDL_GetError());
+      error = std::format("SDL Vulkan setup failed: {}", SDL_GetError());
+      return {};
     }
     return uint64_t(s);
   }

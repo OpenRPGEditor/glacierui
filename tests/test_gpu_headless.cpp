@@ -168,7 +168,7 @@ void testMathUtilities() {
 
 } // namespace
 
-int main() try {
+int main() {
   useHeadlessDefaults();
   using namespace glacier;
 
@@ -182,6 +182,7 @@ int main() try {
   cfg.vsync = false;
 
   render::Renderer renderer(cfg);
+  CHECK(renderer.isValid());
   // This fixture samples fixed pixel rectangles. The HiDPI suite tests scaled geometry.
   renderer.window().setHiDpiMode(render::HiDpiMode::PhysicalPixels);
   const auto& primaryWin = renderer.window();
@@ -863,7 +864,4 @@ int main() try {
             << "(driver=" << primaryWin.graphicsDriverName() << ", primary=" << fw << "x" << fh << ", floatingNonBg=" << secNonBg << ", headerGlyphPx=" << headerNonSurface
             << ", HarfBuzz=" << (TextShaper::isHarfBuzzAvailable() ? "ON" : "Fallback") << ")\n";
   return 0;
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 1;
 }

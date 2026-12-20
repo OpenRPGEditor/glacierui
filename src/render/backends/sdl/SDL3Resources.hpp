@@ -1,50 +1,6 @@
 #pragma once
 #include "SDL3SharedState.hpp"
 namespace glacier::render::sdl {
-class SDL3Buffer final : public GpuBuffer {
-public:
-  SDL3Buffer(std::uint64_t handle, const BufferDesc& desc, RenderStats& stats)
-  : m_handle(handle)
-  , m_type(desc.type)
-  , m_usage(desc.usage)
-  , m_name(desc.debugName)
-  , m_data(desc.byteSize)
-  , m_stats(stats) {}
-
-  std::uint64_t handle() const noexcept override { return m_handle; }
-
-  BufferType type() const noexcept override { return m_type; }
-
-  BufferUsage usage() const noexcept override { return m_usage; }
-
-  std::size_t byteSize() const noexcept override { return m_data.size(); }
-
-  std::string_view debugName() const noexcept override { return m_name; }
-
-  const std::vector<std::byte>& cpuMirror() const noexcept { return m_data; }
-
-  void upload(std::span<const std::byte> data, std::size_t offsetBytes) override {
-    if (offsetBytes + data.size() > m_data.size()) {
-      m_data.resize(offsetBytes + data.size());
-    }
-    if (!data.empty()) {
-      std::memcpy(m_data.data() + offsetBytes, data.data(), data.size());
-      ++m_stats.bufferUploads;
-      m_stats.uploadedBytes += data.size();
-    }
-  }
-
-  void resize(std::size_t newByteSize) override { m_data.resize(newByteSize); }
-
-private:
-  std::uint64_t m_handle;
-  BufferType m_type;
-  BufferUsage m_usage;
-  std::string m_name;
-  std::vector<std::byte> m_data;
-  RenderStats& m_stats;
-};
-
 class SDL3ShaderProgram final : public ShaderProgram {
 public:
   SDL3ShaderProgram(std::uint64_t handle, const ShaderProgramDesc& desc)
@@ -114,6 +70,7 @@ public:
     }
     SDL_Texture* tex = SDL_CreateTexture(targetRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, static_cast<int>(m_width), static_cast<int>(m_height));
     if (!tex) {
+      m_diagnostics.error("SDL texture creation failed: {}", SDL_GetError());
       return nullptr;
     }
     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
@@ -136,6 +93,10 @@ public:
   }
 
   void uploadRGBA8(std::span<const std::byte> pixels, std::uint32_t width, std::uint32_t height) override {
+    if (!width || !height || width > m_pixels.max_size() / 4 / height || pixels.size() != size_t(width) * height * 4) {
+      m_diagnostics.error("Invalid texture size {}x{} for {} bytes", width, height, pixels.size());
+      return;
+    }
     const bool sizeChanged = (width != m_width || height != m_height);
     m_width = width;
     m_height = height;

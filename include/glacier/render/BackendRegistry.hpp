@@ -21,6 +21,7 @@ public:
 
   void registerBackend(BackendType type, std::string name, DeviceFactory factory);
   [[nodiscard]] std::unique_ptr<RenderDevice> createDevice(const RendererConfig& config) const;
+  [[nodiscard]] std::unique_ptr<RenderDevice> createDevice(const RendererConfig& config, DiagnosticBag& diagnostics) const;
   [[nodiscard]] std::vector<std::string> registeredBackends() const;
 
 private:

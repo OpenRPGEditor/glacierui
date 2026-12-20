@@ -2,6 +2,12 @@
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <algorithm>
+// Inspect every fallible operation here. Vulkan-Hpp otherwise asserts on
+// failed results when its exception support is disabled.
+#ifndef VULKAN_HPP_NO_EXCEPTIONS
+#define VULKAN_HPP_NO_EXCEPTIONS
+#endif
+#define VULKAN_HPP_ASSERT_ON_RESULT(condition) ((void)0)
 #include <vulkan/vulkan.hpp>
 
 namespace glacier::render {
@@ -42,12 +48,26 @@ class Vulkan final : public Graphics {
   unsigned slot = 0;
   bool pending = false;
 
+  bool check(vk::Result result, std::string_view operation) {
+    if (result == vk::Result::eSuccess)
+      return true;
+    error = std::format("Vulkan {} failed: {}", operation, vk::to_string(result));
+    return false;
+  }
+  template <typename T>
+  bool obtain(T& destination, vk::ResultValue<T> result, std::string_view operation) {
+    if (!check(result.result, operation))
+      return false;
+    destination = std::move(result.value);
+    return true;
+  }
   void allocate(Buffer& b, vk::BufferUsageFlags usage, size_t bytes, const void* data = nullptr) {
     if (!bytes) {
       return;
     }
     if (bytes > b.capacity) {
-      b.buffer = device->createBufferUnique({{}, bytes, usage});
+      if (!obtain(b.buffer, device->createBufferUnique({{}, bytes, usage}), "createBufferUnique"))
+        return;
       auto req = device->getBufferMemoryRequirements(*b.buffer);
       auto props = physical.getMemoryProperties();
       auto flags = vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent;
@@ -56,21 +76,30 @@ class Vulkan final : public Graphics {
         ++i;
       }
       if (i == props.memoryTypeCount) {
-        throw std::runtime_error("Vulkan host memory unavailable");
+        error = "Vulkan host memory unavailable";
+        return;
       }
-      b.memory = device->allocateMemoryUnique({req.size, i});
-      device->bindBufferMemory(*b.buffer, *b.memory, 0);
+      if (!obtain(b.memory, device->allocateMemoryUnique({req.size, i}), "allocateMemoryUnique"))
+        return;
+      if (!check(device->bindBufferMemory(*b.buffer, *b.memory, 0), "bindBufferMemory"))
+        return;
       b.capacity = bytes;
     }
     if (data) {
-      memcpy(device->mapMemory(*b.memory, 0, bytes), data, bytes);
+      void* destination{};
+      if (!obtain(destination, device->mapMemory(*b.memory, 0, bytes), "mapMemory"))
+        return;
+      memcpy(destination, data, bytes);
       device->unmapMemory(*b.memory);
     }
   }
 
   void resize(unsigned w, unsigned h) {
-    device->waitIdle();
-    auto caps = physical.getSurfaceCapabilitiesKHR(*surface);
+    if (!check(device->waitIdle(), "waitIdle"))
+      return;
+    vk::SurfaceCapabilitiesKHR caps;
+    if (!obtain(caps, physical.getSurfaceCapabilitiesKHR(*surface), "getSurfaceCapabilitiesKHR"))
+      return;
     extent = caps.currentExtent;
     if (extent.width == UINT32_MAX) {
       extent = vk::Extent2D(util::clamp(w, caps.minImageExtent.width, caps.maxImageExtent.width), util::clamp(h, caps.minImageExtent.height, caps.maxImageExtent.height));
@@ -84,34 +113,59 @@ class Vulkan final : public Graphics {
     }
     auto usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferSrc;
     if ((caps.supportedUsageFlags & usage) != usage) {
-      throw std::runtime_error("Swapchain readback unsupported");
+      error = "Swapchain readback unsupported";
+      return;
     }
     auto alpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
     if (!(caps.supportedCompositeAlpha & alpha)) {
       alpha = vk::CompositeAlphaFlagBitsKHR::eInherit;
     }
     views.clear();
-    chain = device->createSwapchainKHRUnique(
-        {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, presentation, true, chain.get()});
+    if (!obtain(chain,
+                device->createSwapchainKHRUnique(
+                    {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, presentation, true, chain.get()}),
+                "createSwapchainKHRUnique"))
+      return;
     presentationChanged = false;
-    images = device->getSwapchainImagesKHR(*chain);
+    if (!obtain(images, device->getSwapchainImagesKHR(*chain), "getSwapchainImagesKHR"))
+      return;
     for (auto image : images) {
-      views.push_back(device->createImageViewUnique({{}, image, vk::ImageViewType::e2D, format.format, {}, {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}}));
+      vk::UniqueImageView view;
+      if (!obtain(view, device->createImageViewUnique({{}, image, vk::ImageViewType::e2D, format.format, {}, {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}}), "createImageViewUnique"))
+        return;
+      views.push_back(std::move(view));
     }
   }
 
   void makePipeline() {
     vk::DescriptorSetLayoutBinding binding(0, vk::DescriptorType::eStorageBuffer, 1, vk::ShaderStageFlagBits::eFragment);
-    layout = device->createDescriptorSetLayoutUnique({{}, binding});
+    if (!obtain(layout, device->createDescriptorSetLayoutUnique({{}, binding}), "createDescriptorSetLayoutUnique"))
+      return;
     vk::DescriptorPoolSize size(vk::DescriptorType::eStorageBuffer, 1);
-    descriptors = device->createDescriptorPoolUnique({{}, 1, size});
-    set = device->allocateDescriptorSets({*descriptors, *layout}).front();
+    if (!obtain(descriptors, device->createDescriptorPoolUnique({{}, 1, size}), "createDescriptorPoolUnique"))
+      return;
+    std::vector<vk::DescriptorSet> sets;
+    if (!obtain(sets, device->allocateDescriptorSets({*descriptors, *layout}), "allocateDescriptorSets"))
+      return;
+    if (sets.empty()) {
+      error = "Vulkan descriptor set unavailable";
+      return;
+    }
+    set = sets.front();
     vk::PushConstantRange range(vk::ShaderStageFlagBits::eFragment, 0, sizeof(TextureInfo));
-    pipelineLayout = device->createPipelineLayoutUnique({{}, *layout, range});
+    if (!obtain(pipelineLayout, device->createPipelineLayoutUnique({{}, *layout, range}), "createPipelineLayoutUnique"))
+      return;
     const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::Vulkan);
     const auto fragment = compileShader(ShaderStageKind::Fragment, ShaderTarget::Vulkan);
-    auto vs = device->createShaderModuleUnique({{}, vertex.spirv.size() * 4, vertex.spirv.data()});
-    auto fs = device->createShaderModuleUnique({{}, fragment.spirv.size() * 4, fragment.spirv.data()});
+    if (!vertex.error.empty() || !fragment.error.empty()) {
+      error = vertex.error.empty() ? fragment.error : vertex.error;
+      return;
+    }
+    vk::UniqueShaderModule vs, fs;
+    if (!obtain(vs, device->createShaderModuleUnique({{}, vertex.spirv.size() * 4, vertex.spirv.data()}), "createShaderModuleUnique"))
+      return;
+    if (!obtain(fs, device->createShaderModuleUnique({{}, fragment.spirv.size() * 4, fragment.spirv.data()}), "createShaderModuleUnique"))
+      return;
     vk::PipelineShaderStageCreateInfo stages[] = {{{}, vk::ShaderStageFlagBits::eVertex, *vs, "main"}, {{}, vk::ShaderStageFlagBits::eFragment, *fs, "main"}};
     vk::VertexInputBindingDescription vb(0, sizeof(Vertex2D));
     vk::VertexInputAttributeDescription attrs[] = {{0, 0, vk::Format::eR32G32Sfloat, 0}, {1, 0, vk::Format::eR32G32Sfloat, 8}, {2, 0, vk::Format::eR8G8B8A8Unorm, 16}};
@@ -135,22 +189,29 @@ class Vulkan final : public Graphics {
     identity.append(reinterpret_cast<const char*>(props.pipelineCacheUUID.data()), VK_UUID_SIZE);
     ShaderCache cache("vulkan", identity, vertex.spirv, fragment.spirv);
     auto bytes = cache.load();
-    auto pc = device->createPipelineCacheUnique({{}, bytes.size(), bytes.empty() ? nullptr : bytes.data()});
-    pipeline = device->createGraphicsPipelineUnique(*pc, info).value;
+    vk::UniquePipelineCache pc;
+    if (!obtain(pc, device->createPipelineCacheUnique({{}, bytes.size(), bytes.empty() ? nullptr : bytes.data()}), "createPipelineCacheUnique"))
+      return;
+    if (!obtain(pipeline, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique"))
+      return;
     blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = B::eOne;
-    additive = device->createGraphicsPipelineUnique(*pc, info).value;
+    if (!obtain(additive, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique"))
+      return;
     blend.srcAlphaBlendFactor = B::eZero;
     blend.colorBlendOp = vk::BlendOp::eReverseSubtract;
-    subtractive = device->createGraphicsPipelineUnique(*pc, info).value;
+    if (!obtain(subtractive, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique"))
+      return;
     blend.colorBlendOp = vk::BlendOp::eAdd;
     blend.srcColorBlendFactor = B::eZero;
     blend.dstColorBlendFactor = B::eSrcColor;
-    multiply = device->createGraphicsPipelineUnique(*pc, info).value;
+    if (!obtain(multiply, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique"))
+      return;
     blend.blendEnable = false;
-    opaque = device->createGraphicsPipelineUnique(*pc, info).value;
+    if (!obtain(opaque, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique"))
+      return;
     auto updated = device->getPipelineCacheData(*pc);
-    if (updated != bytes) {
-      cache.store(updated);
+    if (updated.result == vk::Result::eSuccess && updated.value != bytes) {
+      cache.store(updated.value);
     }
   }
 
@@ -158,15 +219,32 @@ public:
   explicit Vulkan(Surface& s) {
     vk::ApplicationInfo app("GlacierUI", 1, nullptr, 0, VK_API_VERSION_1_3);
     auto ext = s.extensions();
-    instance = vk::createInstanceUnique({{}, &app, {}, ext});
+    if (ext.empty()) {
+      error = s.error.empty() ? "Vulkan surface extensions unavailable" : s.error;
+      return;
+    }
+    if (!obtain(instance, vk::createInstanceUnique({{}, &app, {}, ext}), "createInstanceUnique"))
+      return;
     surface = vk::UniqueSurfaceKHR(VkSurfaceKHR(s.createSurface(VkInstance(*instance))), *instance);
-    for (auto p : instance->enumeratePhysicalDevices()) {
+    if (!surface) {
+      error = s.error.empty() ? "Vulkan surface creation failed" : s.error;
+      return;
+    }
+    std::vector<vk::PhysicalDevice> devices;
+    if (!obtain(devices, instance->enumeratePhysicalDevices(), "enumeratePhysicalDevices"))
+      return;
+    for (auto p : devices) {
       if (p.getProperties().apiVersion < VK_API_VERSION_1_3) {
         continue;
       }
       auto families = p.getQueueFamilyProperties();
       for (unsigned i = 0; i < families.size(); i++) {
-        if ((families[i].queueFlags & vk::QueueFlagBits::eGraphics) && p.getSurfaceSupportKHR(i, *surface)) {
+        if (!(families[i].queueFlags & vk::QueueFlagBits::eGraphics))
+          continue;
+        vk::Bool32 supported{};
+        if (!obtain(supported, p.getSurfaceSupportKHR(i, *surface), "getSurfaceSupportKHR"))
+          return;
+        if (supported) {
           physical = p;
           family = i;
           break;
@@ -177,7 +255,8 @@ public:
       }
     }
     if (!physical) {
-      throw std::runtime_error("No Vulkan 1.3 graphics/presentation queue");
+      error = "No Vulkan 1.3 graphics/presentation queue";
+      return;
     }
     float priority = 1;
     vk::DeviceQueueCreateInfo q({}, family, priority);
@@ -185,19 +264,33 @@ public:
     vk::PhysicalDeviceDynamicRenderingFeatures features(true);
     vk::DeviceCreateInfo info({}, q, {}, swap);
     info.pNext = &features;
-    device = physical.createDeviceUnique(info);
+    if (!obtain(device, physical.createDeviceUnique(info), "createDeviceUnique"))
+      return;
     queue = device->getQueue(family, 0);
-    pool = device->createCommandPoolUnique({vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family});
-    command = std::move(device->allocateCommandBuffersUnique({*pool, vk::CommandBufferLevel::ePrimary, 1}).front());
-    acquired = device->createSemaphoreUnique({});
-    for (auto f : physical.getSurfaceFormatsKHR(*surface)) {
+    if (!obtain(pool, device->createCommandPoolUnique({vk::CommandPoolCreateFlagBits::eResetCommandBuffer, family}), "createCommandPoolUnique"))
+      return;
+    std::vector<vk::UniqueCommandBuffer> commands;
+    if (!obtain(commands, device->allocateCommandBuffersUnique({*pool, vk::CommandBufferLevel::ePrimary, 1}), "allocateCommandBuffersUnique"))
+      return;
+    if (commands.empty()) {
+      error = "Vulkan command buffer unavailable";
+      return;
+    }
+    command = std::move(commands.front());
+    if (!obtain(acquired, device->createSemaphoreUnique({}), "createSemaphoreUnique"))
+      return;
+    std::vector<vk::SurfaceFormatKHR> formats;
+    if (!obtain(formats, physical.getSurfaceFormatsKHR(*surface), "getSurfaceFormatsKHR"))
+      return;
+    for (auto f : formats) {
       if (f.format == vk::Format::eB8G8R8A8Unorm || f.format == vk::Format::eR8G8B8A8Unorm) {
         format = f;
         break;
       }
     }
     if (format.format == vk::Format::eUndefined) {
-      throw std::runtime_error("Vulkan RGBA8 surface unavailable");
+      error = "Vulkan RGBA8 surface unavailable";
+      return;
     }
     makePipeline();
   }
@@ -211,7 +304,9 @@ public:
   bool setVSync(bool enabled) override {
     auto next = vk::PresentModeKHR::eFifo;
     if (!enabled) {
-      const auto modes = physical.getSurfacePresentModesKHR(*surface);
+      std::vector<vk::PresentModeKHR> modes;
+      if (!obtain(modes, physical.getSurfacePresentModesKHR(*surface), "query presentation modes"))
+        return false;
       if (std::ranges::find(modes, vk::PresentModeKHR::eImmediate) != modes.end())
         next = vk::PresentModeKHR::eImmediate;
       else if (std::ranges::find(modes, vk::PresentModeKHR::eMailbox) != modes.end())
@@ -230,30 +325,45 @@ public:
     if (pending) {
       present();
     }
+    if (!error.empty())
+      return;
     if (presentationChanged || !chain || extent.width != w || extent.height != h) {
       resize(w, h);
     }
     if (!extent.width || !extent.height) {
       return;
     }
+    if (!error.empty())
+      return;
     auto r = device->acquireNextImageKHR(*chain, UINT64_MAX, *acquired, {}, &slot);
     if (r == vk::Result::eErrorOutOfDateKHR) {
       resize(w, h);
       return;
     }
     if (r != vk::Result::eSuccess && r != vk::Result::eSuboptimalKHR) {
-      throw std::runtime_error("Vulkan acquire failed");
+      error = "Vulkan acquire failed";
+      return;
     }
     allocate(vertex, vk::BufferUsageFlagBits::eVertexBuffer, f.vertices.size() * sizeof(Vertex2D), f.vertices.data());
+    if (!error.empty())
+      return;
     allocate(index, vk::BufferUsageFlagBits::eIndexBuffer, f.indices.size(), f.indices.data());
-    if (f.pixelRevision != pixelRevision || !pixels.buffer)
+    if (!error.empty())
+      return;
+    if (f.pixelRevision != pixelRevision || !pixels.buffer) {
       allocate(pixels, vk::BufferUsageFlagBits::eStorageBuffer, f.pixels.size() * 4, f.pixels.data());
+      if (!error.empty())
+        return;
+    }
     pixelRevision = f.pixelRevision;
-    allocate(capture, vk::BufferUsageFlagBits::eTransferDst, extent.width * extent.height * 4);
+    allocate(capture, vk::BufferUsageFlagBits::eTransferDst, size_t(extent.width) * extent.height * 4);
+    if (!error.empty())
+      return;
     vk::DescriptorBufferInfo db(*pixels.buffer, 0, f.pixels.size() * 4);
     device->updateDescriptorSets(vk::WriteDescriptorSet(set, 0, 0, vk::DescriptorType::eStorageBuffer, {}, db), {});
     auto c = *command;
-    c.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+    if (!check(c.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit}), "begin"))
+      return;
     using L = vk::ImageLayout;
     using A = vk::AccessFlagBits;
     using S = vk::PipelineStageFlagBits;
@@ -281,7 +391,7 @@ public:
           c.bindPipeline(vk::PipelineBindPoint::eGraphics, blendStates[static_cast<size_t>(blend)]);
         }
         c.setScissor(0, vk::Rect2D({b.x, b.y}, {unsigned(b.w), unsigned(b.h)}));
-        auto t = f.textures.at(b.texture);
+        const auto& t = b.texture;
         c.pushConstants(*pipelineLayout, vk::ShaderStageFlagBits::eFragment, 0, sizeof(t), &t);
         c.drawIndexed(b.count, 1, b.first, 0, 0);
       }
@@ -290,10 +400,13 @@ public:
     transition(L::eColorAttachmentOptimal, L::eTransferSrcOptimal, A::eColorAttachmentWrite, A::eTransferRead, S::eColorAttachmentOutput, S::eTransfer);
     c.copyImageToBuffer(images[slot], L::eTransferSrcOptimal, *capture.buffer, vk::BufferImageCopy(0, 0, 0, {vk::ImageAspectFlagBits::eColor, 0, 0, 1}, {}, {extent.width, extent.height, 1}));
     transition(L::eTransferSrcOptimal, L::ePresentSrcKHR, A::eTransferRead, {}, S::eTransfer, S::eBottomOfPipe);
-    c.end();
+    if (!check(c.end(), "end"))
+      return;
     vk::PipelineStageFlags wait = S::eColorAttachmentOutput;
-    queue.submit(vk::SubmitInfo(*acquired, wait, c, {}));
-    queue.waitIdle();
+    if (!check(queue.submit(vk::SubmitInfo(*acquired, wait, c, {})), "submit"))
+      return;
+    if (!check(queue.waitIdle(), "waitIdle"))
+      return;
     pending = true;
   }
 
@@ -307,7 +420,8 @@ public:
     if (r == vk::Result::eErrorOutOfDateKHR || r == vk::Result::eSuboptimalKHR) {
       extent.width = 0;
     } else if (r != vk::Result::eSuccess) {
-      throw std::runtime_error("Vulkan present failed");
+      error = "Vulkan present failed";
+      return;
     }
   }
 
@@ -316,7 +430,10 @@ public:
       return false;
     }
     p.resize(size_t(extent.width) * extent.height * 4);
-    memcpy(p.data(), device->mapMemory(*capture.memory, 0, p.size()), p.size());
+    void* source{};
+    if (!obtain(source, device->mapMemory(*capture.memory, 0, p.size()), "map readback"))
+      return false;
+    memcpy(p.data(), source, p.size());
     device->unmapMemory(*capture.memory);
     if (format.format == vk::Format::eB8G8R8A8Unorm) {
       for (size_t i = 0; i < p.size(); i += 4) {

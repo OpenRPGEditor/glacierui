@@ -2,11 +2,18 @@
 #include "glacier/render/RenderDevice.hpp"
 #include "glacier/render/ShaderCompiler.hpp"
 #include <cstring>
-#include <stdexcept>
 
 namespace glacier::render {
 class StagedBuffer final : public GpuBuffer {
 public:
+  static std::unique_ptr<GpuBuffer> create(std::uint64_t handle, const BufferDesc& desc, RenderStats& stats, DiagnosticBag& diagnostics) {
+    if (desc.byteSize > std::vector<std::byte>{}.max_size()) {
+      diagnostics.error("Buffer size exceeds addressable storage");
+      return {};
+    }
+    return std::make_unique<StagedBuffer>(handle, desc, stats);
+  }
+
   StagedBuffer(std::uint64_t handle, const BufferDesc& desc, RenderStats& stats)
   : m_handle(handle)
   , m_type(desc.type)
@@ -27,7 +34,8 @@ public:
 
   void upload(std::span<const std::byte> data, std::size_t offsetBytes) override {
     if (offsetBytes > m_storage.max_size() || data.size() > m_storage.max_size() - offsetBytes) {
-      throw std::length_error("Buffer upload exceeds addressable storage");
+      m_diagnostics.error("Buffer upload exceeds addressable storage");
+      return;
     }
     m_used = offsetBytes ? util::max(m_used, offsetBytes + data.size()) : data.size();
     if (offsetBytes + data.size() > m_storage.size()) {
@@ -43,6 +51,10 @@ public:
   std::span<const std::byte> data() const { return {m_storage.data(), m_used}; }
 
   void resize(std::size_t newByteSize) override {
+    if (newByteSize > m_storage.max_size()) {
+      m_diagnostics.error("Buffer size exceeds addressable storage");
+      return;
+    }
     m_storage.resize(newByteSize);
     m_used = util::min(m_used, newByteSize);
   }
@@ -141,8 +153,9 @@ public:
   std::vector<std::byte> pixels;
 
   void uploadRGBA8(std::span<const std::byte> bytes, std::uint32_t width, std::uint32_t height) override {
-    if (bytes.size() != size_t(width) * height * 4) {
-      throw std::invalid_argument("Invalid texture size");
+    if (!width || !height || width > pixels.max_size() / 4 / height || bytes.size() != size_t(width) * height * 4) {
+      m_diagnostics.error("Invalid texture size {}x{} for {} bytes", width, height, bytes.size());
+      return;
     }
     pixels.assign(bytes.begin(), bytes.end());
     ++revision;

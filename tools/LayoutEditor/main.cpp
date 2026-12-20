@@ -66,7 +66,18 @@ int main(int argc, char** argv) {
     return 2;
   }
   Application app("GlacierUI Layout Editor");
-  render::Renderer renderer({.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")});
+  render::RendererConfig config{.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")};
+#if !GLACIER_WITH_SDL3
+#ifdef _WIN32
+  config.backend = render::BackendType::Direct3D11;
+#else
+  if (smoke)
+    config.backend = render::BackendType::Null;
+#endif
+#endif
+  render::Renderer renderer(config);
+  if (!renderer.isValid())
+    return 1;
   auto& window = renderer.window();
   const auto icon = Image::loadSVG("assets/icons/designer.svg");
   window.setIcon(icon.isNull() ? Image::loadPNG("assets/icons/designer.png") : icon);
@@ -139,5 +150,5 @@ int main(int argc, char** argv) {
     if (!capture.empty())
       return snapshot(window, capture) ? 0 : 1;
   } while (!smoke && window.isNativeWindow() && window.isOpen());
-  return editor.isValid() ? 0 : 1;
+  return renderer.isValid() && editor.isValid() ? 0 : 1;
 }

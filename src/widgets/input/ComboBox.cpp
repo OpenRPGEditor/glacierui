@@ -77,7 +77,7 @@ void ComboBox::showPopup(render::Renderer& renderer) {
   m_highlight = m_currentIndex;
   m_first = util::max(0, m_highlight - m_rows + 1);
   setPressed(true);
-  if (renderer.window().isNativeWindow()) {
+  if (renderer.window().isNativeWindow() && dm.platform != render::PlatformKind::Headless) {
     const auto scale = dm.effectiveRenderScale();
     const auto fb = dm.framebufferScale();
     render::RenderWindowDesc desc;
@@ -90,6 +90,8 @@ void ComboBox::showPopup(render::Renderer& renderer) {
     desc.vsync = false;
     desc.popupMenu = true;
     m_popup = renderer.device().createWindow(desc);
+    if (m_popup && !m_popup->isOpen())
+      m_popup.reset();
   }
 }
 
