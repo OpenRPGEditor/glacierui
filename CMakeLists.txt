@@ -13,6 +13,8 @@ option(GLACIER_BUILD_EXAMPLES "Build GlacierUI examples" ON)
 
 add_library(glacier_ui STATIC
   src/core/Application.cpp
+  src/core/MoLoader.cpp
+  src/core/Translation.cpp
   src/core/Cursor.cpp
   src/core/DiagnosticBag.cpp
   src/core/Font.cpp
@@ -136,6 +138,14 @@ if(GLACIER_BUILD_TESTS)
   else()
     set(GLACIER_ASSERTIONS -UNDEBUG)
   endif()
+  add_executable(glacier_mo_versions tests/test_mo_versions.cpp)
+  target_link_libraries(glacier_mo_versions PRIVATE glacier_ui)
+  add_test(NAME glacier_mo_versions COMMAND glacier_mo_versions "${CMAKE_CURRENT_BINARY_DIR}/mo-test")
+
+  add_executable(glacier_translation_tests tests/test_translation.cpp)
+  target_link_libraries(glacier_translation_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_translation COMMAND glacier_translation_tests "${CMAKE_CURRENT_BINARY_DIR}/translation-test")
+
   add_executable(glacier_core_tests tests/test_core.cpp)
   target_link_libraries(glacier_core_tests PRIVATE glacier_ui)
   target_compile_options(glacier_core_tests PRIVATE ${GLACIER_ASSERTIONS})
@@ -244,3 +254,9 @@ if(GLACIER_BUILD_TESTS)
   target_compile_options(glacier_splitter_tests PRIVATE ${GLACIER_ASSERTIONS})
   add_test(NAME glacier_splitter COMMAND glacier_splitter_tests)
 endif()
+
+add_subdirectory(tools/TranslationCompiler)
+include(cmake/Translations.cmake)
+foreach(locale IN ITEMS en de)
+  glacier_add_translation(glacier_ui "i18n/po/${locale}.po" "glacier.${locale}")
+endforeach()

@@ -1,0 +1,229 @@
+# German translations for GlacierUI package.
+# Copyright (C) 2026 GlacierUI contributors
+# This file is distributed under the same license as the GlacierUI package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 21:21-0800\n"
+"PO-Revision-Date: 2026-12-19 21:21-0800\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/widgets/dialogs/FileDialog.cpp src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Open"
+msgstr "Öffnen"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Select Folder"
+msgstr "Ordner auswählen"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Save As"
+msgstr "Speichern unter"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Open File"
+msgstr "Datei öffnen"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Back"
+msgstr "Zurück"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Forward"
+msgstr "Vor"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Up"
+msgstr "Hoch"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Hidden"
+msgstr "Versteckt"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Name"
+msgstr "Name"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Type"
+msgstr "Typ"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Size"
+msgstr "Größe"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Folder"
+msgstr "Ordner"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File name"
+msgstr "Dateiname"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "All files"
+msgstr "Alle Dateien"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Home"
+msgstr "Persönlicher Ordner"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Desktop"
+msgstr "Schreibtisch"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Documents"
+msgstr "Dokumente"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Downloads"
+msgstr "Downloads"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Starting folder"
+msgstr "Startordner"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File system"
+msgstr "Dateisystem"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp tools/LayoutEditor/main.cpp
+msgid "Save"
+msgstr "Speichern"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Select"
+msgstr "Auswählen"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "1 item"
+msgstr "1 Eintrag"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+#, c++-format
+msgid "{} items"
+msgstr "{} Einträge"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Folder unavailable"
+msgstr "Ordner nicht verfügbar"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File"
+msgstr "Datei"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Enter a file name"
+msgstr "Geben Sie einen Dateinamen ein"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "The selected item is unavailable"
+msgstr "Der ausgewählte Eintrag ist nicht verfügbar"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Choose an existing folder"
+msgstr "Wählen Sie einen vorhandenen Ordner"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Choose a regular file"
+msgstr "Wählen Sie eine reguläre Datei"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "This file already exists. Replace it?"
+msgstr "Diese Datei ist bereits vorhanden. Ersetzen?"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Replace"
+msgstr "Ersetzen"
+
+#: tools/LayoutEditor/main.cpp
+msgid "GlacierUI Layout Editor"
+msgstr "GlacierUI-Layouteditor"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Export C"
+msgstr "C-Export"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Export C++"
+msgstr "C++-Export"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Reload"
+msgstr "Neu laden"
+
+#: tools/LayoutEditor/main.cpp
+msgid "VSync"
+msgstr "VSync"
+
+#: tools/LayoutEditor/main.cpp
+msgid "New layout"
+msgstr "Neues Layout"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Unsaved changes"
+msgstr "Ungespeicherte Änderungen"
+
+#: tools/LayoutEditor/main.cpp
+msgid "VSync setting unavailable"
+msgstr "VSync-Einstellung nicht verfügbar"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Export layout source pair"
+msgstr "Layout als Header- und Quelldatei exportieren"
+
+#: tools/LayoutEditor/main.cpp
+msgid "C++ source pair"
+msgstr "C++-Header und -Quelldatei"
+
+#: tools/LayoutEditor/main.cpp
+msgid "C source pair"
+msgstr "C-Header und -Quelldatei"
+
+#: tools/LayoutEditor/main.cpp
+#, c++-format
+msgid "Exported {} and {}"
+msgstr "{} und {} exportiert"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Choose a .hpp or .h header for the source pair"
+msgstr "Wählen Sie eine Headerdatei mit der Endung .hpp oder .h"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Choose a different file from the source layout"
+msgstr "Wählen Sie eine andere Datei als die Layoutvorlage"
+
+#: tools/LayoutEditor/main.cpp
+#, c++-format
+msgid "Confirm replacement of {}"
+msgstr "Ersetzen von {} bestätigen"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Export cancelled. Both files must share a name."
+msgstr "Export abgebrochen. Beide Dateien müssen denselben Basisnamen haben."
+
+#: tools/LayoutEditor/main.cpp
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Reload again to discard changes"
+msgstr "Zum Verwerfen der Änderungen erneut laden"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Reloaded"
+msgstr "Neu geladen"
