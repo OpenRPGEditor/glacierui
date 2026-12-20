@@ -63,7 +63,7 @@ std::pair<size_t, Color> markdownSpan(std::string_view line, size_t start, const
     if (line.starts_with("- ") || line.starts_with("* ") || line.starts_with("> ") || line.starts_with("+ "))
       return {2, p.warning};
   }
-  if (token.starts_with("](")) {
+  if (start && line[start - 1] == ']' && token.front() == '(') {
     const auto stop = line.find(')', start + 2);
     if (stop != line.npos)
       return {stop + 1, p.success};
@@ -71,7 +71,7 @@ std::pair<size_t, Color> markdownSpan(std::string_view line, size_t start, const
   if (token.front() == '[') {
     const auto stop = line.find("](", start + 1);
     if (stop != line.npos)
-      return {stop, p.accent};
+      return {stop + 1, p.accent};
   }
   if (token.front() == '`' || token.front() == '*' || token.front() == '_') {
     const auto count = token.starts_with("**") || token.starts_with("__") ? 2u : 1u;
