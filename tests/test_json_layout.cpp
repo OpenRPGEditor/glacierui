@@ -125,6 +125,11 @@ void checkNumericWires() {
   auto* dial = dynamic_cast<Dial*>(form.widget("pan"));
   auto* spin = dynamic_cast<SpinBox*>(form.widget("amount"));
   require(dial && spin && spin->value() == 17);
+  const auto old = dial->geometry();
+  require(form.setCanvasPosition(*dial, {30, 25}));
+  require(dial->geometry().x == old.x + 10 && dial->geometry().y == old.y + 5);
+  JsonLayout other;
+  require(!other.setCanvasPosition(*dial, {1, 2}));
   int emissions = 0;
   int actions = 0;
   form.action.connect([&](const auto&) { ++actions; });
