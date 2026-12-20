@@ -1,7 +1,15 @@
 #include "glacier/layout/Layout.hpp"
+#include "glacier/core/Font.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 namespace glacier {
+
+bool Layout::isDirty() const noexcept { return m_dirty || m_metricsRevision != FontManager::current().metricsRevision(); }
+
+void Layout::markClean() noexcept {
+  m_metricsRevision = FontManager::current().metricsRevision();
+  m_dirty = false;
+}
 
 void Layout::invalidate() noexcept {
   m_dirty = true;

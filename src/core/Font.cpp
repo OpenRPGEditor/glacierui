@@ -173,6 +173,7 @@ bool FontManager::registerFont(FontDescriptor font) {
   face->id = nextId++;
   face->hb = hb_ft_font_create_referenced(face->ft);
   face->configure(font);
+  ++m_metricsRevision;
   m_impl->cache.clear();
   for (std::size_t i = 0; i < m_fonts.size(); ++i) {
     auto& old = m_fonts[i];
@@ -204,6 +205,7 @@ bool FontManager::removeFamily(std::string_view family) {
     m_impl->faces.erase(m_impl->faces.begin() + i);
   }
   std::erase(m_fallbacks, name);
+  ++m_metricsRevision;
   m_impl->cache.clear();
   return true;
 }
@@ -233,13 +235,19 @@ bool FontManager::setDefaultFont(FontDescriptor font) {
   font.faceIndex = match->faceIndex;
   font.weight = match->weight;
   font.italic = match->italic;
+  if (font == m_defaultFont)
+    return true;
   m_defaultFont = std::move(font);
+  ++m_metricsRevision;
   m_impl->cache.clear();
   return true;
 }
 
 void FontManager::setDefaultHinting(FontHinting hinting) {
+  if (m_defaultFont.hinting == hinting)
+    return;
   m_defaultFont.hinting = hinting;
+  ++m_metricsRevision;
   m_impl->cache.clear();
 }
 
@@ -255,6 +263,7 @@ bool FontManager::setFallbackFamilies(std::vector<std::string> families) {
     }
   }
   m_fallbacks = std::move(families);
+  ++m_metricsRevision;
   m_impl->cache.clear();
   return true;
 }
