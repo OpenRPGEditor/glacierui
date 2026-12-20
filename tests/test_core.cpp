@@ -1,4 +1,5 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/widgets/containers/ScrollViewport.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "TestSupport.hpp"
 
@@ -14,6 +15,22 @@ int main() try {
   useHeadlessDefaults();
   using namespace glacier;
 
+  {
+    ScrollViewport area;
+    using enum render::InputEventType;
+    area.layout({2, 3, 114, 114}, 110, 300);
+    CHECK(area.view().width == 100 && area.view().height == 100);
+    CHECK(area.handle({.type = MouseWheel, .y = -1}, {10, 10}));
+    CHECK(area.offset().y == 48 && area.origin().y == -45);
+    CHECK(area.handle({.type = MouseWheel, .y = -1, .shift = true}, {10, 10}));
+    CHECK(area.offset().x == 10);
+    CHECK(area.handle({.type = MouseDown, .x = 108, .y = 40, .button = 1}, {}));
+    CHECK(area.dragging());
+    CHECK(area.handle({.type = MouseMove, .x = 109, .y = 80, .leftButtonHeld = false}, {}));
+    CHECK(!area.dragging());
+    area.layout({2, 3, 500, 500}, 110, 300);
+    CHECK(area.offset().x == 0 && area.offset().y == 0 && area.view().height == 500);
+  }
   {
     CommandLineParser cli("test");
     cli.add({"--widget", "Load widget", "FILE", true});
