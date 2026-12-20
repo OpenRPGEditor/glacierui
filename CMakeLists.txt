@@ -54,6 +54,8 @@ add_library(glacier_ui STATIC
   src/widgets/core/FocusChain.cpp
   src/widgets/core/Widget.cpp
   src/widgets/dialogs/Dialog.cpp
+  src/widgets/dialogs/FileDialog.cpp
+  src/widgets/dialogs/file/FileBrowser.cpp
   src/widgets/dialogs/DialogButtonBox.cpp
   src/widgets/display/Label.cpp
   src/widgets/display/ProgressBar.cpp
@@ -153,6 +155,11 @@ if(GLACIER_BUILD_TESTS)
   add_executable(glacier_translation_tests tests/test_translation.cpp)
   target_link_libraries(glacier_translation_tests PRIVATE glacier_ui)
   add_test(NAME glacier_translation COMMAND glacier_translation_tests "${CMAKE_CURRENT_BINARY_DIR}/translation-test")
+
+  add_executable(glacier_file_dialog_tests tests/test_file_dialog.cpp)
+  target_link_libraries(glacier_file_dialog_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_file_dialog COMMAND glacier_file_dialog_tests)
+  set_tests_properties(glacier_file_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 
   if(GLACIER_WITH_SDL3 AND NOT WIN32)
     add_executable(glacier_clipboard_tests tests/test_clipboard.cpp)

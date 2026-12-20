@@ -9,10 +9,12 @@ target_sources(glacier_ui PRIVATE
 target_include_directories(glacier_ui PRIVATE src/render)
 
 if(GLACIER_WITH_SDL3)
+  target_sources(glacier_ui PRIVATE src/widgets/dialogs/file/platform/SdlFileDialog.cpp)
   target_sources(glacier_ui PRIVATE src/render/platform/sdl/SdlCursor.cpp)
   target_link_libraries(glacier_ui PUBLIC SDL3::SDL3)
   target_compile_definitions(glacier_ui PUBLIC GLACIER_WITH_SDL3=1)
 else()
+  target_sources(glacier_ui PRIVATE src/widgets/dialogs/file/platform/NoNativeFileDialog.cpp)
   target_compile_definitions(glacier_ui PUBLIC GLACIER_WITH_SDL3=0)
 endif()
 
