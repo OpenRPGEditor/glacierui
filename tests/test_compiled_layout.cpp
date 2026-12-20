@@ -1,7 +1,9 @@
 #include "Badge.hpp"
+#include "Dials.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/input/Dial.hpp"
 #include "GlacierWidgets.hpp"
 #include "Tristate.hpp"
 #include "Workspace.hpp"
@@ -182,6 +184,11 @@ int main(int argc, char** argv) {
   JsonLayout compiled;
   compiled.setGeometry({0, 0, 320, 140});
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  require(compiled.load(generated::Dials, diagnostics));
+  for (const auto name : dialStyleNames) {
+    const auto* dial = dynamic_cast<Dial*>(compiled.widget(name));
+    require(dial && dial->dialStyle() == dialStyleFromName(name) && dial->value() == 73);
+  }
   require(compiled.load(generated::Tristate, diagnostics));
   require(compiled.value("source") == "partial" && compiled.value("target") == "false");
   require(compiled.setValue("source", "false"));

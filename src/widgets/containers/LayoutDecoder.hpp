@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
+#include "glacier/widgets/input/DialStyle.hpp"
 
 #include <cmath>
 #include <format>
@@ -19,6 +20,8 @@ inline bool isContainer(const LayoutNode& node) {
 }
 
 inline bool validProperties(const LayoutNode& node) {
+  if (node.dialStyle && !dialStyleFromName(*node.dialStyle))
+    return false;
   if (node.horizontalTextAlignment && *node.horizontalTextAlignment != "left" && *node.horizontalTextAlignment != "center" && *node.horizontalTextAlignment != "right")
     return false;
   if (node.verticalTextAlignment && *node.verticalTextAlignment != "top" && *node.verticalTextAlignment != "center" && *node.verticalTextAlignment != "bottom")
@@ -47,6 +50,8 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
       node.verticalTextAlignment = text;
     else if (key == "checkState")
       node.checkState = text;
+    else if (key == "dialStyle")
+      node.dialStyle = text;
     else if (key == "action")
       node.action = text;
     else if (key == "placeholder")
@@ -150,6 +155,10 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
     }
   } else {
     error = layout_detail::layoutMessage(translate, "{} must be a widget, a layout or a label", path);
+    return false;
+  }
+  if (node.dialStyle && node.type != "Dial") {
+    error = layout_detail::layoutMessage(translate, "{}.dialStyle requires a Dial", path);
     return false;
   }
   if (node.columns && node.type != "Grid") {

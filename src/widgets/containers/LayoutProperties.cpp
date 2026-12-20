@@ -3,6 +3,7 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/input/DialStyle.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
 #include <algorithm>
@@ -31,7 +32,7 @@ Json* selectedNode(Json& document, const Path& path) {
   return path.empty() ? nullptr : node;
 }
 
-enum class Kind { Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
+enum class Kind { DialStyle, Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
 struct Property {
   std::string key;
   Kind kind;
@@ -72,6 +73,10 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
     flag(trKey("checked"), node.value("checkState", "unchecked") != "unchecked");
     add(trKey("action"), Kind::Text);
   } else if (range) {
+    if (type == "Dial") {
+      group("Dial");
+      add(trKey("dialStyle"), Kind::DialStyle, "classic");
+    }
     group(type == "Slider" || type == "Dial" ? "AbstractSlider" : type);
     add(trKey("min"), Kind::Number, "0");
     add(trKey("max"), Kind::Number, "100");
@@ -241,6 +246,13 @@ struct LayoutProperties::Model {
       const auto* start = horizontal ? trKey("left") : trKey("top");
       const auto* end = horizontal ? trKey("right") : trKey("bottom");
       (*node)[key] = property.value == start ? trKey("center") : property.value == "center" ? end : start;
+    } else if (property.kind == Kind::DialStyle) {
+      const auto style = dialStyleFromName(property.value).value_or(DialStyle::Classic);
+      const auto next = static_cast<size_t>(style) + 1;
+      if (next == dialStyleNames.size())
+        node->erase(key);
+      else
+        (*node)[key] = dialStyleNames[next];
     } else if (property.kind == Kind::CheckState) {
       node->erase("checked");
       const bool partial = property.value == "unchecked";
@@ -458,7 +470,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     const auto color = editing || property.specified ? p.textPrimary : p.textSecondary;
     if (value.empty() && !editing)
       renderer.drawText({x, rect.y + 3}, property.kind == Kind::Number ? tr("Auto") : tr("Empty"), color);
-    else if (property.kind == Kind::Boolean || property.kind == Kind::CheckState || property.kind == Kind::Horizontal || property.kind == Kind::Vertical)
+    else if (property.kind == Kind::Boolean || property.kind == Kind::DialStyle || property.kind == Kind::CheckState || property.kind == Kind::Horizontal || property.kind == Kind::Vertical)
       renderer.drawText({x, rect.y + 3}, tr(value), color);
     else
       renderer.drawText({x, rect.y + 3}, value, color);

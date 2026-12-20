@@ -152,7 +152,7 @@ public:
       m_diagnostics.error("{}", trFormat("{} exceeds the layout depth or widget limit", path));
       return nullptr;
     }
-    if (!layout_detail::validProperties(node)) {
+    if (!layout_detail::validProperties(node) || (node.dialStyle && node.type != "Dial")) {
       m_diagnostics.error("{}", trFormat("{} has invalid properties", path));
       return nullptr;
     }
@@ -281,6 +281,15 @@ public:
       if (!widget || widget->parentWidget() != &parent) {
         m_diagnostics.error("{}", trFormat("{} has invalid properties for {}", path, type));
         return nullptr;
+      }
+      if (node.dialStyle) {
+        auto* dial = dynamic_cast<Dial*>(widget);
+        const auto style = dialStyleFromName(*node.dialStyle);
+        if (!dial || !style) {
+          m_diagnostics.error("{}", trFormat("{} has invalid properties for {}", path, type));
+          return nullptr;
+        }
+        dial->setDialStyle(*style);
       }
       if (translatable && text && control.setText)
         bindText(*widget, String::tr(*text), control.setText, &control);

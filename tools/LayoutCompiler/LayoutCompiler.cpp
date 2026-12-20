@@ -86,6 +86,7 @@ void visitFields(const glacier::LayoutNode& node, const auto& field) {
   optional("checked", node.checked);
   optional("tristate", node.tristate);
   optional("checkState", node.checkState);
+  optional("dialStyle", node.dialStyle);
   if (node.enabled != defaults.enabled)
     field("enabled", node.enabled);
   if (node.visible != defaults.visible)
