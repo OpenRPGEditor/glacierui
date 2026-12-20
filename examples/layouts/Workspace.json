@@ -1,9 +1,85 @@
-{"children":[
- {"text":"Project settings","x":56,"y":24},
- {"text":"Workspace name","buddy":"name","x":56,"y":96},
- {"type":"LineEdit","id":"name","text":"Winter garden","x":238,"y":96,"width":176,"tabIndex":1},
- {"id":"heading","text":"Winter garden","x":680,"y":144,"width":160},
- {"type":"CheckBox","id":"auto","text":"Enable autosave","x":56,"y":200,"tabIndex":2},
- {"type":"Slider","id":"interval","value":40,"x":560,"y":248,"width":198,"tabIndex":3},
- {"type":"HBox","x":56,"y":328,"width":766,"height":56,"children":[{"type":"PushButton","id":"more","text":"Show details","width":168},{"type":"Spring"},{"type":"PushButton","text":"Save workspace","width":172}]}
-],"connections":[["name","textChanged","heading","setText"],["auto","toggled","interval","setEnabled"]]}
+{
+  "children": [
+    {
+      "text": "Project settings",
+      "x": 56,
+      "y": 24
+    },
+    {
+      "text": "Workspace name",
+      "buddy": "name",
+      "x": 56,
+      "y": 96
+    },
+    {
+      "type": "LineEdit",
+      "id": "name",
+      "text": "Winter garden",
+      "x": 238,
+      "y": 96,
+      "width": 176,
+      "tabIndex": 1
+    },
+    {
+      "id": "heading",
+      "text": "Winter garden",
+      "x": 680,
+      "y": 144,
+      "width": 160
+    },
+    {
+      "type": "CheckBox",
+      "id": "auto",
+      "text": "Enable autosave",
+      "x": 56,
+      "y": 200,
+      "tabIndex": 2
+    },
+    {
+      "type": "Slider",
+      "id": "interval",
+      "value": 40,
+      "x": 560,
+      "y": 248,
+      "width": 198,
+      "tabIndex": 3
+    },
+    {
+      "type": "HBox",
+      "x": 56,
+      "y": 328,
+      "width": 766,
+      "height": 56,
+      "children": [
+        {
+          "type": "PushButton",
+          "id": "more",
+          "text": "Show details",
+          "width": 168
+        },
+        {
+          "type": "Spring"
+        },
+        {
+          "type": "PushButton",
+          "text": "Save workspace",
+          "width": 172
+        }
+      ]
+    }
+  ],
+  "connections": [
+    [
+      "name",
+      "textChanged",
+      "heading",
+      "setText"
+    ],
+    [
+      "auto",
+      "toggled",
+      "interval",
+      "setEnabled"
+    ]
+  ]
+}

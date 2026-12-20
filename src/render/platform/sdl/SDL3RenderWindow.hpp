@@ -1,6 +1,6 @@
 #pragma once
-#include "SdlCursor.hpp"
 #include "../../backends/sdl/SDL3SharedState.hpp"
+#include "SdlCursor.hpp"
 #include "SdlMoveRegion.hpp"
 namespace glacier::render::sdl {
 class SDL3RenderWindow final : public RenderWindow {

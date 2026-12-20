@@ -23,7 +23,9 @@ int main() {
   struct PluginButton final : PushButton {};
   JsonLayout flow;
   flow.setGeometry({0, 0, 800, 100});
-  require(flow.load(R"({"type":"HBox","children":[{"text":"Name","buddy":"name"},{"type":"LineEdit","id":"name","tabIndex":2},{"type":"Spring"},{"type":"PushButton","id":"skip","tabStop":false},{"type":"PushButton","id":"go","tabIndex":1}]})", diagnostics));
+  require(flow.load(
+      R"({"type":"HBox","children":[{"text":"Name","buddy":"name"},{"type":"LineEdit","id":"name","tabIndex":2},{"type":"Spring"},{"type":"PushButton","id":"skip","tabStop":false},{"type":"PushButton","id":"go","tabIndex":1}]})",
+      diagnostics));
   const auto springWidth = flow.childAt(2)->geometry().width;
   flow.setGeometry({0, 0, 1000, 100});
   require(flow.childAt(2)->geometry().width > springWidth);

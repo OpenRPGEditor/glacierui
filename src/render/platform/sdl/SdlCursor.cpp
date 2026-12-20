@@ -5,9 +5,9 @@ void SdlCursor::apply(SDL_Window* window, Cursor::Shape shape) {
   // SDL's cursor belongs to the process. Background windows must not change it.
   if (!window || SDL_GetMouseFocus() != window)
     return;
-  static constexpr std::array types{SDL_SYSTEM_CURSOR_DEFAULT, SDL_SYSTEM_CURSOR_TEXT, SDL_SYSTEM_CURSOR_POINTER, SDL_SYSTEM_CURSOR_CROSSHAIR,
-                                    SDL_SYSTEM_CURSOR_MOVE, SDL_SYSTEM_CURSOR_EW_RESIZE, SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE,
-                                    SDL_SYSTEM_CURSOR_NESW_RESIZE, SDL_SYSTEM_CURSOR_NOT_ALLOWED, SDL_SYSTEM_CURSOR_WAIT, SDL_SYSTEM_CURSOR_PROGRESS};
+  static constexpr std::array types{SDL_SYSTEM_CURSOR_DEFAULT,     SDL_SYSTEM_CURSOR_TEXT,        SDL_SYSTEM_CURSOR_POINTER,   SDL_SYSTEM_CURSOR_CROSSHAIR,
+                                    SDL_SYSTEM_CURSOR_MOVE,        SDL_SYSTEM_CURSOR_EW_RESIZE,   SDL_SYSTEM_CURSOR_NS_RESIZE, SDL_SYSTEM_CURSOR_NWSE_RESIZE,
+                                    SDL_SYSTEM_CURSOR_NESW_RESIZE, SDL_SYSTEM_CURSOR_NOT_ALLOWED, SDL_SYSTEM_CURSOR_WAIT,      SDL_SYSTEM_CURSOR_PROGRESS};
   static_assert(types.size() == std::tuple_size_v<decltype(m_handles)>);
   const auto index = static_cast<size_t>(shape);
   auto* cursor = SDL_GetDefaultCursor();

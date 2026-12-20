@@ -21,19 +21,23 @@ public:
   using Sink = std::function<void(const Diagnostic&)>;
 
   DiagnosticBag();
-  explicit DiagnosticBag(Sink sink) : m_sink(std::move(sink)) {}
+  explicit DiagnosticBag(Sink sink)
+  : m_sink(std::move(sink)) {}
 
   void add(Diagnostic::Severity severity, std::string message);
 
-  template <typename... Args> void info(std::format_string<Args...> format, Args&&... args) {
+  template <typename... Args>
+  void info(std::format_string<Args...> format, Args&&... args) {
     add(Diagnostic::Severity::Info, std::format(format, std::forward<Args>(args)...));
   }
 
-  template <typename... Args> void warning(std::format_string<Args...> format, Args&&... args) {
+  template <typename... Args>
+  void warning(std::format_string<Args...> format, Args&&... args) {
     add(Diagnostic::Severity::Warning, std::format(format, std::forward<Args>(args)...));
   }
 
-  template <typename... Args> void error(std::format_string<Args...> format, Args&&... args) {
+  template <typename... Args>
+  void error(std::format_string<Args...> format, Args&&... args) {
     add(Diagnostic::Severity::Error, std::format(format, std::forward<Args>(args)...));
   }
 

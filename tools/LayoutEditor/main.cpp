@@ -5,8 +5,8 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
-#include <print>
 #include <iostream>
+#include <print>
 
 namespace {
 using namespace glacier;

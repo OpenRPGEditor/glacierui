@@ -6,9 +6,8 @@ void GlfwCursor::apply(GLFWwindow* window, Cursor::Shape shape) {
   if (shape == m_current)
     return;
   // GLFW has no standard wait or progress cursors.
-  static constexpr std::array types{GLFW_ARROW_CURSOR, GLFW_IBEAM_CURSOR, GLFW_POINTING_HAND_CURSOR, GLFW_CROSSHAIR_CURSOR, GLFW_RESIZE_ALL_CURSOR,
-                                    GLFW_RESIZE_EW_CURSOR, GLFW_RESIZE_NS_CURSOR, GLFW_RESIZE_NWSE_CURSOR, GLFW_RESIZE_NESW_CURSOR,
-                                    GLFW_NOT_ALLOWED_CURSOR, GLFW_ARROW_CURSOR, GLFW_ARROW_CURSOR};
+  static constexpr std::array types{GLFW_ARROW_CURSOR,     GLFW_IBEAM_CURSOR,       GLFW_POINTING_HAND_CURSOR, GLFW_CROSSHAIR_CURSOR,   GLFW_RESIZE_ALL_CURSOR, GLFW_RESIZE_EW_CURSOR,
+                                    GLFW_RESIZE_NS_CURSOR, GLFW_RESIZE_NWSE_CURSOR, GLFW_RESIZE_NESW_CURSOR,   GLFW_NOT_ALLOWED_CURSOR, GLFW_ARROW_CURSOR,      GLFW_ARROW_CURSOR};
   static_assert(types.size() == std::tuple_size_v<decltype(m_handles)>);
   const auto index = static_cast<size_t>(shape);
   GLFWcursor* cursor = nullptr;
