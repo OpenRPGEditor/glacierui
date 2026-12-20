@@ -20,6 +20,22 @@
 #include <unordered_set>
 
 namespace glacier {
+WidgetFactory::WidgetFactory() {
+  registerType<Label>("Label");
+  registerType<PushButton>("PushButton");
+  registerType<CheckBox>("CheckBox");
+  registerType<RadioButton>("RadioButton");
+  registerType<LineEdit>("LineEdit");
+  registerType<Slider>("Slider");
+  registerType<Dial>("Dial");
+  registerType<ProgressBar>("ProgressBar");
+  registerType("Spacer", [](Widget& parent, const Properties&) {
+    auto* spacer = parent.emplaceChild<Widget>();
+    spacer->setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
+    return describe(*spacer);
+  });
+}
+
 namespace {
 using Json = nlohmann::json;
 
@@ -91,8 +107,8 @@ bool validProperty(std::string_view name, const Json& value) {
 
 class Builder {
 public:
-  explicit Builder(DiagnosticBag& diagnostics)
-  : m_diagnostics(diagnostics) {}
+  Builder(DiagnosticBag& diagnostics, const WidgetFactory& factory)
+  : m_diagnostics(diagnostics), m_factory(factory) {}
 
   Widget* add(Widget& parent, const Json& node, std::string_view path, unsigned depth = 0) {
     if (depth > 32 || ++m_count > 4096) {
@@ -108,6 +124,8 @@ public:
 
     const auto& properties = node.is_array() ? m_defaults : node;
     for (const auto& [key, value] : properties.items()) {
+      if (key == "connections" && !depth && value.is_array())
+        continue;
       if (!validProperty(key, value)) {
         m_diagnostics.error("Unknown or invalid property {}.{}", path, key);
         return nullptr;
@@ -156,48 +174,25 @@ public:
     } else if (properties.contains("children")) {
       m_diagnostics.error("{} cannot contain children of type {}", path, type);
       return nullptr;
-    } else if (type == "Spacer") {
-      widget = parent.emplaceChild<Widget>();
-      widget->setSizePolicy(SizePolicy::Expanding, SizePolicy::Expanding);
-    } else if (type == "Label") {
-      widget = parent.emplaceChild<Label>(text);
-    } else if (type == "PushButton" || type == "CheckBox" || type == "RadioButton") {
-      AbstractButton* button = nullptr;
-      if (type == "PushButton") {
-        button = parent.emplaceChild<PushButton>(text);
-        button->setCheckable(properties.contains("checked"));
-      } else if (type == "CheckBox") {
-        button = parent.emplaceChild<CheckBox>(text);
-      } else {
-        button = parent.emplaceChild<RadioButton>(text);
-      }
-      button->setChecked(properties.value("checked", false));
-      widget = button;
-    } else if (type == "LineEdit") {
-      auto* field = parent.emplaceChild<LineEdit>(text);
-      field->setPlaceholderText(properties.value("placeholder", ""));
-      field->setReadOnly(properties.value("readOnly", false));
-      widget = field;
-    } else if (type == "Slider" || type == "Dial" || type == "ProgressBar") {
-      const float low = properties.value("min", 0.f), high = properties.value("max", 100.f);
-      const float value = properties.value("value", low), step = properties.value("step", 1.f);
-      if (low > high || !std::isfinite(high - low) || value < low || value > high || step <= 0) {
-        m_diagnostics.error("{} has an invalid range, value or step", path);
+    } else if (const auto* create = m_factory.find(type)) {
+      WidgetFactory::Properties args;
+      args.text = text;
+      args.placeholder = properties.value("placeholder", "");
+      args.readOnly = properties.value("readOnly", false);
+      if (properties.contains("checked"))
+        args.checked = properties["checked"].get<bool>();
+      args.minimum = properties.value("min", 0.f);
+      args.maximum = properties.value("max", 100.f);
+      args.value = properties.value("value", args.minimum);
+      args.step = properties.value("step", 1.f);
+      auto control = (*create)(parent, args);
+      widget = control.widget;
+      if (!widget || widget->parentWidget() != &parent) {
+        m_diagnostics.error("{} has invalid properties for {}", path, type);
         return nullptr;
       }
-      if (type == "ProgressBar") {
-        widget = parent.emplaceChild<ProgressBar>(low, high, value);
-      } else {
-        AbstractSlider* slider = nullptr;
-        if (type == "Dial")
-          slider = parent.emplaceChild<Dial>();
-        else
-          slider = parent.emplaceChild<Slider>();
-        slider->setRange(low, high);
-        slider->setValue(value);
-        slider->setSingleStep(step);
-        widget = slider;
-      }
+      controls.emplace(widget, std::move(control));
+      actions.emplace_back(widget, properties.value("action", ""));
     } else {
       m_diagnostics.error("{} has unknown widget type '{}'", path, type);
       return nullptr;
@@ -214,37 +209,46 @@ public:
       m_diagnostics.error("{} has an invalid style sheet", path);
       return nullptr;
     }
-    controls.emplace_back(widget, properties.value("action", ""));
     return widget;
   }
 
-  std::vector<std::pair<Widget*, std::string>> controls;
+  std::unordered_map<const Widget*, WidgetFactory::Control> controls;
+  std::vector<std::pair<Widget*, std::string>> actions;
 
 private:
   DiagnosticBag& m_diagnostics;
+  const WidgetFactory& m_factory;
   std::unordered_set<std::string> m_ids;
   const Json m_defaults = Json::object();
   const Json m_empty = Json::array();
   size_t m_count = 0;
 };
 
-std::string controlValue(const Widget& control) {
-  if (auto* field = dynamic_cast<const LineEdit*>(&control))
-    return std::string(field->text());
-  if (auto* label = dynamic_cast<const Label*>(&control))
-    return std::string(label->text());
-  if (auto* button = dynamic_cast<const AbstractButton*>(&control)) {
-    if (button->isCheckable())
-      return button->isChecked() ? "true" : "false";
-    return std::string(button->text());
+auto slotsForControl(const auto& controls, const Widget& widget) {
+  std::vector<std::string_view> slots{"show", "hide", "enable", "disable", "toggleVisible", "setVisible", "setEnabled"};
+  if (const auto it = controls.find(&widget); it != controls.end()) {
+    const auto& control = it->second;
+    if (control.setText)
+      slots.insert(slots.end(), {"setText", "clear"});
+    if (control.checkable)
+      slots.insert(slots.end(), {"toggle", "setChecked"});
+    if (control.numeric)
+      slots.push_back("setValue");
   }
-  if (auto* slider = dynamic_cast<const AbstractSlider*>(&control))
-    return std::format("{}", slider->value());
-  if (auto* bar = dynamic_cast<const ProgressBar*>(&control))
-    return std::format("{}", bar->value());
-  return {};
+  return slots;
 }
 } // namespace
+
+std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const {
+  const auto it = m_controls.find(&widget);
+  if (it == m_controls.end() || it->second.signal.empty())
+    return {};
+  return {it->second.signal};
+}
+
+std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const {
+  return slotsForControl(m_controls, widget);
+}
 
 bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
   const auto document = Json::parse(json, nullptr, false);
@@ -254,37 +258,62 @@ bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
   }
 
   Widget staging;
-  Builder builder(diagnostics);
+  Builder builder(diagnostics, m_factory);
   auto* root = builder.add(staging, document, "$");
   if (!root)
     return false;
 
+  std::vector<Connection> connections;
+  if (document.contains("connections")) {
+    const auto contains = [](const auto& names, std::string_view key) { return std::ranges::find(names, key) != names.end(); };
+    for (const auto& [index, link] : document["connections"].items()) {
+      if (!link.is_array() || link.size() < 4 || link.size() > 5 || !link[0].is_string() || !link[1].is_string() || !link[2].is_string() || !link[3].is_string()) {
+        diagnostics.error("Expected [sender, signal, receiver, slot] at connections[{}]", index);
+        return false;
+      }
+      Connection connection{link[0].get<std::string>(), link[1].get<std::string>(), link[2].get<std::string>(), link[3].get<std::string>(), {}};
+      const auto* sender = dynamic_cast<Widget*>(staging.findChild(connection.sender));
+      if (connection.sender.empty() || !sender || connection.signal.empty() || !builder.controls.contains(sender) || builder.controls.at(sender).signal != connection.signal) {
+        diagnostics.error("Invalid sender or signal '{}.{}' at connections[{}]", connection.sender, connection.signal, index);
+        return false;
+      }
+      const auto* receiver = dynamic_cast<Widget*>(staging.findChild(connection.receiver));
+      if (connection.slot.empty() || (!connection.receiver.empty() && (!receiver || !contains(slotsForControl(builder.controls, *receiver), connection.slot)))) {
+        diagnostics.error("Invalid receiver or slot '{}.{}' at connections[{}]", connection.receiver, connection.slot, index);
+        return false;
+      }
+      if (link.size() == 5) {
+        const auto& value = link[4];
+        if (!value.is_string() && !value.is_boolean() && !value.is_number()) {
+          diagnostics.error("Expected a string, number or boolean argument at connections[{}]", index);
+          return false;
+        }
+        connection.value = value.is_string() ? value.get<std::string>() : value.dump();
+      }
+      connections.push_back(std::move(connection));
+    }
+  }
+
+  m_connections = std::move(connections);
   m_pressed = nullptr;
   auto previous = takeChild(m_root);
   m_root = root;
   adoptChild(staging.takeChild(root));
-  for (auto& [control, name] : builder.controls)
-    bind(*control, std::move(name));
+  m_controls = std::move(builder.controls);
+  for (auto& [widget, name] : builder.actions) {
+    auto& control = m_controls.at(widget);
+    if (!control.subscribe)
+      continue;
+    if (name.empty())
+      name = control.signal;
+    control.subscribe([this, &control, name = std::move(name)] {
+      if (m_pending)
+        m_pending->push_back({{std::string(control.widget->objectName()), name, control.read ? control.read() : std::string{}}, control.signal});
+    });
+  }
   root->setGeometry(contentsRect());
   updateGeometry();
   return true;
-}
-
-void JsonLayout::bind(Widget& control, std::string name) {
-  const auto send = [this, &control, name = std::move(name)](std::string_view fallback) {
-    if (m_pending)
-      m_pending->push_back({std::string(control.objectName()), name.empty() ? std::string(fallback) : name, controlValue(control)});
-  };
-  if (auto* button = dynamic_cast<AbstractButton*>(&control)) {
-    if (button->isCheckable())
-      button->toggled.connect([send](bool) { send("toggled"); });
-    else
-      button->clicked.connect([send] { send("clicked"); });
-  } else if (auto* field = dynamic_cast<LineEdit*>(&control)) {
-    field->textChanged.connect([send](std::string_view) { send("textChanged"); });
-  } else if (auto* slider = dynamic_cast<AbstractSlider*>(&control)) {
-    slider->valueChanged.connect([send](float) { send("valueChanged"); });
-  }
 }
 
 Widget* JsonLayout::widget(std::string_view id) const { return id.empty() ? nullptr : dynamic_cast<Widget*>(findChild(id)); }
@@ -330,38 +359,13 @@ Widget* JsonLayout::widgetAt(Vec2 point) const noexcept {
 }
 
 std::string JsonLayout::value(std::string_view id) const {
-  const auto* control = widget(id);
-  return control ? controlValue(*control) : std::string{};
+  const auto it = m_controls.find(widget(id));
+  return it != m_controls.end() && it->second.read ? it->second.read() : std::string{};
 }
 
 bool JsonLayout::setValue(std::string_view id, std::string_view value) {
-  auto* control = widget(id);
-  if (auto* field = dynamic_cast<LineEdit*>(control)) {
-    field->setText(std::string(value));
-  } else if (auto* label = dynamic_cast<Label*>(control)) {
-    label->setText(std::string(value));
-  } else if (auto* button = dynamic_cast<AbstractButton*>(control)) {
-    if (!button->isCheckable())
-      button->setText(std::string(value));
-    else if (value == "true" || value == "false")
-      button->setChecked(value == "true");
-    else
-      return false;
-  } else {
-    if (value.empty())
-      return false;
-    float number{};
-    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
-    if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number))
-      return false;
-    if (auto* slider = dynamic_cast<AbstractSlider*>(control))
-      slider->setValue(number);
-    else if (auto* bar = dynamic_cast<ProgressBar*>(control))
-      bar->setValue(number);
-    else
-      return false;
-  }
-  return true;
+  const auto it = m_controls.find(widget(id));
+  return it != m_controls.end() && it->second.write && it->second.write(value);
 }
 
 void JsonLayout::setGeometry(const Rect& rect) {
@@ -383,18 +387,68 @@ void JsonLayout::render(render::Renderer& renderer, const Theme& theme) {
   renderer.popClipRect();
 }
 
+void JsonLayout::invoke(const Connection& connection, std::string_view value) {
+  auto* target = widget(connection.receiver);
+  if (!target)
+    return;
+  const auto& slot = connection.slot;
+  if (slot == "show" || slot == "hide")
+    target->setVisible(slot == "show");
+  else if (slot == "enable" || slot == "disable")
+    target->setEnabled(slot == "enable");
+  else if (slot == "toggleVisible")
+    target->setVisible(!target->isVisible());
+  else if (slot == "toggle")
+    setValue(connection.receiver, this->value(connection.receiver) == "true" ? "false" : "true");
+  else if (slot == "setVisible" || slot == "setEnabled" || slot == "setChecked") {
+    if (value != "true" && value != "false" && value != "1" && value != "0")
+      return;
+    const bool flag = value == "true" || value == "1";
+    if (slot == "setVisible")
+      target->setVisible(flag);
+    else if (slot == "setEnabled")
+      target->setEnabled(flag);
+    else
+      setValue(connection.receiver, flag ? "true" : "false");
+  } else if (slot == "setText" || slot == "clear") {
+    if (slot == "clear")
+      value = {};
+    if (auto it = m_controls.find(target); it != m_controls.end() && it->second.setText)
+      it->second.setText(std::string(value));
+  } else if (slot == "setValue") {
+    setValue(connection.receiver, value);
+  }
+}
+
 bool JsonLayout::handleEvent(const render::InputEvent& event) {
   if (!m_root || m_pending)
     return false;
 
   // Dispatch actions once the native controls have finished updating. Plugins
   // can rebuild the form from an action without destroying the sender mid-click.
-  std::vector<JsonLayoutEvent> pending;
+  std::vector<PendingAction> pending;
   const auto tree = m_root->objectId();
   m_pending = &pending;
   const bool handled = dispatch(event);
   m_pending = nullptr;
-  for (const auto& message : pending) {
+  // Only input enqueues signals. A slot can update a peer or itself without
+  // turning a bidirectional connection into a recursive call.
+  std::vector<JsonLayoutEvent> outgoing;
+  for (auto& [message, signal] : pending) {
+    const auto count = outgoing.size();
+    for (const auto& link : m_connections) {
+      if (link.sender != message.id || link.signal != signal)
+        continue;
+      const auto& value = link.value ? *link.value : message.value;
+      if (link.receiver.empty())
+        outgoing.push_back({message.id, link.slot, value});
+      else
+        invoke(link, value);
+    }
+    if (outgoing.size() == count)
+      outgoing.push_back(std::move(message));
+  }
+  for (const auto& message : outgoing) {
     action.emit(message);
     if (m_root->objectId() != tree)
       break;

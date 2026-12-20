@@ -20,6 +20,16 @@ int main() {
   using namespace glacier;
   using enum render::InputEventType;
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  struct PluginButton final : PushButton {};
+  JsonLayout plugin;
+  plugin.setGeometry({0, 0, 260, 100});
+  require(plugin.factory().registerType<PluginButton>("RunTool"));
+  require(!plugin.factory().registerType<PluginButton>("RunTool"));
+  require(plugin.load(R"({"children":[{"type":"RunTool","id":"run","text":"Go"},{"id":"message","text":"Ready"}],"connections":[["run","clicked","message","setText"]]})", diagnostics));
+  require(dynamic_cast<PluginButton*>(plugin.widget("run")) != nullptr);
+  require(plugin.handleEvent({.type = KeyTab}));
+  require(plugin.handleEvent({.type = KeySpace}));
+  require(plugin.value("message") == "Go");
   JsonLayout form;
   form.setGeometry({20, 40, 440, 260});
   std::vector<JsonLayoutEvent> actions;
@@ -107,6 +117,41 @@ int main() {
   require(form.isCanvas() && form.childAt(0)->geometry().y == form.rootWidget()->contentsRect().y + 5);
   require(form.widgetAt({63, form.rootWidget()->contentsRect().y + 9}) == form.childAt(0)->children().front().get());
   require(!form.load(R"([{"x":"bad"}])", diagnostics));
+  constexpr auto connected = R"({
+    "children":[
+      {"type":"PushButton","id":"run","text":"Run","action":"old"},
+      {"type":"CheckBox","id":"check"},
+      {"type":"LineEdit","id":"field","action":"typed"},
+      {"text":"Status","id":"status"},
+      {"type":"ProgressBar","id":"progress"}
+    ],
+    "connections":[
+      ["run","clicked","check","toggle"],
+      ["run","clicked","progress","setValue",75],
+      ["run","clicked","","start","payload"],
+      ["check","toggled","run","setEnabled"],
+      ["field","textChanged","status","setText"],
+      ["field","textChanged","field","clear"]
+    ]
+  })";
+  require(form.load(connected, diagnostics) && !form.isCanvas());
+  const auto before = actions.size();
+  require(send(KeyTab) && send(KeyEnter));
+  require(form.value("check") == "true" && form.value("progress") == "75");
+  require(actions.size() == before + 1 && actions.back().action == "start" && actions.back().value == "payload");
+  require(send(KeyTab) && send(KeySpace) && !form.widget("run")->isEnabled());
+  require(send(KeyTab) && form.handleEvent({.type = TextInput, .text = "ready"}));
+  require(form.value("status") == "ready" && form.value("field").empty());
+  require(actions.back().action == "typed" && actions.back().value == "ready");
+  auto* oldRoot = form.rootWidget();
+  for (auto invalid : {R"({"connections":[[]]})", R"({"connections":[["missing","clicked","","go"]]})", R"({"children":[{"type":"PushButton","id":"a"}],"connections":[["a","invalid","","go"]]})",
+                       R"({"children":[{"type":"PushButton","id":"a"}],"connections":[["a","clicked","a","setChecked"]]})",
+                       R"({"children":[{"type":"PushButton","id":"a"}],"connections":[["a","clicked","absent","show"]]})",
+                       R"({"children":[{"type":"PushButton","id":"a"}],"connections":[["a","clicked","","go",{}]]})"}) {
+    diagnostics.clear();
+    require(!form.load(invalid, diagnostics));
+    require(diagnostics.hasErrors() && form.rootWidget() == oldRoot);
+  }
   // A deeply nested form must measure each child once per ancestor, not once per axis.
   const std::string nested = std::string(24, '[') + R"("Nested")" + std::string(24, ']');
   require(form.load(nested, diagnostics));
