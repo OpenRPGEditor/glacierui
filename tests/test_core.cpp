@@ -14,6 +14,26 @@ int main() try {
   using namespace glacier;
 
   {
+    CommandLineParser cli("test");
+    cli.add({"--widget", "Load widget", "FILE", true});
+    cli.add({"--frame", "Frame", "N"});
+    cli.add({"--gl", "OpenGL", "", false, "backend"});
+    cli.add({"--vk", "Vulkan", "", false, "backend"});
+    CHECK(cli.parse(std::array{"--widget=a", "--widget", "b", "--frame", "3", "--", "-file"}));
+    CHECK(cli.positional() == "-file");
+    CHECK(cli.values("--widget") == std::vector<std::string>({"a", "b"}));
+    int frame{};
+    CHECK(cli.integer("--frame", frame, 0, 3) && frame == 3);
+    CHECK(cli.parse(std::array{"--gl"}) && cli.selected("backend") == "--gl");
+    CHECK(!cli.parse(std::array{"--gl", "--vk"}));
+    CHECK(!cli.parse(std::array{"--widget", "--gl"}));
+    CHECK(!cli.parse(std::array{"--unknown"}));
+    CHECK(!cli.parse(std::array{"a", "b"}));
+    CHECK(cli.parse(std::array{"--frame=1abc"}));
+    CHECK(!cli.integer("--frame", frame, 0, 3) && frame == 3);
+    CHECK(cli.parse(std::array{"-h"}) && cli.has("--help") && !cli.has("--frame") && cli.error().empty());
+  }
+  {
     DialogButtonBox box;
     PushButton reset("Reset Page");
     PushButton ok("OK");

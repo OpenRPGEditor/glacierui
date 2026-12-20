@@ -1,4 +1,5 @@
 #include "glacier/core/Application.hpp"
+#include "glacier/core/CommandLineParser.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/dock/DockManager.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
@@ -43,36 +44,34 @@ bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
 
 int main(int argc, char** argv) {
   using namespace glacier;
-  std::filesystem::path file;
-  std::filesystem::path capture;
-  std::vector<std::filesystem::path> widgetFiles;
-  bool profile = false;
-  bool smoke = false;
-  bool design = true;
-  bool connect = false;
-  for (int i = 1; i < argc; ++i) {
-    const std::string_view arg = argv[i];
-    if (arg == "--profile")
-      profile = true;
-    else if (arg == "--smoke")
-      smoke = true;
-    else if (arg == "--connections")
-      connect = true;
-    else if (arg == "--widget" && i + 1 < argc)
-      widgetFiles.emplace_back(argv[++i]);
-    else if (arg == "--preview")
-      design = false;
-    else if (arg == "--snapshot" && i + 1 < argc)
-      capture = argv[++i];
-    else if (!arg.starts_with("--") && file.empty())
-      file = argv[i];
-    else {
-      std::cerr << "Usage: glacier_editor [layout.json|resources.grc] [--widget Name.widget.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
-      return 2;
-    }
-  }
-  if (profile && (smoke || !capture.empty()))
+  CommandLineParser cli("glacier_editor [options] [layout.json | resources.grc]");
+  cli.add({"--widget", "Register a custom widget descriptor (repeatable)", "FILE", true});
+  cli.add({"--preview", "Start in preview mode", "", false, "mode"});
+  cli.add({"--connections", "Edit signal connections", "", false, "mode"});
+  cli.add({"--snapshot", "Write a PPM image and exit", "FILE"});
+  cli.add({"--smoke", "Run a short headless check"});
+  cli.add({"--profile", "Measure rendering performance"});
+  if (!cli.parse(argc, argv)) {
+    std::cerr << cli.error() << "\nTry --help for usage.\n";
     return 2;
+  }
+  if (cli.has("--help")) {
+    std::cout << cli.help();
+    return 0;
+  }
+  std::filesystem::path file = cli.positional();
+  std::filesystem::path capture = cli.value("--snapshot");
+  std::vector<std::filesystem::path> widgetFiles;
+  for (const auto& path : cli.values("--widget"))
+    widgetFiles.emplace_back(path);
+  const bool profile = cli.has("--profile");
+  const bool smoke = cli.has("--smoke");
+  bool design = !cli.has("--preview");
+  bool connect = cli.has("--connections");
+  if (profile && (smoke || !capture.empty())) {
+    std::cerr << "--profile cannot be combined with --smoke or --snapshot\n";
+    return 2;
+  }
   const bool example = file.empty() && smoke;
   if (file.empty())
     file = "layout.json";

@@ -1,6 +1,8 @@
+#include "glacier/core/CommandLineParser.hpp"
 #include "glacier/util/Math.hpp"
 #include <array>
 #include <fstream>
+#include <iostream>
 // GlacierUI Standard Widget Gallery & Docking Showcase
 //
 // Standard IDE / Widget Gallery layout used by Qt Widgets Gallery, GTK4 Widget
@@ -40,6 +42,25 @@ void popBackUtf8(std::string& s) {
 int main(int argc, char** argv) try {
   using namespace glacier;
 
+  CommandLineParser cli("glacier_demo [options]");
+  cli.add({"--screenshot", "Write a screenshot and exit", "FILE"});
+  cli.add({"--gl", "Use OpenGL", "", false, "backend"});
+  cli.add({"--vulkan", "Use Vulkan", "", false, "backend"});
+  cli.add({"--dx11", "Use Direct3D 11", "", false, "backend"});
+  cli.add({"--dx12", "Use Direct3D 12", "", false, "backend"});
+  cli.add({"--glfw", "Use GLFW windows"});
+  if (!cli.parse(argc, argv)) {
+    std::cerr << cli.error() << "\nTry --help for usage.\n";
+    return 2;
+  }
+  if (cli.has("--help")) {
+    std::cout << cli.help();
+    return 0;
+  }
+  if (!cli.positional().empty()) {
+    std::cerr << "Unexpected argument " << cli.positional() << '\n';
+    return 2;
+  }
   Application app("GlacierUI Gallery", "GlacierUI", "0.5.0");
   SettingsManager settingsManager("demo.ini");
   settingsManager.load();
@@ -53,27 +74,17 @@ int main(int argc, char** argv) try {
 #if defined(_WIN32) && !GLACIER_WITH_SDL3
   config.backend = render::BackendType::Direct3D11;
 #endif
-  for (int i = 1; i < argc; ++i) {
-    const std::string_view option = argv[i];
-    if (option == "--screenshot" && i + 1 < argc) {
-      screenshot = argv[++i];
-    }
-    if (option == "--gl") {
-      config.backend = render::BackendType::OpenGL;
-    }
-    if (option == "--vulkan") {
-      config.backend = render::BackendType::Vulkan;
-    }
-    if (option == "--dx11") {
-      config.backend = render::BackendType::Direct3D11;
-    }
-    if (option == "--dx12") {
-      config.backend = render::BackendType::Direct3D12;
-    }
-    if (option == "--glfw") {
-      config.provider = render::WindowProvider::GLFW;
-    }
-  }
+  screenshot = cli.value("--screenshot");
+  if (cli.has("--gl"))
+    config.backend = render::BackendType::OpenGL;
+  if (cli.has("--vulkan"))
+    config.backend = render::BackendType::Vulkan;
+  if (cli.has("--dx11"))
+    config.backend = render::BackendType::Direct3D11;
+  if (cli.has("--dx12"))
+    config.backend = render::BackendType::Direct3D12;
+  if (cli.has("--glfw"))
+    config.provider = render::WindowProvider::GLFW;
   render::Renderer renderer(config);
   bool systemColors = settingsManager.settings().value("theme") == "system";
   bool darkMode = settingsManager.settings().value("theme", "dark") != "light";
