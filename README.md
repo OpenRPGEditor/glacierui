@@ -375,8 +375,10 @@ the option for more pages. Use the filename stem for internal links such
 as `[Map tools](mapping#tools)`. The reader supports headings, bullets,
 inline code and links between pages.
 
-Writable files have an **Edit** button. Switch between **Source** and
-**Preview** without changing the file. **Save** or Ctrl+S writes the page
+Writable files have an **Edit** button. The outline follows the headings
+as you type. Click a heading to jump to its source or use **Hide outline**
+for a full-width editor. **Preview** shows the formatted draft, and
+**Source** takes you back to the same cursor position. **Save** or Ctrl+S writes the page
 and updates search. If the file changed on disk, the editor keeps your
 draft open. Embedded pages and read-only files stay in reading mode.
 Hosts can register a file with `DesignerWindow::addHelpFile()` or pass

@@ -99,6 +99,11 @@ int main() {
     help.handle({.type = TextInput, .text = " revised"}, viewport);
   };
   edit();
+  click(185, 130);
+  draw();
+  help.handle({.type = TextInput, .text = "!"}, viewport);
+  click(185, 130);
+  draw();
   click(190, 216);
   key(KeyEnd);
   help.handle({.type = TextInput, .text = " with updates"}, viewport);
@@ -110,7 +115,7 @@ int main() {
   assert(!help.editing());
   std::string title;
   std::getline(std::ifstream(file), title);
-  assert(title == "# Example guide revised");
+  assert(title == "# Example guide revised!");
   std::ifstream savedPage(file);
   std::getline(savedPage, title);
   std::getline(savedPage, title);

@@ -131,7 +131,7 @@ struct MarkdownFile {
 struct Run {
   Rect bounds;
   std::string text;
-  int heading;
+  int font;
   bool code;
   int link;
 };
@@ -149,12 +149,14 @@ struct HelpBrowser::Impl {
   PushButton* back = dialog.emplaceChild<PushButton>();
   PushButton* forward = dialog.emplaceChild<PushButton>();
   TreeView* contents = dialog.emplaceChild<TreeView>();
+  PushButton* outline = dialog.emplaceChild<PushButton>();
   PushButton* edit = dialog.emplaceChild<PushButton>();
   PushButton* save = dialog.emplaceChild<PushButton>();
   PushButton* cancel = dialog.emplaceChild<PushButton>();
   ScriptEditor* source = dialog.emplaceChild<ScriptEditor>();
   std::map<std::string, MarkdownFile> files;
   MarkdownFile* file = nullptr;
+  bool wide = false;
   bool editing = false;
   bool preview = false;
   std::vector<Section> draft;
@@ -170,7 +172,7 @@ struct HelpBrowser::Impl {
   std::vector<Link> links;
   int focusedLink = -1;
   int pressedLink = -1;
-  FontDescriptor fonts[3];
+  FontDescriptor fonts[5];
   std::uint64_t revision{};
   float wrapWidth{};
   float height{};
@@ -340,6 +342,9 @@ struct HelpBrowser::Impl {
       b->setVisible(!editing);
     search->setVisible(!editing);
 
+    const bool full = editing && wide && !preview;
+    contents->setVisible(!full);
+    outline->setVisible(editing && !preview);
     source->setVisible(editing && !preview);
     save->setVisible(editing);
     cancel->setVisible(editing);
@@ -357,11 +362,13 @@ struct HelpBrowser::Impl {
       b->setGeometry({edge, inner.y, width, h});
       edge -= 8;
     }
+    const float outlineWidth = util::min(outline->sizeHint().width, util::max(0.f, edge - inner.x));
+    outline->setGeometry({inner.x, inner.y, outlineWidth, h});
     search->setGeometry({inner.x, inner.y, util::max(1.f, edge - inner.x), h});
     const auto below = inner.inset({0, h + 12, 0, 0});
     contents->setGeometry({below.x, below.y, below.width * .29f, below.height});
     body = below.inset({contents->geometry().width + 18, 0, 16, 0});
-    source->setGeometry(body);
+    source->setGeometry(full ? below : body);
     scroll.setGeometry({body.right() + 2, body.y, 14, body.height});
     scroll.setPageStep(body.height);
   }
@@ -400,6 +407,12 @@ HelpBrowser::HelpBrowser()
   m->dialog.setOpen(false);
   m->source->setLanguage({.name = "Markdown", .markdown = true});
   m->source->textChanged.connect([this](auto) { m->updateOutline(); });
+  m->outline->setText(tr("Hide outline"));
+  m->outline->clicked.connect([this] {
+    m->wide = !m->wide;
+    m->outline->setText(m->wide ? tr("Show outline") : tr("Hide outline"));
+    m->source->setFocused(true);
+  });
   m->edit->clicked.connect([this] {
     if (m->editing)
       m->showSource(m->preview);
@@ -488,9 +501,11 @@ void HelpBrowser::Impl::typeset(render::Renderer& renderer) {
     return;
   wrapWidth = body.width;
   revision = manager.metricsRevision();
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 5; i++) {
     fonts[i] = manager.defaultFont();
-    if (i)
+    if (i == 4)
+      fonts[i].italic = true;
+    else if (i)
       fonts[i].weight = FontWeight::Bold;
     fonts[i].pointSize *= i == 1 ? 1.45f : i == 2 ? 1.14f : 1.f;
   }
@@ -515,11 +530,11 @@ void HelpBrowser::Impl::typeset(render::Renderer& renderer) {
         line.remove_prefix(2);
       }
       float x = indent;
-      auto append = [&](std::string_view text, bool code, int link) {
+      auto append = [&](std::string_view text, bool code, int link, int font = 0) {
         while (!text.empty()) {
           const bool blank = text.front() == ' ';
           const auto word = text.substr(0, blank ? 1 : text.find(' '));
-          const float w = blank ? space : renderer.measureText(word).width + (code ? 8 : 0);
+          const float w = blank ? space : renderer.measureText(word, fonts[font]).width + (code ? 8 : 0);
           if (!blank && x > indent && x + w > wrapWidth) {
             x = indent;
             height += lineHeight;
@@ -529,18 +544,30 @@ void HelpBrowser::Impl::typeset(render::Renderer& renderer) {
             runs.back().text += word;
             runs.back().bounds.width += w;
           } else if (!blank || link >= 0) {
-            runs.push_back({{x, height, w, lineHeight}, std::string(word), 0, code, link});
+            runs.push_back({{x, height, w, lineHeight}, std::string(word), font, code, link});
           }
           x += w;
           text.remove_prefix(word.size());
         }
       };
       while (!line.empty()) {
-        auto start = line.find_first_of("[`");
+        auto start = line.find_first_of("[`*_");
         append(line.substr(0, start), false, -1);
         if (start == line.npos)
           break;
         line.remove_prefix(start);
+        if (line.front() == '*' || line.front() == '_') {
+          const auto marker = line.substr(0, line.starts_with("**") || line.starts_with("__") ? 2 : 1);
+          const auto stop = line.find(marker, marker.size());
+          if (stop != line.npos && stop > marker.size() && line[marker.size()] != ' ' && line[stop - 1] != ' ') {
+            append(line.substr(marker.size(), stop - marker.size()), false, -1, marker.size() == 2 ? 3 : 4);
+            line.remove_prefix(stop + marker.size());
+          } else {
+            append(marker, false, -1);
+            line.remove_prefix(marker.size());
+          }
+          continue;
+        }
         const bool code = line.front() == '`';
         auto stop = line.find(code ? "`" : "](", 1);
         auto end = code || stop == line.npos ? stop : line.find(')', stop + 2);
@@ -593,7 +620,7 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
     if (run.code)
       renderer.drawRectFilled(box, palette.surfaceActive, 3);
     auto color =
-        run.heading == 2 && run.bounds.y == (h.preview && h.contents->selectedRow() >= 0 ? h.draft[h.contents->selectedRow()].y : h.sections[h.current()].y) ? palette.accent : palette.textPrimary;
+        run.font == 2 && run.bounds.y == (h.preview && h.contents->selectedRow() >= 0 ? h.draft[h.contents->selectedRow()].y : h.sections[h.current()].y) ? palette.accent : palette.textPrimary;
     if (run.link >= 0) {
       const bool over = run.link == hovered;
       const bool pressed = over && run.link == h.pressedLink;
@@ -607,7 +634,7 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
         renderer.drawLine({box.x, box.bottom() - 4}, {box.right(), box.bottom() - 4}, color, pressed ? 2.f : 1.f);
       }
     }
-    renderer.drawText({box.x + (run.code ? 4.f : 0.f), box.y}, run.text, color, h.fonts[run.heading]);
+    renderer.drawText({box.x + (run.code ? 4.f : 0.f), box.y}, run.text, color, h.fonts[run.font]);
   }
   renderer.popClipRect();
   h.scroll.render(renderer, theme);
@@ -644,13 +671,13 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
     return;
   FocusChain focus(h.dialog);
   const Vec2 point{event.x, event.y};
-  auto buttons = {h.back, h.forward, h.clear, h.edit, h.save, h.cancel};
+  auto buttons = {h.back, h.forward, h.clear, h.edit, h.save, h.cancel, h.outline};
   if (h.editing) {
     if (type == MouseMove)
       h.source->setHovered(h.source->geometry().contains(point));
     if (h.contents->handleScrollBarEvent(event))
       return;
-    if (type == MouseDown && event.button == 1 && h.contents->geometry().contains(point)) {
+    if (h.contents->isVisible() && type == MouseDown && event.button == 1 && h.contents->geometry().contains(point)) {
       const int row = h.contents->rowAt(point);
       if (row >= 0 && row < int(h.draft.size())) {
         h.contents->setSelectedRow(row);
@@ -662,7 +689,7 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
       }
       return;
     }
-    if (type == MouseWheel && h.contents->geometry().contains(h.pointer)) {
+    if (h.contents->isVisible() && type == MouseWheel && h.contents->geometry().contains(h.pointer)) {
       h.contents->handleEvent(event);
       return;
     }
