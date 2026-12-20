@@ -69,6 +69,7 @@
 #include "glacier/widgets/dialogs/Wizard.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"

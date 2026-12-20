@@ -256,6 +256,77 @@ int main() try {
   CHECK(defaultRenderer.uiPipeline().shaderProgram() == &defaultRenderer.uiShaderProgram());
   CHECK(defaultRenderer.whiteTexture().width() == 1 && defaultRenderer.whiteTexture().height() == 1);
 
+  {
+    using enum render::InputEventType;
+    using namespace std::chrono_literals;
+    ToolTip tips;
+    tips.setDelay(300ms);
+    Widget root;
+    const Rect viewport{20, 30, 520, 360};
+    root.setGeometry(viewport);
+    root.setToolTip("Parent");
+    auto* child = root.emplaceChild<Widget>();
+    child->setGeometry({460, 330, 80, 60});
+    child->setToolTip("Bottom right\nSecond line");
+    const auto frame = [&](const Widget& widget, std::chrono::milliseconds elapsed) {
+      defaultRenderer.beginFrame(glacierTheme);
+      tips.track(widget);
+      tips.render(defaultRenderer, glacierTheme, viewport, FrameClock::time_point{} + elapsed);
+      defaultRenderer.endFrame();
+    };
+    tips.handleEvent({.type = MouseMove, .x = 530, .y = 380});
+    frame(root, 0ms);
+    frame(root, 299ms);
+    CHECK(!tips.isVisible());
+    frame(root, 300ms);
+    CHECK(tips.isVisible());
+    const auto multiline = tips.geometry();
+    CHECK(multiline.right() <= viewport.right() && multiline.bottom() < 380);
+    child->setVisible(false);
+    frame(root, 301ms);
+    CHECK(!tips.isVisible());
+    frame(root, 601ms);
+    CHECK(tips.isVisible() && tips.geometry().height < multiline.height);
+    tips.handleEvent({.type = MouseDown, .button = 1});
+    frame(root, 1000ms);
+    CHECK(!tips.isVisible());
+
+    tips.handleEvent({.type = MouseUp, .button = 1});
+    Action first("First");
+    first.setToolTip("One");
+    Action second("Second");
+    second.setToolTip("Two");
+    ToolBar bar;
+    bar.setMovable(false);
+    bar.addAction(&first);
+    bar.addAction(&second);
+    bar.setGeometry({20, 30, 500, 40});
+    tips.handleEvent({.type = MouseMove, .x = 35, .y = 40});
+    frame(bar, 1200ms);
+    frame(bar, 1500ms);
+    CHECK(tips.isVisible());
+    float x = 35;
+    while (x < 520 && bar.actionAt({x, 40}) != &second)
+      ++x;
+    CHECK(x < 520);
+    tips.handleEvent({.type = MouseMove, .x = x, .y = 40});
+    frame(bar, 1501ms);
+    CHECK(!tips.isVisible());
+    frame(bar, 1801ms);
+    CHECK(tips.isVisible());
+    for (auto event : {KeyEscape, MouseWheel, MouseLeave, FocusLost}) {
+      tips.handleEvent({.type = event});
+      CHECK(!tips.isVisible());
+      tips.handleEvent({.type = MouseMove, .x = 35, .y = 40});
+      frame(bar, 2000ms);
+      frame(bar, 2300ms);
+      CHECK(tips.isVisible());
+    }
+    tips.handleEvent({.type = MouseMove, .x = 35, .y = 40, .leftButtonHeld = true});
+    frame(bar, 3000ms);
+    CHECK(!tips.isVisible());
+  }
+
   defaultRenderer.beginFrame(glacierTheme);
   window.render(defaultRenderer, glacierTheme);
   defaultRenderer.endFrame();

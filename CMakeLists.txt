@@ -60,6 +60,7 @@ add_library(glacier_ui STATIC
   src/widgets/dialogs/file/FileBrowser.cpp
   src/widgets/dialogs/DialogButtonBox.cpp
   src/widgets/display/Label.cpp
+  src/widgets/display/ToolTip.cpp
   src/widgets/display/ProgressBar.cpp
   src/widgets/input/AbstractSlider.cpp
   src/widgets/input/ComboBox.cpp

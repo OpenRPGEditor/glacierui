@@ -29,6 +29,10 @@ public:
 
   [[nodiscard]] virtual bool isVisible() const noexcept { return m_visible; }
 
+  [[nodiscard]] std::string_view toolTip() const noexcept { return m_toolTip; }
+
+  void setToolTip(std::string text) { m_toolTip = std::move(text); }
+
   void setVisible(bool visible) noexcept;
 
   [[nodiscard]] bool isEnabled() const noexcept;
@@ -167,6 +171,7 @@ private:
   bool m_enabled = true;
   bool m_hovered = false;
   bool m_pressed = false;
+  std::string m_toolTip;
   Rect m_geometry{};
   Size m_minimumSize{0.0f, 0.0f};
   Size m_maximumSize{100000.0f, 100000.0f};
