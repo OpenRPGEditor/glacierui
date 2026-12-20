@@ -180,6 +180,8 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
 
   // Ensure every secondary native window's SDL_Renderer receives its own synced GPU texture.
   SDL_Texture* nativeTex = texture ? static_cast<SDL3Texture2D*>(texture)->nativeTextureFor(targetRenderer) : nullptr;
+  if (nativeTex)
+    SDL_SetTextureBlendMode(nativeTex, command.blendMode == BlendMode::Opaque ? SDL_BLENDMODE_NONE : command.blendMode == BlendMode::Additive ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
   SDL_RenderGeometry(targetRenderer, nativeTex, sdlVerts.data(), static_cast<int>(sdlVerts.size()), nullptr, 0);
 
   ++m_stats.drawCalls;

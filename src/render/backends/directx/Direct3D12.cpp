@@ -9,7 +9,7 @@ struct DX12 final : DirectX {
   ComPtr<ID3D12GraphicsCommandList> list;
   ComPtr<ID3D12CommandAllocator> allocator;
   ComPtr<ID3D12RootSignature> root;
-  ComPtr<ID3D12PipelineState> pipeline;
+  ComPtr<ID3D12PipelineState> pipeline, additive, opaque;
   ComPtr<ID3D12DescriptorHeap> heap;
   ComPtr<ID3D12Fence> fence;
   UINT64 serial = 0;
@@ -52,6 +52,11 @@ struct DX12 final : DirectX {
     state.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
     state.SampleDesc.Count = 1;
     check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&pipeline)));
+    auto& blend = state.BlendState.RenderTarget[0];
+    blend.DestBlend = blend.DestBlendAlpha = D3D12_BLEND_ONE;
+    check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&additive)));
+    blend.BlendEnable = FALSE;
+    check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&opaque)));
   }
 
   ComPtr<ID3D12Resource> buffer(UINT64 size, const void* data) {
@@ -120,7 +125,12 @@ struct DX12 final : DirectX {
       list->RSSetViewports(1, &vp);
       list->SetGraphicsRootSignature(root.Get());
       list->SetGraphicsRootShaderResourceView(0, tex->GetGPUVirtualAddress());
+      auto mode = BlendMode::AlphaBlend;
       for (auto& b : f.batches) {
+        if (mode != b.blend) {
+          mode = b.blend;
+          list->SetPipelineState(mode == BlendMode::Additive ? additive.Get() : mode == BlendMode::Opaque ? opaque.Get() : pipeline.Get());
+        }
         list->SetGraphicsRoot32BitConstants(1, 4, &f.textures.at(b.texture), 0);
         RECT rect{b.x, b.y, b.x + b.w, b.y + b.h};
         list->RSSetScissorRects(1, &rect);

@@ -27,7 +27,7 @@ class Vulkan final : public Graphics {
   vk::UniqueDescriptorPool descriptors;
   vk::DescriptorSet set;
   vk::UniquePipelineLayout pipelineLayout;
-  vk::UniquePipeline pipeline;
+  vk::UniquePipeline pipeline, additive, opaque;
   vk::UniqueSwapchainKHR chain;
   vk::PresentModeKHR presentation = vk::PresentModeKHR::eFifo;
   bool presentationChanged{};
@@ -137,6 +137,10 @@ class Vulkan final : public Graphics {
     auto bytes = cache.load();
     auto pc = device->createPipelineCacheUnique({{}, bytes.size(), bytes.empty() ? nullptr : bytes.data()});
     pipeline = device->createGraphicsPipelineUnique(*pc, info).value;
+    blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = B::eOne;
+    additive = device->createGraphicsPipelineUnique(*pc, info).value;
+    blend.blendEnable = false;
+    opaque = device->createGraphicsPipelineUnique(*pc, info).value;
     auto updated = device->getPipelineCacheData(*pc);
     if (updated != bytes) {
       cache.store(updated);
@@ -262,7 +266,12 @@ public:
       c.bindVertexBuffers(0, *vertex.buffer, vk::DeviceSize(0));
       c.bindIndexBuffer(*index.buffer, 0, vk::IndexType::eUint32);
       c.setViewport(0, vk::Viewport(0, float(h), float(w), -float(h), 0, 1));
+      auto blend = BlendMode::AlphaBlend;
       for (auto& b : f.batches) {
+        if (blend != b.blend) {
+          blend = b.blend;
+          c.bindPipeline(vk::PipelineBindPoint::eGraphics, blend == BlendMode::Additive ? *additive : blend == BlendMode::Opaque ? *opaque : *pipeline);
+        }
         c.setScissor(0, vk::Rect2D({b.x, b.y}, {unsigned(b.w), unsigned(b.h)}));
         auto t = f.textures.at(b.texture);
         c.pushConstants(*pipelineLayout, vk::ShaderStageFlagBits::eFragment, 0, sizeof(t), &t);

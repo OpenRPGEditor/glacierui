@@ -12,6 +12,7 @@ struct Batch {
   unsigned first;
   unsigned count;
   const StagedTexture2D* texture;
+  BlendMode blend;
 };
 
 struct TextureInfo {

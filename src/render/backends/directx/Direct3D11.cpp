@@ -9,7 +9,7 @@ struct DX11 final : DirectX {
   ComPtr<ID3D11VertexShader> vs;
   ComPtr<ID3D11PixelShader> ps;
   ComPtr<ID3D11InputLayout> layout;
-  ComPtr<ID3D11BlendState> blend;
+  ComPtr<ID3D11BlendState> blend, additive, opaque;
   ComPtr<ID3D11RasterizerState> raster;
 
   DX11(Surface& s, bool sync)
@@ -25,6 +25,10 @@ struct DX11 final : DirectX {
     D3D11_BLEND_DESC b{};
     b.RenderTarget[0] = {TRUE, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, 15};
     check(dev->CreateBlendState(&b, &blend));
+    b.RenderTarget[0].DestBlend = b.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
+    check(dev->CreateBlendState(&b, &additive));
+    b.RenderTarget[0].BlendEnable = FALSE;
+    check(dev->CreateBlendState(&b, &opaque));
     D3D11_RASTERIZER_DESC r{};
     r.FillMode = D3D11_FILL_SOLID;
     r.CullMode = D3D11_CULL_NONE;
@@ -82,7 +86,12 @@ struct DX11 final : DirectX {
     TextureInfo t{};
     auto cb = buffer(D3D11_BIND_CONSTANT_BUFFER, sizeof(t), &t);
     ctx->PSSetConstantBuffers(0, 1, cb.GetAddressOf());
+    auto mode = BlendMode::AlphaBlend;
     for (auto& b : f.batches) {
+      if (mode != b.blend) {
+        mode = b.blend;
+        ctx->OMSetBlendState(mode == BlendMode::Additive ? additive.Get() : mode == BlendMode::Opaque ? opaque.Get() : blend.Get(), nullptr, ~0u);
+      }
       ctx->UpdateSubresource(cb.Get(), 0, nullptr, &f.textures.at(b.texture), 0, 0);
       RECT rect{b.x, b.y, b.x + b.w, b.y + b.h};
       ctx->RSSetScissorRects(1, &rect);

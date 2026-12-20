@@ -67,6 +67,7 @@ struct DrawCommand {
   std::uint64_t textureHandle = 0;
   bool beginLayer = false;
   float endLayerOpacity = -1.f;
+  BlendMode blendMode = BlendMode::AlphaBlend;
 };
 
 struct DrawList {
