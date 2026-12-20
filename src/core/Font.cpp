@@ -4,6 +4,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_SYNTHESIS_H
 #include <atomic>
 #include <filesystem>
 #include <fribidi.h>
@@ -59,16 +60,16 @@ struct Face {
     if (!std::isfinite(font.pointSize) || font.pointSize < 1 || font.pointSize > 256) {
       throw std::invalid_argument("Font size must be between 1 and 256 pixels");
     }
-    const int pixels = static_cast<int>(std::round(font.pointSize));
+    const int size26_6 = static_cast<int>(std::round(font.pointSize * 64.f));
     const int mode = loadFlags(font.hinting);
-    if (pixels == size && mode == flags) {
+    if (size26_6 == size && mode == flags) {
       return;
     }
-    if (FT_Set_Pixel_Sizes(ft, 0, static_cast<unsigned>(pixels))) {
+    if (FT_Set_Char_Size(ft, 0, size26_6, 72, 72)) {
       throw std::runtime_error("Unsupported font size");
     }
     flags = mode;
-    size = pixels;
+    size = size26_6;
     hb_ft_font_changed(hb);
     hb_ft_font_set_load_flags(hb, flags);
   }
@@ -403,13 +404,51 @@ GlyphBitmap FontManager::rasterize(const ShapedGlyph& glyph, const FontDescripto
     if (face->id != glyph.faceId) {
       continue;
     }
-    face->configure(font);
-    if (FT_Load_Glyph(face->ft, glyph.glyphId, face->flags | FT_LOAD_NO_BITMAP) || FT_Render_Glyph(face->ft->glyph, FT_RENDER_MODE_NORMAL)) {
+    const bool twice = font.supersample && font.pointSize <= 128.f;
+    if (twice) {
+      auto physical = font;
+      physical.pointSize = 2.f * font.pointSize;
+      face->configure(physical);
+    } else
+      face->configure(font);
+    if (FT_Load_Glyph(face->ft, glyph.glyphId, face->flags | FT_LOAD_NO_BITMAP))
+      return {};
+    if (font.weight == FontWeight::Bold && !(face->ft->style_flags & FT_STYLE_FLAG_BOLD))
+      FT_GlyphSlot_Embolden(face->ft->glyph);
+    if (FT_Render_Glyph(face->ft->glyph, FT_RENDER_MODE_NORMAL)) {
       return {};
     }
     auto* slot = face->ft->glyph;
     const auto& bitmap = slot->bitmap;
     GlyphBitmap result{slot->bitmap_left, slot->bitmap_top, bitmap.width, bitmap.rows, {}};
+    if (twice && bitmap.width && bitmap.rows) {
+      // Align the filter to the glyph origin, including odd and negative bearings.
+      result.left = int(std::floor(slot->bitmap_left * .5f));
+      result.top = int(std::ceil(slot->bitmap_top * .5f));
+      const unsigned xOffset = slot->bitmap_left - 2 * result.left;
+      const unsigned yOffset = 2 * result.top - slot->bitmap_top;
+      result.width = (bitmap.width + xOffset + 1) / 2;
+      result.height = (bitmap.rows + yOffset + 1) / 2;
+      result.coverage.reserve(result.width * result.height);
+      for (unsigned y = 0; y < result.height; ++y) {
+        for (unsigned x = 0; x < result.width; ++x) {
+          unsigned coverage = 0;
+          for (unsigned dy = 0; dy < 2; ++dy) {
+            const int sy = int(2 * y + dy) - int(yOffset);
+            if (sy < 0 || sy >= int(bitmap.rows))
+              continue;
+            const auto* row = bitmap.buffer + std::ptrdiff_t(sy) * bitmap.pitch;
+            for (unsigned dx = 0; dx < 2; ++dx) {
+              const int sx = int(2 * x + dx) - int(xOffset);
+              if (sx >= 0 && sx < int(bitmap.width))
+                coverage += row[sx];
+            }
+          }
+          result.coverage.push_back(static_cast<std::uint8_t>((coverage + 2) / 4));
+        }
+      }
+      return result;
+    }
     for (unsigned y = 0; y < bitmap.rows && bitmap.width; ++y) {
       const auto* row = bitmap.buffer + static_cast<std::ptrdiff_t>(y) * bitmap.pitch;
       result.coverage.insert(result.coverage.end(), row, row + bitmap.width);
