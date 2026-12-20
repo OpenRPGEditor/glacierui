@@ -90,7 +90,14 @@ public:
     return {r.x, r.y + headerHeight() + (row - firstVisibleRow()) * m_rowHeight, r.width, m_rowHeight};
   }
   [[nodiscard]] int rowAt(const Vec2& p) const noexcept;
-  bool handleClick(const Vec2& p);
+  enum class DummyRowMode { Disabled, Click, DoubleClick };
+  // This trailing affordance has no model index and never becomes the selection.
+  void setDummyRow(DummyRowMode mode, std::string caption = {});
+  [[nodiscard]] DummyRowMode dummyRowMode() const noexcept { return m_dummyMode; }
+  [[nodiscard]] bool isDummyRow(int row) const noexcept { return row == rowCount() && m_dummyMode != DummyRowMode::Disabled; }
+  [[nodiscard]] int displayRowCount() const noexcept { return rowCount() + int(m_dummyMode != DummyRowMode::Disabled); }
+  Signal<> dummyRowActivated;
+  bool handleClick(const Vec2& p, int clicks = 1);
   bool handleMouseMove(const Vec2& p);
 
   [[nodiscard]] std::string_view cellText(int row, int col) const noexcept;
@@ -101,6 +108,8 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  DummyRowMode m_dummyMode = DummyRowMode::Disabled;
+  std::string m_dummyCaption;
   float m_firstColumnWidth{};
   bool m_headerVisible = true;
   [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f; }
@@ -118,7 +127,7 @@ private:
   int m_selectionFirst = -1;
   int m_selectionLast = -1;
   detail::ViewScrollBar m_scroll;
-  detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), rowCount(), visibleRowCount()); }
+  detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), displayRowCount(), visibleRowCount()); }
   int m_firstRow = 0;
   int m_selectedRow = -1;
   int m_hoveredRow = -1;

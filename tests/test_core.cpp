@@ -725,6 +725,25 @@ int main() try {
   table.clearRows();
   CHECK(!table.handleScrollBarEvent({.type = render::InputEventType::MouseDown, .x = 188, .y = 35, .button = 1}));
 
+  ListWidget addList;
+  addList.setGeometry({0, 0, 160, 44});
+  int requests = 0;
+  addList.dummyRowActivated.connect([&] { ++requests; });
+  CHECK(!addList.handleClick({20, 10}));
+  addList.setDummyRow(TableView::DummyRowMode::DoubleClick, "Add");
+  CHECK(addList.handleClick({20, 10}) && requests == 0);
+  CHECK(addList.handleClick({20, 10}, 2) && requests == 1 && addList.count() == 0);
+  addList.addItem("One");
+  addList.addItem("Two");
+  addList.setCurrentRow(0);
+  addList.scrollToRow(2);
+  CHECK(addList.firstVisibleRow() == 1 && addList.isDummyRow(addList.rowAt({20, 32})));
+  addList.setDummyRow(TableView::DummyRowMode::Click, "Add");
+  CHECK(addList.handleClick({20, 32}) && requests == 2 && addList.currentRow() == 0);
+  addList.setEnabled(false);
+  CHECK(!addList.handleClick({20, 32}) && requests == 2);
+  addList.setDummyRow(TableView::DummyRowMode::Disabled);
+  CHECK(addList.firstVisibleRow() == 0 && addList.displayRowCount() == 2);
   Dialog dlg("Confirm");
   bool accepted = false;
   auto dConn = dlg.accepted.connectScoped([&]() { accepted = true; });
