@@ -1,6 +1,8 @@
 #pragma once
 
 #include "glacier/util/Utilities.hpp"
+#include <limits>
+#include <vector>
 
 namespace glacier::detail {
 struct ConnectionPath {
@@ -56,4 +58,136 @@ inline ConnectionPath connectionPath(Rect from, Rect to, Rect canvas, size_t ind
   const auto lift = across ? Vec2{0, bend} : Vec2{bend, 0};
   return {a, a + delta + lift, b - delta + lift, b, across ? Vec2{-sign, 0} : Vec2{0, -sign}};
 }
+
+struct RoutedConnection {
+  ConnectionPath path;
+  Rect badge{};
+};
+
+// Built once per paint. Store occupied pixels at reduced resolution so the
+// number of probes per candidate does not grow with the number of links.
+class ConnectionRouter {
+public:
+  explicit ConnectionRouter(Rect canvas)
+  : m_canvas(canvas)
+  , m_step(util::max(4.f, util::max(canvas.width, canvas.height) / 512))
+  , m_width(1 + int(canvas.width / m_step))
+  , m_height(1 + int(canvas.height / m_step)) {}
+
+  void reserveWidget(Rect r) {
+    if (r.width > 2 * m_step && r.height > 2 * m_step)
+      mark(r.inset(Margins::uniform(m_step)));
+  }
+
+  RoutedConnection route(Rect from, Rect to, size_t index, size_t count, float labelWidth) {
+    const auto direct = connectionPath(from, to, m_canvas, index, count);
+    if (std::abs(direct.end.x - direct.start.x) <= labelWidth + 22)
+      labelWidth = 0;
+    RoutedConnection best{direct};
+    auto score = std::numeric_limits<int>::max();
+    const auto consider = [&](ConnectionPath path) {
+      int cost = 0;
+      sample(path, [&](Vec2 point) {
+        if (!m_canvas.contains(point))
+          cost += 8;
+        else if (occupied(point))
+          ++cost;
+        return cost < score;
+      });
+      if (cost >= score)
+        return false;
+      Rect badge{};
+      if (labelWidth > 0) {
+        const auto center = path.midpoint();
+        const Rect r{center.x - labelWidth / 2, center.y - 12, labelWidth, 24};
+        if (m_canvas.contains(r.pos()) && m_canvas.contains({r.right(), r.bottom()}) && vacant(r))
+          badge = r;
+        else
+          ++cost;
+      }
+      if (cost < score) {
+        score = cost;
+        best = {path, badge};
+      }
+      return score == 0;
+    };
+    if (!consider(direct)) {
+      // Try progressively wider curves above and below, then left and right.
+      // Rotate the local axes for vertical routes. Flare the distant end out
+      // to pass around a crossing wire, even when its endpoints are aligned.
+      const bool horizontal = std::abs(direct.start.x - direct.end.x) >= std::abs(direct.start.y - direct.end.y);
+      for (const auto across : {horizontal, !horizontal}) {
+        const auto axes = [=](Vec2 p) { return across ? p : Vec2{p.y, p.x}; };
+        for (float reach : {32.f, 64.f, 112.f, 176.f, 256.f, 384.f}) {
+          for (float side : {-1.f, 1.f}) {
+            const auto anchor = [&](Rect r) {
+              const auto center = axes(util::rectCenter(r));
+              return Vec2{center.x, center.y + side * (across ? r.height : r.width) / 2};
+            };
+            const auto a = anchor(from);
+            const auto b = anchor(to);
+            const float outside = (side < 0 ? util::min(a.y, b.y) : util::max(a.y, b.y)) + side * reach;
+            const float sign = a.x < b.x ? 1.f : -1.f;
+            const float spread = util::min(std::abs(a.x - b.x) * .8f, std::abs(a.y - b.y) * 1.25f);
+            const Vec2 first{a.x - (side * (a.y - b.y) < 0 ? sign * spread : 0), outside};
+            const Vec2 second{b.x + (side * (b.y - a.y) < 0 ? sign * spread : 0), outside};
+            const auto back = second - b;
+            if (consider({axes(a), axes(first), axes(second), axes(b), axes(util::mul(back, util::invLength(back)))}))
+              break;
+          }
+          if (!score)
+            break;
+        }
+        if (!score)
+          break;
+      }
+    }
+    sample(best.path, [&](Vec2 point) {
+      mark({point.x - 6, point.y - 6, 12, 12});
+      return true;
+    });
+    if (best.badge.width)
+      mark({best.badge.x - 3, best.badge.y - 3, best.badge.width + 6, best.badge.height + 6});
+    const auto head = best.path.end + util::mul(best.path.arrowBack, 4);
+    mark({head.x - 7, head.y - 7, 14, 14});
+    return best;
+  }
+
+private:
+  template <class Visitor>
+  void sample(const ConnectionPath& path, Visitor visitor) const {
+    const auto length = util::length(path.first - path.start) + util::length(path.second - path.first) + util::length(path.end - path.second);
+    const auto steps = int(util::clamp(length / m_step, 4.f, 1024.f));
+    for (int i = 0; i <= steps; ++i) {
+      const float t = float(i) / steps;
+      const float u = 1 - t;
+      const auto point = util::mul(path.start, u * u * u) + util::mul(path.first, 3 * u * u * t) + util::mul(path.second, 3 * u * t * t) + util::mul(path.end, t * t * t);
+      if (!visitor(point))
+        break;
+    }
+  }
+  int column(float x) const { return util::clamp(int((x - m_canvas.x) / m_step), 0, m_width - 1); }
+  int row(float y) const { return util::clamp(int((y - m_canvas.y) / m_step), 0, m_height - 1); }
+  bool occupied(Vec2 p) const { return !m_cells.empty() && m_cells[row(p.y) * m_width + column(p.x)]; }
+  bool vacant(Rect r) const {
+    if (m_cells.empty())
+      return true;
+    for (int y = row(r.y); y <= row(r.bottom()); ++y)
+      for (int x = column(r.x); x <= column(r.right()); ++x)
+        if (m_cells[y * m_width + x])
+          return false;
+    return true;
+  }
+  void mark(Rect r) {
+    if (m_cells.empty())
+      m_cells.resize(m_width * m_height);
+    for (int y = row(r.y); y <= row(r.bottom()); ++y)
+      std::fill(m_cells.begin() + y * m_width + column(r.x), m_cells.begin() + y * m_width + column(r.right()) + 1, 1);
+  }
+  Rect m_canvas;
+  float m_step;
+  int m_width;
+  int m_height;
+  std::vector<uint8_t> m_cells;
+};
 } // namespace glacier::detail

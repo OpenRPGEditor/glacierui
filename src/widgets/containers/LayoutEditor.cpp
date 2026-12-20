@@ -1182,8 +1182,9 @@ void LayoutEditor::toggleConnection(std::string_view signal, std::string_view sl
 void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   renderer.pushClipRect(m_preview->geometry());
+  detail::ConnectionRouter router(m_preview->geometry());
   const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color, size_t index = 0, size_t count = 1) {
-    const auto path = detail::connectionPath(from, to, m_preview->geometry(), index, count);
+    const auto [path, badge] = router.route(from, to, index, count, label.empty() ? 0 : renderer.measureText(label).width + 16);
     const auto a = path.start;
     const auto b = path.end;
     renderer.drawBezier(a, path.first, path.second, b, color, 2);
@@ -1191,15 +1192,15 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
     const auto back = path.arrowBack;
     for (float side : {-4.f, 4.f})
       renderer.drawLine(b, b + Vec2{7 * back.x - side * back.y, 7 * back.y + side * back.x}, color, 2);
-    const float width = renderer.measureText(label).width + 16;
-    if (!label.empty() && std::abs(b.x - a.x) > width + 22) {
-      const auto center = path.midpoint();
-      Rect badge{center.x - width / 2, center.y - 12, width, 24};
+    if (badge.width) {
       renderer.drawRect(badge, p.surface, color, 8);
       renderer.drawText({badge.x + 8, badge.y + 2}, label, p.textPrimary);
     }
   };
   const auto stops = FocusChain(*m_preview).tabStops();
+  if (connectionMode())
+    for (const auto* stop : stops)
+      router.reserveWidget(stop->geometry());
   const auto draw = [&](auto&& self, Widget& widget) -> void {
     if (!widget.isVisible())
       return;
@@ -1248,7 +1249,9 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
     if (m_wire.source) {
       auto* target = m_wire.target ? m_wire.target : m_preview->widgetAt(m_wire.point);
       auto end = target && target != m_wire.source ? target->geometry() : Rect{m_wire.point.x, m_wire.point.y, 0, 0};
-      arrow(m_wire.source->geometry(), end, {}, p.accent);
+      const auto signals = m_preview->signalsFor(*m_wire.source);
+      const auto label = dynamic_cast<Label*>(m_wire.source) ? tr("Buddy") : signals.empty() ? std::string{} : std::string(signals.front()) + " → …";
+      arrow(m_wire.source->geometry(), end, label, p.accent);
     }
     for (size_t i = 0; i < stops.size(); ++i) {
       auto r = stops[i]->geometry();
