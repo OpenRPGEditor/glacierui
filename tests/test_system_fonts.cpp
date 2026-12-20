@@ -18,6 +18,21 @@ int main() {
     if (!resolved || resolved->assetPath != font.assetPath) {
       return 3;
     }
+    glacier::FontManager order;
+    auto game = *resolved;
+    game.family = "Project";
+    if (!order.setFallbackFamilies({}) || !order.registerFont(game))
+      return 6;
+    const auto installed = order.shape("ක").glyphs.front();
+    if (!installed.glyphId || order.rasterize(installed, order.defaultFont()).coverage.empty())
+      return 7;
+    if (!order.setFallbackFamilies({"Project"}))
+      return 8;
+    const auto preferred = order.shape("ක").glyphs.front();
+    if (preferred.faceId == installed.faceId || preferred.faceId != order.shape("ක", game).glyphs.front().faceId)
+      return 9;
+    if (!order.removeFamily("Project") || order.shape("ක").glyphs.front().faceId != installed.faceId)
+      return 10;
     const auto run = manager.shape("Aශ්‍රීලංකාව");
     if (!run.usedHarfBuzz || run.glyphs.size() < 2 || run.glyphs.front().faceId != latin.glyphs.front().faceId) {
       return 4;

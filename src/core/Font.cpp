@@ -81,6 +81,12 @@ struct FontManager::Impl {
   std::vector<std::unique_ptr<Face>> faces;
   std::unordered_map<std::string, ShapedRun> cache;
 
+  std::vector<FontDescriptor> installed;
+  size_t indexed = 0;
+  std::unordered_map<FT_ULong, size_t> coverage;
+  std::unordered_map<size_t, std::unique_ptr<Face>> systemFaces;
+  Face* systemFace(FT_ULong codepoint);
+
   Impl() {
     if (FT_Init_FreeType(&library)) {
       throw std::runtime_error("Cannot initialize FreeType");
@@ -88,6 +94,7 @@ struct FontManager::Impl {
   }
 
   ~Impl() {
+    systemFaces.clear();
     faces.clear();
     FT_Done_FreeType(library);
   }
@@ -119,7 +126,8 @@ FontManager::FontManager()
     add("Noto Sans Sinhala", "NotoSansSinhala-Regular");
   }
   m_fallbacks = {"Noto Sans", "Noto Sans Arabic", "Noto Sans Sinhala"};
-  for (const auto& font : systemFonts()) {
+  m_impl->installed = systemFonts();
+  for (const auto& font : m_impl->installed) {
     if (font.italic || !font.regularStyle)
       continue;
     if ((font.family == "Noto Sans CJK JP" || font.family == "Noto Sans JP" || font.family == "Yu Gothic" || font.family == "Meiryo" || font.family == "Hiragino Sans" || font.family == "Monapo") &&
@@ -132,20 +140,20 @@ FontManager::FontManager()
 
 FontManager::~FontManager() = default;
 
-bool FontManager::registerFont(FontDescriptor font) {
+static std::unique_ptr<Face> openFace(FT_Library library, const FontDescriptor& font) {
   if (font.family.empty() || font.faceIndex < 0 || !std::isfinite(font.pointSize) || font.pointSize < 1 || font.pointSize > 256) {
-    return false;
+    return {};
   }
   auto face = std::make_unique<Face>();
   auto embedded = font.assetPath.starts_with(":/") ? font.assetPath : ":/" + font.assetPath;
   if (Resource::exists(embedded)) {
     auto bytes = Resource::read(embedded);
     if (!bytes || bytes->empty() || bytes->size() > LONG_MAX) {
-      return false;
+      return {};
     }
     face->storage = std::move(*bytes);
-    if (FT_New_Memory_Face(m_impl->library, face->storage.data(), static_cast<long>(face->storage.size()), font.faceIndex, &face->ft)) {
-      return false;
+    if (FT_New_Memory_Face(library, face->storage.data(), static_cast<long>(face->storage.size()), font.faceIndex, &face->ft)) {
+      return {};
     }
   } else {
 #ifdef _WIN32
@@ -153,26 +161,56 @@ bool FontManager::registerFont(FontDescriptor font) {
     std::ifstream stream(resolvePath(font.assetPath), std::ios::binary | std::ios::ate);
     auto size = stream.tellg();
     if (size <= 0 || size > LONG_MAX) {
-      return false;
+      return {};
     }
     face->storage.resize(static_cast<size_t>(size));
     stream.seekg(0);
-    if (!stream.read(reinterpret_cast<char*>(face->storage.data()), size) || FT_New_Memory_Face(m_impl->library, face->storage.data(), static_cast<long>(size), font.faceIndex, &face->ft)) {
-      return false;
+    if (!stream.read(reinterpret_cast<char*>(face->storage.data()), size) || FT_New_Memory_Face(library, face->storage.data(), static_cast<long>(size), font.faceIndex, &face->ft)) {
+      return {};
     }
 #else
-    if (FT_New_Face(m_impl->library, resolvePath(font.assetPath).c_str(), font.faceIndex, &face->ft)) {
-      return false;
+    if (FT_New_Face(library, resolvePath(font.assetPath).c_str(), font.faceIndex, &face->ft)) {
+      return {};
     }
 #endif
   }
   if (!FT_IS_SCALABLE(face->ft) || FT_Select_Charmap(face->ft, FT_ENCODING_UNICODE)) {
-    return false;
+    return {};
   }
   static std::atomic_uint32_t nextId{1};
   face->id = nextId++;
   face->hb = hb_ft_font_create_referenced(face->ft);
   face->configure(font);
+  return face;
+}
+
+Face* FontManager::Impl::systemFace(FT_ULong codepoint) {
+  // Index each charmap at most once, in systemFonts() order. Only retain
+  // open faces that actually contribute to a shaped run.
+  while (!coverage.contains(codepoint) && indexed < installed.size()) {
+    const auto index = indexed++;
+    auto face = openFace(library, installed[index]);
+    if (!face)
+      continue;
+    FT_UInt glyph{};
+    for (auto cp = FT_Get_First_Char(face->ft, &glyph); glyph; cp = FT_Get_Next_Char(face->ft, cp, &glyph))
+      coverage.try_emplace(cp, index);
+    if (coverage.contains(codepoint))
+      systemFaces[index] = std::move(face);
+  }
+  auto found = coverage.find(codepoint);
+  if (found == coverage.end())
+    return nullptr;
+  auto& face = systemFaces[found->second];
+  if (!face)
+    face = openFace(library, installed[found->second]);
+  return face.get();
+}
+
+bool FontManager::registerFont(FontDescriptor font) {
+  auto face = openFace(m_impl->library, font);
+  if (!face)
+    return false;
   ++m_metricsRevision;
   m_impl->cache.clear();
   for (std::size_t i = 0; i < m_fonts.size(); ++i) {
@@ -295,7 +333,8 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   result.script = TextShaper::detectScript(text);
   std::vector<Face*> faces;
   const auto add = [&](std::string_view family) {
-    auto* face = m_impl->faces[findFont(family, font.weight, font.italic) - m_fonts.data()].get();
+    auto* descriptor = findFont(family, font.weight, font.italic);
+    auto* face = m_impl->faces[descriptor - m_fonts.data()].get();
     if (std::ranges::find(faces, face) == faces.end()) {
       faces.push_back(face);
     }
@@ -348,11 +387,12 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
     if (!spans.empty() && (script == HB_SCRIPT_INHERITED || cp == 0x200D || cp == 0x200C)) {
       face = spans.back().face;
     } else {
-      for (auto* candidate : faces) {
-        if (FT_Get_Char_Index(candidate->ft, cp)) {
-          face = candidate;
-          break;
-        }
+      const auto covers = [cp](Face* candidate) { return FT_Get_Char_Index(candidate->ft, cp) != 0; };
+      if (auto it = std::ranges::find_if(faces, covers); it != faces.end())
+        face = *it;
+      else if (cp >= 0x20 && cp != 0x7f) {
+        if (auto* installed = m_impl->systemFace(cp))
+          face = installed;
       }
     }
     if (script == HB_SCRIPT_COMMON || script == HB_SCRIPT_INHERITED) {
@@ -410,10 +450,15 @@ Size FontManager::measureText(std::string_view text) const {
 Size measureDefaultText(std::string_view text) { return FontManager::current().measureText(text); }
 
 GlyphBitmap FontManager::rasterize(const ShapedGlyph& glyph, const FontDescriptor& font) const {
-  for (auto& face : m_impl->faces) {
-    if (face->id != glyph.faceId) {
-      continue;
-    }
+  Face* face = nullptr;
+  for (const auto& candidate : m_impl->faces)
+    if (candidate->id == glyph.faceId)
+      face = candidate.get();
+  if (!face)
+    for (const auto& [index, candidate] : m_impl->systemFaces)
+      if (candidate && candidate->id == glyph.faceId)
+        face = candidate.get();
+  if (face) {
     const bool twice = font.supersample && font.pointSize <= 128.f;
     if (twice) {
       auto physical = font;

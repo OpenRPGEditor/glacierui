@@ -561,7 +561,8 @@ int main() try {
   CHECK(!fonts.registerFont(custom));
   CHECK(!fonts.setFallbackFamilies({"Unknown"}));
   CHECK(fonts.setFallbackFamilies({}));
-  CHECK(fonts.shape("氷").glyphs.front().glyphId == 0);
+  CHECK(fonts.fallbackFamilies().empty());
+  CHECK(fonts.shape("\U0010FFFF").glyphs.front().glyphId == 0);
 
   const auto checkImage = Image::loadPNG("assets/icons/apply.png");
   CHECK(!checkImage.isNull() && checkImage.width() == 64);
