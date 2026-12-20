@@ -1,3 +1,4 @@
+#include "../src/widgets/containers/ConnectionPath.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
@@ -19,6 +20,33 @@
 int main() {
   using namespace glacier;
   using enum render::InputEventType;
+
+  {
+    constexpr Rect canvas{0, 0, 800, 600};
+    constexpr Rect dial{48, 76, 80, 80};
+    constexpr Rect spin{462, 100, 124, 32};
+    const auto forward = detail::connectionPath(dial, spin, canvas, 0, 2);
+    const auto back = detail::connectionPath(spin, dial, canvas, 1, 2);
+    assert(forward.end.y < back.start.y && forward.start.y < back.end.y);
+    assert(forward.midpoint().y + 24 < back.midpoint().y);
+    assert(forward.arrowBack.x == -1 && back.arrowBack.x == 1);
+    const auto single = detail::connectionPath(dial, spin, canvas, 0, 1);
+    assert(single.start.y == 116 && single.end.y == 116);
+    constexpr Rect adjacent{136, 100, 124, 32};
+    const auto above = detail::connectionPath(dial, adjacent, canvas, 0, 2);
+    const auto below = detail::connectionPath(adjacent, dial, canvas, 1, 2);
+    assert(above.midpoint().y < dial.y && below.midpoint().y > dial.bottom());
+    constexpr Rect edge{0, 76, 800, 524};
+    const auto inner = detail::connectionPath(dial, adjacent, edge, 0, 2);
+    const auto outer = detail::connectionPath(adjacent, dial, edge, 1, 2);
+    assert(inner.start.x > outer.end.x && inner.end.x < outer.start.x);
+    assert(inner.midpoint().y > dial.bottom() && inner.midpoint().y < outer.midpoint().y);
+    constexpr Rect stacked{32, 256, 124, 32};
+    for (size_t lane = 0; lane < 3; ++lane) {
+      const auto parallel = detail::connectionPath(dial, stacked, canvas, lane, 3);
+      assert(parallel.midpoint().x == 91 + (float(lane) - 1) * 32);
+    }
+  }
 
 #if GLACIER_WITH_SDL3
 #ifdef __APPLE__
