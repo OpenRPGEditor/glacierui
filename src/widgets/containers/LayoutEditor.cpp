@@ -8,6 +8,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
+#include "../core/ControlArrows.hpp"
 #include "ConnectionPath.hpp"
 #include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/Spring.hpp"
@@ -1001,35 +1002,107 @@ void LayoutEditor::setConnectionMode(bool enabled) {
 
 bool LayoutEditor::connectionMode() const noexcept { return m_connect->isChecked(); }
 
+void LayoutEditor::openWireMenu(Vec2 point) {
+  const auto signals = m_preview->signalsFor(*m_wire.source);
+  const auto slots = m_preview->slotsFor(*m_wire.target);
+  const auto append = [&](std::string_view signal, std::string_view slot) {
+    if (!std::ranges::contains(slots, slot))
+      return;
+    const bool remove = std::ranges::any_of(m_preview->connections(), [&](const auto& link) {
+      return link.sender == m_wire.source->objectName() && link.receiver == m_wire.target->objectName() && link.signal == signal && link.slot == slot && !link.value;
+    });
+    m_wire.options.push_back({signal, slot, remove});
+  };
+  // Keep the control's primary actions first. Auxiliary property signals
+  // only offer the setter that mirrors their value.
+  for (const auto signal : signals) {
+    if (signal == "visibilityChanged")
+      append(signal, "setVisible");
+    else if (signal == "enabledChanged")
+      append(signal, "setEnabled");
+    else if (signal == "textChanged" && (signal != signals.front() || dynamic_cast<Label*>(m_wire.source)))
+      append(signal, "setText");
+    else {
+      for (const auto slot : slots) {
+        if (slot == "setValue" && signal != "valueChanged")
+          continue;
+        if ((slot == "setEnabled" || slot == "setVisible" || slot == "setChecked") && signal != "toggled" && signal != "checkStateChanged")
+          continue;
+        append(signal, slot);
+      }
+    }
+  }
+  const auto bounds = geometry();
+  if (m_wire.options.empty() || bounds.width < 1 || bounds.height < 24) {
+    m_wire = {};
+    return;
+  }
+  const float width = util::min(382.f, bounds.width);
+  if (width < 365 && bounds.height >= 44)
+    m_wire.rowHeight = 44;
+  m_wire.visible = util::min(m_wire.count(), int(bounds.height / m_wire.rowHeight));
+  const float height = m_wire.rowHeight * m_wire.visible;
+  m_wire.menu = {util::clamp(point.x, bounds.x, bounds.right() - width), util::clamp(point.y, bounds.y, bounds.bottom() - height), width, height};
+}
+
 bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
-  if (event.type == KeyEscape || event.type == FocusLost) {
+  if (event.type == KeyEscape || event.type == FocusLost || event.type == Resize) {
     m_wire = {};
     return event.type == KeyEscape;
   }
   const Vec2 point{event.x, event.y};
+  if (m_wire.target) {
+    const auto select = [&](int index) {
+      m_wire.selected = util::clamp(index, 0, m_wire.count() - 1);
+      m_wire.first = util::clamp(m_wire.first, m_wire.selected - m_wire.visible + 1, m_wire.selected);
+    };
+    const auto accept = [&] {
+      const auto option = m_wire.options[m_wire.selected];
+      toggleConnection(option.signal, option.slot);
+      m_wire = {};
+    };
+    if (event.type == KeyEnter || event.type == KeySpace) {
+      accept();
+    } else if (event.type == KeyDown || event.type == KeyUp) {
+      select(m_wire.selected + (event.type == KeyDown ? 1 : -1));
+    } else if (event.type == KeyHome || event.type == KeyEnd) {
+      select(event.type == KeyHome ? 0 : m_wire.count() - 1);
+    } else if (event.type == MouseWheel && event.y != 0) {
+      m_wire.first = util::clamp(m_wire.first + (event.y < 0 ? 1 : -1), 0, m_wire.count() - m_wire.visible);
+      select(util::clamp(m_wire.selected, m_wire.first, m_wire.first + m_wire.visible - 1));
+    } else if (event.type == MouseDown || event.type == MouseMove) {
+      if (!m_wire.menu.contains(point) || (event.type == MouseDown && event.button != 1)) {
+        if (event.type == MouseDown)
+          m_wire = {};
+      } else if (m_wire.scrollable() && point.x >= m_wire.menu.right() - 20) {
+        if (event.type == MouseDown) {
+          const bool up = point.y < util::rectCenter(m_wire.menu).y;
+          select(up ? m_wire.first - 1 : m_wire.first + m_wire.visible);
+        }
+      } else {
+        select(m_wire.first + int((point.y - m_wire.menu.y) / m_wire.rowHeight));
+        if (event.type == MouseDown)
+          accept();
+      }
+    }
+    return true;
+  }
   if (event.type == MouseMove) {
     m_wire.point = point;
     return m_wire.source != nullptr;
   }
-  if (event.type == MouseDown && event.button == 1) {
-    if (m_wire.target) {
-      if (m_wire.menu.contains(point)) {
-        const auto row = size_t((point.y - m_wire.menu.y) / 24);
-        if (row < m_wire.slots.size())
-          toggleConnection(m_wire.slots[row]);
-      }
-      m_wire = {};
-      return true;
-    }
+  if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
     auto* hit = m_preview->widgetAt(point);
     if (!hit || (!dynamic_cast<Label*>(hit) && m_preview->signalsFor(*hit).empty()))
       return false;
     m_wire.source = hit;
     m_wire.point = point;
+    m_wire.button = event.button;
+    m_wire.labelSignals = event.shift || event.button == 3;
     return true;
   }
-  if (event.type != MouseUp || event.button != 1 || !m_wire.source || m_wire.target)
+  if (event.type != MouseUp || event.button != m_wire.button || !m_wire.source)
     return false;
   auto* target = m_preview->widgetAt(point);
   if (!target || target == m_wire.source) {
@@ -1037,25 +1110,16 @@ bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
     return true;
   }
   m_wire.target = target;
-  if (dynamic_cast<Label*>(m_wire.source)) {
-    toggleConnection("buddy");
+  if (dynamic_cast<Label*>(m_wire.source) && !m_wire.labelSignals && !event.shift) {
+    toggleConnection({}, "buddy");
     m_wire = {};
     return true;
   }
-  m_wire.signal = m_preview->signalsFor(*m_wire.source).front();
-  m_wire.slots = m_preview->slotsFor(*target);
-  std::erase_if(m_wire.slots, [&](std::string_view slot) {
-    if (slot == "setValue")
-      return m_wire.signal != "valueChanged";
-    return (slot == "setEnabled" || slot == "setVisible" || slot == "setChecked") && m_wire.signal != "toggled";
-  });
-  const auto bounds = geometry();
-  const float height = 24 * m_wire.slots.size();
-  m_wire.menu = {util::clamp(point.x, bounds.x, util::max(bounds.x, bounds.right() - 170)), util::clamp(point.y, bounds.y, util::max(bounds.y, bounds.bottom() - height)), 170, height};
+  openWireMenu(point);
   return true;
 }
 
-void LayoutEditor::toggleConnection(std::string_view slot) {
+void LayoutEditor::toggleConnection(std::string_view signal, std::string_view slot) {
   auto root = Json::parse(source(), nullptr, false);
   if (root.is_array())
     root = Json{{"children", std::move(root)}};
@@ -1103,7 +1167,7 @@ void LayoutEditor::toggleConnection(std::string_view slot) {
     auto& links = root["connections"];
     if (links.is_null())
       links = Json::array();
-    const Json link = Json::array({from, m_wire.signal, destination, slot});
+    const Json link = Json::array({from, signal, destination, slot});
     const auto found = std::find(links.begin(), links.end(), link);
     if (found == links.end())
       links.push_back(link);
@@ -1197,18 +1261,38 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   }
   renderer.popClipRect();
   if (m_wire.target) {
-    renderer.drawRect(m_wire.menu, p.surface, p.border, 6);
-    auto row = m_wire.menu;
-    row.height = 24;
-    for (auto slot : m_wire.slots) {
-      if (row.contains(m_wire.point))
+    const auto menu = m_wire.menu;
+    renderer.drawDropShadow(menu, 6);
+    renderer.drawRect(menu, p.surface, p.border, 6);
+    renderer.pushClipRect(menu);
+    const bool scroll = m_wire.scrollable();
+    const float width = menu.width - (scroll ? 20.f : 0);
+    Rect row{menu.x, menu.y, width, m_wire.rowHeight};
+    for (int i = m_wire.first; i < m_wire.first + m_wire.visible; ++i) {
+      const auto& option = m_wire.options[i];
+      if (i == m_wire.selected)
         renderer.drawRectFilled(row, p.surfaceHover, 4);
-      const bool exists = std::ranges::any_of(m_preview->connections(), [&](const auto& link) {
-        return link.sender == m_wire.source->objectName() && link.receiver == m_wire.target->objectName() && link.signal == m_wire.signal && link.slot == slot && !link.value;
-      });
-      renderer.drawText({row.x + 8, row.y + 2}, exists ? trFormat("Remove {}", slot) : std::string(slot), p.textPrimary);
-      row.y += 24;
+      const auto slot = option.remove ? trFormat("Remove {}", option.slot) : std::string(option.slot);
+      const auto color = option.remove ? p.danger : p.textPrimary;
+      renderer.pushClipRect(row);
+      if (row.height > 24) {
+        renderer.drawText({row.x + 8, row.y + 2}, option.signal, p.textSecondary);
+        renderer.drawText({row.x + 20, row.y + 22}, slot, color);
+      } else {
+        renderer.drawText({row.x + 8, row.y + 2}, option.signal, p.textSecondary);
+        renderer.drawText({row.x + 162, row.y + 2}, "→", p.accent);
+        renderer.drawText({row.x + 184, row.y + 2}, slot, color);
+      }
+      renderer.popClipRect();
+      row.y += row.height;
     }
+    if (scroll) {
+      const Rect rail{menu.x + width, menu.y, 20, menu.height};
+      renderer.drawRectFilled(rail, p.base, 4);
+      detail::drawArrow(renderer, {rail.x, rail.y, 20, 20}, detail::Arrow::Up, m_wire.first ? p.accent : p.textDisabled);
+      detail::drawArrow(renderer, {rail.x, rail.bottom() - 20, 20, 20}, detail::Arrow::Down, m_wire.first + m_wire.visible < m_wire.count() ? p.accent : p.textDisabled);
+    }
+    renderer.popClipRect();
   }
 }
 
@@ -1414,7 +1498,7 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
         for (float x = Grid * 2; x < area.width; x += Grid * 2)
           renderer.drawRectFilled({area.x + x, area.y + y, 1.5f, 1.5f}, dot);
     }
-    std::string hint = connectionMode() ? tr("Drag from a control to its destination, or from a label to its buddy.") : tr("Drag a control here or select one to move it.");
+    std::string hint = connectionMode() ? tr("Drag to connect. For labels, drag to set a buddy or Shift-drag or right-drag for signals.") : tr("Drag a control here or select one to move it.");
     if (auto* selected = m_preview->childAt(m_selected)) {
       const auto origin = m_preview->rootWidget()->contentsRect().pos();
       auto bounds = selected->geometry();

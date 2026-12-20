@@ -152,6 +152,62 @@ int main() {
     assert(dial()->value() == 0);
   }
 
+  {
+    LayoutEditor wires;
+    wires.setToolBarVisible(false);
+    wires.setGeometry({0, 0, 425, 205});
+    wires.setConnectionMode(true);
+    assert(wires.setSource(
+        R"([{"type":"CheckBox","id":"a","text":"First","tristate":true,"x":10,"y":8},{"type":"CheckBox","id":"b","text":"Second","tristate":true,"x":170,"y":8},{"id":"label","text":"Caption","x":10,"y":60}])"));
+    const auto connect = [&](std::string_view from, std::string_view to, bool shift = false, int button = 1) {
+      const auto start = util::rectCenter(wires.preview().widget(from)->geometry());
+      const auto end = util::rectCenter(wires.preview().widget(to)->geometry());
+      assert(wires.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = button, .shift = shift}));
+      assert(wires.handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = button}));
+    };
+    const auto pick = [&](int up) {
+      assert(wires.handleEvent({.type = KeyEnd}));
+      while (up-- > 0)
+        assert(wires.handleEvent({.type = KeyUp}));
+      assert(wires.handleEvent({.type = KeyEnter}));
+    };
+    const auto expect = [&](std::string_view signal, std::string_view slot) {
+      assert(!wires.preview().connections().empty());
+      const auto& last = wires.preview().connections().back();
+      assert(last.signal == signal && last.slot == slot);
+    };
+    connect("a", "b");
+    pick(0);
+    expect("enabledChanged", "setEnabled");
+    connect("a", "b");
+    pick(0);
+    assert(wires.preview().connections().empty());
+    connect("b", "a");
+    pick(1);
+    expect("visibilityChanged", "setVisible");
+    connect("a", "b");
+    pick(2);
+    expect("textChanged", "setText");
+    connect("a", "b");
+    pick(3);
+    expect("checkStateChanged", "setCheckState");
+    connect("a", "b");
+    pick(4);
+    expect("checkStateChanged", "setChecked");
+    connect("label", "a", true);
+    pick(2);
+    expect("textChanged", "setText");
+    assert(!wires.source().contains("buddy"));
+    connect("label", "a", false, 3);
+    pick(2);
+    assert(wires.preview().connections().size() == 4 && !wires.source().contains("buddy"));
+    const auto current = std::string(wires.source());
+    connect("a", "b");
+    assert(wires.handleEvent({.type = MouseWheel, .y = -2}));
+    assert(wires.handleEvent({.type = KeyEscape}));
+    assert(wires.source() == current);
+  }
+
   Widget panel;
   auto* editor = panel.emplaceChild<LayoutEditor>();
   editor->setGeometry({12, 36, 1040, 600});

@@ -110,7 +110,8 @@ private:
   void drawPalette(render::Renderer& renderer, const Theme& theme);
   bool paletteEvent(const render::InputEvent& event);
   bool connectionEvent(const render::InputEvent& event);
-  void toggleConnection(std::string_view slot);
+  void openWireMenu(Vec2 point);
+  void toggleConnection(std::string_view signal, std::string_view slot);
   void paintLinks(render::Renderer& renderer, const Theme& theme);
   PushButton* m_connect{};
   struct Wire {
@@ -118,8 +119,20 @@ private:
     Widget* target{};
     Vec2 point;
     Rect menu;
-    std::string_view signal;
-    std::vector<std::string_view> slots;
+    struct Option {
+      std::string_view signal;
+      std::string_view slot;
+      bool remove;
+    };
+    std::vector<Option> options;
+    int button{};
+    bool labelSignals{};
+    int first{};
+    int selected{};
+    int visible{};
+    float rowHeight = 24;
+    [[nodiscard]] int count() const { return static_cast<int>(options.size()); }
+    [[nodiscard]] bool scrollable() const { return visible < count(); }
   } m_wire;
 
   struct Drag {
