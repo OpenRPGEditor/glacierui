@@ -875,6 +875,24 @@ int main() try {
   CHECK(policyWin.contentsRect().y == Window::kTitleBarHeight);
   CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + Window::kTitleBarHeight);
 
+  auto& manager = FontManager::current();
+  const auto regular = manager.defaultFont();
+  auto bold = regular;
+  bold.weight = FontWeight::Bold;
+  const auto initialWidth = longBtn->geometry().width;
+  CHECK(manager.setDefaultFont(bold));
+  CHECK(hbox->isDirty());
+  policyWin.updateLayout();
+  CHECK(!hbox->isDirty());
+  CHECK(longBtn->geometry().width == longBtn->sizeHint().width);
+  CHECK(longBtn->geometry().width != initialWidth);
+  CHECK(expandBtn->geometry().x >= longBtn->geometry().right());
+  CHECK(manager.setDefaultFont(bold));
+  CHECK(!hbox->isDirty());
+  CHECK(manager.setDefaultFont(regular));
+  policyWin.updateLayout();
+  CHECK(longBtn->geometry().width == initialWidth);
+
   longBtn->setText("Save");
   CHECK(hbox->isDirty());
   hbox->activate();

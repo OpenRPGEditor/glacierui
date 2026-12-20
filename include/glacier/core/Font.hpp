@@ -56,6 +56,7 @@ struct FontDescriptor {
   bool regularStyle = true;
   // Rasterize outlines at twice the device resolution before atlas insertion.
   bool supersample = false;
+  bool operator==(const FontDescriptor&) const = default;
 };
 
 struct FontMetrics {
@@ -87,6 +88,7 @@ public:
   ~FontManager();
   [[nodiscard]] static FontManager& current();
 
+  [[nodiscard]] std::uint64_t metricsRevision() const noexcept { return m_metricsRevision; }
   [[nodiscard]] const FontDescriptor& defaultFont() const noexcept { return m_defaultFont; }
 
   bool setDefaultFont(FontDescriptor font);
@@ -116,6 +118,7 @@ public:
 private:
   struct Impl;
   std::unique_ptr<Impl> m_impl;
+  std::uint64_t m_metricsRevision = 0;
   FontDescriptor m_defaultFont;
   std::vector<FontDescriptor> m_fonts;
   std::vector<std::string> m_fallbacks;

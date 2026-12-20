@@ -67,16 +67,17 @@ public:
   void activate();
   void invalidate() noexcept;
 
-  [[nodiscard]] bool isDirty() const noexcept { return m_dirty; }
+  [[nodiscard]] bool isDirty() const noexcept;
 
 protected:
-  void markClean() noexcept { m_dirty = false; }
+  void markClean() noexcept;
 
 private:
   Widget* m_owner = nullptr;
   Margins m_margins = Margins::uniform(8.0f);
   float m_spacing = 6.0f;
   SizeConstraint m_sizeConstraint = SizeConstraint::SetDefaultConstraint;
+  std::uint64_t m_metricsRevision = 0;
   bool m_dirty = true;
 };
 

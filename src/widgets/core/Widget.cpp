@@ -82,6 +82,8 @@ void Widget::render(render::Renderer& renderer, const Theme& theme) {
   if (!isVisible()) {
     return;
   }
+  if (m_layout && m_layout->isDirty())
+    m_layout->setGeometry(contentsRect());
   paint(renderer, theme);
   if (isFocused() && isEnabled() && styleType() != "LineEdit") {
     paintFocus(renderer, theme);
