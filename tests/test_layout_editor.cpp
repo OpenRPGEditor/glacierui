@@ -63,25 +63,34 @@ int main() {
 #else
   constexpr auto command = SDL_KMOD_LCTRL;
 #endif
-  const auto decode = [](SDL_Keycode key, SDL_Keymod modifiers) {
+  const auto decode = [](SDL_Keycode key, SDL_Keymod modifiers, bool repeat = false) {
     SDL_KeyboardEvent input{};
     input.key = key;
     input.mod = modifiers;
+    input.repeat = repeat;
     render::InputEvent result;
     if (!render::sdl::decodeKeyDown(input, result))
       return std::optional<render::InputEvent>{};
     return std::optional{result};
   };
-  assert(!decode(SDLK_Z, SDL_KMOD_NONE) && !decode(SDLK_Y, SDL_KMOD_LSHIFT));
+  for (auto key : {SDLK_Z, SDLK_P, SDLK_I, SDLK_E, SDLK_0, SDLK_9}) {
+    const auto input = decode(key, SDL_KMOD_NONE);
+    assert(input && input->type == KeyCharacter);
+    assert(input->text.size() == 1 && input->text.front() == (key >= SDLK_A ? 'A' + key - SDLK_A : key));
+    assert(!decode(key, SDL_KMOD_NONE, true));
+    assert(!decode(key, SDL_KMOD_LSHIFT));
+    assert(!decode(key, SDL_KMOD_LALT));
+  }
+  assert(!decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
   for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}, std::pair{SDLK_F, KeyFind}}) {
     const auto shortcut = decode(key, command);
     assert(shortcut && shortcut->type == type && shortcut->control);
-    assert(!decode(key, SDL_KMOD_NONE));
+    assert(decode(key, SDL_KMOD_NONE)->type == KeyCharacter);
     assert(!decode(key, command | SDL_KMOD_RALT));
     assert(!decode(key, command | SDL_KMOD_LSHIFT));
   }
-  assert(!decode(SDLK_S, SDL_KMOD_NONE) && !decode(SDLK_S, command | SDL_KMOD_LALT));
+  assert(decode(SDLK_S, SDL_KMOD_NONE)->type == KeyCharacter && !decode(SDLK_S, command | SDL_KMOD_LALT));
   assert(decode(SDLK_S, command)->type == KeySave);
   const auto saveAs = decode(SDLK_S, command | SDL_KMOD_LSHIFT);
   assert(saveAs && saveAs->type == KeySave && saveAs->shift);

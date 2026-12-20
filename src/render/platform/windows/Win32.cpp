@@ -1,3 +1,4 @@
+#include "../Shortcut.hpp"
 #include "../Surface.hpp"
 #include "glacier/core/Image.hpp"
 #include "Win32Cursor.hpp"
@@ -93,6 +94,8 @@ struct Win32 final : Surface {
       e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = GetKeyState(VK_SHIFT) < 0;
       e.control = GetKeyState(VK_CONTROL) < 0;
+      if (!(lp & (1L << 30)) && !(GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) && decodeCharacterShortcut(e, static_cast<unsigned>(wp)))
+        break;
       switch (wp) {
       case 'N':
       case 'S':

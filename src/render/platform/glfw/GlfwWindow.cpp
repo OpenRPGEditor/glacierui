@@ -1,3 +1,4 @@
+#include "../Shortcut.hpp"
 #include "../Surface.hpp"
 #include "glacier/core/Image.hpp"
 #include "GlfwCursor.hpp"
@@ -133,6 +134,10 @@ struct GlfwWindow final : Surface {
 #else
       e.control = (mods & GLFW_MOD_CONTROL) != 0;
 #endif
+      if (a == GLFW_PRESS && !(mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)) && decodeCharacterShortcut(e, k)) {
+        self(w).events.push_back(std::move(e));
+        return;
+      }
       switch (k) {
       case GLFW_KEY_N:
       case GLFW_KEY_S:
