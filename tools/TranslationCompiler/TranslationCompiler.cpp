@@ -256,7 +256,7 @@ bool Catalog::parseJson(std::string_view text) {
       if (text[i] == '\\') {
         ++i;
       } else if (text[i] == '"') {
-        const auto value = nlohmann::json::parse(text.substr(0, i + 1), nullptr, false);
+        const auto value = nlohmann::ordered_json::parse(text.substr(0, i + 1), nullptr, false);
         if (!value.is_string())
           return false;
         out = value.get_ref<const std::string&>();

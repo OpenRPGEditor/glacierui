@@ -10,7 +10,7 @@
 
 namespace glacier {
 namespace layout_detail {
-using Json = nlohmann::json;
+using Json = nlohmann::ordered_json;
 
 inline constexpr unsigned MaxDepth = 32;
 inline constexpr std::size_t MaxWidgets = 4096;
@@ -190,7 +190,7 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
 
 // Shared by the runtime loader and guic. Widget types are resolved by the
 // destination factory so generated forms can use plugin controls.
-inline bool decodeLayout(const nlohmann::json& document, LayoutDefinition& definition, std::string& error, layout_detail::Translator translate = nullptr) {
+inline bool decodeLayout(const nlohmann::ordered_json& document, LayoutDefinition& definition, std::string& error, layout_detail::Translator translate = nullptr) {
   LayoutDefinition result;
   std::size_t count = 0;
   if (!layout_detail::readNode(document, result.root, "$", 0, count, error, translate))

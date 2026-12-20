@@ -8,7 +8,7 @@
 
 namespace glacier {
 std::optional<LanguageDefinition> LanguageDefinition::parse(std::string_view json) {
-  const auto root = nlohmann::json::parse(json, nullptr, false);
+  const auto root = nlohmann::ordered_json::parse(json, nullptr, false);
   if (!root.is_object() || !root.contains("name") || !root["name"].is_string())
     return {};
   LanguageDefinition definition;

@@ -99,7 +99,7 @@ size_t WidgetFactory::importNative(const WidgetFactory& source) {
 }
 
 namespace {
-using Json = nlohmann::json;
+using Json = nlohmann::ordered_json;
 
 class CanvasLayout final : public Layout {
 public:
