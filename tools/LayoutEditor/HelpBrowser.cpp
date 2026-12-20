@@ -5,6 +5,7 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
@@ -62,6 +63,7 @@ struct HelpBrowser::Impl {
   PushButton* close = dialog.emplaceChild<PushButton>();
   TreeView* contents = dialog.emplaceChild<TreeView>();
   ScrollBar scroll;
+  ToolTip tips;
   Rect body{};
   Vec2 pointer{};
   std::vector<Section> sections;
@@ -149,11 +151,11 @@ struct HelpBrowser::Impl {
   void layout(Rect viewport) {
     dialog.layoutIn(viewport, {960, 650});
     const auto inner = dialog.contentsRect().inset(Margins::uniform(14));
-    float h = search->sizeHint().height;
+    float h = util::max(30.f, search->sizeHint().height);
     float edge = inner.right();
-    for (auto* b : {close, forward, back, clear}) {
-      h = util::max(h, b->sizeHint().height);
-      const float width = util::min(inner.width * .18f, util::max(74.f, b->sizeHint().width));
+    close->setGeometry({dialog.geometry().right() - 27, dialog.geometry().y + 2, 24, 24});
+    for (auto* b : {forward, back, clear}) {
+      const float width = util::min(inner.width * .18f, h);
       edge -= width;
       b->setGeometry({edge, inner.y, width, h});
       edge -= 8;
@@ -164,6 +166,36 @@ struct HelpBrowser::Impl {
     body = below.inset({contents->geometry().width + 18, 0, 16, 0});
     scroll.setGeometry({body.right() + 2, body.y, 14, body.height});
     scroll.setPageStep(body.height);
+  }
+  void drawIcons(render::Renderer& renderer, const Palette& palette) const {
+    for (auto* b : {back, forward, clear, close}) {
+      if (!b->isVisible())
+        continue;
+      const auto rect = b->geometry();
+      const Vec2 center{rect.x + rect.width * .5f, rect.y + rect.height * .5f};
+      const float scale = util::min(rect.width, rect.height) / 30.f;
+      const auto ink = b->isEnabled() ? palette.buttonText.value_or(palette.textPrimary) : palette.textDisabled;
+      auto line = [&](float x, float y, float endX, float endY) {
+        renderer.drawLine({center.x + x * scale, center.y + y * scale}, {center.x + endX * scale, center.y + endY * scale}, ink, 1.8f * scale);
+      };
+      if (b == back || b == forward) {
+        const float d = b == back ? 1.f : -1.f;
+        line(-7 * d, 0, 7 * d, 0);
+        line(-7 * d, 0, -1 * d, -6);
+        line(-7 * d, 0, -1 * d, 6);
+      } else if (b == clear) {
+        line(-9, 0, -4, -6);
+        line(-4, -6, 8, -6);
+        line(8, -6, 8, 6);
+        line(8, 6, -4, 6);
+        line(-4, 6, -9, 0);
+        line(-1, -3, 5, 3);
+        line(-1, 3, 5, -3);
+      } else {
+        line(-5, -5, 5, 5);
+        line(-5, 5, 5, -5);
+      }
+    }
   }
   void typeset(render::Renderer& renderer);
 };
@@ -228,12 +260,13 @@ void HelpBrowser::addPage(std::string id, std::string markdown) {
 }
 
 void HelpBrowser::open() {
+  m->tips.cancel();
   m->dialog.setTitle(tr("Designer Help"));
   m->search->setPlaceholderText(tr("Search the manual"));
-  m->clear->setText(tr("Clear"));
-  m->back->setText(tr("Back"));
-  m->forward->setText(tr("Forward"));
-  m->close->setText(tr("Close"));
+  m->clear->setToolTip(tr("Clear"));
+  m->back->setToolTip(tr("Back"));
+  m->forward->setToolTip(tr("Forward"));
+  m->close->setToolTip(tr("Close"));
   m->search->setText({});
   m->filter();
   m->navigate(m->current());
@@ -345,6 +378,8 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
   const auto& palette = theme.palette;
   renderer.drawRectFilled(viewport, Color::fromHex(0, .3f));
   h.dialog.render(renderer, theme);
+  h.close->render(renderer, theme);
+  h.drawIcons(renderer, palette);
   renderer.pushClipRect(h.body);
   int hovered = h.linkAt(h.pointer);
   for (const auto& run : h.runs) {
@@ -375,6 +410,8 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
   }
   renderer.popClipRect();
   h.scroll.render(renderer, theme);
+  h.tips.track(h.dialog);
+  h.tips.render(renderer, theme, viewport);
 }
 
 void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
@@ -382,13 +419,14 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
   if (!isOpen())
     return;
   auto& h = *m;
+  h.tips.handleEvent(event);
   auto type = event.type;
   if (type == KeyEscape) {
     h.dialog.setOpen(false);
     return;
   }
   h.layout(viewport);
-  if (h.dialog.handleMove(event, viewport))
+  if (!(type == MouseDown && h.close->geometry().contains({event.x, event.y})) && h.dialog.handleMove(event, viewport))
     return;
   FocusChain focus(h.dialog);
   const Vec2 point{event.x, event.y};
