@@ -532,14 +532,7 @@ struct DesignerWindow::Impl {
     if (!propertyDock.isFloating() && inspector.isPopupVisible() && inspector.handleEvent(event))
       return;
     const Vec2 point{event.x, event.y};
-    const bool menuOpen = menu.openMenuIndex() >= 0;
-    if (event.type == MouseMove)
-      menu.handleMouseMove(point);
-    if (event.type == MouseDown && event.button == 1 && (menuOpen || menu.geometry().contains(point))) {
-      menu.handleClick(point);
-      return;
-    }
-    if (menu.handleKey(event) || menuOpen)
+    if (menu.handleEvent(event) || menu.openMenuIndex() >= 0)
       return;
     if (event.type == KeyNew) {
       newLayout.trigger();

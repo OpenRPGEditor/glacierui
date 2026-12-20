@@ -60,14 +60,21 @@ public:
 
   [[nodiscard]] int openMenuIndex() const noexcept { return m_openMenuIndex; }
 
-  void setOpenMenuIndex(int index) noexcept { m_openMenuIndex = index; }
+  void setOpenMenuIndex(int index) noexcept {
+    m_openMenuIndex = index;
+    m_hoveredActionIndex = -1;
+    m_pointerDown = false;
+  }
 
-  void closeMenus() noexcept { m_openMenuIndex = -1; }
+  void closeMenus() noexcept { setOpenMenuIndex(-1); }
 
   [[nodiscard]] Rect menuHeaderRect(int index) const noexcept;
   [[nodiscard]] Rect dropdownRect(int menuIndex) const noexcept;
   [[nodiscard]] Rect actionRect(int menuIndex, int actionIndex) const noexcept;
 
+  // Route the full pointer sequence here so a press on a header can drag into a menu.
+  bool handleEvent(const render::InputEvent& event);
+  // Convenience for callers that already recognize a complete click.
   bool handleClick(const Vec2& pos);
   bool handleMouseMove(const Vec2& pos);
   bool handleKey(const render::InputEvent& event);
@@ -91,6 +98,7 @@ private:
   int m_openMenuIndex = -1;
   int m_hoveredMenuIndex = -1;
   int m_hoveredActionIndex = -1;
+  bool m_pointerDown = false;
 };
 
 } // namespace glacier

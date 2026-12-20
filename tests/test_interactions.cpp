@@ -103,6 +103,47 @@ void barInput() {
   build.setCheckable(true);
   menu.addMenu("&File")->addAction(&build);
   const auto header = util::rectCenter(menu.menuHeaderRect(0));
+  const auto row = menu.actionRect(0, 0);
+  const Vec2 marker{row.x + 14, util::rectCenter(row).y};
+  int triggers = 0;
+  build.triggered.connect([&](bool checked) {
+    ++triggers;
+    check(checked == build.isChecked());
+  });
+  const auto press = [&](Vec2 point) { check(menu.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1})); };
+  const auto release = [&](Vec2 point) { check(menu.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1})); };
+
+  // Hold the header, drag down into the check column and release.
+  press(header);
+  check(menu.handleEvent({.type = MouseMove, .x = marker.x, .y = marker.y, .leftButtonHeld = true}));
+  check(menu.openMenuIndex() == 0 && !build.isChecked() && triggers == 0);
+  release(marker);
+  check(menu.openMenuIndex() == -1 && build.isChecked() && triggers == 1);
+
+  // A separate click on the label also activates exactly once, on release.
+  press(header);
+  release(header);
+  check(menu.openMenuIndex() == 0);
+  press(util::rectCenter(row));
+  check(menu.openMenuIndex() == 0 && build.isChecked() && triggers == 1);
+  release(util::rectCenter(row));
+  check(menu.openMenuIndex() == -1 && !build.isChecked() && triggers == 2);
+
+  build.setEnabled(false);
+  press(header);
+  release(header);
+  press(marker);
+  release(marker);
+  check(menu.openMenuIndex() == 0 && !build.isChecked() && triggers == 2);
+  build.setEnabled(true);
+  press(marker);
+  release({400, 100});
+  check(menu.openMenuIndex() == -1 && !build.isChecked() && triggers == 2);
+  press(header);
+  menu.handleEvent({.type = FocusLost});
+  check(!menu.handleEvent({.type = MouseUp, .x = marker.x, .y = marker.y, .button = 1}));
+  check(menu.openMenuIndex() == -1 && !build.isChecked() && triggers == 2);
+
   check(menu.handleClick(header) && menu.openMenuIndex() == 0);
   check(menu.handleKey({.type = KeyDown}));
   check(menu.handleKey({.type = KeyEnter}) && build.isChecked());

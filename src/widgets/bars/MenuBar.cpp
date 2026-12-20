@@ -2,6 +2,7 @@
 #include "glacier/util/Utilities.hpp"
 
 #include <cctype>
+#include <utility>
 
 namespace glacier {
 
@@ -173,6 +174,55 @@ bool MenuBar::handleMouseMove(const Vec2& pos) {
   return inBar;
 }
 
+bool MenuBar::handleEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (!canInteract())
+    return false;
+  const Vec2 point{event.x, event.y};
+  const bool open = m_openMenuIndex >= 0;
+  switch (event.type) {
+  case FocusLost:
+    closeMenus();
+    clearHover();
+    setHovered(false);
+    return false;
+  case MouseLeave:
+    clearHover();
+    setHovered(false);
+    return open;
+  case MouseMove:
+    if (event.leftButtonHeld == false)
+      m_pointerDown = false;
+    // Keep move events available to active drags in the workspace when closed.
+    handleMouseMove(point);
+    return open;
+  case MouseDown:
+    if (event.button != 1)
+      return open;
+    if (!open && !geometry().contains(point))
+      return false;
+    if (open && dropdownRect(m_openMenuIndex).contains(point)) {
+      handleMouseMove(point);
+    } else {
+      handleClick(point);
+    }
+    m_pointerDown = true;
+    return true;
+  case MouseUp:
+    if (event.button != 1 || !std::exchange(m_pointerDown, false))
+      return open;
+    if (open && dropdownRect(m_openMenuIndex).contains(point))
+      handleClick(point);
+    else if (open && !geometry().contains(point))
+      closeMenus();
+    return true;
+  case MouseWheel:
+    return open;
+  default:
+    return handleKey(event);
+  }
+}
+
 bool MenuBar::handleClick(const Vec2& pos) {
   if (!canInteract())
     return false;
@@ -191,16 +241,16 @@ bool MenuBar::handleClick(const Vec2& pos) {
     for (int i = 0; i < static_cast<int>(openMenu->actions().size()); ++i) {
       if (util::rectContainsPoint(actionRect(m_openMenuIndex, i), pos)) {
         Action* act = openMenu->actions()[static_cast<std::size_t>(i)];
-        m_openMenuIndex = -1;
-        m_hoveredActionIndex = -1;
         if (act && act->isEnabled()) {
+          closeMenus();
           act->trigger();
         }
         return true;
       }
     }
-    m_openMenuIndex = -1;
-    m_hoveredActionIndex = -1;
+    if (!dropdownRect(m_openMenuIndex).contains(pos))
+      closeMenus();
+    return true;
   }
   return false;
 }
@@ -219,8 +269,7 @@ bool MenuBar::handleAccelerator(char key) {
       }
       const ParsedAccelerator accel = parseAccelerator(act->text());
       if (accel.key != '\0' && accel.key == lower) {
-        m_openMenuIndex = -1;
-        m_hoveredActionIndex = -1;
+        closeMenus();
         act->trigger();
         return true;
       }
@@ -368,9 +417,9 @@ bool glacier::MenuBar::handleKey(const render::InputEvent& event) {
   if (key == KeyEnter || key == KeySpace) {
     if (m_hoveredActionIndex >= 0 && m_hoveredActionIndex < n) {
       auto* action = actions[m_hoveredActionIndex];
-      closeMenus();
-      clearHover();
       if (action && action->isEnabled()) {
+        closeMenus();
+        clearHover();
         action->trigger();
       }
     }
