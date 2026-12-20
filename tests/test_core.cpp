@@ -774,6 +774,7 @@ int main() try {
   tree.roots()[0].children.push_back(TreeNode{"Camera"});
   CHECK(tree.rowLabel(3) == "Gem" && tree.rowLabel(4) == "Camera");
   CHECK(tree.rowLabel(2) == "Sword" && tree.rowAt({50, 50}) == 2);
+  CHECK(tree.handleClick({48, 34}) && tree.selectedRow() == 1 && tree.rowLabel(2) == "Sword");
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Camera" && tree.rowLabel(3).empty());
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Sword");
   TableView columns;
