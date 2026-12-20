@@ -416,8 +416,9 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       if (!m.collapsed.erase(property.key))
         m.collapsed.insert(property.key);
       m.sync(bounds, true);
-    } else if (point.x >= m.area.right() - ResetWidth && property.specified) {
-      commit(index, true);
+    } else if (point.x >= m.area.right() - ResetWidth && (property.specified || property.combo)) {
+      if (property.specified)
+        commit(index, true);
     } else if (property.combo) {
       m.active = index;
     } else if (property.kind == Kind::Boolean) {
@@ -554,14 +555,20 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     else
       renderer.drawText({x, rect.y + 3}, value, color);
     renderer.popClipRect();
-    if (property.specified) {
-      const Vec2 arrow{rect.right() - 17, rect.y + 9};
-      const auto c = hover && m.pointer.x >= field.right() ? p.accent : p.textSecondary;
-      renderer.drawLine(arrow, arrow + Vec2{10, 0}, c);
-      renderer.drawLine(arrow + Vec2{10, 0}, arrow + Vec2{10, 8}, c);
-      renderer.drawLine(arrow + Vec2{10, 8}, arrow + Vec2{2, 8}, c);
-      for (float dy : {-4.f, 4.f})
-        renderer.drawLine(arrow, arrow + Vec2{4, dy}, c);
+    if (property.specified || property.combo) {
+      const bool active = property.specified && hover && m.pointer.x >= field.right();
+      const Rect reset{field.right() + 1, rect.y + 2, ResetWidth - 2, RowHeight - 4};
+      if (active)
+        renderer.drawRectFilled(reset, p.surfaceActive, 4);
+      const auto c = !property.specified ? p.textDisabled : active ? p.accent : p.textSecondary;
+      const auto center = util::rectCenter(reset);
+      const auto arrow = center + Vec2{-6, -3};
+      const auto tail = center + Vec2{1, -3};
+      renderer.drawLine(arrow, tail, c, 1.6f);
+      renderer.drawBezier(tail, center + Vec2{8, -3}, center + Vec2{8, 5}, center + Vec2{1, 5}, c, 1.6f);
+      renderer.drawLine(center + Vec2{1, 5}, center + Vec2{-3, 5}, c, 1.6f);
+      for (float dy : {-3.5f, 3.5f})
+        renderer.drawLine(arrow, arrow + Vec2{4, dy}, c, 1.6f);
     }
   }
   renderer.popClipRect();
