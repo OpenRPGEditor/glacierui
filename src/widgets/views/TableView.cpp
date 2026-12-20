@@ -232,10 +232,6 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled({headerRect.x, util::max(headerRect.y, headerRect.bottom() - 1.0f), headerRect.width, 1.0f}, theme.palette.border);
     for (int c = 0; c < columnCount(); ++c) {
       const Rect cellRect = cell(c, headerRect.y, headerRect.height);
-      if (columnsResizable() && c + 1 < columnCount()) {
-        const bool active = m_columns.highlighted(c);
-        renderer.drawRectFilled({cellRect.right() - 1, headerRect.y + 3, active ? 3.f : 1.f, headerRect.height - 6}, active ? theme.palette.accent : theme.palette.border);
-      }
       const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
       const std::string& hdr = m_headers[static_cast<std::size_t>(c)];
       renderer.pushClipRect(cellClip);
@@ -313,6 +309,13 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       }
       renderer.popClipRect();
     }
+  }
+  float dividerX = g.x;
+  for (int column = 0; column + 1 < columnCount(); ++column) {
+    dividerX += columnWidth(column);
+    const bool active = m_columns.highlighted(column);
+    const float stroke = active ? 2.f : renderer.pixelSize();
+    renderer.drawRectFilled({dividerX - stroke * .5f, g.y, stroke, g.height}, active ? theme.palette.accent : theme.palette.border);
   }
   m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();

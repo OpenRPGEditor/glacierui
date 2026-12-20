@@ -285,8 +285,6 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     const auto size = renderer.measureText(text);
     renderer.drawText({aligned(column, rect.x + 6, rect.right(), size.width), util::centerTextInRect(rect, size).y}, text, color);
     renderer.popClipRect();
-    if (column)
-      renderer.drawRectFilled({rect.x, rect.y, renderer.pixelSize(), rect.height}, style.border);
   };
   if (!m_headers.empty()) {
     float x = g.x + 2;
@@ -294,8 +292,6 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       const float width = columnWidth(col);
       drawCell(col, {x, g.y, width, headerHeight()}, m_headers[col], style.foreground);
       x += width;
-      if (m_columns.highlighted(col))
-        renderer.drawRectFilled({x - 1, g.y + 3, 3, headerHeight() - 6}, theme.palette.accent);
     }
     renderer.drawRectFilled({g.x, g.y + headerHeight() - renderer.pixelSize(), g.width, renderer.pixelSize()}, style.border);
   }
@@ -401,6 +397,13 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     }
   };
   paintRows(paintRows, m_roots);
+  float dividerX = g.x + 2;
+  for (int column = 0; column + 1 < columnCount(); ++column) {
+    dividerX += columnWidth(column);
+    const bool active = m_columns.highlighted(column);
+    const float stroke = active ? 2.f : renderer.pixelSize();
+    renderer.drawRectFilled({dividerX - stroke * .5f, g.y, stroke, g.height}, active ? theme.palette.accent : style.border);
+  }
   m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
 }
