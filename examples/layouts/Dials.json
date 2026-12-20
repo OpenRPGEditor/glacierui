@@ -1,0 +1,97 @@
+{
+  "children": [
+    {
+      "type": "Grid",
+      "columns": 7,
+      "spacing": 10,
+      "children": [
+        {
+          "type": "GroupBox",
+          "text": "Classic",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "id": "classic", "value": 73},
+            {"type": "Dial", "value": 25, "height": 102},
+            {"type": "Dial", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Volume",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "volume", "id": "volume", "value": 73},
+            {"type": "Dial", "dialStyle": "volume", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "volume", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Ring",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "ring", "id": "ring", "value": 73},
+            {"type": "Dial", "dialStyle": "ring", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "ring", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Segmented",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "segmented", "id": "segmented", "value": 73},
+            {"type": "Dial", "dialStyle": "segmented", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "segmented", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Needle",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "needle", "id": "needle", "value": 73},
+            {"type": "Dial", "dialStyle": "needle", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "needle", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Balance",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "balance", "id": "balance", "value": 73},
+            {"type": "Dial", "dialStyle": "balance", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "balance", "value": 50, "height": 64}
+          ]
+        },
+        {
+          "type": "GroupBox",
+          "text": "Orbit",
+          "translatable": true,
+          "children": [
+            {"type": "Dial", "dialStyle": "orbit", "id": "orbit", "value": 73},
+            {"type": "Dial", "dialStyle": "orbit", "value": 25, "height": 102},
+            {"type": "Dial", "dialStyle": "orbit", "value": 50, "height": 64}
+          ]
+        }
+      ]
+    },
+    {
+      "type": "HBox",
+      "children": [
+        {"text": "Adjust the top row", "translatable": true, "buddy": "level"},
+        {"type": "Slider", "id": "level", "value": 73}
+      ]
+    }
+  ],
+  "connections": [
+    ["level", "valueChanged", "classic", "setValue"],
+    ["level", "valueChanged", "volume", "setValue"],
+    ["level", "valueChanged", "ring", "setValue"],
+    ["level", "valueChanged", "segmented", "setValue"],
+    ["level", "valueChanged", "needle", "setValue"],
+    ["level", "valueChanged", "balance", "setValue"],
+    ["level", "valueChanged", "orbit", "setValue"]
+  ]
+}

@@ -24,6 +24,7 @@ struct LayoutNode {
   std::optional<bool> checked{};
   std::optional<bool> tristate{};
   std::optional<std::string> checkState{};
+  std::optional<std::string> dialStyle{};
   bool enabled{true};
   bool visible{true};
   std::optional<bool> tabStop{};

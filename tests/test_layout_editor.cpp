@@ -4,6 +4,7 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
 #if GLACIER_WITH_SDL3
@@ -76,6 +77,36 @@ int main() {
     assert(visible(name) && !visible(apply));
     small.setGeometry({0, 0, 1450, 1400});
     assert(small.preview().geometry().contains(util::rectCenter(apply->geometry())));
+  }
+
+  {
+    LayoutEditor form;
+    form.setGeometry({0, 0, 860, 540});
+    form.setDesignMode(true);
+    LayoutProperties properties(form);
+    properties.setGeometry({875, 0, 310, 650});
+    assert(!form.setSource(R"({"type":"Dial","dialStyle":"unknown"})"));
+    assert(!form.setSource(R"({"dialStyle":"volume","type":"Slider"})"));
+    assert(form.setSource(R"({"type":"Dial","id":"gain","value":37})"));
+    const auto dial = [&] { return dynamic_cast<Dial*>(form.preview().widget("gain")); };
+    assert(dial() && dial()->dialStyle() == Dial::Style::Classic);
+    const auto center = util::rectCenter(dial()->geometry());
+    for (const auto type : {MouseDown, MouseUp})
+      assert(form.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+    for (const auto style : {Dial::Style::Volume, Dial::Style::Ring, Dial::Style::Segmented, Dial::Style::Needle, Dial::Style::Balance, Dial::Style::Orbit, Dial::Style::Classic}) {
+      const auto row = properties.propertyRect("dialStyle");
+      assert(row.width > 0);
+      assert(properties.handleEvent({.type = MouseDown, .x = row.right() - 50, .y = row.y + 10, .button = 1}));
+      assert(dial()->dialStyle() == style && dial()->value() == 37);
+    }
+    assert(!form.source().contains("dialStyle"));
+    assert(form.undo() && dial()->dialStyle() == Dial::Style::Orbit);
+    assert(form.redo() && dial()->dialStyle() == Dial::Style::Classic);
+    assert(form.setSource(R"({"dialStyle":"volume","id":"gain","type":"Dial","min":-20,"max":20})"));
+    assert(dial()->dialStyle() == Dial::Style::Volume);
+    const auto bounds = dial()->geometry();
+    dial()->setValueFromPoint({bounds.x + bounds.width / 2, bounds.y});
+    assert(dial()->value() == 0);
   }
 
   Widget panel;

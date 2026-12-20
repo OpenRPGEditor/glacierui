@@ -330,6 +330,13 @@ or use the boolean `checked` property. Three-state controls send
 work with `form.setValue()` and the `setCheckState` slot. Binary checkboxes
 continue to send `toggled`.
 
+Run `build/glacier_editor --preview examples/layouts/Dials.json` and drag
+the slider to compare all seven dials at the same value. Existing dials use
+`classic`. Choose `volume`, `ring`, `segmented`, `needle`, `balance` or `orbit`
+with the inspector’s `dialStyle` property. For a volume knob, use
+`{"type":"Dial","dialStyle":"volume","value":50}` or call
+`dial.setDialStyle(glacier::Dial::Style::Volume)`.
+
 Add `"toolTip": "Save the current project"` to a layout node to show help on
 hover. Set `"translatable": true` to translate the hint with its caption.
 In C++, call `setToolTip()` on a widget or toolbar action. Keep a
