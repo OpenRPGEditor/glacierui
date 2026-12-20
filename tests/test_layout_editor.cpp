@@ -66,7 +66,7 @@ int main() {
   };
   assert(!decode(SDLK_Z, SDL_KMOD_NONE) && !decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
-  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}}) {
+  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}, std::pair{SDLK_F, KeyFind}}) {
     const auto shortcut = decode(key, command);
     assert(shortcut && shortcut->type == type && shortcut->control);
     assert(!decode(key, SDL_KMOD_NONE));
@@ -84,6 +84,11 @@ int main() {
   assert(redo && redo->type == KeyRedo && redo->control && redo->shift);
   assert(alternate && alternate->type == KeyRedo && alternate->control && !alternate->shift);
   assert(decode(SDLK_LEFT, command)->control);
+  assert(!decode(SDLK_F3, command) && !decode(SDLK_F3, SDL_KMOD_LALT));
+  const auto next = decode(SDLK_F3, SDL_KMOD_NONE);
+  const auto previous = decode(SDLK_F3, SDL_KMOD_RSHIFT);
+  assert(next && next->type == KeyFindNext && !next->shift);
+  assert(previous && previous->type == KeyFindNext && previous->shift);
 #endif
 
   {

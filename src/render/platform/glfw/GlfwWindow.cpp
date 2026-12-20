@@ -126,10 +126,16 @@ struct GlfwWindow final : Surface {
           return;
         e.type = k == GLFW_KEY_N ? KeyNew : KeySave;
         break;
+      case GLFW_KEY_F3:
+        if (e.control || (mods & GLFW_MOD_ALT))
+          return;
+        e.type = KeyFindNext;
+        break;
+      case GLFW_KEY_F:
       case GLFW_KEY_O:
         if (a != GLFW_PRESS || !e.control || e.shift || (mods & GLFW_MOD_ALT))
           return;
-        e.type = KeyOpen;
+        e.type = k == GLFW_KEY_F ? KeyFind : KeyOpen;
         break;
       case GLFW_KEY_C:
       case GLFW_KEY_X:
