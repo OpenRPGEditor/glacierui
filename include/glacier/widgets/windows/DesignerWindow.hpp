@@ -15,6 +15,7 @@ public:
   [[nodiscard]] bool closePending() const;
   void setDocument(std::string source);
   void addHelpPage(std::string id, std::string markdown);
+  bool addHelpFile(std::string id, const std::filesystem::path& file);
   void markClean();
   Signal<> documentChanging;
   [[nodiscard]] bool modified() const;

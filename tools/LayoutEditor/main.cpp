@@ -35,6 +35,7 @@ bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
 int main(int argc, char** argv) {
   using namespace glacier;
   CommandLineParser cli("glacier_editor [options] [layout.json | resources.grc]");
+  cli.add({"--help-page", "Add a Markdown file to Help (repeatable)", "FILE", true});
   cli.add({"--widget", "Register a custom widget descriptor (repeatable)", "FILE", true});
   cli.add({"--preview", "Start in preview mode", "", false, "mode"});
   cli.add({"--connections", "Edit signal connections", "", false, "mode"});
@@ -67,6 +68,13 @@ int main(int argc, char** argv) {
   auto& window = renderer.window();
 
   DesignerWindow designer(window);
+  for (const auto& name : cli.values("--help-page")) {
+    const std::filesystem::path page(name);
+    if (!designer.addHelpFile(page.stem().string(), page)) {
+      std::cerr << tr("Cannot open help page or duplicate page ID") << " " << name << "\n";
+      return 2;
+    }
+  }
   auto& editor = designer.editor();
   DiagnosticBag diagnostics;
   for (const auto& path : widgetFiles) {

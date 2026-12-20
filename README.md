@@ -369,6 +369,19 @@ Design, Connections, Preview and Resources. Switching modes keeps the live
 controls intact. Choose **Reload** to read the layout again. Drag from a
 label to set a buddy, or Shift-drag it to connect a signal.
 
+Choose **Help → Search help** to search headings and page text. Add your
+own guide with `build/glacier_editor --help-page docs/mapping.md`. Repeat
+the option for more pages. Use the filename stem for internal links such
+as `[Map tools](mapping#tools)`. The reader supports headings, bullets,
+inline code and links between pages.
+
+Writable files have an **Edit** button. Switch between **Source** and
+**Preview** without changing the file. **Save** or Ctrl+S writes the page
+and updates search. If the file changed on disk, the editor keeps your
+draft open. Embedded pages and read-only files stay in reading mode.
+Hosts can register a file with `DesignerWindow::addHelpFile()` or pass
+Markdown text directly to `addHelpPage()`.
+
 To host the same designer in a secondary window, link `Glacier::Designer`
 and pass your render window to `glacier::DesignerWindow`. Call `open()` once,
 then `update(renderer, theme)` between frames until it returns false.
