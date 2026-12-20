@@ -152,6 +152,9 @@ public:
   // Returns false when the driver cannot honor the request.
   virtual bool setVSync(bool) { return false; }
   virtual void present() = 0;
+  // Keep the window alive on a Quit event until the application calls close().
+  // Providers that already deliver close requests without closing need no change.
+  virtual void deferCloseRequests(bool) {}
   virtual void close() = 0;
 
   // Reads back the current window framebuffer as tightly packed RGBA8 pixels.
