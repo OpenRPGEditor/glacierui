@@ -76,6 +76,13 @@ struct Win32 final : Surface {
       e.shift = GetKeyState(VK_SHIFT) < 0;
       e.control = GetKeyState(VK_CONTROL) < 0;
       switch (wp) {
+      case 'C':
+      case 'X':
+      case 'V':
+        if (!e.control || e.shift || (GetKeyState(VK_MENU) < 0))
+          return DefWindowProcW(h, msg, wp, lp);
+        e.type = wp == 'C' ? KeyCopy : wp == 'X' ? KeyCut : KeyPaste;
+        break;
       case 'Z':
       case 'Y':
         if (!e.control || GetKeyState(VK_MENU) < 0 || (wp == 'Y' && e.shift))

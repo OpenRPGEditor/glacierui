@@ -12,6 +12,13 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
   out.control = (key.mod & SDL_KMOD_CTRL) != 0;
 #endif
   switch (key.key) {
+  case SDLK_C:
+  case SDLK_X:
+  case SDLK_V:
+    if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT))
+      return false;
+    out.type = key.key == SDLK_C ? InputEventType::KeyCopy : key.key == SDLK_X ? InputEventType::KeyCut : InputEventType::KeyPaste;
+    break;
   case SDLK_Z:
   case SDLK_Y:
     // AltGr may also set Control. Preserve the resulting text input.
