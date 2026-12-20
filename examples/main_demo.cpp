@@ -435,7 +435,9 @@ int main(int argc, char** argv) try {
     menuBar->setGeometry({0.0f, 0.0f, winW, 26.0f});
 
     statusBar->setGeometry({0.0f, util::max(0.0f, winH - 24.0f), winW, 24.0f});
-    dockManager.layout(util::rectInset(toolBar->layoutIn({0, 26, winW, util::max(0.f, winH - 50)}), Margins::uniform(theme.metrics.framePaddingY)));
+    const float toolTop = menuBar->geometry().bottom() + theme.metrics.framePaddingY;
+    const Rect workspace{0, toolTop, winW, util::max(0.f, statusBar->geometry().y - toolTop)};
+    dockManager.layout(util::rectInset(toolBar->layoutIn(workspace), Margins::uniform(theme.metrics.framePaddingY)));
     aboutDialog.layoutIn({0, 0, winW, winH}, {440, 200});
     auto dg = aboutDialog.contentsRect();
     dlgText->setGeometry({dg.x + 16, dg.y + 16, dg.width - 32, 32});
