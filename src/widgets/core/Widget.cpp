@@ -67,7 +67,7 @@ void Widget::paintFocus(render::Renderer& renderer, const Theme& theme) {
 }
 
 void Widget::render(render::Renderer& renderer, const Theme& theme) {
-  if (!m_visible) {
+  if (!isVisible()) {
     return;
   }
   paint(renderer, theme);

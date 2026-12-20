@@ -27,7 +27,7 @@ public:
 
   [[nodiscard]] Widget* parentWidget() const noexcept;
 
-  [[nodiscard]] bool isVisible() const noexcept { return m_visible; }
+  [[nodiscard]] virtual bool isVisible() const noexcept { return m_visible; }
 
   void setVisible(bool visible) noexcept;
 
