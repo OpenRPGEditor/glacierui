@@ -273,3 +273,9 @@ Set its geometry, render it like any widget and forward input to
 `form.handleEvent(event)`. The `action` signal supplies an ID, action and
 value. Read the project name with `form.value("name")`. A failed load keeps
 the previous form alive and adds the error to the diagnostic bag.
+
+To edit a form, run `build/glacier_editor layout.json`. The editor shows a live
+preview and the events from each control. An invalid edit leaves the previous
+preview in place. Embed the same tool in a host with `glacier::LayoutEditor`,
+`setSource()` and `source()`. Set `GLACIER_BUILD_EDITOR=OFF` to skip the
+standalone executable.

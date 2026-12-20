@@ -50,6 +50,7 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"

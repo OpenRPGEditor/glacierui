@@ -44,6 +44,7 @@ add_library(glacier_ui STATIC
   src/widgets/buttons/RadioButton.cpp
   src/widgets/containers/GroupBox.cpp
   src/widgets/containers/JsonLayout.cpp
+  src/widgets/containers/LayoutEditor.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
   src/widgets/containers/TabWidget.cpp
@@ -224,4 +225,15 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_json_layout_tests PRIVATE glacier_ui)
   target_compile_options(glacier_json_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
   add_test(NAME glacier_json_layout COMMAND glacier_json_layout_tests)
+endif()
+
+option(GLACIER_BUILD_EDITOR "Build the standalone GlacierUI layout editor" ${PROJECT_IS_TOP_LEVEL})
+if(GLACIER_BUILD_EDITOR)
+  add_subdirectory(tools/LayoutEditor)
+endif()
+if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_layout_editor_tests tests/test_layout_editor.cpp)
+  target_link_libraries(glacier_layout_editor_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_layout_editor_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_layout_editor COMMAND glacier_layout_editor_tests)
 endif()
