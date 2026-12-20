@@ -56,6 +56,7 @@ add_library(glacier_ui STATIC
   src/widgets/core/Widget.cpp
   src/widgets/dialogs/Dialog.cpp
   src/widgets/dialogs/FileDialog.cpp
+  src/widgets/dialogs/Wizard.cpp
   src/widgets/dialogs/file/FileBrowser.cpp
   src/widgets/dialogs/DialogButtonBox.cpp
   src/widgets/display/Label.cpp
@@ -161,6 +162,10 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_file_dialog_tests PRIVATE glacier_ui)
   add_test(NAME glacier_file_dialog COMMAND glacier_file_dialog_tests)
   set_tests_properties(glacier_file_dialog PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+
+  add_executable(glacier_wizard_tests tests/test_wizard.cpp)
+  target_link_libraries(glacier_wizard_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_wizard_tests COMMAND glacier_wizard_tests)
 
   add_executable(glacier_tab_tests tests/test_tabs.cpp)
   target_link_libraries(glacier_tab_tests PRIVATE glacier_ui)

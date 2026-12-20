@@ -64,6 +64,7 @@
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/dialogs/Wizard.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
