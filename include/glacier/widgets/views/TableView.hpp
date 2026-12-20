@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/core/Font.hpp"
+#include "glacier/core/Image.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
@@ -38,6 +39,8 @@ public:
     std::optional<Color> color;
     float leadingSpace = 0.f;
   };
+  void setCellIcon(int row, int column, Image icon);
+  [[nodiscard]] const Image& cellIcon(int row, int column) const noexcept;
   void setCellRuns(int row, int column, std::vector<TextRun> runs);
   void setSelectionRange(int first, int last) noexcept {
     m_selectionFirst = first;
@@ -46,7 +49,7 @@ public:
   [[nodiscard]] bool isRowSelected(int row) const noexcept {
     return row >= 0 && row < rowCount() && (row == m_selectedRow || (m_selectionFirst >= 0 && row >= m_selectionFirst && row <= m_selectionLast));
   }
-  void addRow(std::vector<std::string> row, bool enabled = true) { m_rows.push_back({std::move(row), enabled, {}}); }
+  void addRow(std::vector<std::string> row, bool enabled = true) { m_rows.push_back({std::move(row), enabled, {}, {}}); }
   [[nodiscard]] bool isRowEnabled(int row) const noexcept { return row >= 0 && row < rowCount() && m_rows[row].enabled; }
   void setCellText(int row, int column, std::string text) {
     if (row >= 0 && row < rowCount() && column >= 0 && column < int(m_rows[row].cells.size())) {
@@ -122,6 +125,7 @@ private:
     std::vector<std::string> cells;
     bool enabled;
     std::vector<std::vector<TextRun>> runs;
+    std::vector<Image> icons;
   };
   std::vector<Row> m_rows;
   int m_selectionFirst = -1;

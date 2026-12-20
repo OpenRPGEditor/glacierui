@@ -52,6 +52,25 @@ bool TableView::handleWheel(float delta, Vec2 position) {
   return old != m_firstRow;
 }
 
+void TableView::setCellIcon(int row, int column, Image icon) {
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
+    return;
+  auto& icons = m_rows[row].icons;
+  if (column >= int(icons.size())) {
+    if (icon.isNull())
+      return;
+    icons.resize(column + 1);
+  }
+  icons[column] = std::move(icon);
+}
+
+const Image& TableView::cellIcon(int row, int column) const noexcept {
+  static const Image empty;
+  if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].icons.size()))
+    return empty;
+  return m_rows[row].icons[column];
+}
+
 void TableView::setCellRuns(int row, int column, std::vector<TextRun> runs) {
   if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].cells.size()))
     return;
@@ -212,7 +231,19 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     const auto& rowData = m_rows[r].cells;
     for (std::size_t c = 0; c < rowData.size() && static_cast<int>(c) < columnCount(); ++c) {
       const Rect cellRect = cell(static_cast<int>(c), rowY, m_rowHeight);
-      const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
+      Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
+      const auto& icon = cellIcon(r, int(c));
+      if (!icon.isNull()) {
+        const float side = util::min(cellClip.width, m_rowHeight - 4);
+        if (side <= 0)
+          continue;
+        const auto size = icon.fittedSize({side, side});
+        renderer.drawImage({cellClip.x + (side - size.width) * .5f, rowY + (m_rowHeight - size.height) * .5f, size.width, size.height}, icon, isEnabled() && isRowEnabled(r) ? 1.f : .4f);
+        if (cellClip.width <= side + 5)
+          continue;
+        cellClip.x += side + 5;
+        cellClip.width -= side + 5;
+      }
       renderer.pushClipRect(cellClip);
       const auto& runs = m_rows[r].runs;
       if (c < runs.size() && !runs[c].empty()) {

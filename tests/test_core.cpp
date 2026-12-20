@@ -843,7 +843,12 @@ int main() try {
   addList.setDummyRow(TableView::DummyRowMode::DoubleClick, "Add");
   CHECK(addList.handleClick({20, 10}) && requests == 0);
   CHECK(addList.handleClick({20, 10}, 2) && requests == 1 && addList.count() == 0);
-  addList.addItem("One");
+  const auto listIcon = Image::fromRGBA8(1, 1, std::array<std::uint8_t, 4>{128, 220, 255, 255});
+  addList.addItem("One", listIcon);
+  addList.setCellText(0, 0, "One");
+  CHECK(!listIcon.isNull() && addList.cellIcon(0, 0) == listIcon);
+  addList.setCellIcon(1, 0, listIcon);
+  CHECK(addList.cellIcon(1, 0).isNull() && addList.cellIcon(0, -1).isNull());
   addList.addItem("Two");
   addList.setCurrentRow(0);
   addList.scrollToRow(2);
