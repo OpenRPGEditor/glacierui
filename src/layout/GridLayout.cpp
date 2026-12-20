@@ -1,4 +1,5 @@
 #include "glacier/layout/GridLayout.hpp"
+#include "glacier/layout/Spring.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/Widget.hpp"
@@ -178,6 +179,7 @@ void GridLayout::setGeometry(const Rect& bounds) {
 
   std::vector<float> colWidths(static_cast<std::size_t>(cols), 0.0f);
   std::vector<float> rowHeights(static_cast<std::size_t>(rows), 0.0f);
+  std::vector<int> springColumns, springRows;
   std::vector<float> colMin(cols);
   std::vector<float> rowMin(rows);
   std::vector<bool> colExpand(static_cast<std::size_t>(cols), false);
@@ -190,6 +192,14 @@ void GridLayout::setGeometry(const Rect& bounds) {
     }
     const Size hint = cell.widget->sizeHint();
     const SizePolicy policy = cell.widget->sizePolicy();
+    if (auto* spring = dynamic_cast<Spring*>(cell.widget)) {
+      const bool horizontal = cols > 1 && (rows == 1 || hint.width >= hint.height);
+      auto& weights = horizontal ? springColumns : springRows;
+      if (weights.empty())
+        weights.resize(horizontal ? cols : rows);
+      const auto track = horizontal ? cell.column : cell.row;
+      weights[track] = util::max(weights[track], spring->weight());
+    }
     const auto minimum = cell.widget->minimumSize();
     const float w = hint.width / static_cast<float>(cell.columnSpan);
     for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
@@ -248,7 +258,6 @@ void GridLayout::setGeometry(const Rect& bounds) {
     }
   };
 
-
   // Only shrink the part of each track above its explicit minimum. Otherwise
   // a fixed widget extends into the next column or row in a narrow viewport.
   const auto fitShrink = [](std::vector<float>& sizes, const std::vector<float>& minimum, float deficit) {
@@ -266,14 +275,14 @@ void GridLayout::setGeometry(const Rect& bounds) {
   const float colGap = spacing() * static_cast<float>(util::max(0, cols - 1));
   const float usedW = std::accumulate(colWidths.begin(), colWidths.end(), 0.0f) + colGap;
   if (inner.width >= usedW) {
-    distributeExtra(colWidths, colStretch, colExpand, colGrow, inner.width - usedW);
+    distributeExtra(colWidths, springColumns.empty() ? colStretch : springColumns, colExpand, colGrow, inner.width - usedW);
   } else {
     fitShrink(colWidths, colMin, usedW - inner.width);
   }
   const float rowGap = spacing() * static_cast<float>(util::max(0, rows - 1));
   const float usedH = std::accumulate(rowHeights.begin(), rowHeights.end(), 0.0f) + rowGap;
   if (inner.height >= usedH) {
-    distributeExtra(rowHeights, rowStretch, rowExpand, rowGrow, inner.height - usedH);
+    distributeExtra(rowHeights, springRows.empty() ? rowStretch : springRows, rowExpand, rowGrow, inner.height - usedH);
   } else {
     fitShrink(rowHeights, rowMin, usedH - inner.height);
   }

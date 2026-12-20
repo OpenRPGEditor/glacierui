@@ -1,4 +1,5 @@
 #include "glacier/layout/BoxLayout.hpp"
+#include "glacier/layout/Spring.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/Widget.hpp"
@@ -215,6 +216,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
 
   float baseTotal = 0.0f;
   int expandCount = 0;
+  bool hasSpring = false;
 
   const Orientation primaryOrient = m_orientation;
   for (const auto& item : m_items) {
@@ -234,10 +236,16 @@ void BoxLayout::setGeometry(const Rect& bounds) {
       e.wantsExpand = (item.stretch > 0) || policy.wantsToExpand(primaryOrient);
       e.canGrow = (item.stretch > 0) || policy.canGrow(primaryOrient);
       e.canShrink = policy.canShrink(primaryOrient);
-      if (item.stretch > 0) {
+      if (auto* spring = dynamic_cast<Spring*>(item.widget)) {
+        hasSpring = true;
+        e.stretch = item.stretch > 0 ? item.stretch : spring->weight();
+        e.maxSize = util::max(e.maxSize, horizontal ? inner.width : inner.height);
+        e.size = e.minSize = 0;
+      } else if (item.stretch > 0) {
         e.size = e.minSize;
       }
     } else if (item.stretch > 0) {
+      hasSpring = true;
       e.size = 0.0f;
       e.minSize = 0.0f;
       e.maxSize = 100000.0f;
@@ -262,27 +270,30 @@ void BoxLayout::setGeometry(const Rect& bounds) {
   float delta = availablePrimary - baseTotal - totalSpacing;
 
   if (delta > 0.0f) {
-    // Pass 1: distribute extra space to expanding / stretched items.
-    // Pass 2: if no expanding items exist, distribute to growable (Preferred/Minimum) items.
+    // With springs, only explicitly weighted controls compete for surplus.
+    // Reassign a capped control's unused share to the remaining participants.
     const bool useExpanding = (expandCount > 0);
-    int weightSum = 0;
-    for (const auto& e : entries) {
-      const bool eligible = useExpanding ? e.wantsExpand : e.canGrow;
-      if (eligible && e.size < e.maxSize) {
-        weightSum += (e.stretch > 0) ? e.stretch : 1;
-      }
-    }
-    if (weightSum > 0) {
+    const auto eligible = [&](const Entry& e) { return e.size < e.maxSize && (hasSpring ? e.stretch > 0 : useExpanding ? e.wantsExpand : e.canGrow); };
+    bool capped;
+    do {
+      float weightSum = 0;
+      for (const auto& e : entries)
+        if (eligible(e))
+          weightSum += util::max(1, e.stretch);
+      if (!weightSum)
+        break;
+      capped = false;
+      const float unit = delta / weightSum;
       for (auto& e : entries) {
-        const bool eligible = useExpanding ? e.wantsExpand : e.canGrow;
-        if (!eligible || e.size >= e.maxSize) {
+        if (!eligible(e))
           continue;
-        }
-        const int w = (e.stretch > 0) ? e.stretch : 1;
-        const float share = delta * (static_cast<float>(w) / static_cast<float>(weightSum));
-        e.size = util::min(e.maxSize, e.size + share);
+        const float share = unit * util::max(1, e.stretch);
+        const float allocation = util::min(e.maxSize - e.size, share);
+        capped |= allocation < share;
+        e.size += allocation;
+        delta -= allocation;
       }
-    }
+    } while (capped && delta > 0);
   } else if (delta < 0.0f) {
     float shrinkableTotal = 0.0f;
     for (const auto& e : entries) {

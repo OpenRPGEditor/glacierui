@@ -1,4 +1,5 @@
 #include "glacier/widgets/windows/Window.hpp"
+#include "../../layout/SpringLayout.hpp"
 #include "glacier/util/Utilities.hpp"
 
 namespace glacier {
@@ -94,6 +95,8 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   renderer.pushClipRect(contentBounds);
   if (Layout* l = layout(); l && l->isDirty()) {
     l->setGeometry(contentBounds);
+  } else if (!l) {
+    detail::arrangeSprings(*this);
   }
   for (const auto& child : children()) {
     if (auto* childWidget = dynamic_cast<Widget*>(child.get())) {

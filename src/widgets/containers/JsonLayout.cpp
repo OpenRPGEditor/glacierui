@@ -1,9 +1,9 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
+#include "../../layout/SpringLayout.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
-#include "glacier/layout/Spring.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -62,6 +62,7 @@ public:
   void addWidget(Widget* widget) override { addWidget(widget, {}); }
 
   void addWidget(Widget* widget, Vec2 offset) {
+    m_hasSpring |= dynamic_cast<Spring*>(widget) != nullptr;
     m_items.push_back({widget, offset});
     invalidate();
   }
@@ -77,20 +78,22 @@ public:
 
   [[nodiscard]] Size sizeHint() const override {
     Size result{};
-    for (const auto& item : m_items) {
-      const auto rect = item.bounds();
-      result = result.expandedTo({rect.right(), rect.bottom()});
-    }
+    // Measure with springs collapsed. Authored coordinates on a flexible
+    // row must not force scrollbars when its controls still fit.
+    arrange({}, [&](Widget& widget, Rect rect, bool) {
+      if (!m_hasSpring || widget.isVisible())
+        result = result.expandedTo({rect.right(), rect.bottom()});
+    });
     return result;
   }
 
   void setGeometry(const Rect& bounds) override {
-    for (const auto& item : m_items) {
-      auto rect = item.bounds();
-      rect.x += bounds.x;
-      rect.y += bounds.y;
-      item.widget->setGeometry(rect);
-    }
+    arrange(bounds, [&](Widget& widget, Rect rect, bool horizontal) {
+      widget.setGeometry(rect);
+      if (m_hasSpring)
+        if (auto* spring = dynamic_cast<Spring*>(&widget))
+          spring->setHorizontal(horizontal);
+    });
     markClean();
   }
 
@@ -104,6 +107,32 @@ private:
       return {offset.x, offset.y, size.width, size.height};
     }
   };
+  template <class Visitor>
+  void arrange(Rect bounds, Visitor visitor) const {
+    std::vector<detail::Placement> placements;
+    if (m_hasSpring)
+      placements.reserve(m_items.size());
+    for (const auto& item : m_items) {
+      auto r = item.bounds();
+      r.x += bounds.x;
+      r.y += bounds.y;
+      if (!m_hasSpring)
+        visitor(*item.widget, r, false);
+      else {
+        auto* spring = dynamic_cast<Spring*>(item.widget);
+        if (spring && !r.width && !r.height)
+          r.width = r.height = 16;
+        placements.push_back({item.widget, r, spring, r.width >= r.height});
+      }
+    }
+    if (m_hasSpring) {
+      detail::arrangeSprings(placements, bounds);
+      for (auto& item : placements)
+        visitor(*item.widget, item.rect, item.horizontal);
+    }
+  }
+
+  bool m_hasSpring{};
   std::vector<Item> m_items;
 };
 
@@ -231,6 +260,8 @@ public:
         auto* item = add(*widget, child, std::format("{}.children[{}]", path, i), depth + 1, instance);
         if (!item)
           return nullptr;
+        if (auto* spring = dynamic_cast<Spring*>(item))
+          spring->setWeight(child.stretch.value_or(1));
         if (canvas)
           canvas->addWidget(item, {child.x.value_or(0.f), child.y.value_or(0.f)});
         else if (grid)
