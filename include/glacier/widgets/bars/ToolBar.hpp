@@ -26,6 +26,11 @@ public:
 
   [[nodiscard]] const std::vector<Action*>& items() const noexcept { return m_items; }
 
+  [[nodiscard]] const Action* actionAt(Vec2 point) const {
+    const int index = itemAt(point);
+    return index >= 0 ? m_items[index] : nullptr;
+  }
+
   bool handleClick(const Vec2& pos);
   bool handleMouseMove(const Vec2& pos);
 

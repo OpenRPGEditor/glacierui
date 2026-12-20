@@ -1,9 +1,11 @@
 #pragma once
 
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/widgets/bars/ToolBar.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 
 #include <filesystem>
@@ -14,6 +16,18 @@ namespace glacier {
 class ResourceEditor {
 public:
   explicit ResourceEditor(render::RenderWindow& window);
+  void trackToolTips(ToolTip& tips) const {
+    tips.track(m_tools);
+    tips.track(m_form);
+  }
+  void translateToolTips() {
+    m_new.setToolTip(tr("Create a resource manifest"));
+    m_open.setToolTip(tr("Open an existing resource manifest"));
+    m_save.setToolTip(tr("Save the resource manifest"));
+    m_add.setToolTip(tr("Add a file to the selected group"));
+    m_group.setToolTip(tr("Create a group under the current prefix"));
+    m_remove.setToolTip(tr("Remove the selected entry from the manifest"));
+  }
   bool open(const std::filesystem::path& file);
   bool save();
   bool addFile(const std::filesystem::path& source);

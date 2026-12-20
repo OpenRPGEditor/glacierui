@@ -40,6 +40,10 @@ public:
 
   void setIcon(Image image) { m_icon = std::move(image); }
 
+  [[nodiscard]] std::string_view toolTip() const noexcept { return m_toolTip; }
+
+  void setToolTip(std::string text) { m_toolTip = std::move(text); }
+
   void setText(std::string text) { m_text = std::move(text); }
 
   [[nodiscard]] std::string_view shortcut() const noexcept { return m_shortcut; }
@@ -110,6 +114,7 @@ private:
   std::string m_decoration;
   Image m_decorationIcon;
   Image m_icon;
+  std::string m_toolTip;
   std::string m_text;
   std::string m_shortcut;
   bool m_enabled = true;

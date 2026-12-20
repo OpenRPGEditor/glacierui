@@ -6,6 +6,7 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "glacier/widgets/display/ToolTip.hpp"
 #include "LayoutCompiler.hpp"
 #include "ResourceEditor.hpp"
 
@@ -178,7 +179,25 @@ int main(int argc, char** argv) {
   });
   std::string title;
 
+  ToolTip tips;
   const auto retranslate = [&] {
+    designMode.setToolTip(tr("Place, move and resize widgets"));
+    connections.setToolTip(tr("Drag from a widget to its target to connect them.\nRepeat a connection to remove it."));
+    preview.setToolTip(tr("Try the form with live controls.\nThe event log shows which signals fire."));
+    resourceModeAction.setToolTip(tr("Manage files and groups in a resource manifest"));
+    undo.setToolTip(tr("Undo the last layout change"));
+    redo.setToolTip(tr("Restore the last undone change"));
+    snap.setToolTip(tr("Align widgets to the grid while moving or resizing"));
+    spring.setToolTip(tr("Insert flexible space between widgets"));
+    remove.setToolTip(tr("Remove the selected widget"));
+    widgets.setToolTip(tr("Show or hide the widget palette"));
+    json.setToolTip(tr("Show or hide the layout source"));
+    exportC.setToolTip(tr("Generate a C header and source file"));
+    exportCpp.setToolTip(tr("Generate a C++ header and source file"));
+    vsync.setToolTip(tr("Synchronize drawing with the display refresh rate"));
+    reload.setToolTip(tr("Reload the layout from disk"));
+    save.setToolTip(tr("Save the layout to disk"));
+    resources.translateToolTips();
     title.clear();
     for (auto* bar : bars)
       for (auto* action : bar->items())
@@ -375,6 +394,7 @@ int main(int argc, char** argv) {
     replaceSource.poll();
     render::InputEvent event{};
     while (window.pollEvent(event)) {
+      tips.handleEvent(event);
       if (event.type == render::InputEventType::Quit) {
         if (!resources.dirty() || confirmClose)
           return 0;
@@ -424,6 +444,15 @@ int main(int argc, char** argv) {
       exportDialog.render(renderer, theme);
       replaceSource.render(renderer, theme);
     }
+    if (resourceMode && !resources.modal()) {
+      tips.track(modes);
+      resources.trackToolTips(tips);
+    } else if (!resourceMode && !exportDialog.isOpen() && !replaceSource.isOpen()) {
+      tips.track(editor);
+      for (auto* bar : bars)
+        tips.track(*bar);
+    }
+    tips.render(renderer, theme, {0, 0, width, height});
     const auto drawn = Clock::now();
     renderer.endFrame(capture.empty());
     if (!resourceMode)
