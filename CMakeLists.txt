@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(GLACIER_WITH_SDL3 "Enable the default SDL3 GPU/Window backend" ON)
 option(GLACIER_WITH_GRC "Build grc and embed the example assets" OFF)
 option(GLACIER_WITH_SVG "Render SVG images with librsvg when available" ON)
+option(GLACIER_DEV_LAYOUTS "Reconstruct layout JSON from C++ definitions in Debug builds" ON)
 option(GLACIER_BUILD_TESTS "Build GlacierUI unit tests" ON)
 option(GLACIER_BUILD_EXAMPLES "Build GlacierUI examples" ON)
 
@@ -241,6 +242,13 @@ endif()
 
 include(cmake/GlacierResources.cmake)
 include(cmake/LayoutCompiler.cmake)
+
+set(glacier_dev_layouts "$<AND:$<CONFIG:Debug>,$<BOOL:${GLACIER_DEV_LAYOUTS}>>")
+target_sources(glacier_ui PRIVATE "$<${glacier_dev_layouts}:src/widgets/containers/LayoutSerializer.cpp>")
+foreach(target glacier_ui glacier_layout_compiler)
+  target_compile_definitions(${target} PUBLIC GLACIER_DEV_LAYOUTS=${glacier_dev_layouts})
+endforeach()
+
 include(cmake/ProjectLayouts.cmake)
 if(GLACIER_BUILD_TESTS)
   add_executable(glacier_c_layout_tests tests/test_layout_c.c)

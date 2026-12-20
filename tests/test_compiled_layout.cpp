@@ -1,4 +1,5 @@
 #include "Badge.hpp"
+#include "Bindings.hpp"
 #include "Dials.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
@@ -6,6 +7,7 @@
 #include "glacier/widgets/input/Dial.hpp"
 #include "GlacierWidgets.hpp"
 #include "Tristate.hpp"
+#include "Volume.hpp"
 #include "Workspace.hpp"
 
 #include <algorithm>
@@ -147,6 +149,55 @@ void checkCustomWidgets(std::string_view badge) {
   require(runtime.rootWidget() == previous && runtime.value("second") == "Silver");
 }
 
+template <class T>
+concept HasLayoutJson = requires(const T& layout) { layout.toJson(); };
+static_assert(HasLayoutJson<LayoutDefinition> == bool(GLACIER_DEV_LAYOUTS));
+
+#if GLACIER_DEV_LAYOUTS
+void reconstruct() {
+  // No JSON input or resource mount. All inputs are C++ definitions in this image.
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  for (const auto* definition : {&generated::Workspace, &generated::Tristate, &generated::Dials, &generated::Bindings, &generated::Volume}) {
+    JsonLayout restored;
+    JsonLayout compiled;
+    restored.setGeometry({20, 40, 960, 520});
+    compiled.setGeometry(restored.geometry());
+    require(restored.load(definition->toJson(), diagnostics));
+    require(compiled.load(*definition, diagnostics));
+    compareTrees(restored.rootWidget(), compiled.rootWidget());
+    require(std::ranges::equal(restored.connections(), compiled.connections(),
+                               [](const auto& a, const auto& b) { return a.sender == b.sender && a.signal == b.signal && a.receiver == b.receiver && a.slot == b.slot && a.value == b.value; }));
+    if (definition == &generated::Workspace) {
+      const auto expected = exercise(compiled);
+      const auto actual = exercise(restored);
+      require(std::ranges::equal(expected, actual, [](const auto& a, const auto& b) { return a.id == b.id && a.action == b.action && a.value == b.value; }));
+    }
+  }
+  checkCustomWidgets(generated::Badge.toJson());
+  const LayoutDefinition overrides{
+      .root = {.type = "Grid",
+               .columns = 2,
+               .spacing = 0,
+               .padding = 4,
+               .children = {{.text = ""},
+                            {.type = "DoubleSpinBox", .id = "level", .minimum = -2, .maximum = 2, .step = .1f, .value = 0},
+                            {.type = "CheckBox", .id = "box", .text = "日本語", .checked = false, .tristate = false, .enabled = false, .visible = false, .tabStop = false, .tabIndex = 0, .stretch = 0},
+                            {.type = "PushButton", .id = "reset", .text = "Reset"}}},
+      .connections = {{"reset", "clicked", "level", "setValue", "1.5"}, {"reset", "clicked", "", "notify", ""}}};
+  const auto json = overrides.toJson();
+  require(json.contains("\"min\": -2,") && json.contains("\"max\": 2,") && json.contains("\"step\": 0.1,"));
+  require(json.contains("\"checked\": false") && json.contains("\"tabStop\": false") && json.contains("\"stretch\": 0"));
+  require(!json.contains("\"readOnly\"") && !json.contains("\"translatable\""));
+  JsonLayout restored;
+  require(restored.load(json, diagnostics));
+  require(restored.connections()[0].value == "1.5" && restored.connections()[1].value == "");
+  require(restored.childAt(0)->styleType() == "Label");
+  require(restored.widget("box")->tabIndex() == 0 && !restored.widget("box")->isVisible());
+  require(LayoutDefinition{.root = {.text = ""}}.toJson() == "\"\"");
+  require(LayoutDefinition{.root = {.width = -1}}.toJson().empty());
+}
+#endif
+
 void benchmark(auto reloadJson, auto reloadCompiled) {
   for (int i = 0; i < 10; ++i) {
     reloadJson();
@@ -176,6 +227,11 @@ void benchmark(auto reloadJson, auto reloadCompiled) {
 
 int main(int argc, char** argv) {
   using namespace glacier;
+#if GLACIER_DEV_LAYOUTS
+  reconstruct();
+  if (argc == 2 && std::string_view(argv[1]) == "--reconstruct")
+    return EXIT_SUCCESS;
+#endif
   if (argc != 3 && !(argc == 4 && std::string_view(argv[3]) == "--benchmark")) {
     std::fprintf(stderr, "Usage: %s Workspace.json Badge.widget.json [--benchmark]\n", argv[0]);
     return EXIT_FAILURE;
