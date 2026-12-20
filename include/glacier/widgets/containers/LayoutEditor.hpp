@@ -12,6 +12,7 @@ class AbstractButton;
 class PushButton;
 class ScriptEditor;
 class Splitter;
+class ScrollBar;
 
 class LayoutEditor final : public Widget {
 public:
@@ -67,6 +68,9 @@ private:
   void refresh(std::string_view source);
   void insert(std::string_view type);
   void arrangePreview();
+  void positionPreview();
+  bool scrollPreview(const render::InputEvent& event);
+  void revealFocus();
   void select(int index, std::vector<size_t> nestedPath = {});
   void place(Rect rect, std::string_view type = {});
   void paintSelection(render::Renderer& renderer, const Theme& theme);
@@ -153,6 +157,9 @@ private:
   size_t m_position{};
   std::deque<std::string> m_events;
   std::string m_error;
+  ScrollBar* m_horizontal{};
+  ScrollBar* m_vertical{};
+  Vec2 m_grabOffset{};
 };
 // A host can put the same palette in a separate dock. Its editor must outlive it.
 class LayoutPalette final : public Widget {
