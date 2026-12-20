@@ -657,6 +657,30 @@ int main() try {
   CHECK(tree.rowLabel(2) == "Sword" && tree.rowAt({50, 50}) == 2);
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Camera" && tree.rowLabel(3).empty());
   CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Sword");
+  TreeView properties;
+  properties.setGeometry({10, 10, 320, 84});
+  properties.setHeaders({"Name", "Value", "Type"});
+  properties.setFirstColumnWidth(120);
+  auto& propertyRoot = properties.addRootItem("Globals");
+  propertyRoot.columns = {"4", "Object"};
+  for (int i = 0; i < 4; ++i)
+    propertyRoot.children.push_back(TreeNode{std::to_string(i), true, {}, {"true", "Boolean"}});
+  CHECK(properties.rowCount() == 5 && properties.columnCount() == 3);
+  CHECK(properties.columnWidth(1) == 98 && properties.cellText(3, 2) == "Boolean");
+  CHECK(properties.rowAt({20, 30}) == -1);
+  CHECK(properties.handleEvent({.type = render::InputEventType::MouseDown, .x = 210, .y = 40, .button = 1}));
+  CHECK(properties.rowCount() == 5);
+  CHECK(properties.handleEvent({.type = render::InputEventType::KeyRight}));
+  CHECK(properties.selectedRow() == 1);
+  CHECK(properties.handleEvent({.type = render::InputEventType::KeyLeft}));
+  CHECK(properties.selectedRow() == 0);
+  properties.setExpanded(0, false);
+  CHECK(properties.rowCount() == 1);
+  properties.setExpanded(0, true);
+  CHECK(properties.handleWheel(-1, {20, 50}));
+  CHECK(properties.firstVisibleRow() == 2 && properties.rowAt({30, 40}) == 2);
+  properties.clear();
+  CHECK(properties.selectedRow() == -1 && properties.rowCount() == 0);
 
   TableView table;
   table.setHeaders({"Key", "Value"});
