@@ -70,6 +70,14 @@ int main() {
   require(editor.source().contains("center") && editor.source().contains("bottom"));
   click("horizontalTextAlignment", true);
   require(!editor.source().contains("horizontalTextAlignment"));
+  const auto restored = std::string(editor.source());
+  click("horizontalTextAlignment", true);
+  renderer.beginFrame(theme);
+  properties.render(renderer, theme);
+  renderer.endFrame();
+  require(!properties.isPopupVisible() && editor.source() == restored);
+  require(editor.undo() && editor.source().contains("horizontalTextAlignment"));
+  require(editor.redo() && editor.source() == restored);
   open("checkState");
   const auto state = properties.propertyRect("checkState");
   require(properties.handleEvent({.type = MouseDown, .x = state.right() - 70, .y = state.bottom() + 40, .button = 1}));
