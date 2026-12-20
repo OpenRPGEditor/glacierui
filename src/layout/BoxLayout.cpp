@@ -17,22 +17,19 @@ bool isItemParticipating(const BoxLayout::Item& item) noexcept {
   return item.widget->isVisible() || item.widget->sizePolicy().retainSizeWhenHidden();
 }
 
-float widgetMinPrimary(const Widget& w, Orientation primary) noexcept {
-  const SizePolicy policy = w.sizePolicy();
-  const Size explicitMin = w.minimumSize();
-  const Size minHint = w.minimumSizeHint();
-  const Size hint = w.sizeHint();
-  const float minVal = (primary == Orientation::Horizontal) ? explicitMin.width : explicitMin.height;
-  const float hintVal = (primary == Orientation::Horizontal) ? hint.width : hint.height;
-  const float minHintVal = (primary == Orientation::Horizontal) ? minHint.width : minHint.height;
-
-  if (policy.ignoresSizeHint(primary)) {
-    return minVal;
-  }
-  if (!policy.canShrink(primary)) {
-    return util::max(util::max(minVal, minHintVal), hintVal);
-  }
-  return util::max(minVal, minHintVal);
+// Query each child once for both axes. A container's minimumSizeHint()
+// measures its descendants, so asking twice doubles the work at every level.
+Size widgetMinimum(const Widget& widget) noexcept {
+  const auto policy = widget.sizePolicy();
+  const auto minimum = widget.minimumSize();
+  const auto hinted = minimum.expandedTo(widget.minimumSizeHint());
+  const auto preferred = policy.canShrink(Orientation::Horizontal) && policy.canShrink(Orientation::Vertical) ? hinted : hinted.expandedTo(widget.sizeHint());
+  const auto axis = [&](Orientation orientation, float explicitSize, float minSize, float preferredSize) {
+    if (policy.ignoresSizeHint(orientation))
+      return explicitSize;
+    return policy.canShrink(orientation) ? minSize : preferredSize;
+  };
+  return {axis(Orientation::Horizontal, minimum.width, hinted.width, preferred.width), axis(Orientation::Vertical, minimum.height, hinted.height, preferred.height)};
 }
 
 float widgetHintPrimary(const Widget& w, Orientation primary) noexcept {
@@ -121,8 +118,6 @@ Size BoxLayout::sizeHint() const {
 Size BoxLayout::minimumSize() const {
   const Margins m = margins();
   const bool horizontal = (m_orientation == Orientation::Horizontal);
-  const Orientation primaryOrient = m_orientation;
-  const Orientation secondaryOrient = horizontal ? Orientation::Vertical : Orientation::Horizontal;
   float primary = 0.0f;
   float secondary = 0.0f;
   int visibleCount = 0;
@@ -135,8 +130,9 @@ Size BoxLayout::minimumSize() const {
       primary += spacing();
     }
     if (item.widget) {
-      primary += widgetMinPrimary(*item.widget, primaryOrient);
-      secondary = util::max(secondary, widgetMinPrimary(*item.widget, secondaryOrient));
+      const auto minimum = widgetMinimum(*item.widget);
+      primary += horizontal ? minimum.width : minimum.height;
+      secondary = util::max(secondary, horizontal ? minimum.height : minimum.width);
     } else if (item.spacerSize > 0.0f) {
       primary += item.spacerSize;
     }
@@ -210,6 +206,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     const Item* item = nullptr;
     float size = 0.0f;
     float minSize = 0.0f;
+    float secondaryMinimum = 0.0f;
     float maxSize = 100000.0f;
     int stretch = 0;
     bool wantsExpand = false;
@@ -231,7 +228,9 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     e.item = &item;
     if (item.widget) {
       const SizePolicy policy = item.widget->sizePolicy();
-      e.minSize = widgetMinPrimary(*item.widget, primaryOrient);
+      const auto minimum = widgetMinimum(*item.widget);
+      e.minSize = horizontal ? minimum.width : minimum.height;
+      e.secondaryMinimum = horizontal ? minimum.height : minimum.width;
       e.size = widgetHintPrimary(*item.widget, primaryOrient);
       e.maxSize = util::max(e.minSize, widgetMaxPrimary(*item.widget, primaryOrient));
       e.stretch = (item.stretch > 0) ? item.stretch : policy.stretchFor(primaryOrient);
@@ -313,7 +312,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     if (e.item->widget && e.item->widget->isVisible()) {
       Widget* w = e.item->widget;
       const SizePolicy policy = w->sizePolicy();
-      const float minSec = widgetMinPrimary(*w, secondaryOrient);
+      const float minSec = e.secondaryMinimum;
       const float hintSec = widgetHintPrimary(*w, secondaryOrient);
       const float maxSec = util::max(minSec, widgetMaxPrimary(*w, secondaryOrient));
 

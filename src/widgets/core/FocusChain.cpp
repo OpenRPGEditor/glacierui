@@ -63,7 +63,7 @@ void FocusChain::select(Widget* next) {
   }
 }
 
-bool FocusChain::handleEvent(render::Renderer& renderer, const render::InputEvent& event) {
+bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
   auto key = event.type;
   if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
@@ -107,7 +107,9 @@ bool FocusChain::handleEvent(render::Renderer& renderer, const render::InputEven
     if (auto* button = dynamic_cast<AbstractButton*>(w)) {
       button->click();
     } else if (auto* combo = dynamic_cast<ComboBox*>(w)) {
-      combo->showPopup(renderer);
+      if (!renderer)
+        return false;
+      combo->showPopup(*renderer);
     } else {
       return false;
     }

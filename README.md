@@ -253,3 +253,23 @@ Use `entries()` to display all messages, or `hasErrors()` and `lastError()`
 for a short status message. Call `clear()` before reusing the bag. To use
 spdlog, include `<glacier/core/SpdlogSink.hpp>` and construct the bag with
 `glacier::spdlogSink(logger)`. Keep the logger alive while the bag is in use.
+
+## Loading a form from JSON
+
+A JSON array stacks controls vertically. A string is a label. Give a control an
+`id` when you need to read or change its value. A button can name an action
+directly. The default spacing, sizing and enabled state can all be omitted.
+
+```json
+[
+  "Project",
+  {"type":"LineEdit","id":"name"},
+  {"type":"PushButton","text":"Create","action":"create"}
+]
+```
+
+Load the string with `form.load(json, diagnostics)` on a `glacier::JsonLayout`.
+Set its geometry, render it like any widget and forward input to
+`form.handleEvent(event)`. The `action` signal supplies an ID, action and
+value. Read the project name with `form.value("name")`. A failed load keeps
+the previous form alive and adds the error to the diagnostic bag.

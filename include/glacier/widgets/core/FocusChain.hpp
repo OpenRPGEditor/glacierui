@@ -9,11 +9,13 @@ public:
   : m_root(root) {}
 
   Widget* current() const;
-  bool handleEvent(render::Renderer& renderer, const render::InputEvent& event);
+  bool handleEvent(const render::InputEvent& event) { return dispatch(nullptr, event); }
+  bool handleEvent(render::Renderer& renderer, const render::InputEvent& event) { return dispatch(&renderer, event); }
 
 private:
   Widget& m_root;
   std::vector<Widget*> controls() const;
   void select(Widget* next);
+  bool dispatch(render::Renderer* renderer, const render::InputEvent& event);
 };
 } // namespace glacier
