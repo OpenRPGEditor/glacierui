@@ -192,6 +192,24 @@ int main() try {
   Theme lightTheme = Theme::light();
   darkTheme.metrics.transitionMs = lightTheme.metrics.transitionMs = 0.f;
 
+  renderer.beginFrame(darkTheme);
+  for (int i = 0; i < 4096; ++i)
+    renderer.drawRectFilled({float(i % 64), float(i / 64), 1, 1}, darkTheme.palette.accent);
+  renderer.beginLayer();
+  renderer.drawRectFilled({0, 0, 4, 4}, darkTheme.palette.base);
+  renderer.drawRectFilled({0, 4, 4, 4}, darkTheme.palette.base);
+  renderer.endLayer(.6f);
+  renderer.drawRectFilled({4, 0, 4, 4}, darkTheme.palette.base);
+  renderer.pushClipRect({0, 0, 16, 16});
+  renderer.drawRectFilled({4, 4, 4, 4}, darkTheme.palette.base);
+  renderer.popClipRect();
+  renderer.endFrame(false);
+  const auto& batches = renderer.drawList().commands;
+  CHECK(batches.size() == 4);
+  CHECK(batches[0].indexCount == 4096 * 6);
+  CHECK(batches[1].beginLayer && batches[1].endLayerOpacity == .6f && batches[1].indexCount == 12);
+  CHECK(batches[2].clipRect != batches[3].clipRect);
+
   auto readFrame = [&](render::RenderWindow& win, std::vector<std::uint8_t>& out, std::uint32_t& outW, std::uint32_t& outH) {
     const bool ok = win.readPixelsRGBA8(out, outW, outH);
     CHECK(ok && outW > 0 && outH > 0);

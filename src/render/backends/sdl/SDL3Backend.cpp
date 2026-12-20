@@ -27,6 +27,7 @@ namespace glacier::render {
 using namespace sdl;
 struct SDL3RenderDevice::Impl {
   SDL3SharedState state;
+  std::vector<SDL_Vertex> vertices;
   bool videoInitialized = false;
 };
 
@@ -164,7 +165,8 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
   SDL_Renderer* targetRenderer = m_impl->state.activeRenderer ? m_impl->state.activeRenderer : m_impl->state.renderer;
   SDL_SetRenderClipRect(targetRenderer, &clip);
 
-  std::vector<SDL_Vertex> sdlVerts;
+  auto& sdlVerts = m_impl->vertices;
+  sdlVerts.clear();
   sdlVerts.reserve(command.indexCount);
   for (std::uint32_t k = 0; k < command.indexCount; ++k) {
     const Vertex2D& v = vertices[indices[command.indexOffset + k]];

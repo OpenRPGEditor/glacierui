@@ -300,6 +300,22 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
   targetWindow.runJobs(*this, RenderStage::Overlay);
   targetWindow.applyCursor(targetWindow.cursor().shape());
   if (!m_drawList.vertices.empty() && !m_drawList.indices.empty()) {
+    // Compact only adjacent ranges. Layer boundaries and clipping remain
+    // ordering barriers even when both sides use the same texture.
+    auto& commands = m_drawList.commands;
+    size_t count = 0;
+    for (const auto& cmd : commands) {
+      if (count && !cmd.beginLayer) {
+        auto& last = commands[count - 1];
+        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.clipRect == cmd.clipRect && last.indexOffset + last.indexCount == cmd.indexOffset) {
+          last.indexCount += cmd.indexCount;
+          last.endLayerOpacity = cmd.endLayerOpacity;
+          continue;
+        }
+      }
+      commands[count++] = cmd;
+    }
+    commands.resize(count);
     m_atlas->upload();
     m_vertexBuffer->upload(std::as_bytes(std::span<const Vertex2D>(m_drawList.vertices)));
     m_indexBuffer->upload(std::as_bytes(std::span<const std::uint32_t>(m_drawList.indices)));
