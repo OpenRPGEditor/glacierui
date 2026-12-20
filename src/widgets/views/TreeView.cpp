@@ -40,6 +40,7 @@ TreeNode& TreeView::addRootItem(std::string label, Image icon) {
 void TreeView::setBranchRadius(float radius) noexcept { m_branchRadius = std::isfinite(radius) ? util::clamp(radius, 0.f, kRowHeight * .5f) : 0.f; }
 
 void TreeView::clear() {
+  cancelDrag();
   m_roots.clear();
   m_firstRow = 0;
   clearHover();
@@ -65,6 +66,13 @@ void TreeView::scrollToRow(int row) {
   if (row < 0 || row >= rowCount())
     return;
   m_firstRow = util::clamp(firstVisibleRow(), row - visibleRowCount() + 1, row);
+  m_hoveredRow = -1;
+}
+void TreeView::centerRow(int row) {
+  const int count = rowCount();
+  if (row < 0 || row >= count)
+    return;
+  m_firstRow = util::clamp(row - visibleRowCount() / 2, 0, util::max(0, count - visibleRowCount()));
   m_hoveredRow = -1;
 }
 bool TreeView::handleScrollBarEvent(const render::InputEvent& event) {
@@ -115,6 +123,8 @@ void TreeView::setExpanded(int row, bool expanded) {
   expansionChanged.emit(row, expanded);
 }
 bool TreeView::handleEvent(const render::InputEvent& event) {
+  if (m_drag.source >= 0 && handleDrag(event))
+    return true;
   if (handleScrollBarEvent(event))
     return true;
   using enum render::InputEventType;
@@ -139,6 +149,8 @@ bool TreeView::handleEvent(const render::InputEvent& event) {
     const bool arrow = std::abs(m_pointer.x - axis) <= 8;
     if (node && !node->children.empty() && m_pointer.x < geometry().x + 2 + columnWidth(0) && ((arrow && event.clicks < 2) || (!arrow && event.clicks == 2)))
       setExpanded(row, !node->expanded);
+    else if (m_dragEnabled && node && node->draggable && event.clicks == 1 && (!arrow || node->children.empty()))
+      m_drag = {.source = row, .start = m_pointer};
     else
       setSelectedRow(row);
     return true;
@@ -222,7 +234,12 @@ bool TreeView::handleMouseMove(const Vec2& pos) {
   return inside;
 }
 
-bool TreeView::handleClick(const Vec2& pos) { return handleEvent({.type = render::InputEventType::MouseDown, .x = pos.x, .y = pos.y, .button = 1}); }
+bool TreeView::handleClick(const Vec2& pos) {
+  if (!handleEvent({.type = render::InputEventType::MouseDown, .x = pos.x, .y = pos.y, .button = 1}))
+    return false;
+  handleEvent({.type = render::InputEventType::MouseUp, .x = pos.x, .y = pos.y, .button = 1});
+  return true;
+}
 
 std::string_view TreeView::rowLabel(int targetRow) const noexcept {
   if (targetRow >= 0) {
@@ -279,6 +296,8 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     }
     renderer.drawRectFilled({g.x, g.y + headerHeight() - renderer.pixelSize(), g.width, renderer.pixelSize()}, style.border);
   }
+  if (isDragging())
+    updateDropTarget();
   const int first = firstVisibleRow();
   float cursorY = g.y + headerHeight();
   int row = 0;
@@ -386,6 +405,8 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     dividerX += columnWidth(column);
     m_columns.paintDivider(renderer, theme, column, dividerX, g, style.border);
   }
+  if (isDragging())
+    paintDrag(renderer, theme);
   m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
 }
