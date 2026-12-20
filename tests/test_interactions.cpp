@@ -94,6 +94,46 @@ void viewInput() {
   check(treeFocus.handleEvent({.type = KeyLeft}) && !project.expanded);
   check(treeFocus.handleEvent({.type = KeyRight}) && project.expanded);
   check(treeFocus.handleEvent({.type = KeyDown}) && tree.selectedRow() == 1);
+
+  project.children.push_back({"Sibling"});
+  project.draggable = false;
+  check(!tree.dragDropEnabled());
+  tree.setDragDropEnabled(true);
+  std::vector<TreeView::Drop> requests;
+  tree.moveRequested.connect([&](TreeView::Drop drop) { requests.push_back(drop); });
+  tree.setDropValidator([](TreeView::Drop drop) { return drop.target != 0 || drop.position == TreeView::DropPosition::Into; });
+  const auto drag = [&](float target, bool cancel = false) {
+    check(tree.handleEvent({.type = MouseDown, .x = 62, .y = 54, .button = 1}));
+    check(tree.handleEvent({.type = MouseMove, .x = 64, .y = 55, .leftButtonHeld = true}));
+    check(!tree.isDragging() && tree.selectedRow() == 1);
+    check(tree.handleEvent({.type = MouseMove, .x = 62, .y = target, .leftButtonHeld = true}));
+    check(tree.isDragging());
+    if (cancel)
+      check(tree.handleEvent({.type = KeyEscape}));
+    else
+      check(tree.handleEvent({.type = MouseUp, .x = 62, .y = target, .button = 1}));
+    check(!tree.isDragging() && !tree.dropTarget() && tree.selectedRow() == 1);
+  };
+  drag(34, true);
+  drag(5);
+  drag(225);
+  check(requests.empty());
+  drag(25);
+  drag(34);
+  drag(43);
+  drag(14);
+  using enum TreeView::DropPosition;
+  check(requests == std::vector<TreeView::Drop>{{2, 1, Before}, {2, 1, Into}, {2, 1, After}, {2, 0, Into}});
+  check(tree.handleClick({62, 54}) && tree.selectedRow() == 2);
+  check(tree.handleEvent({.type = MouseDown, .x = 62, .y = 54, .button = 1}));
+  check(tree.handleEvent({.type = MouseMove, .x = 62, .y = 22, .leftButtonHeld = false}));
+  check(!tree.isDragging() && requests.size() == 4);
+  for (int i = 0; i < 15; ++i)
+    project.children.push_back({"Test"});
+  tree.centerRow(11);
+  check(tree.firstVisibleRow() == 8);
+  tree.centerRow(1);
+  check(tree.firstVisibleRow() == 0);
 }
 
 void barInput() {

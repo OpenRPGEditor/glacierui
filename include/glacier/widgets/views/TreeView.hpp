@@ -4,6 +4,8 @@
 #include "glacier/widgets/views/ViewColumns.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
+#include <chrono>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,6 +21,7 @@ struct TreeNode {
   std::vector<std::optional<Color>> columnColors;
   // Column zero, after the disclosure arrow on branch nodes.
   Image icon{};
+  bool draggable{true};
 };
 
 class TreeView : public Widget {
@@ -64,6 +67,29 @@ public:
   [[nodiscard]] int visibleRowCount() const noexcept;
   [[nodiscard]] int firstVisibleRow() const noexcept;
   void scrollToRow(int row);
+  void centerRow(int row);
+
+  // Requests use the visible rows before the move. The owner changes its
+  // model and can rebuild the view synchronously from the signal.
+  enum class DropPosition { Before, Into, After };
+  struct Drop {
+    int source;
+    int target;
+    DropPosition position;
+    bool operator==(const Drop&) const = default;
+  };
+  void setDragDropEnabled(bool enabled) {
+    m_dragEnabled = enabled;
+    if (!enabled)
+      cancelDrag();
+  }
+  [[nodiscard]] bool dragDropEnabled() const noexcept { return m_dragEnabled; }
+  void setDropValidator(std::function<bool(Drop)> validate) { m_validate = std::move(validate); }
+  [[nodiscard]] bool isDragging() const noexcept { return m_drag.active; }
+  [[nodiscard]] std::optional<Drop> dropTarget() const noexcept { return m_drag.target; }
+  void cancelDrag() noexcept { m_drag = {}; }
+  Signal<Drop> moveRequested;
+
   bool handleScrollBarEvent(const render::InputEvent& event);
   bool handleWheel(float delta, Vec2 position);
   bool handleEvent(const render::InputEvent& event);
@@ -103,6 +129,20 @@ private:
   detail::ViewColumns m_columns;
   detail::ViewScrollBar m_scroll;
   detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), rowCount(), visibleRowCount()); }
+  using Clock = std::chrono::steady_clock;
+  struct Drag {
+    int source{-1};
+    Vec2 start{};
+    bool active{};
+    std::optional<Drop> target;
+    Clock::time_point nextScroll{};
+  };
+  bool handleDrag(const render::InputEvent& event);
+  void updateDropTarget();
+  void paintDrag(render::Renderer& renderer, const Theme& theme) const;
+  Drag m_drag;
+  bool m_dragEnabled{};
+  std::function<bool(Drop)> m_validate;
   int m_firstRow{};
   Vec2 m_pointer{};
   float m_branchRadius = 0.f;
