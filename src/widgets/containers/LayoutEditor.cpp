@@ -1077,6 +1077,19 @@ void LayoutEditor::openWireMenu(Vec2 point) {
   m_wire.menu = {util::clamp(point.x, bounds.x, bounds.right() - width), util::clamp(point.y, bounds.y, bounds.bottom() - height), width, height};
 }
 
+namespace {
+detail::ConnectionEndpoint endpoint(const Widget& widget) {
+  if (const auto radius = widget.connectionRadius()) {
+    const auto center = util::rectCenter(widget.geometry());
+    return {{center.x - *radius, center.y - *radius, *radius * 2, *radius * 2}, true};
+  }
+  return {widget.geometry()};
+}
+Widget* connectionTarget(JsonLayout& preview, Vec2 point) {
+  auto* hit = preview.widgetAt(point);
+  return hit && endpoint(*hit).contains(point) ? hit : nullptr;
+}
+} // namespace
 bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (event.type == KeyEscape || event.type == FocusLost || event.type == Resize) {
@@ -1125,7 +1138,7 @@ bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
     return m_wire.source != nullptr;
   }
   if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
-    auto* hit = m_preview->widgetAt(point);
+    auto* hit = connectionTarget(*m_preview, point);
     if (!hit || (!dynamic_cast<Label*>(hit) && m_preview->signalsFor(*hit).empty()))
       return false;
     m_wire.source = hit;
@@ -1136,7 +1149,7 @@ bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
   }
   if (event.type != MouseUp || event.button != m_wire.button || !m_wire.source)
     return false;
-  auto* target = m_preview->widgetAt(point);
+  auto* target = connectionTarget(*m_preview, point);
   if (!target || target == m_wire.source) {
     m_wire = {};
     return true;
@@ -1215,8 +1228,8 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   renderer.pushClipRect(m_preview->geometry());
   detail::ConnectionRouter router(m_preview->geometry());
-  const auto arrow = [&](Rect from, Rect to, std::string_view label, Color color, size_t index = 0, size_t count = 1) {
-    const auto [path, badge] = router.route(from, to, index, count, label.empty() ? 0 : renderer.measureText(label).width + 16);
+  const auto arrow = [&](detail::ConnectionEndpoint from, detail::ConnectionEndpoint to, std::string_view label, Color color, size_t index = 0, size_t count = 1) {
+    const auto [path, badge] = router.routeEndpoints(from, to, index, count, label.empty() ? 0 : renderer.measureText(label).width + 16);
     const auto a = path.start;
     const auto b = path.end;
     renderer.drawBezier(a, path.first, path.second, b, color, 2);
@@ -1232,7 +1245,7 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto stops = FocusChain(*m_preview).tabStops();
   if (connectionMode())
     for (const auto* stop : stops)
-      router.reserveWidget(stop->geometry());
+      router.reserveEndpoint(endpoint(*stop));
   const auto draw = [&](auto&& self, Widget& widget) -> void {
     if (!widget.isVisible())
       return;
@@ -1257,7 +1270,7 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
     if (const auto* label = dynamic_cast<Label*>(&widget); label && label->buddyId()) {
       const auto target = std::ranges::find(stops, label->buddyId(), &Widget::objectId);
       if (target != stops.end())
-        arrow(r, (*target)->geometry(), tr("Buddy"), Color::fromHex(0x70e4bc));
+        arrow(endpoint(widget), endpoint(**target), tr("Buddy"), Color::fromHex(0x70e4bc));
     }
     for (const auto& node : widget.children())
       if (auto* child = dynamic_cast<Widget*>(node.get()))
@@ -1278,14 +1291,15 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
       auto* from = m_preview->widget(link.sender);
       auto* to = m_preview->widget(link.receiver);
       if (from && to)
-        arrow(from->geometry(), to->geometry(), link.signal + " → " + link.slot, p.accent, lanes.next++, lanes.count);
+        arrow(endpoint(*from), endpoint(*to), link.signal + " → " + link.slot, p.accent, lanes.next++, lanes.count);
     }
     if (m_wire.source) {
-      auto* target = m_wire.target ? m_wire.target : m_preview->widgetAt(m_wire.point);
-      auto end = target && target != m_wire.source ? target->geometry() : Rect{m_wire.point.x, m_wire.point.y, 0, 0};
+      auto* target = m_wire.target ? m_wire.target : connectionTarget(*m_preview, m_wire.point);
+      auto end = target ? endpoint(*target) : detail::ConnectionEndpoint{{m_wire.point.x, m_wire.point.y, 0, 0}};
       const auto signals = m_preview->signalsFor(*m_wire.source);
       const auto label = dynamic_cast<Label*>(m_wire.source) ? tr("Buddy") : signals.empty() ? std::string{} : std::string(signals.front()) + " → …";
-      arrow(m_wire.source->geometry(), end, label, p.accent);
+      if (target != m_wire.source)
+        arrow(endpoint(*m_wire.source), end, label, p.accent);
     }
     for (size_t i = 0; i < stops.size(); ++i) {
       auto r = stops[i]->geometry();
