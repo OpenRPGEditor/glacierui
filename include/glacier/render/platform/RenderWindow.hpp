@@ -67,6 +67,8 @@ enum class InputEventType : std::uint8_t {
   KeyOpen,
   KeyNew,
   KeySave,
+  KeyFind,
+  KeyFindNext,
 };
 
 struct InputEvent {

@@ -96,10 +96,16 @@ struct Win32 final : Surface {
           return DefWindowProcW(h, msg, wp, lp);
         e.type = wp == 'N' ? KeyNew : KeySave;
         break;
+      case VK_F3:
+        if (e.control || GetKeyState(VK_MENU) < 0)
+          return DefWindowProcW(h, msg, wp, lp);
+        e.type = KeyFindNext;
+        break;
+      case 'F':
       case 'O':
         if (!e.control || e.shift || GetKeyState(VK_MENU) < 0 || (lp & (1L << 30)))
           return DefWindowProcW(h, msg, wp, lp);
-        e.type = KeyOpen;
+        e.type = wp == 'F' ? KeyFind : KeyOpen;
         break;
       case 'C':
       case 'X':
