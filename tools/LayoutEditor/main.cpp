@@ -1,8 +1,14 @@
 #include "glacier/core/Application.hpp"
-#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/dock/DockManager.hpp"
+#include "glacier/widgets/bars/ToolBar.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/widgets/containers/LayoutProperties.hpp"
+#include "glacier/widgets/dialogs/FileDialog.hpp"
+#include "LayoutCompiler.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -12,7 +18,7 @@ namespace {
 using namespace glacier;
 
 constexpr auto Example = R"([
-  "Workspace",
+  {"text":"Workspace","translatable":true},
   {"type":"LineEdit","id":"name","placeholder":"Project name"},
   {"type":"CheckBox","id":"autosave","text":"Save automatically"},
   {"type":"PushButton","text":"Create workspace","action":"create"}
@@ -31,29 +37,12 @@ bool snapshot(render::RenderWindow& window, const std::filesystem::path& file) {
   return output.good();
 }
 
-bool handleButton(PushButton& button, const render::InputEvent& event) {
-  using enum render::InputEventType;
-  const bool hit = button.isEnabled() && button.geometry().contains({event.x, event.y});
-  if (event.type == MouseMove)
-    button.setHovered(hit);
-  if (event.type == MouseDown && event.button == 1)
-    button.setPressed(hit);
-  if (event.type == FocusLost || event.type == MouseLeave) {
-    button.setHovered(false);
-    button.setPressed(false);
-  }
-  if (event.type != MouseUp || event.button != 1 || !button.isPressed())
-    return false;
-  button.setPressed(false);
-  if (hit)
-    button.click();
-  return true;
-}
 } // namespace
 
 int main(int argc, char** argv) {
   using namespace glacier;
   std::filesystem::path file, capture;
+  std::vector<std::filesystem::path> widgetFiles;
   bool profile = false;
   bool smoke = false;
   bool design = true;
@@ -66,6 +55,8 @@ int main(int argc, char** argv) {
       smoke = true;
     else if (arg == "--connections")
       connect = true;
+    else if (arg == "--widget" && i + 1 < argc)
+      widgetFiles.emplace_back(argv[++i]);
     else if (arg == "--preview")
       design = false;
     else if (arg == "--snapshot" && i + 1 < argc)
@@ -73,7 +64,7 @@ int main(int argc, char** argv) {
     else if (!arg.starts_with("--") && file.empty())
       file = argv[i];
     else {
-      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
+      std::cerr << "Usage: glacier_editor [layout.json] [--widget Name.widget.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
       return 2;
     }
   }
@@ -84,13 +75,96 @@ int main(int argc, char** argv) {
     file = "layout.json";
 
   Application app("GlacierUI Layout Editor");
-  render::Renderer renderer({.vsync = false, .initialWidth = 1100, .initialHeight = 660, .windowTitle = "GlacierUI Layout Editor"});
+  render::Renderer renderer({.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")});
   auto& window = renderer.window();
   const auto theme = Theme::glacier();
   LayoutEditor editor;
+  using namespace glacier::dock;
+  LayoutProperties inspector(editor);
+  LayoutPalette palette(editor);
+  DockWidget propertyDock(tr("Properties")), widgetDock(tr("Widgets"));
+  propertyDock.setContentWidget(&inspector);
+  widgetDock.setContentWidget(&palette);
+  WindowManager windows(renderer.device());
+  DockManager docks(&windows);
+  docks.setCentralWidget(&editor);
+  docks.addDockWidget(&propertyDock, DockArea::Right);
+  docks.splitDockWidget(&propertyDock, &widgetDock, DockArea::Bottom, .53f);
+  docks.setRightRatio(.28f);
+  const auto route = [&](DockWidget* source, const render::InputEvent& event) {
+    const auto active = [&](DockWidget& dock) { return source ? source == &dock : !dock.isFloating() && docks.isDockActive(&dock); };
+    if (active(propertyDock) && inspector.handleEvent(event))
+      return;
+    if (active(widgetDock) && palette.handleEvent(event))
+      return;
+    if (!source || source == &widgetDock)
+      editor.handleEvent(event);
+  };
+  DiagnosticBag diagnostics;
+  for (const auto& path : widgetFiles) {
+    auto name = path.stem();
+    if (name.extension() == ".widget")
+      name = name.stem();
+    std::ifstream input(path, std::ios::binary);
+    std::string json(std::istreambuf_iterator<char>{input}, {});
+    if (!input || !editor.preview().registerLayout(name.string(), json, diagnostics)) {
+      std::cerr << "Cannot register " << path << " " << diagnostics.lastError() << '\n';
+      return 1;
+    }
+  }
   editor.setDesignMode(design);
   editor.setConnectionMode(connect);
-  PushButton save("Save"), reload("Reload"), vsync("VSync");
+  FileDialog exportDialog;
+  editor.setToolBarVisible(false);
+  ToolBar modes, tools, files;
+  Action designMode("Design"), connections("Connections"), preview("Preview"), json("JSON"), undo("Undo"), redo("Redo"), snap("Snap"), spring("Spring"), remove("Remove"), widgets("Widgets"),
+      exportC("Export C"), exportCpp("Export C++"), save("Save"), reload("Reload"), vsync("VSync");
+  ActionGroup exclusive;
+  for (auto* mode : {&designMode, &connections, &preview}) {
+    exclusive.addAction(mode);
+    modes.addAction(mode);
+  }
+  for (auto* action : {&json, &snap, &widgets, &vsync})
+    action->setCheckable(true);
+  for (auto* action : {&undo, &redo, &snap, &spring, &remove, &widgets, &json})
+    tools.addAction(action);
+  for (auto* action : {&exportC, &exportCpp, &vsync, &reload, &save})
+    files.addAction(action);
+  const std::array bars{&modes, &tools, &files};
+  for (auto* bar : bars) {
+    bar->setMovable(false);
+    bar->setButtonSize(28);
+  }
+  designMode.triggered.connect([&](bool) { editor.setDesignMode(true); });
+  connections.triggered.connect([&](bool) { editor.setConnectionMode(true); });
+  preview.triggered.connect([&](bool) { editor.setDesignMode(false); });
+  undo.triggered.connect([&](bool) { editor.undo(); });
+  redo.triggered.connect([&](bool) { editor.redo(); });
+  snap.triggered.connect([&](bool active) { editor.setSnapToGrid(active); });
+  spring.triggered.connect([&](bool) { editor.addSpring(); });
+  remove.triggered.connect([&](bool) { editor.removeSelection(); });
+  widgets.triggered.connect([&](bool active) { editor.setPaletteVisible(active); });
+  json.triggered.connect([&](bool active) {
+    editor.setJsonVisible(active);
+    editor.setGeometry(editor.geometry());
+  });
+  std::string title;
+
+  const auto retranslate = [&] {
+    title.clear();
+    for (auto* bar : bars)
+      for (auto* action : bar->items())
+        action->setText(tr(action->objectName()));
+    propertyDock.setTitle(tr("Properties"));
+    widgetDock.setTitle(tr("Widgets"));
+    exportC.setText(tr("Export C"));
+    exportCpp.setText(tr("Export C++"));
+    save.setText(tr("Save"));
+    reload.setText(tr("Reload"));
+    vsync.setText(tr("VSync"));
+  };
+  retranslate();
+  auto translationChange = translations().changed.connectScoped(retranslate);
   vsync.setCheckable(true);
   std::error_code ec;
   bool exists = !example && std::filesystem::exists(file, ec);
@@ -109,34 +183,99 @@ int main(int argc, char** argv) {
 
   std::string saved(editor.source());
   bool confirmReload = false;
-  std::string message = exists ? "" : "New layout";
+  std::string message = exists ? "" : tr("New layout");
   editor.sourceChanged.connect([&](std::string_view text) {
-    message = text == saved ? "" : "Unsaved changes";
+    message = text == saved ? "" : tr("Unsaved changes");
     confirmReload = false;
   });
-  vsync.clicked.connect([&] {
+  vsync.triggered.connect([&](bool) {
     if (!window.setVSync(vsync.isChecked())) {
       vsync.setChecked(!vsync.isChecked());
-      message = "VSync setting unavailable";
+      message = tr("VSync setting unavailable");
     }
   });
-  save.clicked.connect([&] {
+
+  std::filesystem::path pendingHeader;
+  FileDialog replaceSource;
+  auto exportLayout = [&](bool cpp) {
+    FileDialog::Options options;
+    options.mode = FileDialog::Mode::SaveFile;
+    options.directory = file.parent_path();
+    options.title = tr("Export layout source pair");
+    auto name = file.stem();
+    if (name.extension() == ".ui" || name.extension() == ".widget")
+      name = name.stem();
+    options.fileName = name;
+    options.fileName += cpp ? ".hpp" : ".h";
+    options.filters = {{tr("C++ source pair"), "*.hpp *.cpp"}, {tr("C source pair"), "*.h *.c"}};
+    if (!cpp)
+      std::swap(options.filters[0], options.filters[1]);
+    exportDialog.open(std::move(options), &window);
+  };
+  exportC.triggered.connect([&](bool) { exportLayout(false); });
+  exportCpp.triggered.connect([&](bool) { exportLayout(true); });
+  auto sourcePath = [](std::filesystem::path header) {
+    const bool cpp = header.extension() == ".hpp";
+    return header.replace_extension(cpp ? ".cpp" : ".c");
+  };
+  auto writePair = [&](const std::filesystem::path& output) {
+    std::string symbol = output.stem().string();
+    for (auto& c : symbol)
+      if (!std::isalnum(static_cast<unsigned char>(c)))
+        c = '_';
+    if (!guic::validSymbol(symbol))
+      symbol = "ExportedLayout";
+    if (compileLayoutPair(editor.source(), output, symbol, message))
+      message = trFormat("Exported {} and {}", output.filename().string(), sourcePath(output).filename().string());
+  };
+  exportDialog.accepted.connect([&] {
+    const auto& header = exportDialog.selectedPath();
+    if (header.extension() != ".hpp" && header.extension() != ".h") {
+      message = tr("Choose a .hpp or .h header for the source pair");
+      return;
+    }
+    const auto source = sourcePath(header);
+    std::error_code ec;
+    if (std::filesystem::equivalent(file, header, ec) || std::filesystem::equivalent(file, source, ec)) {
+      message = tr("Choose a different file from the source layout");
+      return;
+    }
+    if (std::filesystem::exists(source, ec)) {
+      pendingHeader = header;
+      FileDialog::Options options;
+      options.mode = FileDialog::Mode::SaveFile;
+      options.directory = source.parent_path();
+      options.fileName = source.filename();
+      options.title = trFormat("Confirm replacement of {}", source.filename().string());
+      replaceSource.open(std::move(options), &window);
+    } else if (!ec)
+      writePair(header);
+    else
+      message = ec.message();
+  });
+  replaceSource.accepted.connect([&] {
+    if (replaceSource.selectedPath().lexically_normal() == sourcePath(pendingHeader).lexically_normal())
+      writePair(pendingHeader);
+    else
+      message = tr("Export cancelled. Both files must share a name.");
+  });
+  save.triggered.connect([&](bool) {
     if (editor.save(file)) {
       exists = true;
       saved = editor.source();
-      message = "Saved";
+      message = tr("Saved");
       confirmReload = false;
     }
   });
-  reload.clicked.connect([&] {
+  reload.triggered.connect([&](bool) {
     if (editor.source() != saved && !confirmReload) {
       confirmReload = true;
-      message = "Reload again to discard changes";
+      message = tr("Reload again to discard changes");
       return;
     }
     if (editor.load(file) || !editor.isValid()) {
       saved = editor.source();
-      message = "Reloaded";
+      message = tr("Reloaded");
     }
     confirmReload = false;
   });
@@ -146,42 +285,90 @@ int main(int argc, char** argv) {
   std::array<std::vector<double>, 3> times;
   for (auto& series : times)
     series.reserve(Samples);
+  constexpr auto translationInterval = std::chrono::milliseconds(500);
+  auto nextTranslationCheck = Clock::now() + translationInterval;
   int frame = 0;
   do {
     const auto start = Clock::now();
+    if (start >= nextTranslationCheck) {
+      (void)translations().poll();
+      nextTranslationCheck = start + translationInterval;
+    }
     const auto metrics = window.displayMetrics();
     const auto width = metrics.logicalViewportWidth();
     const auto height = metrics.logicalViewportHeight();
-    editor.setGeometry({8, 52, util::max(0.f, width - 16), util::max(0.f, height - 60)});
-    vsync.setGeometry({width - 288, 10, 84, 30});
-    reload.setGeometry({width - 194, 10, 84, 30});
-    save.setGeometry({width - 100, 10, 84, 30});
+    propertyDock.setVisible(editor.designMode());
+    widgetDock.setVisible(editor.paletteRequested());
+    const auto caption = file.filename().string() + " — " + tr("GlacierUI Layout Editor") + (message.empty() ? "" : " — " + message);
+    if (title != caption) {
+      title = caption;
+      window.setTitle(title);
+    }
+    (editor.connectionMode() ? connections : editor.designMode() ? designMode : preview).setChecked(true);
+    undo.setEnabled(editor.canUndo());
+    redo.setEnabled(editor.canRedo());
+    snap.setChecked(editor.snapToGrid());
+    widgets.setChecked(editor.paletteRequested());
+    json.setChecked(editor.isJsonVisible());
+    for (auto* action : {&snap, &widgets, &spring})
+      action->setEnabled(editor.designMode() && editor.isValid());
+    remove.setEnabled(editor.designMode() && editor.selectedIndex() >= 0);
+    float x = 0, y = 0;
+    for (auto* bar : bars) {
+      const auto size = bar->sizeHint();
+      if (x > 0 && x + size.width > width) {
+        x = 0;
+        y += size.height;
+      }
+      bar->setGeometry({x, y, bar == &files ? width - x : size.width, size.height});
+      x += size.width;
+    }
+    const float top = files.geometry().bottom();
+    docks.layout({0, top, width, util::max(0.f, height - top)});
+    exportC.setEnabled(editor.isValid());
+    exportCpp.setEnabled(editor.isValid());
     reload.setEnabled(exists);
     save.setEnabled(editor.isValid());
 
+    exportDialog.poll();
+    replaceSource.poll();
     render::InputEvent event{};
     while (window.pollEvent(event)) {
       if (event.type == render::InputEventType::Quit)
         return 0;
-      if (handleButton(vsync, event) || handleButton(save, event) || handleButton(reload, event))
+      if (replaceSource.isOpen()) {
+        replaceSource.handle(event, {0, 0, width, height});
         continue;
-      editor.handleEvent(event);
+      }
+      if (exportDialog.isOpen()) {
+        exportDialog.handle(event, {0, 0, width, height});
+        continue;
+      }
+      const Vec2 point{event.x, event.y};
+      if (event.type == render::InputEventType::MouseMove)
+        for (auto* bar : bars)
+          bar->handleMouseMove(point);
+      if (event.type == render::InputEventType::MouseDown && event.button == 1 && point.y < top) {
+        for (auto* bar : bars)
+          if (bar->geometry().contains(point))
+            bar->handleClick(point);
+        continue;
+      }
+      if (!docks.handleEvent(event))
+        route(nullptr, event);
     }
+    if (!exportDialog.isOpen() && !replaceSource.isOpen())
+      docks.pollFloatingWindowEvents(route);
     const auto ready = Clock::now();
     renderer.beginFrame(theme);
-    const auto& p = theme.palette;
-    renderer.drawRectFilled({0, 0, width, 50}, p.surface);
-    renderer.pushClipRect({0, 0, util::max(0.f, width - 298), 50});
-    const auto name = file.filename().string();
-    renderer.drawText({16, 14}, name, p.textPrimary);
-    renderer.drawText({32 + renderer.measureText(name).width, 14}, message, p.textSecondary);
-    renderer.popClipRect();
-    vsync.render(renderer, theme);
-    reload.render(renderer, theme);
-    save.render(renderer, theme);
-    editor.render(renderer, theme);
+    for (auto* bar : bars)
+      bar->render(renderer, theme);
+    docks.render(renderer, theme);
+    exportDialog.render(renderer, theme);
+    replaceSource.render(renderer, theme);
     const auto drawn = Clock::now();
     renderer.endFrame(capture.empty());
+    docks.renderFloatingWindows(renderer, theme);
     if (profile && ++frame > Warmup) {
       const auto end = Clock::now();
       using Microseconds = std::chrono::duration<double, std::micro>;

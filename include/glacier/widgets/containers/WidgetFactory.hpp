@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 #include <charconv>
@@ -19,6 +20,8 @@ public:
     std::string placeholder;
     bool readOnly{};
     std::optional<bool> checked;
+    std::optional<bool> tristate;
+    std::optional<std::string> checkState;
     float minimum{}, maximum{100}, value{}, step{1};
   };
 
@@ -31,16 +34,22 @@ public:
     std::function<void(std::string)> setText;
     bool checkable{};
     bool numeric{};
+    bool tristate{};
   };
 
   using Creator = std::function<Control(Widget&, const Properties&)>;
 
   WidgetFactory();
   bool registerType(std::string name, Creator creator, std::string category = "Custom") {
-    if (name.empty() || !creator || !m_creators.try_emplace(name, std::move(creator)).second)
+    if (name.empty() || !creator || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator)).second)
       return false;
     m_types.push_back({std::move(name), std::move(category)});
     return true;
+  }
+
+  [[nodiscard]] const LayoutDefinition* findLayout(const std::string& name) const {
+    const auto it = m_layouts.find(name);
+    return it == m_layouts.end() ? nullptr : &it->second;
   }
 
   struct Entry {
@@ -80,6 +89,21 @@ public:
             }
           }
           if constexpr (requires {
+                          widget->setTristate(true);
+                          widget->setCheckState(widget->checkState());
+                        }) {
+            using State = decltype(widget->checkState());
+            if (p.tristate)
+              widget->setTristate(*p.tristate);
+            if (p.checkState) {
+              if (*p.checkState == "partial" && p.tristate == false)
+                return Control{};
+              widget->setCheckState(*p.checkState == "partial" ? State::PartiallyChecked : *p.checkState == "checked" ? State::Checked : State::Unchecked);
+            }
+          } else if (p.tristate || p.checkState) {
+            return Control{};
+          }
+          if constexpr (requires {
                           widget->setRange(p.minimum, p.maximum);
                           widget->setValue(p.value);
                         }) {
@@ -109,6 +133,30 @@ public:
         widget.setText(std::string(text));
         return true;
       };
+    }
+    if constexpr (requires {
+                    widget.isTristate();
+                    widget.checkStateChanged;
+                    widget.setCheckState(widget.checkState());
+                  }) {
+      if (widget.isTristate()) {
+        using State = decltype(widget.checkState());
+        result.checkable = true;
+        result.tristate = true;
+        result.signal = "checkStateChanged";
+        result.subscribe = [&widget](auto send) { widget.checkStateChanged.connect([send](State) { send(); }); };
+        result.read = [&widget] {
+          const auto state = widget.checkState();
+          return state == State::PartiallyChecked ? "partial" : state == State::Checked ? "true" : "false";
+        };
+        result.write = [&widget](std::string_view value) {
+          if (value != "false" && value != "partial" && value != "true")
+            return false;
+          widget.setCheckState(value == "partial" ? State::PartiallyChecked : value == "true" ? State::Checked : State::Unchecked);
+          return true;
+        };
+        return result;
+      }
     }
     if constexpr (requires {
                     widget.isCheckable();
@@ -160,6 +208,16 @@ public:
   }
 
 private:
+  friend class JsonLayout;
+
+  bool registerLayout(std::string name, const LayoutDefinition& definition, std::string category) {
+    if (name.empty() || m_creators.contains(name) || !m_layouts.try_emplace(name, definition).second)
+      return false;
+    m_types.push_back({std::move(name), std::move(category)});
+    return true;
+  }
+
+  std::unordered_map<std::string, LayoutDefinition> m_layouts;
   std::vector<Entry> m_types;
   std::unordered_map<std::string, Creator> m_creators;
 };

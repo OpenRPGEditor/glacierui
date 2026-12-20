@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/WidgetFactory.hpp"
 
 #include <optional>
@@ -25,6 +26,7 @@ public:
   // A failed load preserves the previous tree. A successful load replaces it,
   // invalidating previously returned widget pointers.
   [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics);
+  [[nodiscard]] bool load(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
   [[nodiscard]] Widget* widget(std::string_view id) const;
   [[nodiscard]] Widget* rootWidget() const noexcept { return m_root; }
   [[nodiscard]] bool isCanvas() const noexcept;
@@ -35,6 +37,12 @@ public:
   [[nodiscard]] Widget* childAt(int index) const noexcept;
   [[nodiscard]] int indexAt(Vec2 point) const noexcept;
   [[nodiscard]] Widget* widgetAt(Vec2 point) const noexcept;
+
+  // Register the body of Name.widget.json as "Name". Each instance scopes
+  // child ids under its own id. A child named "control" exposes its value,
+  // signals and slots through the instance. Types resolve when loading a form.
+  [[nodiscard]] bool registerLayout(std::string name, std::string_view json, DiagnosticBag& diagnostics, std::string category = "Custom");
+  [[nodiscard]] bool registerLayout(std::string name, const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string category = "Custom");
 
   WidgetFactory& factory() noexcept { return m_factory; }
 
@@ -55,13 +63,7 @@ public:
   // Only user input emits actions. A handler can safely replace the layout.
   Signal<const JsonLayoutEvent&> action;
 
-  struct Connection {
-    std::string sender;
-    std::string signal;
-    std::string receiver;
-    std::string slot;
-    std::optional<std::string> value;
-  };
+  using Connection = LayoutConnection;
 
   const auto& connections() const noexcept { return m_connections; }
 
@@ -73,6 +75,7 @@ private:
 
   WidgetFactory m_factory;
   std::unordered_map<const Widget*, WidgetFactory::Control> m_controls;
+  std::unordered_map<std::string, std::string> m_proxies;
   void invoke(const Connection& connection, std::string_view value);
   bool dispatch(const render::InputEvent& event);
   Widget* m_root = nullptr;

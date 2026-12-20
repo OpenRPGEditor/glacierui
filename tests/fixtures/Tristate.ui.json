@@ -1,0 +1,9 @@
+{
+  "children": [
+    {"type": "CheckBox", "id": "source", "tristate": true, "checkState": "partial"},
+    {"type": "CheckBox", "id": "target", "tristate": true}
+  ],
+  "connections": [
+    ["source", "checkStateChanged", "target", "setCheckState"]
+  ]
+}

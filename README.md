@@ -17,14 +17,24 @@ unpack the dependency under `vendor/<name>` or pass a path such as
 `-DFETCHCONTENT_SOURCE_DIR_HARFBUZZ=/path/to/harfbuzz`. The names and
 revisions are in `vendor/Dependencies.cmake` and `cmake/Shaders.cmake`.
 
-On Linux, install Vulkan 1.3, libepoxy and GLFW 3.4 or newer for the native
-renderers. If any are missing, CMake warns you and uses SDL3. Native builds
-use installed glslang and SDL ShaderCross or build them from pinned sources.
+On Linux, CMake checks each native renderer separately. OpenGL needs
+libepoxy and Vulkan needs the Vulkan 1.3 headers and loader. A missing dependency disables
+only that renderer. Both use SDL3 for windows and input by default. Install
+GLFW 3.4 or newer to use the gallery’s `--glfw` option.
+
+| Linux build | CMake option |
+| --- | --- |
+| SDL3 and native OpenGL | `-DGLACIER_WITH_VULKAN=OFF` |
+| SDL3 and native Vulkan | `-DGLACIER_WITH_OPENGL=OFF` |
+| SDL3 alone | `-DGLACIER_NATIVE_GRAPHICS=OFF` |
+
+Both native options default to `ON`. The umbrella switch disables both
+without changing your individual choices. Native builds use installed
+glslang and SDL ShaderCross or build them from pinned sources.
 At runtime glslang compiles the GLSL sources in `assets/shaders` to SPIR-V.
 ShaderCross translates those modules to HLSL or Metal source on demand.
 Only the source files are listed in the optional resource manifest. Compiled
-modules are cached in the application configuration directory. For a smaller
-Linux build using only the SDL renderer, pass `-DGLACIER_NATIVE_GRAPHICS=OFF`.
+modules are cached in the application configuration directory.
 
 ```sh
 cmake -S . -B build
@@ -274,8 +284,106 @@ Set its geometry, render it like any widget and forward input to
 value. Read the project name with `form.value("name")`. A failed load keeps
 the previous form alive and adds the error to the diagnostic bag.
 
+Mark the `text` of a label, button or group title for translation with
+`{"type":"Label","text":"Project","translatable":true}`. JSON and compiled
+forms refresh marked captions when the language changes. A marked `LineEdit`
+keeps its translated default until the first edit. Unmarked text, IDs and
+action names stay literal.
+
+Button `width` and `height` fix each dimension independently. For example,
+`{"type":"PushButton","text":"Next\nPage","width":96,"height":56,"horizontalTextAlignment":"left","verticalTextAlignment":"top"}`
+places a two-line caption at the upper left. Horizontal choices are `left`,
+`center` and `right`. Vertical choices are `top`, `center` and `bottom`.
+In C++, call `setFixedSize({96, 56})`, `setFixedWidth()` or `setFixedHeight()`
+and `setTextAlignment(Alignment::Leading, Alignment::Leading)`. A push button
+aligns its icon and caption together.
+
+For a three-state checkbox, use
+`{"type":"CheckBox","tristate":true,"checkState":"partial"}`.
+Set the initial `checkState` to `"unchecked"`, `"partial"` or `"checked"`,
+or use the boolean `checked` property. Three-state controls send
+`checkStateChanged` with `"false"`, `"partial"` or `"true"`. The same values
+work with `form.setValue()` and the `setCheckState` slot. Binary checkboxes
+continue to send `toggled`.
+
 To edit a form, run `build/glacier_editor layout.json`. The editor shows a live
 preview and the events from each control. An invalid edit leaves the previous
 preview in place. Embed the same tool in a host with `glacier::LayoutEditor`,
 `setSource()` and `source()`. Set `GLACIER_BUILD_EDITOR=OFF` to skip the
 standalone executable.
+
+Use a `Grid` to line up labels and fields. Children fill each row from left
+to right. Only grids take `columns`, which defaults to one.
+
+```json
+{
+  "type": "Grid",
+  "columns": 2,
+  "children": [
+    "Project", {"type": "LineEdit", "id": "name"},
+    "Owner", {"type": "LineEdit", "id": "owner"}
+  ]
+}
+```
+
+### Compiling forms
+
+Run `glacier_compile_project(my_app ROOTS src layouts)` after creating your
+CMake target. It finds `*.ui.json`, `*.widget.json` and all JSON files under
+directories named `layouts`. Give each file a unique base name. To build a
+single form instead, use
+`glacier_compile_layout(my_app layouts/Workspace.json Workspace)`.
+
+Include `"Workspace.hpp"` and call
+`form.load(glacier::generated::Workspace, diagnostics)`. This builds the
+same widgets without parsing JSON at runtime. Keep editing the JSON file.
+CMake regenerates the header when it changes.
+
+The editor’s **Export C++** and **Export C** buttons write a header and a
+matching source file. Choose a `.hpp` or `.h` path and compile the resulting
+`.cpp` or `.c` with your application. You can also run `guic` directly.
+
+```sh
+./build/guic --pair examples/layouts/Workspace.json Workspace.hpp Workspace
+./build/guic --pair examples/layouts/Workspace.json WorkspaceC.h WorkspaceC
+```
+
+Omit `--pair` for a standalone header. The C export provides a
+`GlacierLayoutDefinition` with flat node and connection arrays. Each node
+stores its parent index. The C++ export works directly with `JsonLayout`.
+
+### Reusing widgets
+
+Save an ordinary form as [Badge.widget.json](tests/fixtures/Badge.widget.json)
+and open the editor with `--widget Badge.widget.json` to add **Badge** to
+the palette. In your app, register it before loading the containing form.
+
+```cpp
+glacier::JsonLayout form;
+glacier::DiagnosticBag diagnostics;
+const bool loaded = form.registerLayout("Badge", badgeJson, diagnostics) &&
+                    form.load(R"([{"type":"Badge","id":"award","text":"Gold"}])", diagnostics);
+```
+
+Pass `glacier::generated::Badge` in place of the JSON string for a compiled
+widget. The child named `control` receives the instance’s text, value and
+checked state and forwards its signals. Use `form.widget("award.caption")`
+to reach another child of that instance.
+
+For a native C++ widget, call
+`form.factory().registerType<demo::CustomLabel>("CustomLabel")`. To let
+`glacier_compile_project` collect registrations, put
+`// glacier:widget demo::CustomLabel` in the [class header](tests/fixtures/CustomLabel.hpp).
+Include `"GlacierWidgets.hpp"` and call
+`glacier::generated::registerWidgets(form.factory())` once per form.
+
+## File dialog filters
+
+Each entry in `glacier::FileDialog::Options::filters` accepts
+`Description;patterns`. Separate extensions with spaces, commas or
+semicolons. Use `*` to show all files.
+
+```cpp
+glacier::FileDialog::Options options;
+options.filters = {"Images;*.png *.svg", "Layouts;*.json", "All files;*"};
+```
