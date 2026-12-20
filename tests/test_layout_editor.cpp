@@ -28,7 +28,11 @@ int main() {
   assert(lastEvent.id == "run" && lastEvent.action == "go");
 
   auto* script = dynamic_cast<ScriptEditor*>(editor->findChild("ScriptEditor"));
-  assert(script);
+  assert(script && !editor->isJsonVisible());
+  const auto fullWidth = editor->preview().geometry().width;
+  assert(fullWidth > 980);
+  editor->setJsonVisible(true);
+  assert(editor->isJsonVisible() && editor->preview().geometry().width < fullWidth);
   assert(editor->handleEvent({.type = KeyTab, .shift = true}));
   assert(script->isFocused());
   assert(editor->handleEvent({.type = TextInput, .text = "#"}));

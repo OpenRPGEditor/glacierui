@@ -27,6 +27,8 @@ public:
   [[nodiscard]] std::string_view error() const noexcept { return m_error; }
   [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
 
+  void setJsonVisible(bool visible);
+  [[nodiscard]] bool isJsonVisible() const noexcept;
   void setDesignMode(bool enabled);
   [[nodiscard]] bool designMode() const noexcept;
   void setSnapToGrid(bool enabled);
@@ -64,6 +66,7 @@ private:
   std::optional<Drag> m_drag;
   std::optional<Vec2> m_pointer;
   int m_selected = -1;
+  PushButton* m_json{};
   PushButton* m_design{};
   PushButton* m_snap{};
   PushButton* m_remove{};

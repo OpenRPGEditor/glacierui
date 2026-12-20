@@ -80,7 +80,7 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_source->setLanguage({.name = "JSON", .lineComment = {}, .quotes = "\"", .keywords = {"true", "false", "null"}});
   m_preview = m_splitter->emplaceChild<JsonLayout>();
   m_splitter->setWidgets(m_source, m_preview);
-  m_splitter->setRatio(.55f);
+  m_splitter->setRatio(.32f);
 
   const auto button = [&](std::string text, auto callback) {
     auto* control = emplaceChild<PushButton>(std::move(text));
@@ -100,6 +100,9 @@ LayoutEditor::LayoutEditor(Widget* parent)
   m_snap->setCheckable(true);
   m_snap->setChecked(true);
   m_remove = button("Remove", [this] { removeSelection(); });
+  m_json = button("JSON", [this] { setJsonVisible(!isJsonVisible()); });
+  m_json->setCheckable(true);
+  setJsonVisible(false);
   setDesignMode(false);
 
   m_source->textChanged.connect([this](std::string_view source) { refresh(source); });
@@ -136,7 +139,20 @@ void LayoutEditor::setGeometry(const Rect& rect) {
   arrangePreview();
 }
 
+void LayoutEditor::setJsonVisible(bool visible) {
+  if (visible)
+    m_splitter->restore();
+  else
+    m_splitter->setCollapsed(Splitter::Side::First);
+  arrangePreview();
+}
+
+bool LayoutEditor::isJsonVisible() const noexcept { return m_source->isVisible(); }
+
 void LayoutEditor::arrangePreview() {
+  m_json->setChecked(isJsonVisible());
+  if (!isJsonVisible())
+    m_source->setFocused(false);
   const auto handle = m_splitter->handleRect();
   const auto area = m_splitter->geometry();
   const float logHeight = util::min(designMode() ? 68.f : 146.f, area.height * .4f);
@@ -171,7 +187,7 @@ void LayoutEditor::refresh(std::string_view source) {
   m_valid = m_preview->load(source, diagnostics);
   m_error = diagnostics.lastError();
   for (auto* button : m_buttons)
-    if (button != m_undo && button != m_redo && button != m_design)
+    if (button != m_undo && button != m_redo && button != m_design && button != m_json)
       button->setEnabled(m_valid);
   m_drag.reset();
   select(-1);
@@ -513,7 +529,7 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
     return false;
-  if (designMode() && m_valid && !m_splitter->isDragging() && designEvent(event))
+  if (designMode() && m_preview->isVisible() && m_valid && !m_splitter->isDragging() && designEvent(event))
     return true;
   if (event.type == KeyTab && (!m_source->isFocused() || event.shift))
     return FocusChain(*this).handleEvent(event);
@@ -533,8 +549,10 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
       control->setPressed(false);
     }
   }
-  if (event.type == MouseDown && event.button == 1 && m_splitter->handleMouseDown(pointer))
+  if (event.type == MouseDown && event.button == 1 && m_splitter->handleMouseDown(pointer)) {
+    arrangePreview();
     return true;
+  }
   if (event.type == MouseUp && m_splitter->isDragging()) {
     m_splitter->handleMouseUp();
     return true;
@@ -570,7 +588,7 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
       return true;
     }
   }
-  const bool edited = m_source->handleEvent(event);
+  const bool edited = isJsonVisible() && m_source->handleEvent(event);
   if (edited && event.type != MouseDown)
     return true;
   return (!designMode() && m_preview->handleEvent(event)) || edited || toolbar;
@@ -581,7 +599,7 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
     return;
   renderer.pushClipRect(geometry());
   Widget::render(renderer, theme);
-  if (designMode() && m_valid)
+  if (designMode() && m_preview->isVisible() && m_valid)
     paintSelection(renderer, theme);
   if (m_splitter->isHovered() || m_splitter->isDragging())
     renderer.requestCursor(Cursor::Shape::ResizeHorizontal);
@@ -594,7 +612,10 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto sourceRect = m_source->geometry();
   const auto previewRect = m_preview->geometry();
   renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
-  renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
+  if (isJsonVisible())
+    renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
+  if (!m_preview->isVisible())
+    return;
   renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? "Last valid preview" : designMode() ? "Design surface" : "Live preview", p.textPrimary);
   renderer.drawRect(previewRect, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   if (designMode()) {
