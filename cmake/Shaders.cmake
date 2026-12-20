@@ -1,8 +1,13 @@
-find_package(glslang CONFIG REQUIRED)
+find_package(glslang CONFIG QUIET)
+if(NOT TARGET glslang::glslang)
+  set(GLSLANG_TESTS OFF)
+  set(ENABLE_OPT OFF)
+  set(ENABLE_GLSLANG_BINARIES OFF)
+  set(GLSLANG_ENABLE_INSTALL OFF)
+  glacier_dependency(glslang KhronosGroup/glslang 8a85691a0740d390761a1008b4696f57facd02c4)
+endif()
 find_package(SDL3_shadercross CONFIG QUIET)
 if(NOT TARGET SDL3_shadercross::SDL3_shadercross)
-  include(FetchContent)
-  enable_language(C)
   set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
   set(SPIRV_CROSS_CLI OFF)
   set(SPIRV_CROSS_ENABLE_TESTS OFF)
@@ -15,16 +20,9 @@ if(NOT TARGET SDL3_shadercross::SDL3_shadercross)
   set(SDLSHADERCROSS_SPIRVCROSS_SHARED OFF)
   set(SDLSHADERCROSS_CLI OFF)
   set(SDLSHADERCROSS_INSTALL OFF)
-  FetchContent_Declare(spirv_cross
-    GIT_REPOSITORY https://github.com/KhronosGroup/SPIRV-Cross.git
-    GIT_TAG f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7)
-  FetchContent_Declare(shadercross
-    GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross.git
-    GIT_TAG 45ffcfb83004651755c816c196666d0d7456ee63
-    GIT_SUBMODULES "")
-  FetchContent_MakeAvailable(spirv_cross)
+  glacier_dependency(spirv_cross KhronosGroup/SPIRV-Cross f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7)
   add_library(spirv_cross_c ALIAS spirv-cross-c)
-  FetchContent_MakeAvailable(shadercross)
+  glacier_dependency(shadercross libsdl-org/SDL_shadercross 45ffcfb83004651755c816c196666d0d7456ee63)
 endif()
 target_sources(glacier_ui PRIVATE src/render/ShaderCompiler.cpp)
 target_link_libraries(glacier_ui PRIVATE glslang::glslang glslang::SPIRV
