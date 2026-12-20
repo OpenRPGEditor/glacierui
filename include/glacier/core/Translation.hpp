@@ -13,6 +13,7 @@ using TranslationCatalog = std::map<std::string, std::string, std::less<>>;
 
 namespace moloader {
 // Merge a GNU MO file without changing the destination on failure.
+[[nodiscard]] bool mergeBytes(std::string_view bytes, TranslationCatalog& destination);
 [[nodiscard]] bool merge(const std::filesystem::path& file, TranslationCatalog& destination);
 } // namespace moloader
 
@@ -26,11 +27,14 @@ public:
   [[nodiscard]] bool poll();
   [[nodiscard]] const char* lookup(const char* source) const;
   [[nodiscard]] std::string translate(std::string_view source) const;
+  [[nodiscard]] const std::string& locale() const noexcept { return m_locale; }
+  void setLocale(std::string locale);
   void setPseudoTranslationEnabled(bool enabled);
   [[nodiscard]] bool pseudoTranslationEnabled() const noexcept { return m_pseudoEnabled; }
   Signal<> changed;
 
 private:
+  std::string m_locale;
   Paths m_files;
   std::vector<std::filesystem::file_time_type> m_times;
   TranslationCatalog m_catalog;

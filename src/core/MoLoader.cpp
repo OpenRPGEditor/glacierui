@@ -87,6 +87,11 @@ bool merge(const std::filesystem::path& file, TranslationCatalog& destination) {
   if (!stream.read(buffer.data(), static_cast<std::streamsize>(size)))
     return false;
 
+  return mergeBytes(buffer, destination);
+}
+bool mergeBytes(std::string_view buffer, TranslationCatalog& destination) {
+  if (buffer.size() > static_cast<size_t>(MaxFileSize))
+    return false;
   TranslationCatalog incoming;
   if (!CatalogReader(buffer).decode(incoming))
     return false;
