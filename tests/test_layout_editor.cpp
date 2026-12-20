@@ -65,13 +65,17 @@ int main() {
   };
   assert(!decode(SDLK_Z, SDL_KMOD_NONE) && !decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
-  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}}) {
+  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}}) {
     const auto shortcut = decode(key, command);
     assert(shortcut && shortcut->type == type && shortcut->control);
     assert(!decode(key, SDL_KMOD_NONE));
     assert(!decode(key, command | SDL_KMOD_RALT));
     assert(!decode(key, command | SDL_KMOD_LSHIFT));
   }
+  assert(!decode(SDLK_S, SDL_KMOD_NONE) && !decode(SDLK_S, command | SDL_KMOD_LALT));
+  assert(decode(SDLK_S, command)->type == KeySave);
+  const auto saveAs = decode(SDLK_S, command | SDL_KMOD_LSHIFT);
+  assert(saveAs && saveAs->type == KeySave && saveAs->shift);
   const auto undo = decode(SDLK_Z, command);
   const auto redo = decode(SDLK_Z, command | SDL_KMOD_RSHIFT);
   const auto alternate = decode(SDLK_Y, command);

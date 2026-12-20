@@ -18,6 +18,12 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
   out.control = (key.mod & SDL_KMOD_CTRL) != 0;
 #endif
   switch (key.key) {
+  case SDLK_N:
+  case SDLK_S:
+    if (!out.control || (key.key == SDLK_N && out.shift) || (key.mod & SDL_KMOD_ALT) || key.repeat)
+      return false;
+    out.type = key.key == SDLK_N ? InputEventType::KeyNew : InputEventType::KeySave;
+    break;
   case SDLK_O:
     if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT) || key.repeat)
       return false;

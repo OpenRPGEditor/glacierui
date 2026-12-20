@@ -119,6 +119,12 @@ struct GlfwWindow final : Surface {
       e.control = (mods & GLFW_MOD_CONTROL) != 0;
 #endif
       switch (k) {
+      case GLFW_KEY_N:
+      case GLFW_KEY_S:
+        if (a != GLFW_PRESS || !e.control || (k == GLFW_KEY_N && e.shift) || (mods & GLFW_MOD_ALT))
+          return;
+        e.type = k == GLFW_KEY_N ? KeyNew : KeySave;
+        break;
       case GLFW_KEY_O:
         if (a != GLFW_PRESS || !e.control || e.shift || (mods & GLFW_MOD_ALT))
           return;
