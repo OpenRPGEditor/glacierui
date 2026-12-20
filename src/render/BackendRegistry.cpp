@@ -3,9 +3,26 @@
 #include "glacier/render/backends/sdl/SDL3Backend.hpp"
 #include "Native.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace glacier::render {
+#ifdef GLACIER_NATIVE
+namespace {
+constexpr BackendType NativeBackends[] = {
+#ifdef GLACIER_HAVE_OPENGL
+    BackendType::OpenGL,
+#endif
+#ifdef GLACIER_HAVE_VULKAN
+    BackendType::Vulkan,
+#endif
+#ifdef _WIN32
+    BackendType::Direct3D11,
+    BackendType::Direct3D12,
+#endif
+};
+} // namespace
+#endif
 
 BackendRegistry& BackendRegistry::instance() {
   static BackendRegistry registry;
@@ -29,7 +46,7 @@ void BackendRegistry::registerBackend(BackendType type, std::string name, Device
 
 std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config) const {
 #ifdef GLACIER_NATIVE
-  if (config.backend == BackendType::OpenGL || config.backend == BackendType::Vulkan || config.backend == BackendType::Direct3D11 || config.backend == BackendType::Direct3D12) {
+  if (std::ranges::find(NativeBackends, config.backend) != std::end(NativeBackends)) {
     return createNativeDevice(config);
   }
 #endif
@@ -57,12 +74,9 @@ std::vector<std::string> BackendRegistry::registeredBackends() const {
   for (const auto& entry : m_entries) {
     names.push_back(entry.name);
   }
-#if defined(GLACIER_GL_VK)
-  names.emplace_back("OpenGL");
-  names.emplace_back("Vulkan");
-#elif defined(_WIN32)
-  names.emplace_back("Direct3D11");
-  names.emplace_back("Direct3D12");
+#ifdef GLACIER_NATIVE
+  for (const auto type : NativeBackends)
+    names.emplace_back(backendTypeName(type));
 #endif
   return names;
 }
