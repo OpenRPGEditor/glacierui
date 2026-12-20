@@ -1,15 +1,18 @@
 #pragma once
-#include <string>
-#include <vector>
+#include "glacier/render/ShaderCompiler.hpp"
 
 namespace glacier::render {
 enum class ShaderTarget { OpenGL, Vulkan, DirectX, Metal };
-enum class ShaderStageKind { Vertex, Fragment };
+using ShaderStageKind = ShaderStage;
 struct CompiledShader {
   std::string source;
   std::vector<unsigned> spirv;
   bool cached = false;
+  std::string error;
 };
 
 CompiledShader compileShader(ShaderStageKind stage, ShaderTarget target);
+#ifdef __APPLE__
+ShaderBinary compileMetal(const ShaderSource& shader);
+#endif
 } // namespace glacier::render

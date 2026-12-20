@@ -10,18 +10,23 @@
 
 namespace glacier::render {
 
+enum class ShaderLanguage { GLSL, HLSL, MSL };
+
 struct ShaderSource {
   ShaderStage stage = ShaderStage::Vertex;
   std::string code;
   std::string entryPoint = "main";
+  ShaderLanguage language = ShaderLanguage::GLSL;
 };
 
 struct ShaderProgramDesc {
   std::string debugName;
   std::vector<ShaderSource> stages;
+  bool builtInUI = false;
 };
 
 // Separate GPU primitive representing a compiled and linked shader program.
+struct ShaderBinary;
 class ShaderProgram {
 public:
   virtual ~ShaderProgram() = default;
@@ -31,6 +36,7 @@ public:
   [[nodiscard]] virtual std::string_view debugName() const noexcept = 0;
   [[nodiscard]] virtual std::string_view lastError() const noexcept = 0;
 
+  [[nodiscard]] virtual const ShaderBinary* binary(ShaderStage) const noexcept { return nullptr; }
   virtual void bind() = 0;
   virtual void setUniformInt(std::string_view name, int value) = 0;
   virtual void setUniformFloat(std::string_view name, float value) = 0;

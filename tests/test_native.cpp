@@ -15,6 +15,12 @@ int main(int argc, char** argv) try {
   c.provider = provider == "glfw" ? WindowProvider::GLFW : provider == "sdl" ? WindowProvider::SDL3 : WindowProvider::Win32;
   auto device = createNativeDevice(c);
   auto window = device->createWindow({.title = "Glacier native test", .width = 640, .height = 360});
+  auto custom = device->createShaderProgram({.debugName = "Test", .stages = {{ShaderStage::Vertex, "float4 main(float4 p:POSITION):SV_Position{return p;}", "main", ShaderLanguage::HLSL}}});
+  if (!custom->isLinked() || !custom->binary(ShaderStage::Vertex))
+    return 10;
+  auto rejected = device->createShaderProgram({.debugName = "Metal only", .stages = {{ShaderStage::Fragment, "fragment float4 test(){return 1;}", "test", ShaderLanguage::MSL}}});
+  if (rejected->isLinked() || rejected->lastError().empty())
+    return 11;
   auto v = device->createBuffer({});
   auto i = device->createBuffer({.type = BufferType::Index});
   auto pipeline = device->createPipeline({});

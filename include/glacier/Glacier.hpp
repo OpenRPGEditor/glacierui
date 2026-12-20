@@ -43,6 +43,7 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/render/RenderPipeline.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "glacier/render/ShaderCompiler.hpp"
 #include "glacier/render/ShaderProgram.hpp"
 #include "glacier/render/Texture.hpp"
 #include "glacier/util/Utilities.hpp"

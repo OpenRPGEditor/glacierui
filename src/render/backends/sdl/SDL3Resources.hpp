@@ -50,7 +50,7 @@ public:
   SDL3ShaderProgram(std::uint64_t handle, const ShaderProgramDesc& desc)
   : m_handle(handle)
   , m_name(desc.debugName)
-  , m_linked(!desc.stages.empty()) {}
+  , m_linked(desc.builtInUI && desc.stages.empty()) {}
 
   std::uint64_t handle() const noexcept override { return m_handle; }
 
@@ -58,7 +58,7 @@ public:
 
   std::string_view debugName() const noexcept override { return m_name; }
 
-  std::string_view lastError() const noexcept override { return {}; }
+  std::string_view lastError() const noexcept override { return m_linked ? "" : "SDL Renderer does not support custom shader stages"; }
 
   void bind() override {}
 

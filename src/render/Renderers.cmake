@@ -72,3 +72,7 @@ if(GLACIER_NATIVE_GRAPHICS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GLACIER_WI
     endif()
   endif()
 endif()
+
+if(NOT WIN32 AND NOT APPLE AND NOT GLACIER_HAVE_OPENGL AND NOT GLACIER_HAVE_VULKAN)
+  target_sources(glacier_ui PRIVATE src/render/NoShaderCompiler.cpp)
+endif()
