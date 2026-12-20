@@ -36,6 +36,7 @@ add_library(glacier_ui STATIC
   src/dock/DockWidget.cpp
   src/layout/BoxLayout.cpp
   src/layout/GridLayout.cpp
+  src/layout/Spring.cpp
   src/layout/Layout.cpp
   src/util/Utilities.cpp
   src/widgets/bars/MenuBar.cpp
@@ -305,6 +306,10 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_json_layout_tests PRIVATE glacier_ui)
   target_compile_options(glacier_json_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
   add_test(NAME glacier_json_layout COMMAND glacier_json_layout_tests)
+  add_executable(glacier_spring_tests tests/test_springs.cpp)
+  target_link_libraries(glacier_spring_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_spring_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_springs COMMAND glacier_spring_tests)
 endif()
 
 option(GLACIER_BUILD_EDITOR "Build the standalone GlacierUI layout editor" ${PROJECT_IS_TOP_LEVEL})

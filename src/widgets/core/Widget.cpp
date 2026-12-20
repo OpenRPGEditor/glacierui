@@ -1,4 +1,5 @@
 #include "glacier/widgets/core/Widget.hpp"
+#include "../../layout/SpringLayout.hpp"
 
 namespace glacier {
 
@@ -31,6 +32,8 @@ void Widget::setGeometry(const Rect& rect) {
   m_geometry = rect;
   if (m_layout) {
     m_layout->setGeometry(contentsRect());
+  } else if (!children().empty()) {
+    detail::arrangeSprings(*this);
   }
 }
 
@@ -63,6 +66,8 @@ void Widget::adjustSize() {
 }
 
 void Widget::updateLayout() {
+  if (!m_layout && !children().empty())
+    detail::arrangeSprings(*this);
   if (m_layout && m_layout->isDirty()) {
     m_layout->setGeometry(contentsRect());
   }

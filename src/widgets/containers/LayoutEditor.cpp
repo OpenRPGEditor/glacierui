@@ -239,6 +239,8 @@ Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
 }
 
 Size LayoutEditor::placementSize(std::string_view type) const {
+  if (type == "Spring")
+    return {64, 16};
   if (type == "Dial")
     return {80, 80};
   const auto item = std::ranges::find(m_palette, type, &Sample::name);
@@ -686,13 +688,30 @@ void LayoutEditor::insert(std::string_view type) {
   auto root = Json::parse(source(), nullptr, false);
   if (!m_valid || root.is_discarded())
     return;
+  if (type == "Spring" && m_preview->isCanvas()) {
+    const auto area = m_preview->rootWidget()->contentsRect();
+    auto* anchor = m_preview->childAt(m_selected >= 0 ? m_selected : 0);
+    if (anchor) {
+      const auto r = anchor->geometry();
+      place({r.right() - area.x, r.y - area.y + r.height / 2 - 8, 16, 16}, type);
+    } else {
+      place({0, 0, 64, 16}, type);
+    }
+    return;
+  }
   if (designMode() && type != "Spring") {
     const float offset = 16 + 32 * (m_preview->childCount() % 7);
     const auto size = placementSize(type);
     place({16, offset, size.width, size.height}, type);
     return;
   }
-  auto node = type == "Spring" ? Json{{"type", "Spring"}} : newNode(type);
+  auto node = newNode(type);
+  if (type == "Spring" && m_selected >= 0 && items(root) && size_t(m_selected) < items(root)->size()) {
+    auto& children = *items(root);
+    children.insert(children.begin() + m_selected + 1, std::move(node));
+    m_source->setText(formatLayout(root));
+    return;
+  }
   if (root.is_array())
     root.push_back(std::move(node));
   else if (root.is_object() && (root.contains("children") || root.empty() || root.value("type", "") == "HBox" || root.value("type", "") == "VBox" || root.value("type", "") == "GroupBox"))
@@ -824,6 +843,26 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
       root["children"] = Json::array();
     else
       root = wrapChildren(std::move(root));
+  }
+  // A spring dropped between managed controls belongs to that layout.
+  if (type == "Spring" && !m_preview->isCanvas()) {
+    const auto* box = dynamic_cast<BoxLayout*>(m_preview->rootWidget()->layout());
+    if (box && m_preview->childCount()) {
+      auto& children = *items(root);
+      const auto point = rect.pos() + m_preview->rootWidget()->contentsRect().pos();
+      int index = 0;
+      while (index < m_preview->childCount()) {
+        const auto center = util::rectCenter(m_preview->childAt(index)->geometry());
+        if (box->orientation() == Orientation::Horizontal ? point.x < center.x : point.y < center.y)
+          break;
+        ++index;
+      }
+      children.insert(children.begin() + index, newNode(type));
+      m_source->setText(formatLayout(root));
+      if (m_valid)
+        select(index);
+      return;
+    }
   }
   // Convert a managed layout only when the first manual edit is committed.
   // Freeze sibling geometry so dragging one control leaves the others in place.
@@ -1198,11 +1237,13 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
     if (!widget.isVisible())
       return;
     const Rect r = widget.geometry();
-    if (dynamic_cast<Spring*>(&widget)) {
+    if (const auto* spring = dynamic_cast<Spring*>(&widget)) {
       const auto* box = dynamic_cast<BoxLayout*>(widget.parentWidget()->layout());
-      const bool horizontal = box ? box->orientation() == Orientation::Horizontal : r.width > r.height;
-      const float extent = horizontal ? r.width : r.height;
-      const auto point = [&](float along, float offset) { return horizontal ? Vec2{r.x + along, r.y + r.height / 2 + offset} : Vec2{r.x + r.width / 2 + offset, r.y + along}; };
+      const bool horizontal = box ? box->orientation() == Orientation::Horizontal : spring->horizontal();
+      const float span = horizontal ? r.width : r.height;
+      const float inset = util::min(6.f, span / 4);
+      const float extent = span - inset * 2;
+      const auto point = [&](float along, float offset) { return horizontal ? Vec2{r.x + inset + along, r.y + r.height / 2 + offset} : Vec2{r.x + r.width / 2 + offset, r.y + inset + along}; };
       for (float end : {0.f, extent})
         renderer.drawLine(point(end, -6), point(end, 6), p.accent);
       const int count = util::clamp(int(extent / 7), 2, 64);
