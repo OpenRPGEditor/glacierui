@@ -4,7 +4,9 @@
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -16,6 +18,69 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkNumericWires() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  form.setGeometry({0, 0, 500, 300});
+  require(form.load(R"({
+ "type":"Canvas","children":[
+   {"type":"Dial","id":"pan","min":-100,"max":100,"value":17,"x":20,"y":20,"width":200,"height":200},
+   {"type":"SpinBox","id":"amount","min":-100,"max":100,"value":0,"x":280,"y":100,"width":140,"height":34}
+ ],"connections":[["pan","valueChanged","amount","setValue"],["amount","valueChanged","pan","setValue"]]
+ })",
+                    diagnostics));
+  auto* dial = dynamic_cast<Dial*>(form.widget("pan"));
+  auto* spin = dynamic_cast<SpinBox*>(form.widget("amount"));
+  require(dial && spin && spin->value() == 17);
+  int emissions = 0;
+  int actions = 0;
+  form.action.connect([&](const auto&) { ++actions; });
+  dial->valueChanged.connect([&](float) { ++emissions; });
+  spin->valueChanged.connect([&](int) { ++emissions; });
+  for (int i = -400; i <= 400; ++i) {
+    const float v = i * .25f;
+    const int prior = spin->value();
+    const int expected = int(std::round(v));
+    const int before = emissions;
+    dial->setValue(v);
+    require(spin->value() == expected && dial->value() == expected);
+    require(emissions == before + (prior != expected ? 2 : 0));
+  }
+  for (int i = 100; i >= -100; --i) {
+    spin->setValue(i);
+    require(dial->value() == i);
+  }
+  require(form.setValue("amount", "-3.5") && dial->value() == -4);
+  require(!form.setValue("amount", "2147483648") && !form.setValue("amount", "nan"));
+  spin->setValue(3.5f);
+  require(dial->value() == 4 && actions == 0);
+  auto click = [&](Vec2 point) {
+    const auto before = emissions;
+    for (auto type : {MouseDown, MouseUp})
+      require(form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}));
+    require(emissions == before + 2 && spin->value() == dial->value());
+  };
+  const auto center = util::rectCenter(dial->geometry());
+  click({center.x + 75, center.y});
+  require(spin->value() == 67 && actions == 1);
+  click(util::rectCenter(spin->minusButtonRect()));
+  require(dial->value() == 66 && actions == 2);
+  require(form.handleEvent({.type = KeyUp}) && dial->value() == 67 && actions == 3);
+  const auto spinCenter = util::rectCenter(spin->geometry());
+  form.handleEvent({.type = MouseMove, .x = spinCenter.x, .y = spinCenter.y});
+  require(form.handleEvent({.type = MouseWheel, .y = 1}) && dial->value() == 68 && actions == 4);
+  click({center.x - 75, center.y});
+  require(spin->value() == -67 && actions == 5);
+  require(form.load(R"({"children":[{"type":"Dial","id":"gain"},{"type":"DoubleSpinBox","id":"precise"},{"type":"SpinBox","id":"whole"}],
+ "connections":[["gain","valueChanged","precise","setValue"],["precise","valueChanged","gain","setValue"],["gain","valueChanged","whole","setValue"]]})",
+                    diagnostics));
+  require(form.setValue("gain", "14.75") && form.value("precise") == "14.75" && form.value("whole") == "15");
+  require(form.setValue("precise", "12.25") && form.value("gain") == "12.25" && form.value("whole") == "12");
+  require(actions == 5);
 }
 
 void checkButtonSizing() {
@@ -183,6 +248,7 @@ void checkGridColumns() {
 } // namespace
 
 int main() {
+  checkNumericWires();
   checkGridColumns();
   checkButtonSizing();
   checkTranslatedText();

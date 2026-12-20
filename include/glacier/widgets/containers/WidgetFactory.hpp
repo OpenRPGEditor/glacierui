@@ -211,11 +211,18 @@ public:
       result.write = [&widget](std::string_view value) {
         if (value.empty())
           return false;
-        decltype(widget.value()) number{};
+        using Value = decltype(widget.value());
+        // A numeric wire may carry a fractional value from a slider or dial.
+        std::conditional_t<std::same_as<Value, int>, double, Value> number{};
         const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
         if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number))
           return false;
-        widget.setValue(number);
+        if constexpr (std::same_as<Value, int>) {
+          number = std::round(number);
+          if (number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max())
+            return false;
+        }
+        widget.setValue(static_cast<Value>(number));
         return true;
       };
     }

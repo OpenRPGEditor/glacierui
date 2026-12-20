@@ -77,6 +77,7 @@ private:
   std::unordered_map<const Widget*, WidgetFactory::Control> m_controls;
   std::unordered_map<std::string, std::string> m_proxies;
   void invoke(const Connection& connection, std::string_view value);
+  void propagate(std::vector<PendingAction>& pending, bool notifyHost);
   bool dispatch(const render::InputEvent& event);
   Widget* m_root = nullptr;
   Widget* m_pressed = nullptr;
