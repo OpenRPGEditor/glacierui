@@ -1,0 +1,33 @@
+# Register the standalone applications without installing launchers when
+# GlacierUI is consumed as a subproject.
+include(GNUInstallDirs)
+
+function(glacier_application_icon target icon title)
+  if(NOT TARGET ${target})
+    return()
+  endif()
+  set(assets "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../assets")
+  if(WIN32)
+    set(resource "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc")
+    file(CONFIGURE OUTPUT "${resource}" CONTENT "1 ICON \"@assets@/packaging/@icon@.ico\"\n" @ONLY)
+    target_sources(${target} PRIVATE "${resource}")
+  elseif(APPLE)
+    set(bundle_icon "${assets}/packaging/${icon}.icns")
+    target_sources(${target} PRIVATE "${bundle_icon}")
+    set_source_files_properties("${bundle_icon}" TARGET_DIRECTORY ${target} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(${target} PROPERTIES MACOSX_BUNDLE TRUE MACOSX_BUNDLE_ICON_FILE "${icon}.icns" MACOSX_BUNDLE_BUNDLE_NAME "${title}")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(launcher "${CMAKE_CURRENT_BINARY_DIR}/${target}.desktop")
+    configure_file("${assets}/packaging/application.desktop.in" "${launcher}" @ONLY)
+    if(PROJECT_IS_TOP_LEVEL AND GLACIER_WITH_GRC)
+      install(FILES "${launcher}" DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT GlacierApplications)
+      install(FILES "${assets}/icons/${icon}.svg" DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps" RENAME "${target}.svg" COMPONENT GlacierApplications)
+      install(FILES "${assets}/icons/${icon}.png" DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps" RENAME "${target}.png" COMPONENT GlacierApplications)
+    endif()
+  endif()
+
+  # Standalone installations need the bundled fonts and shaders as well.
+  if(PROJECT_IS_TOP_LEVEL AND GLACIER_WITH_GRC)
+    install(TARGETS ${target} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT GlacierApplications BUNDLE DESTINATION . COMPONENT GlacierApplications)
+  endif()
+endfunction()

@@ -1,3 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M1 20L9 4l4 7 3-5 7 14Z" fill="#3299c2"/><path d="M5 12l4-8 4 7-3 2-2-3ZM12 13l4-7 4 8-4-3Z" fill="#d9faff"/><path d="M9 20l4-9 3 9Z" fill="#176495"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="8192" height="8192" viewBox="0 0 512 512">
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+<!-- Artwork by the GlacierUI contributors. https://creativecommons.org/licenses/by/4.0/ -->
+<title>GlacierUI · Ice shelf</title>
+<defs>
+<linearGradient id="ice" x2="0" y2="1">
+<stop offset="0%" stop-color="#f5ffff"/>
+<stop offset="33%" stop-color="#75efff"/>
+<stop offset="67%" stop-color="#1389dd"/>
+<stop offset="100%" stop-color="#11418f"/>
+</linearGradient>
+<linearGradient id="deep" x2="0" y2="1">
+<stop offset="0%" stop-color="#195ab4"/>
+<stop offset="50%" stop-color="#132e68"/>
+<stop offset="100%" stop-color="#071837"/>
+</linearGradient>
+<linearGradient id="sea" x2="0" y2="1">
+<stop offset="0%" stop-color="#29f1e1"/>
+<stop offset="50%" stop-color="#1094ba"/>
+<stop offset="100%" stop-color="#104982"/>
+</linearGradient>
+<linearGradient id="blue" x2="0" y2="1">
+<stop offset="0%" stop-color="#8decff"/>
+<stop offset="50%" stop-color="#2280f2"/>
+<stop offset="100%" stop-color="#2538a0"/>
+</linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="window">
+<rect x="29" y="72" width="454" height="357" rx="52" fill="url(#deep)" stroke="#091f46" stroke-width="12"/>
+<rect x="37" y="80" width="438" height="318" rx="44" fill="url(#blue)" stroke="#80dcff" stroke-width="5"/>
+<path fill="url(#deep)" d="M43 148H469V358Q469 390 430 390H82Q43 390 43 358Z"/>
+<path stroke="#a3ecff" stroke-width="4" d="M43 146H469"/>
+<g fill="#eefeff"><circle cx="77" cy="114" r="11"/><circle cx="109" cy="114" r="11"/><circle cx="141" cy="114" r="11"/></g>
+<path stroke="#c1edff" stroke-width="8" d="M402 114H439"/>
+</g>
+<g id="glacier">
+<path fill="url(#ice)" stroke="#0c305e" stroke-width="10" d="M45 307L143 181 174 198 251 34 307 89 355 199 390 167 467 304 440 410 266 476 77 411Z"/>
+<path fill="#1974bc" d="M45 307L143 181 124 277 184 247 158 321Z"/>
+<path fill="#f3ffff" d="M45 307L143 181 174 198 149 231 136 214Z"/>
+<path fill="#2272bf" d="M251 34L307 89 355 199 389 276 286 226Z"/>
+<path fill="#78eafa" d="M251 34L307 89 355 199 302 124 295 149Z"/>
+<path fill="#fff" d="M115 287L174 198 251 34 233 156 214 135 178 247 173 222Z"/>
+<path fill="#50cfef" d="M251 34L286 226 233 156Z"/>
+<path fill="#a9fbff" d="M251 34L264 158 247 130 233 156Z"/>
+<path fill="#148cce" d="M233 156L286 226 221 297Z"/>
+<path fill="#b1f9ff" d="M298 285L390 167 467 304 392 230 371 255 371 226Z"/>
+<path fill="#258ecf" d="M390 167L467 304 407 288Z"/>
+<path fill="#efffff" d="M45 307L151 285 214 300 288 248 395 271 467 304 348 353 267 378 139 349Z"/>
+<path fill="#72e6fa" d="M95 313L156 298 227 318 290 260 382 278 423 300 344 324 305 304 277 344Z"/>
+<path fill="url(#sea)" d="M45 307L139 335 184 326 266 359 310 328 361 337 467 304 440 410 266 476 77 411Z"/>
+<path fill="#64eaff" d="M45 307L139 335 126 386 77 411Z"/>
+<path fill="#13aecf" d="M139 335L184 326 166 443 126 386Z"/>
+<path fill="#8af0ff" d="M184 326L266 359 231 434 204 362 166 443Z"/>
+<path fill="#219ee0" d="M266 359V476L231 434Z"/>
+<path fill="#11478e" d="M266 359L310 328 338 393 266 476Z"/>
+<path fill="#41cdf5" d="M310 328L361 337 350 444Z"/>
+<path fill="#125ba8" d="M361 337L467 304 399 370 350 444Z"/>
+<path fill="none" stroke="#dfffff" stroke-width="6" d="M47 308L139 335 184 326 266 359 310 328 361 337 465 305"/>
+</g>
+<path fill="#fff" d="M98 162Q101 195 124 199Q101 202 98 232Q95 202 72 199Q95 195 98 162Z"/>
+</g>
 </svg>

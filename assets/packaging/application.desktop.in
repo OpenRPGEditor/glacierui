@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=@title@
+Exec=@target@
+Icon=@target@
+StartupWMClass=@target@
+Terminal=false
+Categories=Development;GUIDesigner;

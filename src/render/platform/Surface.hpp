@@ -7,6 +7,7 @@ struct Surface {
   virtual DisplayMetrics metrics() = 0;
   virtual void resize(int, int) = 0;
   virtual void title(const char*) = 0;
+  virtual bool setIcon(const Image&) = 0;
   virtual void show(bool) = 0;
   virtual void applyCursor(Cursor::Shape shape) = 0;
   virtual void position(int, int) = 0;

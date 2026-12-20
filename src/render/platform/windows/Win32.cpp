@@ -1,4 +1,5 @@
 #include "../Surface.hpp"
+#include "glacier/core/Image.hpp"
 #include "Win32Cursor.hpp"
 #include <windows.h>
 #include <windowsx.h>
@@ -14,6 +15,7 @@ std::wstring wide(const char* text) {
 
 struct Win32 final : Surface {
   HWND hwnd{};
+  HICON windowIcon{};
   DWORD style;
   static inline unsigned next = 1;
 
@@ -197,7 +199,54 @@ struct Win32 final : Surface {
   Win32Cursor m_pointer;
   void applyCursor(Cursor::Shape shape) override { m_pointer.apply(hwnd, shape); }
 
-  ~Win32() { DestroyWindow(hwnd); }
+  ~Win32() {
+    DestroyWindow(hwnd);
+    if (windowIcon)
+      DestroyIcon(windowIcon);
+  }
+
+  bool setIcon(const Image& icon) override {
+    const int size = int(icon.width());
+    BITMAPINFO bitmap{};
+    auto& header = bitmap.bmiHeader;
+    header.biSize = sizeof(header);
+    header.biWidth = size;
+    header.biHeight = -size;
+    header.biPlanes = 1;
+    header.biBitCount = 32;
+    header.biCompression = BI_RGB;
+    void* pixels{};
+    const auto color = CreateDIBSection(nullptr, &bitmap, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    if (!color)
+      return false;
+
+    // Windows alpha icons expect premultiplied BGRA pixels.
+    const auto rgba = icon.rgba8();
+    auto* bgra = static_cast<uint8_t*>(pixels);
+    for (size_t i = 0; i < rgba.size(); i += 4) {
+      const auto alpha = rgba[i + 3];
+      for (int channel = 0; channel < 3; ++channel)
+        bgra[i + channel] = uint8_t((rgba[i + 2 - channel] * alpha + 127) / 255);
+      bgra[i + 3] = alpha;
+    }
+    const std::vector<uint8_t> maskBits(((size + 15) / 16) * 2 * size, 0);
+    ICONINFO info{};
+    info.fIcon = TRUE;
+    info.hbmColor = color;
+    info.hbmMask = CreateBitmap(size, size, 1, 1, maskBits.data());
+    const auto handle = info.hbmMask ? CreateIconIndirect(&info) : nullptr;
+    if (info.hbmMask)
+      DeleteObject(info.hbmMask);
+    DeleteObject(color);
+    if (!handle)
+      return false;
+    for (const auto slot : {ICON_SMALL, ICON_BIG})
+      SendMessageW(hwnd, WM_SETICON, slot, reinterpret_cast<LPARAM>(handle));
+    if (windowIcon)
+      DestroyIcon(windowIcon);
+    windowIcon = handle;
+    return true;
+  }
 
   void* handle() override { return hwnd; }
 

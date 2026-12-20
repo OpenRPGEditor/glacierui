@@ -1,4 +1,5 @@
 #include "../Surface.hpp"
+#include "glacier/core/Image.hpp"
 #include "GlfwCursor.hpp"
 
 #ifdef GLACIER_HAVE_VULKAN
@@ -239,6 +240,21 @@ struct GlfwWindow final : Surface {
   }
 
   void border(bool v) override { glfwSetWindowAttrib(win, GLFW_DECORATED, v); }
+
+  bool setIcon(const Image& icon) override {
+#if defined(__APPLE__)
+    return false;
+#else
+#if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
+    if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND)
+      return false;
+#endif
+    GLFWimage image{int(icon.width()), int(icon.height()), const_cast<unsigned char*>(icon.rgba8().data())};
+    glfwGetError(nullptr);
+    glfwSetWindowIcon(win, 1, &image);
+    return glfwGetError(nullptr) == GLFW_NO_ERROR;
+#endif
+  }
 
   void title(const char* t) override { glfwSetWindowTitle(win, t); }
 

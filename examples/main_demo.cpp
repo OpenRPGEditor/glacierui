@@ -150,7 +150,9 @@ int main(int argc, char** argv) try {
   applyAction->setIcon(galleryIcon("apply"));
   resetAction->setIcon(galleryIcon("reset"));
   floatAction->setIcon(galleryIcon("detach"));
-  aboutAction->setIcon(galleryIcon("glacier"));
+  const auto appIcon = galleryIcon("glacier");
+  renderer.window().setIcon(appIcon);
+  aboutAction->setIcon(appIcon);
   fileMenu->addAction(applyAction);
   fileMenu->addAction(resetAction);
   viewMenu->addAction(darkAction);

@@ -12,6 +12,10 @@
 #include <string_view>
 #include <vector>
 
+namespace glacier {
+class Image;
+}
+
 namespace glacier::render {
 
 struct RenderWindowDesc {
@@ -127,6 +131,9 @@ public:
 
   [[nodiscard]] virtual bool isBordered() const noexcept { return true; }
 
+  // Submit a square application icon on the window thread. The provider
+  // copies the pixels and returns false when native icons are unavailable.
+  bool setIcon(const Image& icon);
   virtual void setTitle(std::string title) = 0;
   virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
 
@@ -172,6 +179,7 @@ public:
 
 private:
   Cursor m_cursor;
+  virtual bool applyIcon(const Image&) { return false; }
   virtual void applyCursor(Cursor::Shape) {}
   virtual void setNativeMoveRegion(Rect) {}
 
