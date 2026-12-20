@@ -270,6 +270,7 @@ void LayoutEditor::arrangePalette(Rect area) {
     // An earlier definition may become usable after a dependency is registered.
     // Keep existing samples stable during drags and retry unresolved entries.
     m_knownTypes = factory.types().size();
+    WidgetFactory::PreviewScope previewScope;
     std::optional<WidgetFactory> snapshot;
     for (const auto& [name, category] : factory.types()) {
       if (std::ranges::find(m_palette, name, &Sample::name) != m_palette.end())
@@ -338,8 +339,9 @@ void LayoutEditor::arrangePalette(Rect area) {
       continue;
     item.row.y -= m_scroll;
     auto preview = item.row.inset(Margins::uniform(3));
-    preview.x += 80;
-    preview.width -= 80;
+    const float labelWidth = util::min(preview.width * 0.55f, util::max(80.f, measureDefaultText(paletteText(item.name)).width + 12.f));
+    preview.x += labelWidth;
+    preview.width -= labelWidth;
     if (item.name == "Dial") {
       preview.x += (preview.width - preview.height) / 2;
       preview.width = preview.height;
@@ -461,12 +463,12 @@ void LayoutEditor::drawPalette(render::Renderer& renderer, const Theme& theme) {
     renderer.drawText({area.x + 10, area.y + 48}, tr("No matching widgets"), p.textSecondary);
   for (const auto& sample : m_palette) {
     const auto row = sample.row;
-    if (row.width <= 0 || row.height <= 0)
+    if (row.width <= 0 || row.height <= 0 || row.bottom() <= m_sampleArea.y || row.y >= m_sampleArea.bottom())
       continue;
     const bool active = (m_pointer && row.contains(*m_pointer)) || (m_drag && m_drag->type == sample.name);
     if (active)
       renderer.drawRect(row, p.surfaceHover, p.accent, 5);
-    renderer.pushClipRect({row.x, row.y, 82, row.height});
+    renderer.pushClipRect({row.x, row.y, sample.control->geometry().x - row.x - 1, row.height});
     const auto name = paletteText(sample.name);
     renderer.drawText({row.x + 6, row.y + row.height / 2 - 10}, name, active ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
@@ -661,7 +663,10 @@ void LayoutEditor::refresh(std::string_view source) {
   m_focusCursor = nullptr;
   m_nextTab = 0;
   m_sourceHeader.clear();
-  m_valid = m_preview->load(source, diagnostics, &m_sourceHeader);
+  {
+    WidgetFactory::PreviewScope previewScope;
+    m_valid = m_preview->load(source, diagnostics, &m_sourceHeader);
+  }
   arrangePreview();
   if (m_knownTypes != m_preview->factory().types().size())
     arrangePalette(m_paletteArea);
@@ -783,7 +788,11 @@ bool LayoutEditor::replaceSelection(std::string newSource) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   JsonLayout candidate;
   candidate.factory() = m_preview->factory();
-  if (!candidate.load(newSource, diagnostics)) {
+  const bool valid = [&] {
+    WidgetFactory::PreviewScope previewScope;
+    return candidate.load(newSource, diagnostics);
+  }();
+  if (!valid) {
     m_error = diagnostics.lastError();
     return false;
   }
@@ -1608,8 +1617,11 @@ void LayoutPalette::setGeometry(const Rect& rect) {
   m_editor.arrangePalette(rect);
 }
 void LayoutPalette::render(render::Renderer& renderer, const Theme& theme) {
-  if (isVisible() && m_editor.paletteRequested())
+  if (isVisible() && m_editor.paletteRequested()) {
+    if (m_editor.m_knownTypes != m_editor.preview().factory().types().size())
+      m_editor.arrangePalette(geometry());
     m_editor.drawPalette(renderer, theme);
+  }
 }
 bool LayoutPalette::handleEvent(const render::InputEvent& event) {
   if (!isEnabled() || !isVisible() || !m_editor.paletteRequested() || m_editor.m_wire.source)

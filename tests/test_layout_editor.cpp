@@ -18,6 +18,14 @@
 #include <filesystem>
 #include <fstream>
 
+namespace {
+class LevelToggle final : public glacier::CheckBox {
+public:
+  LevelToggle() { assert(glacier::WidgetFactory::isDesignerPreview()); }
+  static constexpr glacier::WidgetType designerType{"LevelToggle", "Game", "CheckBox", true};
+};
+} // namespace
+
 int main() {
   using namespace glacier;
   using enum render::InputEventType;
@@ -128,6 +136,71 @@ int main() {
     assert(small.preview().geometry().contains(util::rectCenter(apply->geometry())));
   }
 
+  {
+    LayoutEditor editor;
+    editor.setToolBarVisible(false);
+    editor.setGeometry({0, 0, 780, 480});
+    editor.setDesignMode(true);
+    editor.setPaletteVisible(true);
+    LayoutPalette palette(editor);
+    palette.setGeometry({790, 0, 290, 700});
+    auto& factory = editor.preview().factory();
+    const auto* slider = factory.descriptor("AbstractSlider");
+    const auto* button = factory.descriptor("AbstractButton");
+    assert(slider && slider->capabilities.numeric && !slider->constructible);
+    assert(button && button->capabilities.clickable && !button->constructible);
+    assert(!factory.find("AbstractButton") && !factory.find("AbstractSlider"));
+    for (const auto& entry : factory.types())
+      assert(factory.descriptor(entry.name));
+    assert(factory.descriptor("TreeView")->capabilities.columns);
+    assert(factory.descriptor("DiffView")->capabilities.scrolling);
+    assert(factory.descriptor("DoubleSpinBox")->capabilities.numeric);
+    assert(factory.descriptor("Slider")->baseClass == "AbstractSlider");
+    assert(factory.descriptor("TabWidget")->capabilities.container);
+    WidgetFactory isolated;
+    bool invoked = false;
+    {
+      WidgetFactory host;
+      assert(host.registerNative<LevelToggle>() == 1);
+      assert(host.overrideCreator("LevelToggle", [&](Widget&, const auto&) {
+        invoked = true;
+        return WidgetFactory::Control{};
+      }));
+      assert(host.registerType("Secret", [&](Widget&, const auto&) {
+        invoked = true;
+        return WidgetFactory::Control{};
+      }));
+      assert(!factory.find("LevelToggle"));
+      assert(factory.importNative(host) == 1 && factory.importNative(host) == 0);
+    }
+    assert(!factory.find("Secret") && !isolated.find("LevelToggle"));
+    const auto* descriptor = factory.descriptor("LevelToggle");
+    assert(descriptor && descriptor->capabilities.checkable && descriptor->capabilities.tristate && descriptor->customRendering && descriptor->baseClass == "CheckBox");
+    render::RendererConfig config;
+    config.backend = render::BackendType::Null;
+    render::Renderer renderer(config);
+    const auto theme = Theme::glacier();
+    renderer.beginFrame(theme);
+    palette.render(renderer, theme);
+    renderer.endFrame(false);
+    assert(editor.paletteItem("LevelToggle").width > 0 && !invoked);
+    assert(editor.setSource(R"({"type":"LevelToggle","id":"level","checked":true,"toolTip":"Level","text":"One"})"));
+    auto* level = dynamic_cast<LevelToggle*>(editor.preview().widget("level"));
+    assert(level && level->isChecked() && level->text() == "One" && level->toolTip() == "Level");
+    auto center = util::rectCenter(level->geometry());
+    for (auto type : {MouseDown, MouseUp})
+      editor.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1});
+    LayoutProperties properties(editor);
+    properties.setGeometry({1100, 0, 350, 1100});
+    assert(properties.propertyRect("checked").width > 0);
+    auto row = properties.propertyRect("Custom rendering");
+    assert(row.width > 0);
+    std::string before(editor.source());
+    properties.handleEvent({.type = MouseDown, .x = row.right() - 50, .y = row.y + 10, .button = 1});
+    properties.handleEvent({.type = TextInput, .text = "override"});
+    properties.handleEvent({.type = KeyEnter});
+    assert(editor.source() == before && !invoked && !WidgetFactory::isDesignerPreview());
+  }
   {
     LayoutEditor form;
     form.setGeometry({0, 0, 860, 540});
@@ -447,6 +520,7 @@ int main() {
   assert(copy.overrideCreator("CheckBox", *factory.find("BadgeCheck")));
   assert(copy.baseClass("CheckBox").empty() && copy.types().size() == factory.types().size());
   assert(preview.registerLayout("Badge", R"(["Status",{"id":"control","type":"BadgeButton"}])", diagnostics));
+  assert(factory.descriptor("Badge")->capabilities.container);
   assert(preview.registerLayout("Recursive", R"({"type":"Recursive"})", diagnostics));
   assert(editor->setSource("[]"));
   assert(!editor->paletteItem("Badge").width && !editor->paletteItem("Recursive").width);

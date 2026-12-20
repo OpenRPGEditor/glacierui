@@ -34,7 +34,7 @@ Json* selectedNode(Json& document, const Path& path) {
   return path.empty() ? nullptr : node;
 }
 
-enum class Kind { DialStyle, Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
+enum class Kind { Information, DialStyle, Group, Boolean, Text, Number, CheckState, Horizontal, Vertical };
 std::span<const std::string_view> choices(Kind kind) {
   static constexpr std::string_view horizontal[]{trKey("left"), trKey("center"), trKey("right")};
   static constexpr std::string_view vertical[]{trKey("top"), trKey("center"), trKey("bottom")};
@@ -76,7 +76,7 @@ struct Property {
 
 // The inspector describes the properties accepted by LayoutDecoder. Derived
 // groups come first, followed by the fields shared with each base class.
-std::vector<Property> describe(const Json& node, const std::string& type) {
+std::vector<Property> describe(const Json& node, const std::string& type, const WidgetDescriptor* descriptor) {
   std::vector<Property> rows;
   const auto group = [&](std::string name) { rows.push_back({std::move(name), Kind::Group, {}}); };
   const auto add = [&](const char* name, Kind kind, std::string fallback = {}) {
@@ -87,7 +87,8 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
     rows.push_back({name, kind, std::move(fallback), specified});
   };
   const auto flag = [&](const char* name, bool enabled = false) { add(name, Kind::Boolean, enabled ? trKey("true") : trKey("false")); };
-  if (type == "CheckBox") {
+  const auto capabilities = descriptor ? descriptor->capabilities : WidgetCapabilities{};
+  if (type == "CheckBox" || capabilities.tristate) {
     group(type);
     flag(trKey("tristate"), node.value("checkState", "") == "partial");
     add(trKey("checkState"), Kind::CheckState, node.value("checked", false) ? trKey("checked") : trKey("unchecked"));
@@ -96,9 +97,9 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
     add(trKey("text"), Kind::Text);
     flag(trKey("translatable"));
   };
-  const bool button = type == "PushButton" || type == "RadioButton" || type == "CheckBox";
-  const bool range = type == "Slider" || type == "Dial" || type == "ProgressBar" || type == "SpinBox";
-  const bool box = type == "VBox" || type == "HBox" || type == "Grid" || type == "GroupBox";
+  const bool button = capabilities.clickable || type == "PushButton" || type == "RadioButton" || type == "CheckBox";
+  const bool range = capabilities.numeric || type == "Slider" || type == "Dial" || type == "ProgressBar" || type == "SpinBox";
+  const bool box = type == "VBox" || type == "HBox" || type == "Grid" || type == "GroupBox" || type == "HeaderedGroupBox";
   if (button) {
     group("AbstractButton");
     caption();
@@ -120,22 +121,26 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
     add(trKey("action"), Kind::Text);
   } else if (box) {
     group(type);
-    if (type == "GroupBox")
+    if (type == "GroupBox" || type == "HeaderedGroupBox")
       caption();
+    if (type == "HeaderedGroupBox")
+      flag(trKey("checked"));
     if (type == "Grid")
       add(trKey("columns"), Kind::Number, "1");
     add(trKey("spacing"), Kind::Number, "6");
     add(trKey("padding"), Kind::Number, "8");
   } else if (type != "Canvas" && type != "Spring" && type != "Spacer") {
-    group(type);
-    caption();
+    if (type != "Widget")
+      group(type);
+    if (!descriptor || capabilities.text || node.contains("text"))
+      caption();
     if (type == "Label")
       add(trKey("buddy"), Kind::Text);
-    if (type == "LineEdit") {
+    if (capabilities.placeholder || type == "LineEdit")
       add(trKey("placeholder"), Kind::Text);
+    if (capabilities.readOnly || type == "LineEdit")
       flag(trKey("readOnly"));
-    }
-    if (type != "Label")
+    if (type != "Label" && (!descriptor || capabilities.text || capabilities.selection || node.contains("action")))
       add(trKey("action"), Kind::Text);
   }
   group("Widget");
@@ -149,8 +154,34 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
   add(trKey("stretch"), Kind::Number, type == "Spring" ? "1" : "0");
   add(trKey("styleSheet"), Kind::Text);
   add(trKey("toolTip"), Kind::Text);
-  if (range || (box && type != "GroupBox") || type == "Canvas" || type == "Spring" || type == "Spacer")
+  if (range || (box && type != "GroupBox" && type != "HeaderedGroupBox") || type == "Canvas" || type == "Spring" || type == "Spacer")
     flag(trKey("translatable"));
+  if (descriptor) {
+    // These fields describe the loaded class. They must never become
+    // instance overrides or be written back to the document.
+    group(trKey("Capabilities"));
+    const auto info = [&](const char* key, std::string value) { rows.push_back({key, Kind::Information, std::move(value)}); };
+    if (!descriptor->baseClass.empty())
+      info(trKey("Base class"), descriptor->baseClass);
+    info(trKey("Custom rendering"), descriptor->customRendering ? trKey("Yes") : trKey("No"));
+    const auto feature = [&](const char* key, bool available) {
+      if (available)
+        info(key, trKey("Yes"));
+    };
+    feature(trKey("Text"), capabilities.text);
+    feature(trKey("Placeholder"), capabilities.placeholder);
+    feature(trKey("Read-only mode"), capabilities.readOnly);
+    feature(trKey("Click"), capabilities.clickable);
+    feature(trKey("Checkable"), capabilities.checkable);
+    feature(trKey("Three states"), capabilities.tristate);
+    feature(trKey("Numeric range"), capabilities.numeric);
+    feature(trKey("Single step"), capabilities.step);
+    feature(trKey("Icon"), capabilities.icon);
+    feature(trKey("Selection"), capabilities.selection);
+    feature(trKey("Columns"), capabilities.columns);
+    feature(trKey("Scrolling"), capabilities.scrolling);
+    feature(trKey("Container"), capabilities.container);
+  }
   return rows;
 }
 
@@ -185,6 +216,7 @@ struct LayoutProperties::Model {
       property.translateChoices();
   })) {}
   LayoutEditor& editor;
+  size_t knownTypes{};
   std::string source;
   std::string type;
   Path path;
@@ -230,8 +262,10 @@ struct LayoutProperties::Model {
 
   void sync(Rect bounds, bool force = false) {
     const auto next = editor.selectedPath();
-    if (!force && next == path && editor.source() == source)
+    auto& factory = editor.preview().factory();
+    if (!force && next == path && editor.source() == source && knownTypes == factory.types().size())
       return;
+    knownTypes = factory.types().size();
     if (next != path)
       scroll.setValue(0);
     path = next;
@@ -249,8 +283,13 @@ struct LayoutProperties::Model {
           *node = Json{{"text", *node}};
         type = typeName(*node);
         bool hidden = false;
-        const auto base = node->is_object() ? node->value("baseClass", type) : type;
-        for (auto& property : describe(*node, base)) {
+        auto* descriptor = factory.descriptor(type);
+        auto base = node->is_object() ? node->value("baseClass", type) : type;
+        if (descriptor && !node->contains("baseClass") && !factory.baseClass(type).empty())
+          base = descriptor->baseClass;
+        if (!descriptor)
+          descriptor = factory.descriptor(base);
+        for (auto& property : describe(*node, base, descriptor)) {
           if (property.kind == Kind::Group)
             hidden = collapsed.contains(property.key);
           if (!hidden || property.kind == Kind::Group) {
@@ -413,6 +452,8 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
     const auto& property = m.rows[index];
     m.error = false;
     m.missingText = false;
+    if (property.kind == Kind::Information)
+      return true;
     if (property.kind == Kind::Group) {
       if (!m.collapsed.erase(property.key))
         m.collapsed.insert(property.key);
@@ -510,7 +551,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
       const Vec2 center{rect.x + 12, rect.y + 12};
       for (float s : {-4.f, 4.f})
         renderer.drawLine(center + (collapsed ? Vec2{2, 0} : Vec2{0, 2}), center + (collapsed ? Vec2{-2, s} : Vec2{s, -2}), p.textPrimary);
-      renderer.drawText({rect.x + 24, rect.y + 3}, property.key, p.textPrimary);
+      renderer.drawText({rect.x + 24, rect.y + 3}, property.key == "Capabilities" ? tr(property.key) : property.key, p.textPrimary);
       continue;
     }
     if (hover)
@@ -551,7 +592,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
       combo.render(renderer, theme);
     } else if (value.empty() && !editing)
       renderer.drawText({x, rect.y + 3}, property.kind == Kind::Number ? tr("Auto") : tr("Empty"), color);
-    else if (property.kind == Kind::Boolean)
+    else if (property.kind == Kind::Boolean || (property.kind == Kind::Information && property.key != "Base class"))
       renderer.drawText({x, rect.y + 3}, tr(value), color);
     else
       renderer.drawText({x, rect.y + 3}, value, color);

@@ -10,7 +10,10 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/ScrollArea.hpp"
+#include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/containers/Viewport.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
@@ -19,8 +22,10 @@
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
@@ -63,7 +68,34 @@ WidgetFactory::WidgetFactory() {
   registerType<ListWidget>("ListWidget", "Views");
   registerType<TableView>("TableView", "Views");
   registerType<TreeView>("TreeView", "Views");
+  registerType<DiffView>("DiffView", "Views");
+  registerType<GroupBox>("GroupBox", "Containers");
+  registerType<Viewport>("Viewport", "Containers");
+  registerType<ScrollArea>("ScrollArea", "Containers");
+  registerType<Splitter>("Splitter", "Containers");
+  registerType<ScrollBar>("ScrollBar", "Input");
+  // Base types contribute inherited properties without exposing unusable
+  // constructor entries in the palette.
+  m_creators["AbstractButton"].info = {"AbstractButton", "Buttons", "Widget", capabilities<AbstractButton>()};
+  m_creators["AbstractSlider"].info = {"AbstractSlider", "Input", "Widget", capabilities<AbstractSlider>()};
   finishBuiltins();
+}
+
+const WidgetDescriptor* WidgetFactory::descriptor(std::string_view name) const {
+  auto entry = m_creators.find(std::string(name));
+  return entry == m_creators.end() ? nullptr : &entry->second.info;
+}
+
+size_t WidgetFactory::importNative(const WidgetFactory& source) {
+  if (this == &source)
+    return 0;
+  size_t imported = 0;
+  for (const auto& entry : source.types()) {
+    auto it = source.m_creators.find(entry.name);
+    if (it != source.m_creators.end() && it->second.install && !m_creators.contains(entry.name))
+      imported += it->second.install(*this);
+  }
+  return imported;
 }
 
 namespace {
