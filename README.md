@@ -364,6 +364,19 @@ preview in place. Embed the same tool in a host with `glacier::LayoutEditor`,
 `setSource()` and `source()`. Set `GLACIER_BUILD_EDITOR=OFF` to skip the
 standalone executable.
 
+Use **File** to create, open or save a form. **View** switches between
+Design, Connections, Preview and Resources. Switching modes keeps the live
+controls intact. Choose **Reload** to read the layout again. Drag from a
+label to set a buddy, or Shift-drag it to connect a signal.
+
+To host the same designer in a secondary window, link `Glacier::Designer`
+and pass your render window to `glacier::DesignerWindow`. Call `open()` once,
+then `update(renderer, theme)` between frames until it returns false.
+`requestClose()` checks for unsaved changes. In Debug builds with
+`GLACIER_DEV_LAYOUTS` enabled, `LayoutDefinition::toJson()` reconstructs a
+form from its compiled definition. Connection arguments use their compiled
+string values. The export destination belongs to the original layout file.
+
 Use a `Grid` to line up labels and fields. Children fill each row from left
 to right. Only grids take `columns`, which defaults to one.
 
