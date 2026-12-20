@@ -270,8 +270,17 @@ int main() {
     assert(!captions.source().contains("translatable") && label()->text() == "Name");
     translations().setPseudoTranslationEnabled(false);
     press(*captions.preview().widget("level"));
-    assert(!inspector.propertyRect("translatable").width);
+    const auto unmarked = std::string(captions.source());
+    mark();
+    assert(captions.source() == unmarked);
     assert((captions.selectedPath() == std::vector<size_t>{0, 1}));
+    assert(captions.setSource(R"([{"type":"Slider","id":"level","toolTip":"Volume"}])"));
+    press(*captions.preview().widget("level"));
+    mark();
+    assert(captions.source().contains("translatable"));
+    translations().setPseudoTranslationEnabled(true);
+    assert(captions.preview().widget("level")->toolTip() == tr("Volume"));
+    translations().setPseudoTranslationEnabled(false);
     assert(captions.setSource(R"({"type":"PushButton","id":"save","text":"Save"})"));
     press(*captions.preview().widget("save"));
     mark();

@@ -1,6 +1,7 @@
 #include "glacier/widgets/containers/LayoutProperties.hpp"
 
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
@@ -109,7 +110,7 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
   add(trKey("stretch"), Kind::Number, type == "Spring" ? "1" : "0");
   add(trKey("styleSheet"), Kind::Text);
   add(trKey("toolTip"), Kind::Text);
-  if (node.contains("toolTip") && (range || (box && type != "GroupBox") || type == "Canvas" || type == "Spring" || type == "Spacer"))
+  if (range || (box && type != "GroupBox") || type == "Canvas" || type == "Spring" || type == "Spacer")
     flag(trKey("translatable"));
   return rows;
 }
@@ -153,16 +154,17 @@ struct LayoutProperties::Model {
   size_t cursor{};
   bool selected{};
   bool error{};
+  bool missingText{};
 
   void arrange(Rect bounds) {
     area = bounds;
     area.y += RowHeight;
-    area.height = std::max(0.f, area.height - 2 * RowHeight);
+    area.height = util::max(0.f, area.height - 2 * RowHeight);
     scroll.setPageStep(area.height);
     scroll.setRange(0, rows.size() * RowHeight - area.height);
     scroll.setGeometry({area.right() - 14, area.y, 14, area.height});
     if (scroll.isVisible())
-      area.width = std::max(0.f, area.width - 14);
+      area.width = util::max(0.f, area.width - 14);
   }
 
   Rect row(int index) const { return {area.x, area.y + RowHeight * index - scroll.value(), area.width, RowHeight}; }
@@ -177,6 +179,7 @@ struct LayoutProperties::Model {
     source = editor.source();
     editing = -1;
     error = false;
+    missingText = false;
     rows.clear();
     type.clear();
     if (editor.isValid() && !path.empty()) {
@@ -221,6 +224,10 @@ struct LayoutProperties::Model {
       (*node)[key] = parsed;
     } else if (property.kind == Kind::Boolean) {
       const bool enabled = property.value != "true";
+      if (key == "translatable" && enabled && node->value("text", "").empty() && node->value("placeholder", "").empty() && node->value("toolTip", "").empty()) {
+        missingText = true;
+        return false;
+      }
       if (key == "checked")
         node->erase("checkState");
       if (key == "tristate" && !enabled && node->value("checkState", "") == "partial")
@@ -282,7 +289,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
     m.scroll.setPressed(false);
   const auto commit = [&](int index, bool reset = false) {
     if (!m.change(index, reset)) {
-      m.error = true;
+      m.error = !m.missingText;
       return false;
     }
     m.sync(bounds, true);
@@ -322,6 +329,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       return true;
     const auto& property = m.rows[index];
     m.error = false;
+    m.missingText = false;
     if (property.kind == Kind::Group) {
       if (!m.collapsed.erase(property.key))
         m.collapsed.insert(property.key);
@@ -426,7 +434,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : tr(property.key);
     renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
-    const Rect field{split, rect.y, std::max(0.f, rect.right() - split - ResetWidth), RowHeight};
+    const Rect field{split, rect.y, util::max(0.f, rect.right() - split - ResetWidth), RowHeight};
     const bool editing = i == m.editing;
     if (editing)
       renderer.drawRect(field, m.selected ? p.surfaceActive : p.base, m.error ? p.danger : p.accent, 2);
@@ -444,7 +452,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     const auto& value = editing ? m.draft : property.value;
     if (editing) {
       const float width = renderer.measureText(std::string_view(value).substr(0, m.cursor)).width;
-      x -= std::max(0.f, x + width - field.right() + 5);
+      x -= util::max(0.f, x + width - field.right() + 5);
       renderer.drawLine({x + width, rect.y + 4}, {x + width, rect.bottom() - 4}, p.accent, 1);
     }
     const auto color = editing || property.specified ? p.textPrimary : p.textSecondary;
@@ -467,6 +475,10 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
   }
   renderer.popClipRect();
   m.scroll.render(renderer, theme);
+  if (m.missingText) {
+    renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, tr("No text to translate"), p.warning);
+    return;
+  }
   const auto hint = m.error ? tr("Invalid value") : m.editing >= 0 ? tr("Enter to apply · Esc to cancel") : tr("Click a value · Arrow to reset");
   renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, hint, m.error ? p.danger : p.textSecondary);
   renderer.popClipRect();
