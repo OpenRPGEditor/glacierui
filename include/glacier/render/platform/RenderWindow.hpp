@@ -55,6 +55,8 @@ enum class InputEventType : std::uint8_t {
   KeyHome,
   KeyEnd,
   KeyDelete,
+  KeyUndo,
+  KeyRedo,
 };
 
 struct InputEvent {
@@ -72,6 +74,7 @@ struct InputEvent {
   // Synthetic input may omit the physical button snapshot.
   std::optional<bool> leftButtonHeld{};
   bool shift = false;
+  bool control = false;
 };
 
 // Separate GPU/OS primitive representing a presentable window surface & event source.

@@ -16,6 +16,9 @@ public:
   explicit ToolBar(Widget* parent = nullptr)
   : Widget(parent, "ToolBar") {}
 
+  static constexpr float kDefaultButtonSize = 32.f;
+  void setButtonSize(float size) noexcept;
+  [[nodiscard]] float buttonSize() const noexcept { return m_buttonSize; }
   void setIconOnly(bool icons) noexcept { m_iconOnly = icons; }
   void addAction(Action* action) { m_items.push_back(action); }
 
@@ -68,6 +71,9 @@ private:
   friend class ToolBarManager;
   class ToolBarManager* m_manager = nullptr;
   size_t m_insertIndex = 0;
+  float m_buttonSize = kDefaultButtonSize;
+  [[nodiscard]] float buttonWidth(const Action& action) const;
+  [[nodiscard]] Size iconSize() const { return {m_buttonSize * .625f, m_buttonSize * .625f}; }
   bool m_iconOnly = false;
   bool m_movable = true;
   Area m_area = Area::Top, m_target = Area::None;

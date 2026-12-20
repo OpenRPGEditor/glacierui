@@ -1,7 +1,9 @@
 #pragma once
 
+#include "glacier/core/Font.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,13 +15,49 @@ public:
 
   explicit TableView(Widget* parent = nullptr);
 
+  bool setFont(const FontDescriptor& font);
+  void resetFont() {
+    m_font.reset();
+    m_rowHeight = 22;
+  }
+  [[nodiscard]] float rowHeight() const noexcept { return m_rowHeight; }
+  void setColumnAlignment(int column, Alignment alignment) {
+    if (column < 0 || column >= columnCount())
+      return;
+    m_alignments.resize(m_headers.size(), Alignment::Leading);
+    m_alignments[column] = alignment == Alignment::Stretch ? Alignment::Leading : alignment;
+  }
+  [[nodiscard]] Alignment columnAlignment(int column) const noexcept { return column >= 0 && column < columnCount() && column < int(m_alignments.size()) ? m_alignments[column] : Alignment::Leading; }
+  void setFirstColumnWidth(float width) noexcept { m_firstColumnWidth = width; }
   void setHeaderVisible(bool visible) noexcept { m_headerVisible = visible; }
   [[nodiscard]] bool isHeaderVisible() const noexcept { return m_headerVisible; }
   void setHeaders(std::vector<std::string> headers) { m_headers = std::move(headers); }
 
-  void addRow(std::vector<std::string> row) { m_rows.push_back(std::move(row)); }
+  struct TextRun {
+    std::string text;
+    std::optional<Color> color;
+    float leadingSpace = 0.f;
+  };
+  void setCellRuns(int row, int column, std::vector<TextRun> runs);
+  void setSelectionRange(int first, int last) noexcept {
+    m_selectionFirst = first;
+    m_selectionLast = last;
+  }
+  [[nodiscard]] bool isRowSelected(int row) const noexcept {
+    return row >= 0 && row < rowCount() && (row == m_selectedRow || (m_selectionFirst >= 0 && row >= m_selectionFirst && row <= m_selectionLast));
+  }
+  void addRow(std::vector<std::string> row, bool enabled = true) { m_rows.push_back({std::move(row), enabled, {}}); }
+  [[nodiscard]] bool isRowEnabled(int row) const noexcept { return row >= 0 && row < rowCount() && m_rows[row].enabled; }
+  void setCellText(int row, int column, std::string text) {
+    if (row >= 0 && row < rowCount() && column >= 0 && column < int(m_rows[row].cells.size())) {
+      m_rows[row].cells[column] = std::move(text);
+      if (column < int(m_rows[row].runs.size()))
+        m_rows[row].runs[column].clear();
+    }
+  }
 
   void clearRows() {
+    setSelectionRange(-1, -1);
     m_firstRow = 0;
     m_rows.clear();
     m_hoveredRow = -1;
@@ -46,6 +84,10 @@ public:
     setHovered(false);
   }
 
+  [[nodiscard]] Rect rowRect(int row) const noexcept {
+    const auto r = geometry();
+    return {r.x, r.y + headerHeight() + (row - firstVisibleRow()) * m_rowHeight, r.width, m_rowHeight};
+  }
   [[nodiscard]] int rowAt(const Vec2& p) const noexcept;
   bool handleClick(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
@@ -58,12 +100,21 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  float m_firstColumnWidth{};
   bool m_headerVisible = true;
-  [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? 24.f : 0.f; }
-  static constexpr float kRowHeight = 22.0f;
+  [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f; }
+  float m_rowHeight = 22;
+  std::optional<FontDescriptor> m_font;
 
   std::vector<std::string> m_headers;
-  std::vector<std::vector<std::string>> m_rows;
+  std::vector<Alignment> m_alignments;
+  struct Row {
+    std::vector<std::string> cells;
+    bool enabled;
+    std::vector<std::vector<TextRun>> runs;
+  };
+  std::vector<Row> m_rows;
+  int m_selectionFirst = -1, m_selectionLast = -1;
   int m_firstRow = 0;
   int m_selectedRow = -1;
   int m_hoveredRow = -1;

@@ -44,7 +44,7 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   renderer.drawTitleBar(titleBar, theme.metrics.cornerRadius);
   const Size titleSize = renderer.measureText(m_title);
   renderer.pushClipRect(titleBar);
-  renderer.drawText({titleBar.x + 10.0f, util::centerTextInRect(titleBar, titleSize).y}, m_title, theme.palette.textPrimary);
+  renderer.drawText({titleBar.x + 10.0f, util::centerTextInRect(titleBar, titleSize).y}, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
 
   renderer.pushClipRect(contentBounds);

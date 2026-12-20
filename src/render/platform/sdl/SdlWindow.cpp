@@ -1,10 +1,13 @@
 #include "../Surface.hpp"
 #include "SdlCursor.hpp"
+#include "SdlKeys.hpp"
 #include "SdlMoveRegion.hpp"
 
 #include <SDL3/SDL.h>
+#ifdef GLACIER_HAVE_VULKAN
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
+#endif
 
 namespace glacier::render {
 namespace {
@@ -13,18 +16,22 @@ using enum InputEventType;
 struct SdlWindow final : Surface {
   SdlMoveRegion moveRegion;
   SDL_Window* win;
+#ifdef GLACIER_HAVE_OPENGL
   SDL_GLContext ctx{};
+#endif
   static inline std::unordered_map<unsigned, SdlWindow*> windows;
 
   SdlWindow(const RenderWindowDesc& d, bool gl, Surface* parent) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
       throw std::runtime_error(SDL_GetError());
     }
+#ifdef GLACIER_HAVE_OPENGL
     if (gl) {
       SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
       SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 5);
       SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     }
+#endif
     SDL_WindowFlags flags = (gl ? SDL_WINDOW_OPENGL : SDL_WINDOW_VULKAN) | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     auto* owner = parent ? static_cast<SdlWindow*>(parent)->win : nullptr;
     if (d.popupMenu && owner) {
@@ -43,6 +50,7 @@ struct SdlWindow final : Surface {
       SDL_QuitSubSystem(SDL_INIT_VIDEO);
       throw std::runtime_error(error);
     }
+#ifdef GLACIER_HAVE_OPENGL
     if (gl) {
       ctx = SDL_GL_CreateContext(win);
       if (!ctx) {
@@ -53,6 +61,7 @@ struct SdlWindow final : Surface {
       }
       SDL_GL_SetSwapInterval(d.vsync);
     }
+#endif
     id = SDL_GetWindowID(win);
     windows[id] = this;
     SDL_StartTextInput(win);
@@ -64,13 +73,16 @@ struct SdlWindow final : Surface {
   ~SdlWindow() {
     m_pointer.release();
     windows.erase(id);
+#ifdef GLACIER_HAVE_OPENGL
     if (ctx) {
       SDL_GL_DestroyContext(ctx);
     }
+#endif
     SDL_DestroyWindow(win);
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
   }
 
+#ifdef GLACIER_HAVE_OPENGL
   void current() override { SDL_GL_MakeCurrent(win, ctx); }
 
   bool setSwapInterval(bool enabled) override {
@@ -79,6 +91,7 @@ struct SdlWindow final : Surface {
   }
 
   void swap() override { SDL_GL_SwapWindow(win); }
+#endif
 
   void show(bool v) override {
     if (v) {
@@ -112,6 +125,7 @@ struct SdlWindow final : Surface {
                                                std::string_view(SDL_GetCurrentVideoDriver()) == "wayland" ? PlatformKind::Wayland : PlatformKind::X11, HiDpiMode::Auto);
   }
 
+#ifdef GLACIER_HAVE_VULKAN
   std::vector<const char*> extensions() override {
     unsigned n;
     auto a = SDL_Vulkan_GetInstanceExtensions(&n);
@@ -128,6 +142,7 @@ struct SdlWindow final : Surface {
     }
     return uint64_t(s);
   }
+#endif
 
   void pump() override {
     SDL_Event v;
@@ -184,6 +199,8 @@ struct SdlWindow final : Surface {
         break;
       case SDL_EVENT_MOUSE_WHEEL:
         e.type = MouseWheel;
+        e.control = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
+        e.shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
         e.x = v.wheel.x;
         e.y = v.wheel.y;
         break;
@@ -192,50 +209,8 @@ struct SdlWindow final : Surface {
         e.text = v.text.text;
         break;
       case SDL_EVENT_KEY_DOWN:
-        e.shift = v.key.mod & SDL_KMOD_SHIFT;
-        switch (v.key.key) {
-        case SDLK_F10:
-          e.type = KeyMenu;
-          break;
-        case SDLK_HOME:
-          e.type = KeyHome;
-          break;
-        case SDLK_END:
-          e.type = KeyEnd;
-          break;
-        case SDLK_UP:
-          e.type = KeyUp;
-          break;
-        case SDLK_DOWN:
-          e.type = KeyDown;
-          break;
-        case SDLK_LEFT:
-          e.type = KeyLeft;
-          break;
-        case SDLK_RIGHT:
-          e.type = KeyRight;
-          break;
-        case SDLK_TAB:
-          e.type = KeyTab;
-          break;
-        case SDLK_SPACE:
-          e.type = KeySpace;
-          break;
-        case SDLK_RETURN:
-          e.type = KeyEnter;
-          break;
-        case SDLK_DELETE:
-          e.type = KeyDelete;
-          break;
-        case SDLK_BACKSPACE:
-          e.type = KeyBackspace;
-          break;
-        case SDLK_ESCAPE:
-          e.type = KeyEscape;
-          break;
-        default:
+        if (!sdl::decodeKeyDown(v.key, e))
           continue;
-        }
         break;
       default:
         continue;

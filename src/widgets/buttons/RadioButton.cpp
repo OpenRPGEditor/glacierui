@@ -14,7 +14,10 @@ void RadioButton::setChecked(bool checked) {
   AbstractButton::setChecked(checked);
 }
 
-Size RadioButton::sizeHint() const { return {measureDefaultText(m_text).width + 30, 26}; }
+Size RadioButton::sizeHint() const {
+  const Size size = captionSize(m_text);
+  return Size{size.width + 30.f, util::max(size.height + 2.f, 26.f)}.expandedTo(minimumSize()).boundedTo(maximumSize());
+}
 
 void RadioButton::paintFocus(render::Renderer& renderer, const Theme& theme) {
   const auto g = geometry();
@@ -32,7 +35,7 @@ void RadioButton::paint(render::Renderer& renderer, const Theme& theme) {
   if (dot > 0) {
     detail::valueMarker(renderer, util::rectCenter(box), 7.6f * dot, isEnabled() ? style.border : p.textDisabled, style.background);
   }
-  renderer.drawText({g.x + 25, util::centerTextInRect(g, renderer.measureText(m_text)).y}, m_text, style.foreground);
+  drawCaption(renderer, g.inset({25, 0, 0, 0}), m_text, style.foreground, horizontalTextAlignment(), verticalTextAlignment());
   renderer.popClipRect();
 }
 } // namespace glacier

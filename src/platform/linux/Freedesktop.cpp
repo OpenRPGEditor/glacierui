@@ -122,17 +122,50 @@ std::optional<Theme> Freedesktop::palette(const Theme& fallback) const {
     gtk_widget_path_append_type(path, GTK_TYPE_WINDOW);
     gtk_style_context_set_path(context, path);
     gtk_widget_path_unref(path);
+    const auto color = [](const GdkRGBA& rgba) { return Color::rgba(static_cast<float>(rgba.red), static_cast<float>(rgba.green), static_cast<float>(rgba.blue), static_cast<float>(rgba.alpha)); };
     const auto lookup = [&](const char* name, Color fallback) {
       GdkRGBA rgba{};
-      if (!gtk_style_context_lookup_color(context, name, &rgba)) {
-        return fallback;
-      }
-      return Color::rgba(static_cast<float>(rgba.red), static_cast<float>(rgba.green), static_cast<float>(rgba.blue));
+      return gtk_style_context_lookup_color(context, name, &rgba) ? color(rgba) : fallback;
     };
     const auto bg = lookup("theme_bg_color", fallback.palette.windowBg);
-    const auto p = util::colorRelativeLuminance(bg) > .4f ? Theme::light().palette : Theme::dark().palette;
-    auto result = fromColors(bg, lookup("theme_unfocused_bg_color", bg), lookup("theme_base_color", p.base), lookup("theme_fg_color", p.textPrimary), lookup("theme_selected_bg_color", p.accent),
-                             lookup("theme_selected_fg_color", p.accentText));
+    const auto defaults = util::colorRelativeLuminance(bg) > .4f ? Theme::light().palette : Theme::dark().palette;
+    const auto text = lookup("theme_fg_color", defaults.textPrimary);
+
+    // Resolve the actual button states even when the theme has no named
+    // hover or active color. Gradient-only themes can return transparent.
+    auto* button = gtk_button_new();
+    g_object_ref_sink(button);
+    auto* style = gtk_widget_get_style_context(button);
+    const auto stateColor = [&](GtkStateFlags state, const char* property, Color fallback) {
+      GdkRGBA* rgba = nullptr;
+      gtk_style_context_get(style, state, property, &rgba, nullptr);
+      if (!rgba)
+        return fallback;
+      const auto value = rgba->alpha > 0 ? color(*rgba) : fallback;
+      gdk_rgba_free(rgba);
+      return value;
+    };
+    auto result = fromColors(bg, stateColor(GTK_STATE_FLAG_NORMAL, "background-color", bg), lookup("theme_base_color", defaults.base), text, lookup("theme_selected_bg_color", fallback.palette.accent),
+                             lookup("theme_selected_fg_color", defaults.accentText));
+    auto& p = result.palette;
+    p.border = lookup("borders", stateColor(GTK_STATE_FLAG_NORMAL, "border-color", p.border));
+    p.buttonText = stateColor(GTK_STATE_FLAG_NORMAL, "color", text);
+    p.viewText = lookup("theme_text_color", text);
+    p.textSecondary = lookup("dim_label_color", lookup("theme_unfocused_fg_color", p.textSecondary));
+    p.textDisabled = lookup("insensitive_fg_color", stateColor(GTK_STATE_FLAG_INSENSITIVE, "color", p.textDisabled));
+    p.surfaceHover = stateColor(GTK_STATE_FLAG_PRELIGHT, "background-color", p.surfaceHover);
+    p.surfaceActive = stateColor(GTK_STATE_FLAG_ACTIVE, "background-color", p.surfaceActive);
+    p.hoverBorder = stateColor(GTK_STATE_FLAG_PRELIGHT, "border-color", p.accentHover);
+    p.focusBorder = stateColor(GTK_STATE_FLAG_FOCUSED, "border-color", p.accent);
+    p.titleBar = lookup("headerbar_bg_color", lookup("theme_header_background_breeze", bg));
+    p.titleText = lookup("headerbar_fg_color", lookup("theme_header_foreground_breeze", text));
+    p.alternateBase = lookup("theme_base_color_alt", p.base);
+    p.success = lookup("success_color", p.success);
+    p.warning = lookup("warning_color", p.warning);
+    p.danger = lookup("error_color", p.danger);
+    gtk_style_context_add_class(style, GTK_STYLE_CLASS_SUGGESTED_ACTION);
+    p.accentHover = stateColor(GTK_STATE_FLAG_PRELIGHT, "background-color", p.accentHover);
+    g_object_unref(button);
     g_object_unref(context);
 
     return result;
@@ -153,11 +186,6 @@ Theme Freedesktop::theme() const {
   auto theme = appearance.dark.value_or(preferDark) ? Theme::dark() : Theme::light();
   theme.styleSheet = {};
 
-  if (auto colors = palette(theme)) {
-    if (!appearance.dark || *appearance.dark == (util::colorRelativeLuminance(colors->palette.windowBg) <= .4f)) {
-      theme = *colors;
-    }
-  }
   if (appearance.accent) {
     auto& p = theme.palette;
     p.accent = *appearance.accent;
@@ -168,6 +196,8 @@ Theme Freedesktop::theme() const {
     const auto black = Color::fromHex(0);
     p.accentText = util::colorContrastRatio(white, p.accent) > util::colorContrastRatio(black, p.accent) ? white : black;
   }
-  return theme;
+  // Portal appearance supplies defaults when a desktop role is unavailable.
+  // A complete native scheme also supplies its own selected text and states.
+  return palette(theme).value_or(theme);
 }
 } // namespace glacier::platform

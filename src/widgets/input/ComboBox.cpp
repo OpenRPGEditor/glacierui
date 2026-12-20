@@ -169,10 +169,10 @@ void ComboBox::drawItems(render::Renderer& renderer, const Theme& theme, Rect bo
       detail::rowHighlight(renderer, row, theme, true);
     }
     if (index == m_currentIndex) {
-      renderer.drawCheckmark({row.x + 4, row.y + 5, 16, 16}, p.accent, 2.f);
+      renderer.drawCheckmark({row.x + 4, row.y + 5, 16, 16}, p.systemColors && index == m_highlight ? p.accentText : p.accent, 2.f);
     }
     const auto& label = m_items[index];
-    renderer.drawText({row.x + 26, util::centerTextInRect(row, renderer.measureText(label)).y}, label, p.textPrimary);
+    renderer.drawText({row.x + 26, util::centerTextInRect(row, renderer.measureText(label)).y}, label, p.systemColors && index == m_highlight ? p.accentText : p.viewText.value_or(p.textPrimary));
   }
   renderer.popClipRect();
 }

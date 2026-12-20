@@ -31,7 +31,7 @@ public:
 
   void setVisible(bool visible) noexcept;
 
-  [[nodiscard]] bool isEnabled() const noexcept { return m_enabled; }
+  [[nodiscard]] bool isEnabled() const noexcept;
 
   void setEnabled(bool enabled) noexcept { m_enabled = enabled; }
 
@@ -44,7 +44,7 @@ public:
   void setPressed(bool pressed) noexcept { m_pressed = pressed; }
 
   [[nodiscard]] WidgetState interactionState() const noexcept {
-    if (!m_enabled) {
+    if (!isEnabled()) {
       return WidgetState::Disabled;
     }
     if (m_pressed) {
@@ -152,6 +152,7 @@ public:
   Signal<bool> visibilityChanged;
 
 protected:
+  [[nodiscard]] virtual bool allowsChildInput(const Widget&) const noexcept { return true; }
   ControlStyle animatedStyle(render::Renderer& renderer, const Theme& theme, std::string_view type, ControlStyle defaults, bool focused = false, bool checked = false);
   virtual void paint(render::Renderer& renderer, const Theme& theme);
   virtual void paintFocus(render::Renderer& renderer, const Theme& theme);

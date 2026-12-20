@@ -1,0 +1,67 @@
+#pragma once
+#include "glacier/render/platform/RenderWindow.hpp"
+#include <SDL3/SDL.h>
+
+namespace glacier::render::sdl {
+// The SDL renderer and native SDL windows share the same keyboard mapping.
+inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
+  out.shift = (key.mod & SDL_KMOD_SHIFT) != 0;
+#ifdef __APPLE__
+  out.control = (key.mod & SDL_KMOD_GUI) != 0;
+#else
+  out.control = (key.mod & SDL_KMOD_CTRL) != 0;
+#endif
+  switch (key.key) {
+  case SDLK_Z:
+  case SDLK_Y:
+    // AltGr may also set Control. Preserve the resulting text input.
+    if (!out.control || (key.mod & SDL_KMOD_ALT) || (key.key == SDLK_Y && out.shift))
+      return false;
+    out.type = key.key == SDLK_Y || out.shift ? InputEventType::KeyRedo : InputEventType::KeyUndo;
+    break;
+  case SDLK_TAB:
+    out.type = InputEventType::KeyTab;
+    break;
+  case SDLK_LEFT:
+    out.type = InputEventType::KeyLeft;
+    break;
+  case SDLK_RIGHT:
+    out.type = InputEventType::KeyRight;
+    break;
+  case SDLK_SPACE:
+    out.type = InputEventType::KeySpace;
+    break;
+  case SDLK_HOME:
+    out.type = InputEventType::KeyHome;
+    break;
+  case SDLK_END:
+    out.type = InputEventType::KeyEnd;
+    break;
+  case SDLK_F10:
+    out.type = InputEventType::KeyMenu;
+    break;
+  case SDLK_DELETE:
+    out.type = InputEventType::KeyDelete;
+    break;
+  case SDLK_BACKSPACE:
+    out.type = InputEventType::KeyBackspace;
+    break;
+  case SDLK_ESCAPE:
+    out.type = InputEventType::KeyEscape;
+    break;
+  case SDLK_UP:
+    out.type = InputEventType::KeyUp;
+    break;
+  case SDLK_DOWN:
+    out.type = InputEventType::KeyDown;
+    break;
+  case SDLK_RETURN:
+  case SDLK_KP_ENTER:
+    out.type = InputEventType::KeyEnter;
+    break;
+  default:
+    return false;
+  }
+  return true;
+}
+} // namespace glacier::render::sdl

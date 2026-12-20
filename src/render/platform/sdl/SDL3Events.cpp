@@ -1,5 +1,6 @@
 #if GLACIER_WITH_SDL3
 #include "SDL3RenderWindow.hpp"
+#include "SdlKeys.hpp"
 namespace glacier::render::sdl {
 PlatformKind detectSDLPlatform() noexcept {
   const char* rawDriver = SDL_GetCurrentVideoDriver();
@@ -157,6 +158,8 @@ void SDL3SharedState::pumpEvents() {
     case SDL_EVENT_MOUSE_WHEEL: {
       targetId = ev.wheel.windowID;
       out.type = InputEventType::MouseWheel;
+      out.control = (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
+      out.shift = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
       out.windowId = targetId;
       out.x = ev.wheel.x;
       out.y = ev.wheel.y;
@@ -173,51 +176,8 @@ void SDL3SharedState::pumpEvents() {
     }
     case SDL_EVENT_KEY_DOWN: {
       targetId = ev.key.windowID;
-      out.shift = (ev.key.mod & SDL_KMOD_SHIFT) != 0;
-      switch (ev.key.key) {
-      case SDLK_TAB:
-        out.type = InputEventType::KeyTab;
-        break;
-      case SDLK_LEFT:
-        out.type = InputEventType::KeyLeft;
-        break;
-      case SDLK_RIGHT:
-        out.type = InputEventType::KeyRight;
-        break;
-      case SDLK_SPACE:
-        out.type = InputEventType::KeySpace;
-        break;
-      case SDLK_HOME:
-        out.type = InputEventType::KeyHome;
-        break;
-      case SDLK_END:
-        out.type = InputEventType::KeyEnd;
-        break;
-      case SDLK_F10:
-        out.type = InputEventType::KeyMenu;
-        break;
-      case SDLK_DELETE:
-        out.type = InputEventType::KeyDelete;
-        break;
-      case SDLK_BACKSPACE:
-        out.type = InputEventType::KeyBackspace;
-        break;
-      case SDLK_ESCAPE:
-        out.type = InputEventType::KeyEscape;
-        break;
-      case SDLK_UP:
-        out.type = InputEventType::KeyUp;
-        break;
-      case SDLK_DOWN:
-        out.type = InputEventType::KeyDown;
-        break;
-      case SDLK_RETURN:
-      case SDLK_KP_ENTER:
-        out.type = InputEventType::KeyEnter;
-        break;
-      default:
+      if (!decodeKeyDown(ev.key, out))
         continue;
-      }
       out.windowId = targetId;
       eventQueues[targetId].push_back(std::move(out));
       break;

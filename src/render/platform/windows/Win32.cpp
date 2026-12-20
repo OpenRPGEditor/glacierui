@@ -53,6 +53,8 @@ struct Win32 final : Surface {
       break;
     case WM_MOUSEWHEEL:
       e.type = MouseWheel;
+      e.control = (wp & MK_CONTROL) != 0;
+      e.shift = (wp & MK_SHIFT) != 0;
       e.y = float(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA;
       break;
     case WM_LBUTTONDOWN:
@@ -72,7 +74,14 @@ struct Win32 final : Surface {
       break;
     case WM_KEYDOWN:
       e.shift = GetKeyState(VK_SHIFT) < 0;
+      e.control = GetKeyState(VK_CONTROL) < 0;
       switch (wp) {
+      case 'Z':
+      case 'Y':
+        if (!e.control || GetKeyState(VK_MENU) < 0 || (wp == 'Y' && e.shift))
+          return DefWindowProcW(h, msg, wp, lp);
+        e.type = wp == 'Y' || e.shift ? KeyRedo : KeyUndo;
+        break;
       case VK_F10:
         e.type = KeyMenu;
         break;

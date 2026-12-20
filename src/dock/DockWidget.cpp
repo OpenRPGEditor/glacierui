@@ -54,7 +54,7 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
   const bool canToggle = header.width >= 72.f && (isFloating() || areaAllowed(m_allowedAreas, DockArea::Floating));
   const float reserved = canToggle ? 24.f : 0.f;
   renderer.pushClipRect({header.x, header.y, header.width - reserved, header.height});
-  renderer.drawText(titlePos, m_title, theme.palette.textPrimary);
+  renderer.drawText(titlePos, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
 
   if (canToggle) {

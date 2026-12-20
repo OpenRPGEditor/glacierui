@@ -97,7 +97,8 @@ Size TreeView::sizeHint() const { return {200.0f, 180.0f}; }
 
 void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect& g = geometry();
-  const auto style = styled(theme, "TreeView", {theme.palette.textPrimary, theme.palette.base, theme.palette.border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
+  const auto style =
+      styled(theme, "TreeView", {theme.palette.viewText.value_or(theme.palette.textPrimary), theme.palette.base, theme.palette.border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   renderer.pushClipRect(util::rectInset(g, Margins::uniform(style.borderWidth)));
 
@@ -158,7 +159,9 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
           guide(axis, cursorY + 15.f, kRowHeight - 15.f, true);
         }
       }
-      const auto fg = continues.empty() || row == m_selectedRow || row == m_hoveredRow ? style.foreground : theme.palette.textSecondary;
+      const auto fg = theme.palette.systemColors && row == m_selectedRow                 ? theme.palette.accentText
+                      : continues.empty() || row == m_selectedRow || row == m_hoveredRow ? style.foreground
+                                                                                         : theme.palette.textSecondary;
       renderer.drawText({axis + 11.f, util::centerTextInRect(bounds, renderer.measureText(node.label)).y}, node.label, fg);
       cursorY += kRowHeight;
       ++row;

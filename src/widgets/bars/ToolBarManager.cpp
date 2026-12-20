@@ -43,7 +43,7 @@ Rect ToolBarManager::arrange(const std::vector<ToolBar*>& order, std::vector<Slo
       if (vertical) {
         extent = bar->m_movable ? 20.f : 10.f;
         for (auto* item : bar->items()) {
-          extent += item ? 32.f : 12.f;
+          extent += item ? bar->buttonSize() + 6.f : 12.f;
         }
       }
       extent = util::min(extent, length);

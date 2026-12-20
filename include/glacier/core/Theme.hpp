@@ -2,6 +2,7 @@
 
 #include "glacier/core/StyleSheet.hpp"
 #include "glacier/core/Types.hpp"
+#include <optional>
 
 namespace glacier {
 
@@ -21,6 +22,8 @@ struct Palette {
   Color warning;
   Color danger;
   Color base = windowBg;
+  std::optional<Color> buttonText{}, viewText{}, hoverBorder{}, focusBorder{}, alternateBase{}, titleBar{}, titleText{};
+  bool systemColors{};
 };
 
 struct StyleMetrics {
@@ -40,6 +43,7 @@ struct StyleMetrics {
   float shadowOpacity = 0.22f;
   bool autoTextContrast = true;
   float transitionMs = 90.f;
+  float headerGradientStrength = 1.f;
 };
 
 struct Theme {
