@@ -17,7 +17,7 @@ struct TreeNode {
   // The label occupies column zero. Additional cells follow it in header order.
   std::vector<std::string> columns;
   std::vector<std::optional<Color>> columnColors;
-  // Leaf icon in column zero. Branches retain their disclosure arrow.
+  // Column zero, after the disclosure arrow on branch nodes.
   Image icon{};
 };
 

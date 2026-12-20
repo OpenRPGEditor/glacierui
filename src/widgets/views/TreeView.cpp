@@ -369,7 +369,7 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
                       : continues.empty() || row == m_selectedRow || row == m_hoveredRow ? style.foreground
                                                                                          : theme.palette.textSecondary;
       float labelX = axis + 11.f;
-      if (node.children.empty() && !node.icon.isNull()) {
+      if (!node.icon.isNull()) {
         constexpr float side = kRowHeight - 4.f;
         const auto size = node.icon.fittedSize({side, side});
         renderer.drawImage({labelX + (side - size.width) * .5f, cursorY + (kRowHeight - size.height) * .5f, size.width, size.height}, node.icon, isEnabled() ? 1.f : .4f);
