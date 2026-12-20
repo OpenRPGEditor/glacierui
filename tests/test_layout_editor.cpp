@@ -4,6 +4,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
@@ -157,6 +158,64 @@ int main() {
   }
 
   {
+    LayoutEditor form;
+    form.setToolBarVisible(false);
+    form.setGeometry({0, 0, 720, 400});
+    assert(form.setSource(R"([{"text":"Name","id":"caption","x":12,"y":24,"width":92,"height":28},
+      {"type":"HBox","x":130,"y":14,"width":520,"height":48,"children":[{"type":"LineEdit","id":"name"},{"type":"PushButton","id":"go","text":"Run"}]},
+      {"type":"CheckBox","text":"Save","id":"save","x":130,"y":114,"width":150,"height":28}])"));
+    const auto hit = [&](std::string_view id, int button = 1) {
+      const auto point = util::rectCenter(form.preview().widget(id)->geometry());
+      assert(form.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = button}));
+      form.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = button});
+    };
+    auto key = [&](render::InputEventType type) { assert(form.handleEvent({.type = type})); };
+    const auto buddy = [&] { return static_cast<Label*>(form.preview().widget("caption"))->buddyId(); };
+    auto order = [&] {
+      std::string result;
+      for (const auto* item : FocusChain(form.preview()).tabStops())
+        result += item->objectName();
+      return result;
+    };
+    form.setMode(LayoutEditor::Mode::Buddies);
+    hit("caption");
+    hit("name");
+    assert(buddy() == form.preview().widget("name")->objectId() && form.preview().connections().empty());
+    key(KeyHome);
+    key(KeyEnter);
+    key(KeyTab);
+    key(KeyEnter);
+    assert(!buddy());
+    key(KeyHome);
+    key(KeyEnter);
+    key(KeyEnd);
+    key(KeyEscape);
+    assert(!buddy());
+    assert(form.undo() && buddy());
+    form.setMode(LayoutEditor::Mode::TabOrder);
+    assert(order() == "namegosave");
+    hit("save");
+    hit("go");
+    assert(order() == "savegoname");
+    assert(form.undo() && order() == "savenamego");
+    assert(form.redo() && order() == "savegoname");
+    hit("go", 3);
+    assert(order() == "savename");
+    key(KeyHome);
+    key(KeyRight);
+    key(KeySpace);
+    assert(order() == "savenamego");
+    key(KeyHome);
+    key(KeyEnter);
+    assert(order() == "namesavego");
+    auto* name = form.preview().widget("name");
+    form.setMode(LayoutEditor::Mode::Preview);
+    assert(form.preview().widget("name") == name && buddy() == name->objectId());
+    assert(form.preview().handleEvent({.type = KeyTab}) && name->isFocused());
+    assert(form.preview().handleEvent({.type = KeyTab}) && form.preview().widget("save")->isFocused());
+  }
+
+  {
     LayoutEditor wires;
     wires.setToolBarVisible(false);
     wires.setGeometry({0, 0, 425, 205});
@@ -210,7 +269,7 @@ int main() {
     connect("a", "b");
     pick(4);
     expect("checkStateChanged", "setChecked");
-    connect("label", "a", true);
+    connect("label", "a");
     pick(2);
     expect("textChanged", "setText");
     assert(!wires.source().contains("buddy"));
@@ -326,11 +385,12 @@ int main() {
   drag(point(0), point(1));
   assert(editor->handleEvent({.type = MouseDown, .x = point(1).x + 5, .y = point(1).y + 5, .button = 1}));
   assert(editor->preview().connections().size() == 1 && editor->preview().connections()[0].slot == "show");
+  editor->setMode(LayoutEditor::Mode::Buddies);
   drag(point(1), point(2));
   assert(editor->source().contains("buddy"));
   assert(editor->undo() && !editor->source().contains("buddy"));
   assert(editor->undo() && editor->preview().connections().empty());
-  editor->setConnectionMode(false);
+  editor->setDesignMode(true);
   const auto check = editor->paletteItem("CheckBox");
   assert(check.width > 0);
   drag(check.pos() + Vec2{120, 14}, area.pos() + Vec2{80, 200});

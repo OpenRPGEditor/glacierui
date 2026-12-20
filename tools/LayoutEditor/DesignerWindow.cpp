@@ -116,6 +116,8 @@ struct DesignerWindow::Impl {
   ToolBar modes, tools, files;
   Action designMode{trKey("Design")};
   Action connections{trKey("Connections")};
+  Action buddies{trKey("Buddies")};
+  Action tabOrder{trKey("Tab order")};
   Action preview{trKey("Preview")};
   Action resourceModeAction{trKey("Resources")};
   Action json{trKey("JSON")};
@@ -152,7 +154,7 @@ struct DesignerWindow::Impl {
     docks.addDockWidget(&propertyDock, DockArea::Right);
     docks.splitDockWidget(&propertyDock, &widgetDock, DockArea::Bottom, .53f);
     docks.setRightRatio(.28f);
-    for (auto* mode : {&designMode, &connections, &preview, &resourceModeAction}) {
+    for (auto* mode : {&designMode, &connections, &buddies, &tabOrder, &preview, &resourceModeAction}) {
       exclusive.addAction(mode);
       modes.addAction(mode);
     }
@@ -167,10 +169,12 @@ struct DesignerWindow::Impl {
       bar->setButtonSize(28);
     }
     resourceModeAction.triggered.connect([&](bool) { resourceMode = true; });
-    for (auto* mode : {&designMode, &connections, &preview})
+    for (auto* mode : {&designMode, &connections, &buddies, &tabOrder, &preview})
       mode->triggered.connect([&](bool) { resourceMode = false; });
     designMode.triggered.connect([&](bool) { editor.setDesignMode(true); });
     connections.triggered.connect([&](bool) { editor.setConnectionMode(true); });
+    buddies.triggered.connect([&](bool) { editor.setMode(LayoutEditor::Mode::Buddies); });
+    tabOrder.triggered.connect([&](bool) { editor.setMode(LayoutEditor::Mode::TabOrder); });
     preview.triggered.connect([&](bool) { editor.setDesignMode(false); });
     undo.triggered.connect([&](bool) { editor.undo(); });
     redo.triggered.connect([&](bool) { editor.redo(); });
@@ -190,7 +194,7 @@ struct DesignerWindow::Impl {
     };
     addMenu(trKey("&File"), {&newLayout, &openLayout, &save, &saveAs, &reload, &exportCpp, &exportC, &updateSources, &quit});
     addMenu(trKey("&Edit"), {&undo, &redo, &remove, &spring, &snap});
-    addMenu(trKey("&View"), {&designMode, &connections, &preview, &resourceModeAction, &widgets, &json, &vsync});
+    addMenu(trKey("&View"), {&designMode, &connections, &buddies, &tabOrder, &preview, &resourceModeAction, &widgets, &json, &vsync});
 #if GLACIER_DEV_LAYOUTS
     editModes.triggered.connect([this](bool) { editToolbar(modes); });
     editTools.triggered.connect([this](bool) { editToolbar(tools); });
@@ -302,6 +306,8 @@ struct DesignerWindow::Impl {
     }
     designMode.setToolTip(tr("Place, move and resize widgets"));
     connections.setToolTip(tr("Drag from a widget to its target to connect them.\nRepeat a connection to remove it."));
+    buddies.setToolTip(tr("Link a label to the control it describes."));
+    tabOrder.setToolTip(tr("Choose the order in which Tab visits controls."));
     preview.setToolTip(tr("Try the form with live controls.\nThe event log shows which signals fire."));
     resourceModeAction.setToolTip(tr("Manage files and groups in a resource manifest"));
     undo.setToolTip(tr("Undo the last layout change"));
@@ -599,7 +605,7 @@ struct DesignerWindow::Impl {
       nextTranslationCheck = start + translationInterval;
     }
     const auto metrics = window.displayMetrics();
-    propertyDock.setVisible(!resourceMode && editor.designMode());
+    propertyDock.setVisible(!resourceMode && editor.mode() == LayoutEditor::Mode::Design);
     widgetDock.setVisible(!resourceMode && editor.paletteRequested());
 
     const auto& path = resourceMode ? resources.file() : file;
@@ -609,14 +615,15 @@ struct DesignerWindow::Impl {
       title = caption;
       window.setTitle(title);
     }
-    (resourceMode ? resourceModeAction : editor.connectionMode() ? connections : editor.designMode() ? designMode : preview).setChecked(true);
+    const std::array modeActions{&designMode, &connections, &buddies, &tabOrder, &preview};
+    (resourceMode ? &resourceModeAction : modeActions[static_cast<size_t>(editor.mode())])->setChecked(true);
     undo.setEnabled(editor.canUndo());
     redo.setEnabled(editor.canRedo());
-    snap.setChecked(editor.snapToGrid());
+    snap.setChecked(editor.mode() == LayoutEditor::Mode::Design && editor.snapToGrid());
     widgets.setChecked(editor.paletteRequested());
     json.setChecked(editor.isJsonVisible());
     for (auto* action : {&snap, &widgets, &spring})
-      action->setEnabled(editor.designMode() && editor.isValid());
+      action->setEnabled(editor.mode() == LayoutEditor::Mode::Design && editor.isValid());
     remove.setEnabled(editor.designMode() && editor.selectedIndex() >= 0);
     float x = 0;
 

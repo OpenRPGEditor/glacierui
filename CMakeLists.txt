@@ -50,6 +50,7 @@ add_library(glacier_ui STATIC
   src/widgets/containers/GroupBox.cpp
   src/widgets/containers/JsonLayout.cpp
   src/widgets/containers/LayoutEditor.cpp
+  src/widgets/containers/LayoutEditorModes.cpp
   src/widgets/containers/LayoutProperties.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
