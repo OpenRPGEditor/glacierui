@@ -189,6 +189,8 @@ public:
       }
       if (type == "GroupBox") {
         auto* group = parent.emplaceChild<GroupBox>(caption());
+        controls.emplace(group, WidgetFactory::describe(*group));
+        actions.emplace_back(group, action);
         if (translatable && text)
           bindText(*group, String::tr(*text), [group](std::string title) { group->setTitle(std::move(title)); });
         widget = group;
@@ -354,6 +356,35 @@ private:
   size_t m_count = 0;
 };
 
+auto signalsForControl(const auto& controls, const Widget& widget) {
+  std::vector<std::string_view> signals;
+  if (const auto it = controls.find(&widget); it != controls.end()) {
+    const auto& control = it->second;
+    if (!control.signal.empty())
+      signals.push_back(control.signal);
+    if (control.subscribeText && control.signal != "textChanged")
+      signals.push_back("textChanged");
+  }
+  signals.insert(signals.end(), {"visibilityChanged", "enabledChanged"});
+  return signals;
+}
+
+std::string_view propertySignal(std::string_view slot) {
+  if (slot == "setText")
+    return "textChanged";
+  if (slot == "setValue")
+    return "valueChanged";
+  if (slot == "setChecked" || slot == "setCheckState")
+    return "toggled";
+  if (slot == "setEnabled")
+    return "enabledChanged";
+  if (slot == "setVisible")
+    return "visibilityChanged";
+  return {};
+}
+
+bool binding(const LayoutConnection& link) { return !link.value && !link.receiver.empty() && link.signal != "clicked" && !propertySignal(link.slot).empty(); }
+
 auto slotsForControl(const auto& controls, const Widget& widget) {
   std::vector<std::string_view> slots{"show", "hide", "enable", "disable", "toggleVisible", "setVisible", "setEnabled"};
   if (const auto it = controls.find(&widget); it != controls.end()) {
@@ -371,12 +402,7 @@ auto slotsForControl(const auto& controls, const Widget& widget) {
 }
 } // namespace
 
-std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const {
-  const auto it = m_controls.find(&widget);
-  if (it == m_controls.end() || it->second.signal.empty())
-    return {};
-  return {it->second.signal};
-}
+std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const { return signalsForControl(m_controls, widget); }
 
 std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const { return slotsForControl(m_controls, widget); }
 
@@ -438,7 +464,7 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   for (std::size_t index = 0; index < builder.connections.size(); ++index) {
     const auto& connection = builder.connections[index];
     const auto* sender = dynamic_cast<Widget*>(staging.findChild(connection.sender));
-    if (connection.sender.empty() || !sender || connection.signal.empty() || !builder.controls.contains(sender) || builder.controls.at(sender).signal != connection.signal) {
+    if (connection.sender.empty() || !sender || connection.signal.empty() || !contains(signalsForControl(builder.controls, *sender), connection.signal)) {
       diagnostics.error("{}", trFormat("Invalid sender or signal '{}.{}' at connections[{}]", connection.sender, connection.signal, index));
       return false;
     }
@@ -450,22 +476,29 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   }
 
   m_connections = std::move(builder.connections);
-  // Quantize before emitting. Returning to the same integer produces no
-  // spin-box signal, so relying on the reverse wire would leave the dial off-grid.
-  const auto numericLink = [](const Connection& link) { return !link.value && link.signal == "valueChanged" && link.slot == "setValue" && !link.receiver.empty(); };
+  // Match each property separately. A checkable button can share both its
+  // caption and its checked state with different controls.
+  const auto matches = [](std::string_view signal, std::string_view slot) { return propertySignal(slot) == (signal == "checkStateChanged" ? "toggled" : signal); };
   std::vector<const Connection*> initial;
-  for (const auto& link : m_connections) {
-    if (!numericLink(link))
+  for (auto it = m_connections.begin(); it != m_connections.end(); ++it) {
+    const auto& link = *it;
+    if (!binding(link))
       continue;
-    auto* slider = dynamic_cast<AbstractSlider*>(staging.findChild(link.sender));
-    auto* spin = dynamic_cast<SpinBox*>(staging.findChild(link.receiver));
-    if (!slider || !spin)
-      continue;
-    const auto reverse = std::ranges::find_if(m_connections, [&](const Connection& other) { return numericLink(other) && other.sender == link.receiver && other.receiver == link.sender; });
+    const auto reverse = std::find_if(std::next(it), m_connections.end(), [&](const Connection& other) {
+      return other.sender == link.receiver && other.receiver == link.sender && binding(other) && matches(link.signal, other.slot) && matches(other.signal, link.slot);
+    });
     if (reverse == m_connections.end())
       continue;
-    slider->setIntegralValues(true);
-    initial.push_back(&link < &*reverse ? &link : &*reverse);
+    initial.push_back(&link);
+    // Snap before emitting because a repeated integer produces no reverse signal.
+    if (link.signal == "valueChanged" && reverse->signal == "valueChanged") {
+      auto* from = staging.findChild(link.sender);
+      auto* to = staging.findChild(link.receiver);
+      if (dynamic_cast<SpinBox*>(from))
+        std::swap(from, to);
+      if (auto* slider = dynamic_cast<AbstractSlider*>(from); slider && dynamic_cast<SpinBox*>(to))
+        slider->setIntegralValues(true);
+    }
   }
   m_proxies = std::move(builder.proxies);
   m_pressed = nullptr;
@@ -475,28 +508,43 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   m_controls = std::move(builder.controls);
   for (auto& [widget, name] : builder.actions) {
     auto& control = m_controls.at(widget);
-    if (!control.subscribe)
-      continue;
     if (name.empty())
       name = control.signal;
-    control.subscribe([this, &control, name = std::move(name)] {
-      if (!m_pending && (!control.numeric || m_connections.empty()))
-        return;
-      PendingAction change{{std::string(control.widget->objectName()), name, control.read ? control.read() : std::string{}}, control.signal};
-      if (m_pending) {
-        m_pending->push_back(std::move(change));
-        return;
-      }
-      // Programmatic value changes keep numerical peers in sync without
-      // reporting user input or executing unrelated host commands.
-      std::vector<PendingAction> pending;
-      pending.push_back(std::move(change));
-      propagate(pending, false);
-    });
+    if (control.subscribe)
+      control.subscribe([this, &control, name = std::move(name)] {
+        if (m_pending || !m_connections.empty())
+          changed(*control.widget, control.signal, name, control.read ? control.read() : std::string{});
+      });
+    if (control.subscribeText && control.signal != "textChanged")
+      control.subscribeText([this, &control] {
+        if (!m_connections.empty())
+          changed(*control.widget, "textChanged", "textChanged", control.readText());
+      });
+  }
+  // Containers and spacers have these properties too. Subscribe once per
+  // source, even when several receivers listen to the same change.
+  std::unordered_set<Widget*> observed;
+  for (const auto& link : m_connections) {
+    if (link.signal != "visibilityChanged" && link.signal != "enabledChanged")
+      continue;
+    auto* item = widget(link.sender);
+    if (!observed.insert(item).second)
+      continue;
+    item->visibilityChanged.connect([this, item](bool visible) { changed(*item, "visibilityChanged", "visibilityChanged", visible ? "true" : "false"); });
+    item->enabledChanged.connect([this, item](bool enabled) { changed(*item, "enabledChanged", "enabledChanged", enabled ? "true" : "false"); });
   }
   root->setGeometry(contentsRect());
-  for (const auto* link : initial)
-    setValue(link->receiver, value(link->sender));
+  for (const auto* link : initial) {
+    auto* sender = widget(link->sender);
+    if (link->signal == "visibilityChanged")
+      invoke(*link, sender->isVisible() ? "true" : "false");
+    else if (link->signal == "enabledChanged")
+      invoke(*link, sender->isLocallyEnabled() ? "true" : "false");
+    else if (link->signal == "textChanged" && m_controls.at(sender).readText)
+      invoke(*link, m_controls.at(sender).readText());
+    else
+      invoke(*link, value(link->sender));
+  }
   updateGeometry();
   return true;
 }
@@ -620,6 +668,17 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
   return handled;
 }
 
+void JsonLayout::changed(const Widget& widget, std::string_view signal, std::string_view action, std::string value) {
+  PendingAction change{{std::string(widget.objectName()), std::string(action), std::move(value)}, signal};
+  if (m_pending) {
+    m_pending->push_back(std::move(change));
+    return;
+  }
+  std::vector<PendingAction> pending;
+  pending.push_back(std::move(change));
+  propagate(pending, false);
+}
+
 void JsonLayout::propagate(std::vector<PendingAction>& pending, bool notifyHost) {
   const auto tree = m_root->objectId();
   m_pending = &pending;
@@ -636,7 +695,7 @@ void JsonLayout::propagate(std::vector<PendingAction>& pending, bool notifyHost)
     for (;;) {
       for (size_t index = 0; index < m_connections.size(); ++index) {
         const auto& link = m_connections[index];
-        if (!notifyHost && (link.signal != "valueChanged" || link.slot != "setValue" || link.value || link.receiver.empty()))
+        if (!notifyHost && !binding(link))
           continue;
         if (fired[index] || link.sender != message.id || link.signal != signal)
           continue;
@@ -648,7 +707,7 @@ void JsonLayout::propagate(std::vector<PendingAction>& pending, bool notifyHost)
           invoke(link, value);
       }
       const auto proxy = m_proxies.find(message.id);
-      if (proxy == m_proxies.end())
+      if (proxy == m_proxies.end() || signal == "visibilityChanged" || signal == "enabledChanged")
         break;
       message.id = proxy->second;
     }

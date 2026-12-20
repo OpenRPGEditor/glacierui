@@ -9,6 +9,7 @@ public:
   [[nodiscard]] std::string_view text() const noexcept { return m_text; }
 
   void setText(std::string text);
+  Signal<std::string_view> textChanged;
   // Leading and trailing mean left and right horizontally, top and bottom vertically.
   void setHorizontalTextAlignment(Alignment alignment) noexcept {
     if (alignment != Alignment::Stretch)

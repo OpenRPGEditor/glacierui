@@ -15,7 +15,16 @@ public:
 
   [[nodiscard]] std::string_view title() const noexcept { return m_title; }
 
-  void setTitle(std::string title) { m_title = std::move(title); }
+  void setTitle(std::string title) {
+    if (m_title != title) {
+      m_title = std::move(title);
+      textChanged.emit(m_title);
+      updateGeometry();
+    }
+  }
+  Signal<std::string_view> textChanged;
+  [[nodiscard]] std::string_view text() const noexcept { return title(); }
+  void setText(std::string text) { setTitle(std::move(text)); }
 
   static constexpr float kTitleHeight = 20.0f;
 
