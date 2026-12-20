@@ -19,6 +19,12 @@ class OpenGL final : public Graphics {
   size_t uniformStride{};
   std::vector<std::byte> uniforms;
 
+  bool activate() {
+    if (window.current())
+      return true;
+    error = "OpenGL context activation failed";
+    return false;
+  }
   void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
     auto shader = glCreateShader(type);
     if (specialize) {
@@ -35,12 +41,23 @@ class OpenGL final : public Graphics {
 public:
   explicit OpenGL(Surface& s)
   : window(s) {
-    window.current();
+    if (!activate())
+      return;
     bool specialize = epoxy_has_gl_extension("GL_ARB_gl_spirv") && !std::getenv("GLACIER_FORCE_GLSL");
-    std::string identity(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
-    identity += reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    auto* renderer = glGetString(GL_RENDERER);
+    auto* version = glGetString(GL_VERSION);
+    if (!renderer || !version) {
+      error = "OpenGL driver information unavailable";
+      return;
+    }
+    std::string identity(reinterpret_cast<const char*>(renderer));
+    identity += reinterpret_cast<const char*>(version);
     const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::OpenGL);
     const auto fragment = compileShader(ShaderStageKind::Fragment, ShaderTarget::OpenGL);
+    if (!vertex.error.empty() || !fragment.error.empty()) {
+      error = vertex.error.empty() ? fragment.error : vertex.error;
+      return;
+    }
     if (specialize) {
       program = glCreateProgram();
       attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, true);
@@ -89,8 +106,10 @@ public:
           }
           break;
         }
-        glDeleteProgram(program);
-        throw std::runtime_error("OpenGL UI shader link failed");
+        char log[1024]{};
+        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+        error = std::format("OpenGL UI shader link failed: {}", log);
+        return;
       }
       fprintf(stderr, "GlacierUI GL %s (%s)\n", glGetString(GL_RENDERER), linked ? "cache" : specialize ? "SPIR-V" : "GLSL");
     }
@@ -111,14 +130,16 @@ public:
   }
 
   ~OpenGL() {
-    window.current();
+    if (!activate())
+      return;
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(4, buffers);
     glDeleteProgram(program);
   }
 
   void render(const Frame& f, unsigned w, unsigned h) override {
-    window.current();
+    if (!activate())
+      return;
     width = w;
     height = h;
     glViewport(0, 0, w, h);
@@ -144,7 +165,7 @@ public:
     // the storage backing an in-flight draw for every texture change.
     uniforms.resize(f.batches.size() * uniformStride);
     for (size_t i = 0; i < f.batches.size(); ++i) {
-      const auto& info = f.textures.at(f.batches[i].texture);
+      const auto& info = f.batches[i].texture;
       std::memcpy(uniforms.data() + i * uniformStride, &info, sizeof(info));
     }
     glBindBuffer(GL_UNIFORM_BUFFER, buffers[3]);
@@ -174,12 +195,14 @@ public:
   bool setVSync(bool enabled) override { return window.setSwapInterval(enabled); }
 
   void present() override {
-    window.current();
+    if (!activate())
+      return;
     window.swap();
   }
 
   bool read(std::vector<uint8_t>& p) override {
-    window.current();
+    if (!activate())
+      return false;
     size_t stride = width * 4;
     p.resize(stride * height);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());

@@ -26,6 +26,12 @@ public:
   explicit Renderer(std::unique_ptr<RenderDevice> device, const RendererConfig& config = {});
   ~Renderer();
 
+  // Failed initialization leaves a closed headless window so existing
+  // reference accessors are safe. Explicitly requesting Null is valid.
+  [[nodiscard]] bool isValid() const noexcept { return !diagnostics().hasErrors(); }
+  [[nodiscard]] const DiagnosticBag& diagnostics() const noexcept { return m_diagnostics.hasErrors() ? m_diagnostics : m_window->diagnostics(); }
+  [[nodiscard]] const std::string& lastError() const noexcept { return diagnostics().lastError(); }
+
   [[nodiscard]] RenderDevice& device() noexcept { return *m_device; }
 
   [[nodiscard]] const RenderDevice& device() const noexcept { return *m_device; }
@@ -106,7 +112,7 @@ public:
   [[nodiscard]] float pixelSize() const;
 
 private:
-  void initializePrimitives(const RendererConfig& config);
+  bool initializePrimitives(const RendererConfig& config);
 
   struct ImageTexture {
     std::weak_ptr<const std::vector<std::uint8_t>> pixels;
@@ -122,6 +128,8 @@ private:
   void appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle);
   void appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle);
 
+  void initialize(const RendererConfig& config);
+  DiagnosticBag m_diagnostics;
   std::unique_ptr<RenderDevice> m_device;
   std::unique_ptr<RenderWindow> m_window;
   RenderWindow* m_activeWindow = nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 #include "glacier/core/Cursor.hpp"
 #include "glacier/render/RenderJob.hpp"
+#include "glacier/render/RenderStatus.hpp"
 #include <mutex>
 
 #include "glacier/core/Types.hpp"
@@ -91,7 +92,7 @@ struct InputEvent {
 };
 
 // Separate GPU/OS primitive representing a presentable window surface & event source.
-class RenderWindow {
+class RenderWindow : public RenderStatus {
 public:
   virtual ~RenderWindow() = default;
   [[nodiscard]] Cursor& cursor() noexcept { return m_cursor; }

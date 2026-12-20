@@ -5,7 +5,7 @@
 #include <fstream>
 using namespace glacier;
 using namespace glacier::render;
-int main(int argc, char** argv) try {
+int main(int argc, char** argv) {
   if (argc < 3) {
     return 2;
   }
@@ -15,7 +15,11 @@ int main(int argc, char** argv) try {
   std::string_view provider = argv[2];
   c.provider = provider == "glfw" ? WindowProvider::GLFW : provider == "sdl" ? WindowProvider::SDL3 : WindowProvider::Win32;
   auto device = createNativeDevice(c);
+  if (!device)
+    return 17;
   auto window = device->createWindow({.title = "Glacier native test", .width = 640, .height = 360});
+  if (!window)
+    return device->lastError().empty() ? 15 : 1;
   const std::array<uint8_t, 8> pixels{240, 100, 50, 255, 50, 100, 240, 255};
   if (window->setIcon({}) || window->setIcon(Image::fromRGBA8(2, 1, pixels)))
     return 12;
@@ -38,7 +42,20 @@ int main(int argc, char** argv) try {
   texture->uploadRGBA8(std::as_bytes(std::span(colors)), 2, 2);
   std::array<unsigned, 6> indices = {0, 1, 2, 2, 3, 0};
   i->upload(std::as_bytes(std::span(indices)));
+  if (window->parentWindowId() || !window->nativeWindowId())
+    return 18;
   for (int frame = 0; frame < 12; frame++) {
+    if (frame % 4 == 0) {
+      auto child = device->createWindow({.title = "Tool", .width = 240, .height = 120, .vsync = false});
+      if (!child || child->parentWindowId() != window->nativeWindowId() || child->nativeWindowId() == window->nativeWindowId())
+        return 19;
+      child->beginPass(Color::rgba(0.f, 0.f, 1.f, 1.f));
+      child->endPass();
+      child->present();
+      if (!child->isOpen() || child->diagnostics().hasErrors())
+        return 20;
+      child->close();
+    }
     if (frame == 2 || frame == 7)
       window->setVSync(frame == 2);
     if (frame == 5) {
@@ -61,6 +78,8 @@ int main(int argc, char** argv) try {
         device->drawIndexed(*pipeline, *v, *i, texture.get(), {.indexCount = 6, .clipRect = stripe, .blendMode = mode});
     }
     window->endPass();
+    if (window->diagnostics().hasErrors())
+      return 16;
     if (frame == 11) {
       std::vector<uint8_t> pixels;
       unsigned x;
@@ -94,7 +113,4 @@ int main(int argc, char** argv) try {
     window->present();
   }
   return 0;
-} catch (const std::exception& e) {
-  fprintf(stderr, "%s\n", e.what());
-  return 1;
 }

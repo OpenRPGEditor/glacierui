@@ -5,7 +5,19 @@ int main(int argc, char** argv) {
   using enum render::InputEventType;
 
   Application app("Hello Glacier");
-  render::Renderer renderer({.initialWidth = 420, .initialHeight = 240});
+  const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
+  render::RendererConfig config{.initialWidth = 420, .initialHeight = 240};
+#if !GLACIER_WITH_SDL3
+#ifdef _WIN32
+  config.backend = render::BackendType::Direct3D11;
+#else
+  if (smoke)
+    config.backend = render::BackendType::Null;
+#endif
+#endif
+  render::Renderer renderer(config);
+  if (!renderer.isValid())
+    return 1;
   auto& window = renderer.window();
   const auto theme = Theme::system();
 
@@ -22,7 +34,6 @@ int main(int argc, char** argv) {
   auto connection = button->clicked.connectScoped([&] { greeting->setText(trFormat("Hello {}", ++clicks)); });
 
   FocusChain focus(panel);
-  const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
   do {
     const auto& display = window.displayMetrics();
     panel.setGeometry({0, 0, display.logicalViewportWidth(), display.logicalViewportHeight()});
@@ -53,4 +64,5 @@ int main(int argc, char** argv) {
     panel.render(renderer, theme);
     renderer.endFrame();
   } while (!smoke && window.isNativeWindow() && window.isOpen());
+  return renderer.isValid() ? 0 : 1;
 }

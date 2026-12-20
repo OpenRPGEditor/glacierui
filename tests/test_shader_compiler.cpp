@@ -1,7 +1,7 @@
 #include "ShaderCompiler.hpp"
 #include <iostream>
 
-int main() try {
+int main() {
   using namespace glacier::render;
   const ShaderSource basic[] = {
       {ShaderStage::Vertex, "float4 position(float4 p: POSITION) : SV_Position {return p;}", "position", ShaderLanguage::HLSL},
@@ -73,7 +73,4 @@ int main() try {
     }
   }
   return 0;
-} catch (const std::exception& error) {
-  std::cerr << error.what() << '\n';
-  return 5;
 }

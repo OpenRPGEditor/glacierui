@@ -12,7 +12,12 @@ namespace {
 using enum InputEventType;
 
 struct GlfwWindow final : Surface {
-  GLFWwindow* win;
+  GLFWwindow* win{};
+  void report(const char* operation) {
+    const char* description{};
+    glfwGetError(&description);
+    error = description ? std::format("GLFW {} failed: {}", operation, description) : std::format("GLFW {} failed", operation);
+  }
   static inline unsigned count = 0;
   static inline unsigned next = 1;
 
@@ -20,7 +25,8 @@ struct GlfwWindow final : Surface {
 
   explicit GlfwWindow(const RenderWindowDesc& d, bool gl) {
     if (!glfwInit()) {
-      throw std::runtime_error("GLFW initialization failed");
+      report("initialization");
+      return;
     }
     glfwDefaultWindowHints();
     glfwWindowHint(GLFW_CLIENT_API, gl ? GLFW_OPENGL_API : GLFW_NO_API);
@@ -34,15 +40,19 @@ struct GlfwWindow final : Surface {
     glfwWindowHint(GLFW_DECORATED, d.bordered && !d.popupMenu);
     win = glfwCreateWindow(d.width, d.height, d.title.c_str(), nullptr, nullptr);
     if (!win) {
+      report("window creation");
       if (!count)
         glfwTerminate();
-      throw std::runtime_error("GLFW window creation failed");
+      return;
     }
     ++count;
     id = next++;
 #ifdef GLACIER_HAVE_OPENGL
     if (gl) {
-      current();
+      if (!current()) {
+        report("context activation");
+        return;
+      }
       glfwSwapInterval(d.vsync);
     }
 #endif
@@ -205,6 +215,8 @@ struct GlfwWindow final : Surface {
   void applyCursor(Cursor::Shape shape) override { m_pointer.apply(win, shape); }
 
   ~GlfwWindow() {
+    if (!win)
+      return;
     m_pointer.release();
     glfwDestroyWindow(win);
     if (!--count) {
@@ -213,10 +225,14 @@ struct GlfwWindow final : Surface {
   }
 
 #ifdef GLACIER_HAVE_OPENGL
-  void current() override { glfwMakeContextCurrent(win); }
+  bool current() override {
+    glfwMakeContextCurrent(win);
+    return glfwGetCurrentContext() == win;
+  }
 
   bool setSwapInterval(bool enabled) override {
-    current();
+    if (!current())
+      return false;
     glfwGetError(nullptr);
     glfwSwapInterval(enabled ? 1 : 0);
     return glfwGetError(nullptr) == GLFW_NO_ERROR;
@@ -286,7 +302,8 @@ struct GlfwWindow final : Surface {
     unsigned n;
     auto a = glfwGetRequiredInstanceExtensions(&n);
     if (!a) {
-      throw std::runtime_error("GLFW Vulkan unavailable");
+      report("Vulkan extensions");
+      return {};
     }
     return {a, a + n};
   }
@@ -294,7 +311,8 @@ struct GlfwWindow final : Surface {
   uint64_t createSurface(void* i) override {
     VkSurfaceKHR s{};
     if (glfwCreateWindowSurface(VkInstance(i), win, nullptr, &s)) {
-      throw std::runtime_error("GLFW surface failed");
+      report("Vulkan surface");
+      return {};
     }
     return uint64_t(s);
   }

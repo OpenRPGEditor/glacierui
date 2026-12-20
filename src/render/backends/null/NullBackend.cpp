@@ -5,7 +5,7 @@
 namespace glacier::render {
 std::unique_ptr<RenderWindow> NullRenderDevice::createWindow(const RenderWindowDesc& desc) { return std::make_unique<NullRenderWindow>(desc); }
 
-std::unique_ptr<GpuBuffer> NullRenderDevice::createBuffer(const BufferDesc& desc) { return std::make_unique<StagedBuffer>(m_nextHandle++, desc, m_stats); }
+std::unique_ptr<GpuBuffer> NullRenderDevice::createBuffer(const BufferDesc& desc) { return StagedBuffer::create(m_nextHandle++, desc, m_stats, m_diagnostics); }
 
 std::unique_ptr<ShaderProgram> NullRenderDevice::createShaderProgram(const ShaderProgramDesc& desc) { return std::make_unique<StagedShaderProgram>(m_nextHandle++, desc); }
 

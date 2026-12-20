@@ -198,7 +198,8 @@ struct Win32 final : Surface {
     hwnd = CreateWindowExW(parent ? WS_EX_TOOLWINDOW : 0, wc.lpszClassName, wide(d.title.c_str()).c_str(), style, d.hasPosition ? d.x : CW_USEDEFAULT, d.hasPosition ? d.y : CW_USEDEFAULT, d.width,
                            d.height, parent ? HWND(parent->handle()) : nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
-      throw std::runtime_error("CreateWindowEx failed");
+      error = "CreateWindowEx failed: " + std::to_string(GetLastError());
+      return;
     }
     id = next++;
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, LONG_PTR(this));
@@ -210,7 +211,8 @@ struct Win32 final : Surface {
   void applyCursor(Cursor::Shape shape) override { m_pointer.apply(hwnd, shape); }
 
   ~Win32() {
-    DestroyWindow(hwnd);
+    if (hwnd)
+      DestroyWindow(hwnd);
     if (windowIcon)
       DestroyIcon(windowIcon);
   }

@@ -4,7 +4,6 @@
 #include "Native.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 
 namespace glacier::render {
 #ifdef GLACIER_NATIVE
@@ -45,27 +44,25 @@ void BackendRegistry::registerBackend(BackendType type, std::string name, Device
 }
 
 std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config) const {
+  DiagnosticBag diagnostics;
+  return createDevice(config, diagnostics);
+}
+std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config, DiagnosticBag& diagnostics) const {
 #ifdef GLACIER_NATIVE
   if (std::ranges::find(NativeBackends, config.backend) != std::end(NativeBackends)) {
     return createNativeDevice(config);
   }
 #endif
-  if (config.backend == BackendType::Custom && !config.customBackendName.empty()) {
-    for (const auto& entry : m_entries) {
-      if (entry.name == config.customBackendName && entry.factory) {
-        return entry.factory();
-      }
-    }
-    throw std::runtime_error("Requested custom render backend is not registered: " + config.customBackendName);
-  }
-
   for (const auto& entry : m_entries) {
-    if (entry.type == config.backend && entry.factory) {
-      return entry.factory();
-    }
+    if (entry.type != config.backend || !entry.factory || (config.backend == BackendType::Custom && !config.customBackendName.empty() && entry.name != config.customBackendName))
+      continue;
+    auto device = entry.factory();
+    if (!device)
+      diagnostics.error("Render backend {} returned no device", entry.name);
+    return device;
   }
-
-  throw std::runtime_error("Requested render backend is not registered: " + std::string(backendTypeName(config.backend)));
+  diagnostics.error("Requested render backend is not registered: {}", config.backend == BackendType::Custom ? std::string_view(config.customBackendName) : backendTypeName(config.backend));
+  return {};
 }
 
 std::vector<std::string> BackendRegistry::registeredBackends() const {

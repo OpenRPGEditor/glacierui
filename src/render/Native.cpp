@@ -19,6 +19,14 @@ struct Window final : RenderWindow {
   , active(current)
   , root(main)
   , parent(main ? main->nativeWindowId() : 0) {
+    if (!surface) {
+      m_diagnostics.error("Unsupported window provider");
+      return;
+    }
+    if (!surface->error.empty()) {
+      m_diagnostics.error("{}", surface->error);
+      return;
+    }
     switch (cfg.backend) {
 #ifdef GLACIER_HAVE_OPENGL
     case BackendType::OpenGL:
@@ -28,7 +36,8 @@ struct Window final : RenderWindow {
 #ifdef GLACIER_HAVE_VULKAN
     case BackendType::Vulkan:
       gpu = createVulkan(*surface);
-      gpu->setVSync(d.vsync);
+      if (gpu && gpu->error.empty())
+        gpu->setVSync(d.vsync);
       break;
 #endif
 #ifdef _WIN32
@@ -38,8 +47,15 @@ struct Window final : RenderWindow {
       break;
 #endif
     default:
-      throw std::runtime_error("Unsupported graphics API");
+      m_diagnostics.error("Unsupported graphics API");
+      return;
     }
+    if (!gpu) {
+      m_diagnostics.error("Graphics backend unavailable");
+      return;
+    }
+    if (!healthy())
+      return;
     driver = backendTypeName(cfg.backend);
     refresh();
     if (!main) {
@@ -47,6 +63,15 @@ struct Window final : RenderWindow {
     }
   }
 
+  bool healthy() const {
+    if (m_diagnostics.hasErrors())
+      return false;
+    if (!surface->error.empty())
+      m_diagnostics.error("{}", surface->error);
+    else if (!gpu->error.empty())
+      m_diagnostics.error("{}", gpu->error);
+    return !m_diagnostics.hasErrors();
+  }
   std::string_view driver;
 
   ~Window() {
@@ -79,7 +104,7 @@ struct Window final : RenderWindow {
   std::string_view title() const noexcept override { return desc.title; }
 
   bool isAltPressed() const noexcept override { return surface->isAltPressed(); }
-  bool isOpen() const noexcept override { return open; }
+  bool isOpen() const noexcept override { return open && !m_diagnostics.hasErrors(); }
 
   bool isNativeWindow() const noexcept override { return true; }
 
@@ -142,6 +167,8 @@ struct Window final : RenderWindow {
   }
 
   void beginPass(const Color& c) override {
+    if (!isOpen())
+      return;
     refresh();
     active = this;
     frame.clear = c;
@@ -154,15 +181,30 @@ struct Window final : RenderWindow {
   }
 
   void endPass() override {
+    if (active != this)
+      return;
+    active = nullptr;
+    if (!isOpen() || !metrics.pixelWidth || !metrics.pixelHeight)
+      return;
     frame.ranges.resize(frame.rangeCount);
     frame.pixels.resize(frame.used);
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
-    active = nullptr;
+    healthy();
   }
 
-  bool setVSync(bool enabled) override { return gpu->setVSync(enabled); }
+  bool setVSync(bool enabled) override {
+    if (!isOpen())
+      return false;
+    const bool result = gpu->setVSync(enabled);
+    return healthy() && result;
+  }
 
-  void present() override { gpu->present(); }
+  void present() override {
+    if (isOpen()) {
+      gpu->present();
+      healthy();
+    }
+  }
 
   void close() override {
     open = false;
@@ -172,7 +214,10 @@ struct Window final : RenderWindow {
   bool readPixelsRGBA8(std::vector<uint8_t>& p, unsigned& w, unsigned& h) const override {
     w = metrics.pixelWidth;
     h = metrics.pixelHeight;
-    return gpu->read(p);
+    if (!isOpen())
+      return false;
+    const bool result = gpu->read(p);
+    return healthy() && result;
   }
 };
 
@@ -190,9 +235,16 @@ struct Device final : RenderDevice {
 
   std::string_view backendName() const noexcept override { return backendTypeName(config.backend); }
 
-  std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& d) override { return std::make_unique<Window>(config, d, active, root); }
+  std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& d) override {
+    auto window = std::make_unique<Window>(config, d, active, root);
+    if (window->diagnostics().hasErrors()) {
+      m_diagnostics.error("{} window creation failed: {}", backendName(), window->lastError());
+      return {};
+    }
+    return window;
+  }
 
-  std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& d) override { return std::make_unique<StagedBuffer>(next++, d, counters); }
+  std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& d) override { return StagedBuffer::create(next++, d, counters, m_diagnostics); }
 
   std::unique_ptr<Texture2D> createTexture(const TextureDesc& d) override { return std::make_unique<StagedTexture2D>(next++, d); }
 
@@ -210,20 +262,30 @@ struct Device final : RenderDevice {
     }
     auto& f = active->frame;
     auto& m = active->metrics;
+    if (!m.pixelWidth || !m.pixelHeight)
+      return;
     auto scale = m.effectiveRenderScale();
     if (f.vertices.empty()) {
-      auto bytes = dynamic_cast<StagedBuffer&>(vb).data();
+      auto* vertices = dynamic_cast<StagedBuffer*>(&vb);
+      auto* indices = dynamic_cast<StagedBuffer*>(&ib);
+      if (!vertices || !indices) {
+        m_diagnostics.error("Invalid native buffers");
+        return;
+      }
+      auto bytes = vertices->data();
       f.vertices.resize(bytes.size() / sizeof(Vertex2D));
       memcpy(f.vertices.data(), bytes.data(), f.vertices.size() * sizeof(Vertex2D));
-      f.indices = dynamic_cast<StagedBuffer&>(ib).data();
+      f.indices = indices->data();
       for (auto& v : f.vertices) {
         v.position.x = v.position.x * 2 * scale.x / m.pixelWidth - 1;
         v.position.y = 1 - v.position.y * 2 * scale.y / m.pixelHeight;
       }
       counters.vertexCount = unsigned(f.vertices.size());
     }
-    if (size_t(cmd.indexOffset) + cmd.indexCount > f.indices.size() / 4) {
-      throw std::out_of_range("Invalid index range");
+    const auto indices = f.indices.size() / sizeof(uint32_t);
+    if (f.vertices.empty() || cmd.indexOffset > indices || cmd.indexCount > indices - cmd.indexOffset) {
+      m_diagnostics.error("Invalid index range");
+      return;
     }
     auto r = cmd.clipRect;
     int x = util::max(0, int(r.x * scale.x));
@@ -234,7 +296,12 @@ struct Device final : RenderDevice {
       return;
     }
     auto* texture = dynamic_cast<StagedTexture2D*>(tex);
-    if (!f.textures.contains(texture)) {
+    if (tex && !texture) {
+      m_diagnostics.error("Invalid native texture");
+      return;
+    }
+    auto [slot, inserted] = f.textures.try_emplace(texture);
+    if (inserted) {
       TextureInfo info{0, 1, 1, 0};
       if (texture && !texture->pixels.empty()) {
         info = {int(f.used), int(texture->width()), int(texture->height()), int(texture->filter == TextureFilter::Linear)};
@@ -250,9 +317,9 @@ struct Device final : RenderDevice {
         }
         ++f.rangeCount;
       }
-      f.textures.emplace(texture, info);
+      slot->second = info;
     }
-    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, texture, cmd.blendMode});
+    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, slot->second, cmd.blendMode});
     ++counters.drawCalls;
     counters.indexCount += cmd.indexCount;
   }

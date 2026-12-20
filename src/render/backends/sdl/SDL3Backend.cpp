@@ -3,6 +3,7 @@
 #include "glacier/render/backends/null/NullBackend.hpp"
 #include "glacier/util/Utilities.hpp"
 
+#include "Staging.hpp"
 #include <utility>
 
 #if GLACIER_WITH_SDL3
@@ -44,6 +45,7 @@ SDL3RenderDevice::SDL3RenderDevice()
     m_impl->state.activeRenderer = m_impl->state.renderer;
     SDL_SetRenderDrawBlendMode(m_impl->state.renderer, SDL_BLENDMODE_BLEND);
   } else {
+    m_diagnostics.error("SDL3 video initialization failed: {}", SDL_GetError());
     m_fallbackDevice = std::make_unique<NullRenderDevice>();
   }
 }
@@ -67,7 +69,7 @@ SDL3RenderDevice::~SDL3RenderDevice() {
 
 std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowDesc& desc) {
   if (m_fallbackDevice) {
-    return m_fallbackDevice->createWindow(desc);
+    return {};
   }
   if (!m_impl->state.primaryWindowClaimed) {
     m_impl->state.primaryWindowClaimed = true;
@@ -86,6 +88,7 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
   } else {
     const auto props = SDL_CreateProperties();
     if (!props) {
+      m_diagnostics.error("SDL3 window properties failed: {}", SDL_GetError());
       return nullptr;
     }
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent);
@@ -101,6 +104,7 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
   }
   SDL_Renderer* secRenderer = secWindow ? SDL_CreateRenderer(secWindow, nullptr) : nullptr;
   if (!secWindow || !secRenderer) {
+    m_diagnostics.error("SDL3 window creation failed: {}", SDL_GetError());
     if (secRenderer) {
       SDL_DestroyRenderer(secRenderer);
     }
@@ -116,7 +120,7 @@ std::unique_ptr<GpuBuffer> SDL3RenderDevice::createBuffer(const BufferDesc& desc
   if (m_fallbackDevice) {
     return m_fallbackDevice->createBuffer(desc);
   }
-  return std::make_unique<SDL3Buffer>(m_impl->state.nextHandle++, desc, m_stats);
+  return StagedBuffer::create(m_impl->state.nextHandle++, desc, m_stats, m_diagnostics);
 }
 
 std::unique_ptr<ShaderProgram> SDL3RenderDevice::createShaderProgram(const ShaderProgramDesc& desc) {
@@ -151,9 +155,18 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
   }
   pipeline.bind();
 
-  const auto& vBytes = static_cast<SDL3Buffer&>(vertexBuffer).cpuMirror();
-  const auto& iBytes = static_cast<SDL3Buffer&>(indexBuffer).cpuMirror();
-  if (vBytes.empty() || iBytes.empty()) {
+  auto* vb = dynamic_cast<StagedBuffer*>(&vertexBuffer);
+  auto* ib = dynamic_cast<StagedBuffer*>(&indexBuffer);
+  auto* image = dynamic_cast<SDL3Texture2D*>(texture);
+  if (!vb || !ib || (texture && !image)) {
+    m_diagnostics.error("Incompatible SDL draw resources");
+    return;
+  }
+  const auto vBytes = vb->data();
+  const auto iBytes = ib->data();
+  const auto count = iBytes.size() / sizeof(uint32_t);
+  if (command.indexOffset > count || command.indexCount > count - command.indexOffset) {
+    m_diagnostics.error("Invalid SDL index range");
     return;
   }
 
@@ -173,13 +186,20 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
   sdlVerts.reserve(command.indexCount);
   const auto* indices = reinterpret_cast<const std::uint32_t*>(iBytes.data());
   for (std::uint32_t k = 0; k < command.indexCount; ++k) {
-    const Vertex2D& v = vertices[indices[command.indexOffset + k]];
+    const auto index = indices[size_t(command.indexOffset) + k];
+    if (index >= vBytes.size() / sizeof(Vertex2D)) {
+      m_diagnostics.error("Invalid SDL vertex index");
+      return;
+    }
+    const auto& v = vertices[index];
     const Color c = util::unpackColorABGR32(v.colorABGR);
     sdlVerts.push_back(SDL_Vertex{{v.position.x, v.position.y}, {c.r, c.g, c.b, c.a}, {v.uv.x, v.uv.y}});
   }
 
   // Ensure every secondary native window's SDL_Renderer receives its own synced GPU texture.
-  SDL_Texture* nativeTex = texture ? static_cast<SDL3Texture2D*>(texture)->nativeTextureFor(targetRenderer) : nullptr;
+  SDL_Texture* nativeTex = image ? image->nativeTextureFor(targetRenderer) : nullptr;
+  if (image && !nativeTex)
+    return;
   if (nativeTex) {
     SDL_BlendMode mode = SDL_BLENDMODE_BLEND;
     switch (command.blendMode) {
@@ -214,11 +234,13 @@ struct SDL3RenderDevice::Impl {};
 SDL3RenderDevice::SDL3RenderDevice()
 : m_nativeActive(false)
 , m_fallbackDevice(std::make_unique<NullRenderDevice>())
-, m_impl(std::make_unique<Impl>()) {}
+, m_impl(std::make_unique<Impl>()) {
+  m_diagnostics.error("SDL3 backend is disabled");
+}
 
 SDL3RenderDevice::~SDL3RenderDevice() = default;
 
-std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowDesc& desc) { return m_fallbackDevice->createWindow(desc); }
+std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowDesc&) { return {}; }
 
 std::unique_ptr<GpuBuffer> SDL3RenderDevice::createBuffer(const BufferDesc& desc) { return m_fallbackDevice->createBuffer(desc); }
 
