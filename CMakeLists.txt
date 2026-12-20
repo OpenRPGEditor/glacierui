@@ -43,6 +43,7 @@ add_library(glacier_ui STATIC
   src/widgets/buttons/PushButton.cpp
   src/widgets/buttons/RadioButton.cpp
   src/widgets/containers/GroupBox.cpp
+  src/widgets/containers/JsonLayout.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
   src/widgets/containers/TabWidget.cpp
@@ -216,4 +217,11 @@ if(GLACIER_BUILD_TESTS AND TARGET SDL3_shadercross::SDL3_shadercross AND TARGET 
   endif()
   add_test(NAME glacier_shader_compiler COMMAND glacier_shader_tests)
   set_tests_properties(glacier_shader_compiler PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config")
+endif()
+
+if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_json_layout_tests tests/test_json_layout.cpp)
+  target_link_libraries(glacier_json_layout_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_json_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_json_layout COMMAND glacier_json_layout_tests)
 endif()

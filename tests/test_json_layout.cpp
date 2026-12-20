@@ -1,0 +1,103 @@
+#include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <source_location>
+
+namespace {
+void require(bool passed, std::source_location location = std::source_location::current()) {
+  if (!passed) {
+    std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
+    std::exit(EXIT_FAILURE);
+  }
+}
+} // namespace
+
+int main() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  form.setGeometry({20, 40, 440, 260});
+  std::vector<JsonLayoutEvent> actions;
+  form.action.connect([&](const auto& event) { actions.push_back(event); });
+
+  constexpr auto source = R"([
+    "Profile",
+    {"type":"LineEdit","id":"name","placeholder":"Your name"},
+    {"type":"HBox","children":[
+      {"type":"CheckBox","id":"enabled","checked":true,"text":"Enabled"},
+      {"type":"PushButton","id":"save","text":"Save","action":"apply"}
+    ]},
+    {"type":"Slider","id":"volume","value":42},
+    {"type":"PushButton","id":"locked","enabled":false,"text":"Locked"}
+  ])";
+  require(form.load(source, diagnostics));
+  require(!diagnostics.hasErrors());
+  auto* name = dynamic_cast<LineEdit*>(form.widget("name"));
+  auto* save = dynamic_cast<PushButton*>(form.widget("save"));
+  require(name && save && name->placeholderText() == "Your name");
+  require(save->geometry().x > form.widget("enabled")->geometry().x);
+  require(form.value("enabled") == "true" && form.value("volume") == "42");
+  require(form.setValue("name", "Ana") && name->text() == "Ana");
+  require(!form.setValue("volume", "nan") && !form.setValue("volume", "5px"));
+  require(!form.setValue("enabled", "maybe") && !form.setValue("missing", "1"));
+  require(actions.empty());
+
+  auto send = [&](render::InputEventType type, Vec2 point = {}) { return form.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}); };
+  require(send(KeyTab) && FocusChain(form).current() == name);
+  require(form.handleEvent({.type = TextInput, .text = "é"}));
+  require(actions.back().id == "name" && actions.back().action == "textChanged" && actions.back().value == "Anaé");
+  require(send(KeyBackspace) && form.value("name") == "Ana");
+  require(send(KeyTab) && send(KeySpace));
+  require(actions.back().id == "enabled" && actions.back().action == "toggled" && actions.back().value == "false");
+  require(send(KeyTab) && send(KeyEnter));
+  require(actions.back().id == "save" && actions.back().action == "apply");
+  require(send(KeyTab) && send(KeyRight));
+  require(actions.back().value == "43" && actions.back().action == "valueChanged");
+  require(send(KeyTab) && name->isFocused());
+
+  const auto count = actions.size();
+  const auto rect = save->geometry();
+  const Vec2 point{rect.x + 2, rect.y + 2};
+  require(send(MouseDown, point) && save->isPressed());
+  require(send(MouseUp) && !save->isPressed() && actions.size() == count);
+  require(send(MouseDown, point) && send(MouseUp, point));
+  require(actions.size() == count + 1 && actions.back().action == "apply");
+
+  render::RendererConfig config;
+  config.backend = render::BackendType::Null;
+  render::Renderer renderer(config);
+  const auto theme = Theme::glacier();
+  renderer.beginFrame(theme);
+  form.render(renderer, theme);
+  require(!renderer.drawList().vertices.empty());
+  renderer.endFrame();
+
+  for (const auto* invalid : {"{", "42", R"([{"id":"x"},{"id":"x"}])", R"({"type":"BadWidget"})", R"({"type":"Label","text":2})", R"({"children":[1]})", R"({"type":"Slider","min":5,"max":1})",
+                              R"({"type":"PushButton","children":[]})", R"({"enabled":null})"}) {
+    diagnostics.clear();
+    require(!form.load(invalid, diagnostics));
+    require(diagnostics.hasErrors() && form.widget("save") == save && form.value("name") == "Ana");
+  }
+  // A deeply nested form must measure each child once per ancestor, not once per axis.
+  const std::string nested = std::string(24, '[') + R"("Nested")" + std::string(24, ']');
+  require(form.load(nested, diagnostics));
+  require(form.minimumSizeHint().width >= 24 * 16);
+  const std::string deep = std::string(40, '[') + std::string(40, ']');
+  require(!form.load(deep, diagnostics));
+  require(form.load(R"({"children":[{"type":"RadioButton","id":"left","checked":true},{"type":"RadioButton","id":"right"}]})", diagnostics));
+  require(form.widget("save") == nullptr);
+  require(form.setValue("right", "true") && form.value("left") == "false");
+  require(form.load(R"({"type":"PushButton","text":"Next"})", diagnostics));
+  form.action.connect([&](const auto& event) {
+    require(event.id.empty() && event.action == "clicked");
+    require(form.load(R"(["Finished"])", diagnostics));
+  });
+  require(send(KeyTab) && send(KeySpace));
+  require(!send(KeyTab));
+  return 0;
+}
