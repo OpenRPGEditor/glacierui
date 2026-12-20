@@ -15,6 +15,7 @@ add_library(glacier_ui STATIC
   src/core/Application.cpp
   src/core/MoLoader.cpp
   src/core/Translation.cpp
+  src/core/ClipboardManager.cpp
   src/core/Cursor.cpp
   src/core/DiagnosticBag.cpp
   src/core/Font.cpp
@@ -88,6 +89,13 @@ endif()
 find_package(PkgConfig REQUIRED)
 include(vendor/Dependencies.cmake)
 include(src/render/Renderers.cmake)
+if(WIN32)
+  target_sources(glacier_ui PRIVATE src/platform/windows/Clipboard.cpp)
+elseif(GLACIER_WITH_SDL3)
+  target_sources(glacier_ui PRIVATE src/platform/sdl/Clipboard.cpp)
+else()
+  target_sources(glacier_ui PRIVATE src/platform/NoClipboard.cpp)
+endif()
 if(GLACIER_WITH_SVG)
   pkg_check_modules(RSVG QUIET IMPORTED_TARGET librsvg-2.0>=2.52)
   if(RSVG_FOUND)
@@ -145,6 +153,14 @@ if(GLACIER_BUILD_TESTS)
   add_executable(glacier_translation_tests tests/test_translation.cpp)
   target_link_libraries(glacier_translation_tests PRIVATE glacier_ui)
   add_test(NAME glacier_translation COMMAND glacier_translation_tests "${CMAKE_CURRENT_BINARY_DIR}/translation-test")
+
+  if(GLACIER_WITH_SDL3 AND NOT WIN32)
+    add_executable(glacier_clipboard_tests tests/test_clipboard.cpp)
+    target_link_libraries(glacier_clipboard_tests PRIVATE glacier_ui)
+    target_compile_options(glacier_clipboard_tests PRIVATE ${GLACIER_ASSERTIONS})
+    add_test(NAME glacier_clipboard COMMAND glacier_clipboard_tests)
+    set_tests_properties(glacier_clipboard PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+  endif()
 
   add_executable(glacier_core_tests tests/test_core.cpp)
   target_link_libraries(glacier_core_tests PRIVATE glacier_ui)
