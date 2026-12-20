@@ -273,7 +273,10 @@ if(GLACIER_WITH_GRC)
     target_link_libraries(glacier_resource_tests PRIVATE glacier_example_assets)
     glacier_add_resources(glacier_resource_tests PREFIX /direct FILES assets/icons)
     glacier_add_resources(glacier_resource_tests MANIFESTS tests/nested.grc)
+    target_compile_definitions(glacier_resource_tests PRIVATE GLACIER_TEST_DEBUG=$<CONFIG:Debug>)
     add_test(NAME glacier_resources COMMAND glacier_resource_tests)
+    add_test(NAME glacier_grc_cli COMMAND "${CMAKE_COMMAND}" "-DGRC=$<TARGET_FILE:grc>"
+      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/grc-tests/$<CONFIG>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_grc.cmake")
   endif()
 endif()
 

@@ -2,6 +2,42 @@
   "prefix": "/test",
   "files": [
     {
+      "path": "../assets/icons",
+      "prefix": "tools",
+      "embed": "embed",
+      "files": [
+        "reset.svg",
+        {
+          "path": "glacier.svg",
+          "embed": "dev"
+        },
+        {
+          "prefix": "designer",
+          "embed": "dev",
+          "files": [
+            {
+              "path": "glacier.png",
+              "embed": "embed"
+            },
+            {
+              "path": "unused.svg",
+              "embed": "drop"
+            }
+          ]
+        },
+        {
+          "prefix": "hidden",
+          "embed": "drop",
+          "files": [
+            {
+              "path": "missing.svg",
+              "embed": "embed"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "path": "../assets",
       "prefix": "gallery",
       "files": [

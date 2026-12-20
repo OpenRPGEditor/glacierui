@@ -23,9 +23,9 @@ function(glacier_add_resources target)
     return()
   endif()
   string(SHA256 key "${args};${GRC_PREFIX}")
-  set(output "${CMAKE_CURRENT_BINARY_DIR}/${target}_${key}.grc.cpp")
+  set(output "${CMAKE_CURRENT_BINARY_DIR}/${target}_${key}_$<CONFIG>.grc.cpp")
   add_custom_command(OUTPUT "${output}"
-    COMMAND grc -o "${output}" --depfile "${output}.d" --prefix "${GRC_PREFIX}" ${args}
+    COMMAND grc --config "$<IF:$<CONFIG:Debug>,Debug,Release>" -o "${output}" --depfile "${output}.d" --prefix "${GRC_PREFIX}" ${args}
     DEPENDS grc ${inputs} DEPFILE "${output}.d" VERBATIM)
   target_sources("${target}" PRIVATE "${output}")
 endfunction()

@@ -2,13 +2,17 @@
 
 int main() {
   using namespace glacier;
-  for (const auto* path : {":/test/gallery/icons/reset.svg", ":/test/gallery/icons/ok.svg", ":/test/gallery/source/shaders/ui.vert", ":/test/float.svg"}) {
+  for (const auto* path : {":/test/gallery/icons/reset.svg", ":/test/gallery/icons/ok.svg", ":/test/gallery/source/shaders/ui.vert", ":/test/float.svg", ":/test/tools/reset.svg"}) {
     if (!Resource::exists(path))
       return 10;
   }
   for (const auto* path : {":/test/gallery/icons/excluded.svg", ":/test/unused/reset.svg", ":/test/unused/apply.svg", ":/test/missing.ui.json"}) {
     if (Resource::exists(path))
       return 11;
+  }
+  for (const auto* path : {":/test/tools/glacier.svg", ":/test/tools/designer/glacier.png"}) {
+    if (Resource::exists(path) != bool(GLACIER_TEST_DEBUG))
+      return 12;
   }
   if (Resource::mount({}) || Resource::read(":/missing") || !Resource::exists(":/direct/apply.png")) {
     return 6;
