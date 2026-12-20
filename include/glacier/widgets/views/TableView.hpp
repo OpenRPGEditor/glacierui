@@ -41,6 +41,9 @@ public:
   };
   void setCellIcon(int row, int column, Image icon);
   [[nodiscard]] const Image& cellIcon(int row, int column) const noexcept;
+  // Retain semantic colors on hover and selection while keeping text legible.
+  void setPreserveRunColors(bool enabled) noexcept { m_preserveRunColors = enabled; }
+  [[nodiscard]] static Color readableRunColor(Color ink, Color background) noexcept;
   void setCellRuns(int row, int column, std::vector<TextRun> runs);
   void setSelectionRange(int first, int last) noexcept {
     m_selectionFirst = first;
@@ -115,6 +118,7 @@ private:
   std::string m_dummyCaption;
   float m_firstColumnWidth{};
   bool m_headerVisible = true;
+  bool m_preserveRunColors{};
   [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f; }
   float m_rowHeight = 22;
   std::optional<FontDescriptor> m_font;

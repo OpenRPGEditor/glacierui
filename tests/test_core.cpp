@@ -243,6 +243,12 @@ int main() try {
   CHECK(glacierTheme.palette.windowBg != lightTheme.palette.windowBg);
 
   for (const auto& palette : {glacierTheme.palette, lightTheme.palette}) {
+    for (const auto& background : {palette.base, palette.surfaceActive, palette.surfaceHover, palette.accent}) {
+      const auto blue = TableView::readableRunColor(Color::fromHex(0x268bd2), background);
+      CHECK(util::colorContrastRatio(blue, background) >= 4.5f);
+      CHECK(blue.b > blue.r);
+    }
+    CHECK(TableView::readableRunColor(palette.textPrimary, palette.base) == palette.textPrimary);
     CHECK(util::colorContrastRatio(palette.textPrimary, palette.base) >= 4.5f);
     CHECK(util::colorContrastRatio(palette.textSecondary, palette.surface) >= 4.5f);
     CHECK(util::colorContrastRatio(palette.accentText, palette.accent) >= 4.5f);
