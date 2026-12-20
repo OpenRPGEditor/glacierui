@@ -66,6 +66,15 @@ public:
     invalidate();
   }
 
+  bool moveWidget(Widget& widget, Vec2 offset) {
+    const auto item = std::ranges::find(m_items, &widget, &Item::widget);
+    if (item == m_items.end())
+      return false;
+    item->offset = offset;
+    invalidate();
+    return true;
+  }
+
   [[nodiscard]] Size sizeHint() const override {
     Size result{};
     for (const auto& item : m_items) {
@@ -550,6 +559,21 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
 }
 
 Widget* JsonLayout::widget(std::string_view id) const { return id.empty() ? nullptr : dynamic_cast<Widget*>(findChild(id)); }
+
+bool JsonLayout::setCanvasPosition(Widget& item, Vec2 offset) {
+  auto* parent = item.parentWidget();
+  auto* ancestor = parent;
+  while (ancestor && ancestor != this)
+    ancestor = ancestor->parentWidget();
+  if (!ancestor || !std::isfinite(offset.x) || !std::isfinite(offset.y))
+    return false;
+  auto* canvas = dynamic_cast<CanvasLayout*>(parent->layout());
+  if (!canvas || !canvas->moveWidget(item, offset))
+    return false;
+  parent->updateGeometry();
+  canvas->setGeometry(parent->contentsRect());
+  return true;
+}
 
 bool JsonLayout::isCanvas() const noexcept { return m_root && dynamic_cast<CanvasLayout*>(m_root->layout()); }
 

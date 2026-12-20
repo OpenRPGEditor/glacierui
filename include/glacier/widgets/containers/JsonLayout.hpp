@@ -30,6 +30,8 @@ public:
   [[nodiscard]] Widget* widget(std::string_view id) const;
   [[nodiscard]] Widget* rootWidget() const noexcept { return m_root; }
   [[nodiscard]] bool isCanvas() const noexcept;
+  // Reposition an existing child without rebuilding the canvas or its bindings.
+  bool setCanvasPosition(Widget& item, Vec2 offset);
 
   // Top-level entries follow document order, including anonymous controls.
   // Hit testing uses window coordinates and returns the frontmost visible item.
