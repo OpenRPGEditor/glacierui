@@ -53,7 +53,6 @@ ConfigPlatform SettingsManager::hostPlatform() noexcept {
 }
 
 std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform platform, std::string_view applicationName, std::string_view organizationName, const EnvLookup& envLookup) {
-  const EnvLookup lookup = envLookup ? envLookup : EnvLookup(defaultEnvLookup);
   std::filesystem::path base;
 
 #ifdef _WIN32
@@ -78,6 +77,7 @@ std::filesystem::path SettingsManager::resolveConfigDirectory(ConfigPlatform pla
     appendAppSegments(base, organizationName, applicationName);
     return base;
   }
+  const EnvLookup lookup = envLookup ? envLookup : EnvLookup(defaultEnvLookup);
   switch (platform) {
   case ConfigPlatform::Windows: {
     if (const std::string appData = lookup("APPDATA"); !appData.empty()) {

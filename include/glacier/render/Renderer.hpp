@@ -130,7 +130,8 @@ private:
 
   std::vector<Rect> m_clipStack;
   DrawList m_drawList;
-  size_t m_layerStart = 0, m_layerBackgrounds = 0;
+  size_t m_layerStart = 0;
+  size_t m_layerBackgrounds = 0;
   FrameClock::time_point m_frameTime{};
   Theme m_activeTheme = Theme::defaultTheme();
   std::vector<std::pair<Rect, Color>> m_backgrounds;

@@ -22,7 +22,10 @@ public:
     std::optional<bool> checked;
     std::optional<bool> tristate;
     std::optional<std::string> checkState;
-    float minimum{}, maximum{100}, value{}, step{1};
+    float minimum{};
+    float maximum{100};
+    float value{};
+    float step{1};
   };
 
   struct Control {

@@ -16,8 +16,8 @@ struct DX11 final : DirectX {
   : DirectX(sync) {
     check(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, nullptr, &ctx));
     setup(s, dev.Get());
-    auto v = compile(compileShader(ShaderStageKind::Vertex, ShaderTarget::DirectX).source.c_str(), "vs_5_0"),
-         p = compile(compileShader(ShaderStageKind::Fragment, ShaderTarget::DirectX).source.c_str(), "ps_5_0");
+    auto v = compile(compileShader(ShaderStageKind::Vertex, ShaderTarget::DirectX).source.c_str(), "vs_5_0");
+    auto p = compile(compileShader(ShaderStageKind::Fragment, ShaderTarget::DirectX).source.c_str(), "ps_5_0");
     check(dev->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs));
     check(dev->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps));
     D3D11_INPUT_ELEMENT_DESC attrs[] = {{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0}, {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 8}, {"TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16}};
@@ -67,9 +67,10 @@ struct DX11 final : DirectX {
     ComPtr<ID3D11ShaderResourceView> view;
     check(dev->CreateShaderResourceView(tex.Get(), &srv, &view));
     ctx->PSSetShaderResources(0, 1, view.GetAddressOf());
-    UINT stride = sizeof(Vertex2D), offset = 0;
     ctx->IASetInputLayout(layout.Get());
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    UINT stride = sizeof(Vertex2D);
+    UINT offset = 0;
     ctx->IASetVertexBuffers(0, 1, vb.GetAddressOf(), &stride, &offset);
     ctx->IASetIndexBuffer(ib.Get(), DXGI_FORMAT_R32_UINT, 0);
     ctx->VSSetShader(vs.Get(), nullptr, 0);
@@ -90,7 +91,7 @@ struct DX11 final : DirectX {
   }
 
   bool read(std::vector<uint8_t>& pixels) override {
-    ComPtr<ID3D11Texture2D> back, copy;
+    ComPtr<ID3D11Texture2D> back;
     check(chain->GetBuffer(0, IID_PPV_ARGS(&back)));
     D3D11_TEXTURE2D_DESC desc;
     back->GetDesc(&desc);
@@ -98,6 +99,7 @@ struct DX11 final : DirectX {
     desc.BindFlags = 0;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
     desc.MiscFlags = 0;
+    ComPtr<ID3D11Texture2D> copy;
     check(dev->CreateTexture2D(&desc, nullptr, &copy));
     ctx->CopyResource(copy.Get(), back.Get());
     D3D11_MAPPED_SUBRESOURCE mapped;

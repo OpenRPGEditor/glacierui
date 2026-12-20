@@ -30,8 +30,8 @@ void GroupBox::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRect(g, theme.palette.surface, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   const auto [header, body] = util::rectSplitVertical(g, kTitleHeight, 0.0f);
   (void)body;
-  const Size titleSize = renderer.measureText(m_title);
   renderer.pushClipRect(header);
+  const Size titleSize = renderer.measureText(m_title);
   renderer.drawText({header.x + 10.0f, util::centerTextInRect(header, titleSize).y}, m_title, theme.palette.textSecondary);
   renderer.popClipRect();
 }

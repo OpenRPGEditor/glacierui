@@ -22,6 +22,13 @@ int main() {
   editor.setDesignMode(true);
   LayoutProperties properties(editor);
   properties.setGeometry({1130, 0, 320, 760});
+  auto click = [&](std::string_view key, bool reset = false) {
+    const auto bounds = properties.propertyRect(key);
+    require(bounds.width > 0);
+    require(properties.handleEvent({.type = MouseDown, .x = bounds.right() - (reset ? 10.f : 50.f), .y = bounds.y + 10, .button = 1}));
+  };
+  require(editor.setSource(R"([{"type":"CheckBox","id":"box","text":"Ready","action":"go","x":20,"y":24,"width":240,"height":28}])"));
+  require(!properties.propertyRect("text").width);
   auto select = [&](Widget* widget) {
     require(widget != nullptr);
     const auto bounds = widget->geometry();
@@ -29,18 +36,6 @@ int main() {
       require(editor.handleEvent({.type = type, .x = bounds.x + 10, .y = bounds.y + 10, .button = 1}));
     require(!editor.selectedPath().empty());
   };
-  auto click = [&](std::string_view key, bool reset = false) {
-    const auto bounds = properties.propertyRect(key);
-    require(bounds.width > 0);
-    require(properties.handleEvent({.type = MouseDown, .x = bounds.right() - (reset ? 10.f : 50.f), .y = bounds.y + 10, .button = 1}));
-  };
-  auto edit = [&](std::string_view key, std::string value) {
-    click(key);
-    require(properties.handleEvent({.type = TextInput, .text = std::move(value)}));
-    require(properties.handleEvent({.type = KeyEnter}));
-  };
-  require(editor.setSource(R"([{"type":"CheckBox","id":"box","text":"Ready","action":"go","x":20,"y":24,"width":240,"height":28}])"));
-  require(!properties.propertyRect("text").width);
   select(editor.preview().widget("box"));
   require(properties.propertyRect("CheckBox").y < properties.propertyRect("AbstractButton").y);
   require(properties.propertyRect("AbstractButton").y < properties.propertyRect("Widget").y);
@@ -63,6 +58,11 @@ int main() {
   require(!editor.preview().widget("box")->isEnabled());
   click("enabled", true);
   require(editor.preview().widget("box")->isEnabled() && !editor.source().contains("enabled"));
+  auto edit = [&](std::string_view key, std::string value) {
+    click(key);
+    require(properties.handleEvent({.type = TextInput, .text = std::move(value)}));
+    require(properties.handleEvent({.type = KeyEnter}));
+  };
   edit("width", "180");
   require(editor.preview().widget("box")->geometry().width == 180);
   const auto before = std::string(editor.source());

@@ -51,6 +51,11 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
     rows.push_back({name, kind, std::move(fallback), specified});
   };
   const auto flag = [&](const char* name, bool enabled = false) { add(name, Kind::Boolean, enabled ? "true" : "false"); };
+  if (type == "CheckBox") {
+    group(type);
+    flag("tristate", node.value("checkState", "") == "partial");
+    add("checkState", Kind::CheckState, node.value("checked", false) ? "checked" : "unchecked");
+  }
   const auto caption = [&] {
     add("text", Kind::Text);
     flag("translatable");
@@ -58,11 +63,6 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
   const bool button = type == "PushButton" || type == "RadioButton" || type == "CheckBox";
   const bool range = type == "Slider" || type == "Dial" || type == "ProgressBar" || type == "SpinBox";
   const bool box = type == "VBox" || type == "HBox" || type == "Grid" || type == "GroupBox";
-  if (type == "CheckBox") {
-    group(type);
-    flag("tristate", node.value("checkState", "") == "partial");
-    add("checkState", Kind::CheckState, node.value("checked", false) ? "checked" : "unchecked");
-  }
   if (button) {
     group("AbstractButton");
     caption();
@@ -137,7 +137,8 @@ struct LayoutProperties::Model {
   explicit Model(LayoutEditor& editor)
   : editor(editor) {}
   LayoutEditor& editor;
-  std::string source, type;
+  std::string source;
+  std::string type;
   Path path;
   std::set<std::string> collapsed;
   std::vector<Property> rows;
@@ -147,7 +148,8 @@ struct LayoutProperties::Model {
   int editing = -1;
   std::string draft;
   size_t cursor{};
-  bool selected{}, error{};
+  bool selected{};
+  bool error{};
 
   void arrange(Rect bounds) {
     area = bounds;
@@ -414,7 +416,6 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
       renderer.drawText({rect.x + 24, rect.y + 3}, property.key, p.textPrimary);
       continue;
     }
-    const bool editing = i == m.editing;
     if (hover)
       renderer.drawRectFilled(rect, p.surfaceHover);
     renderer.drawLine({split, rect.y}, {split, rect.bottom()}, p.border, 1);
@@ -423,6 +424,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
     const Rect field{split, rect.y, std::max(0.f, rect.right() - split - ResetWidth), RowHeight};
+    const bool editing = i == m.editing;
     if (editing)
       renderer.drawRect(field, m.selected ? p.surfaceActive : p.base, m.error ? p.danger : p.accent, 2);
     renderer.pushClipRect(field);

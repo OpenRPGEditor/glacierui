@@ -255,7 +255,8 @@ void FileBrowser::drawFilterArrow(render::Renderer& renderer, const Theme& theme
   if (!m_type->isVisible())
     return;
   const auto area = m_type->geometry();
-  const float x = area.right() - 15, y = area.y + area.height / 2;
+  const float x = area.right() - 15;
+  const float y = area.y + area.height / 2;
   renderer.drawLine({x - 4, y - 2}, {x, y + 2}, theme.palette.textSecondary);
   renderer.drawLine({x, y + 2}, {x + 4, y - 2}, theme.palette.textSecondary);
 }
@@ -264,9 +265,9 @@ void FileBrowser::layout(Rect viewport) {
   m_dialog.layoutIn(viewport, {780, 510});
   const auto g = m_dialog.contentsRect().inset(Margins::uniform(12));
   const float left = g.width > 520 ? 154 : 0;
+  m_locations->setVisible(left > 0);
   const float top = g.y + 38;
   const float height = util::max(1.f, g.height - 146);
-  m_locations->setVisible(left > 0);
   m_locations->setGeometry({g.x, top, left - 8, height});
   m_files->setGeometry({g.x + left, top, g.width - left, height});
   m_back->setGeometry({g.x, g.y, 56, 28});

@@ -28,8 +28,8 @@ void RadioButton::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   auto g = geometry();
   const auto style = animatedStyle(renderer, theme, "RadioButton", {isEnabled() ? p.textPrimary : p.textDisabled, p.base, isHovered() || isChecked() ? p.accent : p.border, 1, 9}, false, isChecked());
-  Rect box{g.x, util::rectCenter(g).y - 9, 18, 18};
   renderer.pushClipRect(g);
+  Rect box{g.x, util::rectCenter(g).y - 9, 18, 18};
   renderer.drawRect(box, style.background, style.border, style.radius, style.borderWidth);
   const float dot = m_dot.sample(isChecked() ? 1.f : 0.f, renderer.frameTime(), renderer.transitionMs());
   if (dot > 0) {

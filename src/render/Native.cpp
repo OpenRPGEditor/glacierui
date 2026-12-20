@@ -123,7 +123,8 @@ struct Window final : RenderWindow {
     q.pop_front();
     e.windowId = surface->id;
     if (e.type == InputEventType::MouseMove || e.type == InputEventType::MouseDown || e.type == InputEventType::MouseUp) {
-      auto s = metrics.effectiveRenderScale(), b = metrics.framebufferScale();
+      auto s = metrics.effectiveRenderScale();
+      auto b = metrics.framebufferScale();
       e.x *= b.x / s.x;
       e.y *= b.y / s.y;
     }
@@ -174,7 +175,8 @@ struct Window final : RenderWindow {
 
 struct Device final : RenderDevice {
   RendererConfig config;
-  Window *active = nullptr, *root = nullptr;
+  Window* active = nullptr;
+  Window* root = nullptr;
   RenderStats counters;
   uint64_t next = 1;
 
@@ -221,8 +223,10 @@ struct Device final : RenderDevice {
       throw std::out_of_range("Invalid index range");
     }
     auto r = cmd.clipRect;
-    int x = util::max(0, int(r.x * scale.x)), y = util::max(0, int(r.y * scale.y));
-    int w = util::min(int(m.pixelWidth), int(ceil((r.x + r.width) * scale.x))) - x, h = util::min(int(m.pixelHeight), int(ceil((r.y + r.height) * scale.y))) - y;
+    int x = util::max(0, int(r.x * scale.x));
+    int y = util::max(0, int(r.y * scale.y));
+    int w = util::min(int(m.pixelWidth), int(ceil((r.x + r.width) * scale.x))) - x;
+    int h = util::min(int(m.pixelHeight), int(ceil((r.y + r.height) * scale.y))) - y;
     if (w <= 0 || h <= 0) {
       return;
     }

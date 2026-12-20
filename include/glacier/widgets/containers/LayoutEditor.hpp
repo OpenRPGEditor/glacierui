@@ -92,8 +92,10 @@ private:
   };
   std::vector<PaletteGroup> m_groups;
   LineEdit m_filter;
-  Rect m_paletteArea{}, m_sampleArea{};
-  float m_scroll{}, m_maxScroll{};
+  Rect m_paletteArea{};
+  Rect m_sampleArea{};
+  float m_scroll{};
+  float m_maxScroll{};
   std::optional<float> m_scrollDrag;
   [[nodiscard]] Rect paletteThumb() const noexcept;
   size_t m_knownTypes{};

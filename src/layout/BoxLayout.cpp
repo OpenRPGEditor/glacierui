@@ -83,7 +83,6 @@ void BoxLayout::addSpacing(float pixels) {
 }
 
 Size BoxLayout::sizeHint() const {
-  const Margins m = margins();
   const bool horizontal = (m_orientation == Orientation::Horizontal);
   float primary = 0.0f;
   float secondary = 0.0f;
@@ -112,11 +111,11 @@ Size BoxLayout::sizeHint() const {
     ++visibleCount;
   }
 
+  const Margins m = margins();
   return horizontal ? Size{primary + m.horizontal(), secondary + m.vertical()} : Size{secondary + m.horizontal(), primary + m.vertical()};
 }
 
 Size BoxLayout::minimumSize() const {
-  const Margins m = margins();
   const bool horizontal = (m_orientation == Orientation::Horizontal);
   float primary = 0.0f;
   float secondary = 0.0f;
@@ -139,11 +138,11 @@ Size BoxLayout::minimumSize() const {
     ++visibleCount;
   }
 
+  const Margins m = margins();
   return horizontal ? Size{primary + m.horizontal(), secondary + m.vertical()} : Size{secondary + m.horizontal(), primary + m.vertical()};
 }
 
 Size BoxLayout::maximumSize() const {
-  const Margins m = margins();
   const bool horizontal = (m_orientation == Orientation::Horizontal);
   const Orientation primaryOrient = m_orientation;
   const Orientation secondaryOrient = horizontal ? Orientation::Vertical : Orientation::Horizontal;
@@ -172,6 +171,7 @@ Size BoxLayout::maximumSize() const {
   if (visibleCount == 0) {
     return {100000.0f, 100000.0f};
   }
+  const Margins m = margins();
   return horizontal ? Size{util::min(primary + m.horizontal(), 100000.0f), util::min(secondary + m.vertical(), 100000.0f)}
                     : Size{util::min(secondary + m.horizontal(), 100000.0f), util::min(primary + m.vertical(), 100000.0f)};
 }
@@ -197,10 +197,6 @@ std::uint8_t BoxLayout::expandingDirections() const noexcept {
 void BoxLayout::setGeometry(const Rect& bounds) {
   const Rect inner = util::rectInset(bounds, margins());
   const bool horizontal = (m_orientation == Orientation::Horizontal);
-  const Orientation primaryOrient = m_orientation;
-  const Orientation secondaryOrient = horizontal ? Orientation::Vertical : Orientation::Horizontal;
-  const float availablePrimary = horizontal ? inner.width : inner.height;
-  const float availableSecondary = horizontal ? inner.height : inner.width;
 
   struct Entry {
     const Item* item = nullptr;
@@ -220,6 +216,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
   float baseTotal = 0.0f;
   int expandCount = 0;
 
+  const Orientation primaryOrient = m_orientation;
   for (const auto& item : m_items) {
     if (!isItemParticipating(item)) {
       continue;
@@ -227,12 +224,12 @@ void BoxLayout::setGeometry(const Rect& bounds) {
     Entry e{};
     e.item = &item;
     if (item.widget) {
-      const SizePolicy policy = item.widget->sizePolicy();
       const auto minimum = widgetMinimum(*item.widget);
       e.minSize = horizontal ? minimum.width : minimum.height;
       e.secondaryMinimum = horizontal ? minimum.height : minimum.width;
       e.size = widgetHintPrimary(*item.widget, primaryOrient);
       e.maxSize = util::max(e.minSize, widgetMaxPrimary(*item.widget, primaryOrient));
+      const SizePolicy policy = item.widget->sizePolicy();
       e.stretch = (item.stretch > 0) ? item.stretch : policy.stretchFor(primaryOrient);
       e.wantsExpand = (item.stretch > 0) || policy.wantsToExpand(primaryOrient);
       e.canGrow = (item.stretch > 0) || policy.canGrow(primaryOrient);
@@ -261,6 +258,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
   }
 
   const float totalSpacing = (entries.size() > 1) ? spacing() * static_cast<float>(entries.size() - 1) : 0.0f;
+  const float availablePrimary = horizontal ? inner.width : inner.height;
   float delta = availablePrimary - baseTotal - totalSpacing;
 
   if (delta > 0.0f) {
@@ -286,13 +284,13 @@ void BoxLayout::setGeometry(const Rect& bounds) {
       }
     }
   } else if (delta < 0.0f) {
-    float deficit = -delta;
     float shrinkableTotal = 0.0f;
     for (const auto& e : entries) {
       if (e.canShrink && e.size > e.minSize) {
         shrinkableTotal += (e.size - e.minSize);
       }
     }
+    float deficit = -delta;
     if (shrinkableTotal > 0.0f) {
       const float ratio = util::min(1.0f, deficit / shrinkableTotal);
       for (auto& e : entries) {
@@ -304,6 +302,8 @@ void BoxLayout::setGeometry(const Rect& bounds) {
   }
 
   float cursor = horizontal ? inner.x : inner.y;
+  const Orientation secondaryOrient = horizontal ? Orientation::Vertical : Orientation::Horizontal;
+  const float availableSecondary = horizontal ? inner.height : inner.width;
   for (std::size_t i = 0; i < entries.size(); ++i) {
     if (i > 0) {
       cursor += spacing();

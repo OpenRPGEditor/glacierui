@@ -34,8 +34,8 @@ struct DX12 final : DirectX {
     ComPtr<ID3DBlob> blob;
     check(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr));
     check(dev->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&root)));
-    auto v = compile(compileShader(ShaderStageKind::Vertex, ShaderTarget::DirectX).source.c_str(), "vs_5_0"),
-         p = compile(compileShader(ShaderStageKind::Fragment, ShaderTarget::DirectX).source.c_str(), "ps_5_0");
+    auto v = compile(compileShader(ShaderStageKind::Vertex, ShaderTarget::DirectX).source.c_str(), "vs_5_0");
+    auto p = compile(compileShader(ShaderStageKind::Fragment, ShaderTarget::DirectX).source.c_str(), "ps_5_0");
     D3D12_INPUT_ELEMENT_DESC attrs[] = {{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0}, {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 8}, {"TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16}};
     D3D12_GRAPHICS_PIPELINE_STATE_DESC state{};
     state.pRootSignature = root.Get();
@@ -55,13 +55,13 @@ struct DX12 final : DirectX {
   }
 
   ComPtr<ID3D12Resource> buffer(UINT64 size, const void* data) {
-    D3D12_HEAP_PROPERTIES props{data ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_READBACK};
     D3D12_RESOURCE_DESC desc{};
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
     desc.Width = size;
     desc.Height = desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     ComPtr<ID3D12Resource> result;
+    D3D12_HEAP_PROPERTIES props{data ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_READBACK};
     check(dev->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, data ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&result)));
     if (data) {
       void* out;
@@ -103,16 +103,18 @@ struct DX12 final : DirectX {
     dev->CreateRenderTargetView(back.Get(), nullptr, handle);
     list->OMSetRenderTargets(1, &handle, FALSE, nullptr);
     list->ClearRenderTargetView(handle, &f.clear.r, 0, nullptr);
-    ComPtr<ID3D12Resource> vb, ib, tex;
+    ComPtr<ID3D12Resource> vb;
+    ComPtr<ID3D12Resource> ib;
+    ComPtr<ID3D12Resource> tex;
     if (!f.batches.empty()) {
       UINT bytes = UINT(f.vertices.size() * sizeof(Vertex2D));
       vb = buffer(bytes, f.vertices.data());
       ib = buffer(f.indices.size(), f.indices.data());
       tex = buffer(f.pixels.size() * 4, f.pixels.data());
-      D3D12_VERTEX_BUFFER_VIEW vertices{vb->GetGPUVirtualAddress(), bytes, sizeof(Vertex2D)};
-      D3D12_INDEX_BUFFER_VIEW indices{ib->GetGPUVirtualAddress(), UINT(f.indices.size()), DXGI_FORMAT_R32_UINT};
       list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+      D3D12_VERTEX_BUFFER_VIEW vertices{vb->GetGPUVirtualAddress(), bytes, sizeof(Vertex2D)};
       list->IASetVertexBuffers(0, 1, &vertices);
+      D3D12_INDEX_BUFFER_VIEW indices{ib->GetGPUVirtualAddress(), UINT(f.indices.size()), DXGI_FORMAT_R32_UINT};
       list->IASetIndexBuffer(&indices);
       D3D12_VIEWPORT vp{0, 0, float(w), float(h), 0, 1};
       list->RSSetViewports(1, &vp);

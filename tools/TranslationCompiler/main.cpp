@@ -3,7 +3,8 @@
 
 int main(int argc, char** argv) {
   constexpr auto usage = "Usage: gmo input.po|input.json -o output.mo\n       gmo --check input.po|input.json\n";
-  std::filesystem::path input, output;
+  std::filesystem::path input;
+  std::filesystem::path output;
   bool check = false;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];

@@ -73,12 +73,18 @@ private:
   float m_previousWidth = 0.f;
   std::vector<Tab> m_tabs;
   int m_currentIndex = 0;
-  bool m_movable{}, m_closable{};
-  float m_totalWidth{}, m_scroll{};
+  bool m_movable{};
+  bool m_closable{};
+  float m_totalWidth{};
+  float m_scroll{};
   bool m_overflow{};
-  bool m_scrollButtons{}, m_addButton{}, m_pressedAdd{};
+  bool m_scrollButtons{};
+  bool m_addButton{};
+  bool m_pressedAdd{};
   Vec2 m_pointer{-1, -1};
   float m_pressX{};
-  int m_pressedClose = -1, m_drag = -1, m_target = -1;
+  int m_pressedClose = -1;
+  int m_drag = -1;
+  int m_target = -1;
 };
 } // namespace glacier

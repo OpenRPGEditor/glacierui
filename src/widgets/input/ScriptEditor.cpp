@@ -174,24 +174,25 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
 void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
   if (isHovered() && isEnabled())
     r.requestCursor(Cursor::Shape::Text);
-  const auto g = geometry();
   const auto& p = theme.palette;
   m_height = r.measureText("Mg").height + 4;
   m_gutter = r.measureText(std::to_string(m_lines.size())).width + 24;
+  const auto g = geometry();
   r.drawRect(g, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   r.pushClipRect(util::rectInset(g, Margins::uniform(3)));
   float y = g.y + 5;
   for (size_t i = m_first; i < m_lines.size() && y < g.bottom(); ++i, y += m_height) {
-    const auto content = line(i);
     r.drawText({g.x + 8, y}, std::to_string(i + 1), p.textSecondary);
     r.pushClipRect({g.x + m_gutter, y, util::max(0.f, g.width - m_gutter - 4), m_height});
     float x = g.x + m_gutter - m_scroll;
+    const auto content = line(i);
     const auto offset = [&](size_t pos) {
       if (pos <= m_lines[i])
         return x;
       return x + r.measureText(content.substr(0, pos - m_lines[i])).width;
     };
-    const auto left = offset(util::min(m_cursor, m_anchor)), right = offset(util::max(m_cursor, m_anchor));
+    const auto left = offset(util::min(m_cursor, m_anchor));
+    const auto right = offset(util::max(m_cursor, m_anchor));
     if (right > left)
       r.drawRectFilled({left, y, right - left, m_height}, p.surfaceActive);
     if (isFocused() && i == row())

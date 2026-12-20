@@ -274,7 +274,6 @@ void ToolBar::pollFloatingEvents() {
   using enum render::InputEventType;
   render::InputEvent e;
   while (m_window && m_window->pollEvent(e)) {
-    Vec2 pos{e.x, e.y};
     if (e.type == Quit || (e.type == MouseDown && e.button == 1 && ((e.x < 16 && e.clicks >= 2) || e.x >= geometry().right() - 24.f))) {
       redock();
       return;
@@ -284,6 +283,7 @@ void ToolBar::pollFloatingEvents() {
     }
     const auto& dm = m_window->displayMetrics();
     const auto scale = dm.effectiveRenderScale();
+    Vec2 pos{e.x, e.y};
     const auto point = util::mul(m_window->position() - m_origin + dm.pixelToLogical(Vec2{pos.x * scale.x, pos.y * scale.y}), m_units);
     if (e.type == MouseDown && e.button == 1 && pos.x < 16) {
       m_press = point;
@@ -344,7 +344,8 @@ void ToolBar::render(render::Renderer& renderer, const Theme& theme) {
   auto& main = renderer.window();
   m_origin = main.position();
   const auto& dm = main.displayMetrics();
-  const auto scale = dm.effectiveRenderScale(), fb = dm.framebufferScale();
+  const auto scale = dm.effectiveRenderScale();
+  const auto fb = dm.framebufferScale();
   m_units = {fb.x / scale.x, fb.y / scale.y};
   if (!isFloating()) {
     Widget::render(renderer, theme);
@@ -431,12 +432,12 @@ void ToolBar::paint(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRectFilled(btnRect, theme.palette.border);
       continue;
     }
-    const auto accel = parseAccelerator(act->text());
     const bool hovered = (i == m_hoveredIndex && act->isEnabled());
     const Color fill = act->isChecked() ? theme.palette.surfaceActive : hovered ? theme.palette.surfaceHover : theme.palette.surface;
     const Color border = hovered ? theme.palette.accent : theme.palette.border;
-    const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     renderer.drawRect(btnRect, fill, border, theme.metrics.cornerRadius * .9f, 1.0f);
+    const auto accel = parseAccelerator(act->text());
+    const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     PushButton::drawContent(renderer, btnRect, (vertical() || m_iconOnly) && !act->icon().isNull() ? std::string_view{} : accel.displayText, act->icon(), iconSize(), fg, act->isEnabled());
   }
   renderer.popClipRect();

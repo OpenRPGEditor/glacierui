@@ -63,13 +63,13 @@ void writeCatalog(const fs::path& file, const std::string& bytes) {
 void malformedCatalogs(const fs::path& file) {
   const TranslationCatalog original{{"Keep", "Unchanged"}, {"Open", "Ouvrir"}};
   auto destination = original;
-  const auto valid = catalog({{"Open", "Abrir"}, {"Save", "Guardar"}});
   const auto reject = [&](const std::string& bytes) {
     writeCatalog(file, bytes);
     require(!moloader::merge(file, destination));
     require(destination == original);
   };
   reject("");
+  const auto valid = catalog({{"Open", "Abrir"}, {"Save", "Guardar"}});
   reject(valid.substr(0, 27));
   reject(valid.substr(0, valid.size() - 1));
   auto unterminated = valid;
@@ -122,16 +122,16 @@ int main(int argc, char** argv) {
   std::error_code ec;
   const auto dir = fs::path(argv[1]) / std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
   require(fs::create_directories(dir, ec));
-  const auto base = dir / "base.mo";
-  const auto overlay = dir / "overlay.mo";
   const auto invalid = dir / "invalid.mo";
   malformedCatalogs(invalid);
+  const auto base = dir / "base.mo";
   writeCatalog(base, catalog({{"", "Content-Type: text/plain; charset=UTF-8\n"},
                               {"Empty", ""},
                               {"Open", "Ouvrir"},
                               {"Save", "Enregistrer"},
                               {"file\0files"s, "fichier\0fichiers"s},
                               {"{} of {}", "{1} éléments, {0} sélectionnés"}}));
+  const auto overlay = dir / "overlay.mo";
   writeCatalog(overlay, catalog({{"Open", "Abrir"}, {"Close", "Cerrar"}}, std::endian::big));
   TranslationCatalog merged{{"Keep", "Unchanged"}};
   require(moloader::merge(base, merged));
@@ -148,7 +148,6 @@ int main(int argc, char** argv) {
   require(tr(std::string_view("xxMissing!").substr(2, 7)) == "Missing");
   require(trFormat("{} of {}", 3, 12) == "12 éléments, 3 sélectionnés");
   require(trFormat("Page {:02}", 4) == "Page 04");
-  int changes = 0;
   const String name("Open");
   const auto title = String::tr("Open");
   require(name.str() == "Open" && title.str() == "Abrir");
@@ -156,6 +155,7 @@ int main(int argc, char** argv) {
   std::string caption;
   auto binding = String::tr("Page").bind([&](std::string text) { caption = std::move(text); });
   require(caption == "Page");
+  int changes = 0;
   auto observer = service.changed.connectScoped([&] { ++changes; });
   service.setPseudoTranslationEnabled(true);
   service.setPseudoTranslationEnabled(true);

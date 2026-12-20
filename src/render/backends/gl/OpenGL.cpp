@@ -10,8 +10,11 @@ namespace glacier::render {
 namespace {
 class OpenGL final : public Graphics {
   Surface& window;
-  GLuint program = 0, vao = 0, buffers[4]{};
-  unsigned width = 0, height = 0;
+  GLuint program = 0;
+  GLuint vao = 0;
+  GLuint buffers[4]{};
+  unsigned width = 0;
+  unsigned height = 0;
   uint64_t pixelRevision{};
   size_t uniformStride{};
   std::vector<std::byte> uniforms;

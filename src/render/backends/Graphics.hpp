@@ -5,20 +5,28 @@
 
 namespace glacier::render {
 struct Batch {
-  int x, y, w, h;
-  unsigned first, count;
+  int x;
+  int y;
+  int w;
+  int h;
+  unsigned first;
+  unsigned count;
   const StagedTexture2D* texture;
 };
 
 struct TextureInfo {
-  int offset, width, height, linear;
+  int offset;
+  int width;
+  int height;
+  int linear;
 };
 
 struct Frame {
   // Each window retains the last packed texture buffer. Reuse a range only
   // if its handle, revision and offset still match, even after reordering.
   struct Range {
-    uint64_t handle, revision;
+    uint64_t handle;
+    uint64_t revision;
     size_t offset;
     bool operator==(const Range&) const = default;
   };

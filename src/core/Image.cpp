@@ -43,7 +43,8 @@ Image Image::loadSVG(const std::string& path, std::optional<Color> tint) {
       return {};
     }
   }
-  double width = 0, height = 0;
+  double width = 0;
+  double height = 0;
   if (!rsvg_handle_get_intrinsic_size_in_pixels(data->handle.get(), &width, &height)) {
     gboolean hasViewBox = false;
     RsvgRectangle box{};
@@ -129,12 +130,12 @@ Image Image::fromRGBA8(unsigned width, unsigned height, std::span<const std::uin
 }
 
 Image Image::loadPNG(const std::string& path) {
-  auto bytes = Resource::read(path.starts_with(":/") ? path : ":/" + path);
-  std::error_code ec;
-  const auto file = path.starts_with("assets/") && !std::filesystem::exists(path, ec) ? (std::filesystem::path(GLACIER_ASSET_ROOT) / path).string() : path;
   png_image png{};
   png.version = PNG_IMAGE_VERSION;
   const auto guard = std::unique_ptr<png_image, decltype(&png_image_free)>(&png, png_image_free);
+  auto bytes = Resource::read(path.starts_with(":/") ? path : ":/" + path);
+  std::error_code ec;
+  const auto file = path.starts_with("assets/") && !std::filesystem::exists(path, ec) ? (std::filesystem::path(GLACIER_ASSET_ROOT) / path).string() : path;
   if (!(bytes ? png_image_begin_read_from_memory(&png, bytes->data(), bytes->size()) : png_image_begin_read_from_file(&png, file.c_str())) || !validSize(png.width, png.height)) {
     return {};
   }
@@ -154,7 +155,8 @@ Size Image::fittedSize(Size box) const noexcept {
   if (isNull() || box.width <= 0 || box.height <= 0) {
     return {};
   }
-  const float w = static_cast<float>(m_width), h = static_cast<float>(m_height);
+  const float w = static_cast<float>(m_width);
+  const float h = static_cast<float>(m_height);
   const float scale = util::min(box.width / w, box.height / h);
   return {w * scale, h * scale};
 }

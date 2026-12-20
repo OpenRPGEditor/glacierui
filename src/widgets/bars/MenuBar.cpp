@@ -11,7 +11,8 @@ constexpr float kItemHeight = 26.0f;
 constexpr float kMenuPadX = 12.0f;
 
 float leadingWidth(const Menu& menu) {
-  bool checks = false, icons = false;
+  bool checks = false;
+  bool icons = false;
   for (const auto* action : menu.actions()) {
     checks |= action->isCheckable();
     icons |= !action->icon().isNull();
@@ -225,13 +226,13 @@ void MenuBar::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRect(geometry(), theme.palette.surface, theme.palette.border, 0.0f, 1.0f);
   const auto list = menus();
   for (int i = 0; i < static_cast<int>(list.size()); ++i) {
-    const Menu* menu = list[static_cast<std::size_t>(i)];
     const Rect r = menuHeaderRect(i);
     if (i == m_openMenuIndex) {
       renderer.drawRectFilled(r, theme.palette.surfaceActive, theme.metrics.cornerRadius * 0.6f);
     } else if (i == m_hoveredMenuIndex) {
       renderer.drawRectFilled(r, theme.palette.surfaceHover, theme.metrics.cornerRadius * 0.6f);
     }
+    const Menu* menu = list[static_cast<std::size_t>(i)];
     const Size titleSize = renderer.measureText(menu->displayTitle());
     const Vec2 textPos = util::centerTextInRect(r, titleSize, 10.0f, 0.0f);
     renderer.drawText(textPos, menu->displayTitle(), i == m_openMenuIndex ? theme.palette.accent : theme.palette.textPrimary);
@@ -275,8 +276,6 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRectFilled(row, theme.palette.surfaceHover, theme.metrics.cornerRadius * 0.5f);
     }
     const ParsedAccelerator accel = parseAccelerator(act->text());
-    const Size labelSize = renderer.measureText(accel.displayText);
-    const float tx = row.x + kMenuPadX - 2.f + leading;
     const float cy = util::rectCenter(row).y;
     const auto marker = !act->isEnabled() ? theme.palette.textDisabled : act->isChecked() ? theme.palette.accent : theme.palette.border;
     if (act->isCheckable()) {
@@ -290,9 +289,11 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
         }
       }
     }
+    const float tx = row.x + kMenuPadX - 2.f + leading;
     if (!act->icon().isNull()) {
       drawIcon(renderer, act->icon(), {tx - 14, cy}, act->isEnabled());
     }
+    const Size labelSize = renderer.measureText(accel.displayText);
     const float ty = util::centerTextInRect(row, labelSize).y;
     const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     renderer.drawText({tx, ty}, accel.displayText, fg);

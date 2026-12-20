@@ -390,7 +390,6 @@ int main(int argc, char** argv) try {
   audioLayout->addWidget(volumeLabel, 0, Alignment::Center);
   audioLayout->addWidget(level);
   audioLayout->addStretch(1);
-  AbstractSlider* draggingControl = nullptr;
 
   controlsViewport->setContentWidget(controlsPage);
   centralTabs->addTab(controlsViewport, "Controls");
@@ -398,7 +397,6 @@ int main(int argc, char** argv) try {
   centralTabs->addTab(themePage, "Theme & Docks");
 
   centralTabs->addTab(audioPage, "Audio");
-  FocusChain focus(*centralTabs);
   dockManager.setCentralWidget(centralTabs);
   dockManager.addDockWidget(&hierarchyDock, dock::DockArea::Left);
   dockManager.addDockWidget(&inspectorDock, dock::DockArea::Right);
@@ -543,7 +541,6 @@ int main(int argc, char** argv) try {
   auto a5 = floatAction->triggered.connectScoped([&](bool) { toggleFloatInspector(); });
   auto a6 = aboutAction->triggered.connectScoped([&](bool) { aboutDialog.setOpen(true); });
 
-  bool draggingSlider = false;
   LineEdit* focusedEdit = nullptr;
   auto setFocusedEdit = [&](LineEdit* next) {
     if (focusedEdit == next) {
@@ -557,8 +554,6 @@ int main(int argc, char** argv) try {
       focusedEdit->setFocused(true);
     }
   };
-
-  Vec2 lastMousePos{};
 
   auto clearAllPressed = [&]() {
     applyBtn->setPressed(false);
@@ -583,7 +578,6 @@ int main(int argc, char** argv) try {
   };
 
   auto updateHoverStates = [&](const Vec2& mp) {
-    const int tab = centralTabs->currentIndex();
     const bool modalOpen = aboutDialog.isOpen();
     dlgClose->setHovered(modalOpen && util::rectContainsPoint(dlgClose->geometry(), mp));
     if (modalOpen) {
@@ -602,6 +596,7 @@ int main(int argc, char** argv) try {
       inspDockBtn->setHovered(util::rectContainsPoint(inspDockBtn->geometry(), mp));
     }
 
+    const int tab = centralTabs->currentIndex();
     for (auto* control : std::array<Widget*, 4>{stereo, mono, volume, level}) {
       control->setHovered(tab == 3 && control->geometry().contains(mp));
     }
@@ -648,6 +643,10 @@ int main(int argc, char** argv) try {
     floatDockBtn->setHovered(onTab2 && util::rectContainsPoint(floatDockBtn->geometry(), mp));
   };
 
+  AbstractSlider* draggingControl = nullptr;
+  FocusChain focus(*centralTabs);
+  bool draggingSlider = false;
+  Vec2 lastMousePos{};
   auto handleInput = [&](const render::InputEvent& ev) {
     if (aboutDialog.isOpen() && ev.type != render::InputEventType::Resize && ev.type != render::InputEventType::DpiChanged) {
       using enum render::InputEventType;
@@ -887,7 +886,8 @@ int main(int argc, char** argv) try {
       const auto text = std::to_string(static_cast<int>(util::round(scaleSlider->value() * 100.f))) + "%";
       const auto size = renderer.measureText(text, font);
       const auto slider = scaleSlider->geometry();
-      const float width = size.width + 22.f * ratio, height = size.height + 10.f * ratio;
+      const float width = size.width + 22.f * ratio;
+      const float height = size.height + 10.f * ratio;
       const auto center = util::rectCenter(scaleSlider->knobRect());
       const Rect box{util::clamp(center.x - width * .5f, 0.f, util::max(0.f, rootShell.geometry().width - width)), slider.y > height + 8 ? slider.y - height - 6 : slider.bottom() + 6, width, height};
       renderer.drawDropShadow(box, 4.f * ratio);
@@ -902,7 +902,8 @@ int main(int argc, char** argv) try {
     renderer.endFrame(screenshot.empty());
     if (!screenshot.empty()) {
       std::vector<std::uint8_t> pixels;
-      std::uint32_t width, height;
+      std::uint32_t width;
+      std::uint32_t height;
       if (!renderer.window().readPixelsRGBA8(pixels, width, height) || pixels.size() != std::size_t(width) * height * 4) {
         throw std::runtime_error("Cannot read the gallery framebuffer");
       }

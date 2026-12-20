@@ -66,7 +66,8 @@ void FocusChain::select(Widget* next) {
   }
   for (auto* p = next->parentWidget(); p; p = p->parentWidget()) {
     if (auto* scroll = dynamic_cast<ScrollArea*>(p)) {
-      const auto item = next->geometry(), view = scroll->geometry();
+      const auto item = next->geometry();
+      const auto view = scroll->geometry();
       float dy = util::min(0.f, item.y - view.y) + util::max(0.f, item.bottom() - view.bottom());
       scroll->setScrollOffsetY(scroll->scrollOffsetY() + dy);
     }

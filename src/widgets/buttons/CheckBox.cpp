@@ -86,7 +86,6 @@ void CheckBox::paintFocus(render::Renderer& renderer, const Theme& theme) {
 void CheckBox::paint(render::Renderer& renderer, const Theme& theme) {
   const WidgetState st = interactionState();
   const Rect& g = geometry();
-  const auto box = indicatorRect();
 
   Color fill = m_checked ? theme.palette.accent : theme.palette.base;
   Color border = m_checked ? theme.palette.accent : theme.palette.border;
@@ -104,6 +103,7 @@ void CheckBox::paint(render::Renderer& renderer, const Theme& theme) {
   }
 
   const auto style = animatedStyle(renderer, theme, "CheckBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius * .75f * m_indicatorScale}, false, m_checked);
+  const auto box = indicatorRect();
   renderer.drawRect(box, style.background, style.border, style.radius, style.borderWidth);
 
   const float check = m_mark.sample(checkState() == CheckState::Checked ? 1.f : 0.f, renderer.frameTime(), renderer.transitionMs());

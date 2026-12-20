@@ -40,7 +40,9 @@ private:
   LanguageDefinition m_language;
   std::string m_text;
   std::vector<size_t> m_lines{0};
-  size_t m_cursor = 0, m_anchor = 0, m_first = 0;
+  size_t m_cursor = 0;
+  size_t m_anchor = 0;
+  size_t m_first = 0;
   float m_scroll = 0;
   float m_height = 22;
   float m_gutter = 48;

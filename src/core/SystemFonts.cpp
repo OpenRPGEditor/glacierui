@@ -126,16 +126,20 @@ std::vector<FontDescriptor> FontManager::systemFonts() {
   if (list) {
     for (int i = 0; i < list->nfont; i++) {
       auto* item = list->fonts[i];
-      FcChar8 *family = nullptr, *file = nullptr;
-      int index = 0, weight = FC_WEIGHT_REGULAR, width = FC_WIDTH_NORMAL, slant = 0;
       FcBool scalable = true;
       FcPatternGetBool(item, FC_SCALABLE, 0, &scalable);
+      FcChar8* family = nullptr;
+      FcChar8* file = nullptr;
       if (!scalable || FcPatternGetString(item, FC_FAMILY, 0, &family) != FcResultMatch || FcPatternGetString(item, FC_FILE, 0, &file) != FcResultMatch) {
         continue;
       }
+      int index = 0;
       FcPatternGetInteger(item, FC_INDEX, 0, &index);
+      int weight = FC_WEIGHT_REGULAR;
       FcPatternGetInteger(item, FC_WEIGHT, 0, &weight);
+      int width = FC_WIDTH_NORMAL;
       FcPatternGetInteger(item, FC_WIDTH, 0, &width);
+      int slant = 0;
       FcPatternGetInteger(item, FC_SLANT, 0, &slant);
       add(fonts, reinterpret_cast<char*>(family), reinterpret_cast<char*>(file), index,
           weight >= FC_WEIGHT_BOLD     ? FontWeight::Bold

@@ -76,7 +76,8 @@ std::unique_ptr<RenderWindow> SDL3RenderDevice::createWindow(const RenderWindowD
   }
   SDL_Window* parent = m_impl->state.window;
   SDL_Window* secWindow = nullptr;
-  const int w = static_cast<int>(util::max(1u, desc.width)), h = static_cast<int>(util::max(1u, desc.height));
+  const int w = static_cast<int>(util::max(1u, desc.width));
+  const int h = static_cast<int>(util::max(1u, desc.height));
   if (desc.popupMenu) {
     secWindow = SDL_CreatePopupWindow(parent, desc.x, desc.y, w, h, SDL_WINDOW_POPUP_MENU | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   } else {
@@ -152,8 +153,6 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
   if (vBytes.empty() || iBytes.empty()) {
     return;
   }
-  const auto* vertices = reinterpret_cast<const Vertex2D*>(vBytes.data());
-  const auto* indices = reinterpret_cast<const std::uint32_t*>(iBytes.data());
 
   const Rect flooredClip = util::rectFloor(command.clipRect);
   const SDL_Rect clip{
@@ -165,9 +164,11 @@ void SDL3RenderDevice::drawIndexed(RenderPipeline& pipeline, GpuBuffer& vertexBu
   SDL_Renderer* targetRenderer = m_impl->state.activeRenderer ? m_impl->state.activeRenderer : m_impl->state.renderer;
   SDL_SetRenderClipRect(targetRenderer, &clip);
 
+  const auto* vertices = reinterpret_cast<const Vertex2D*>(vBytes.data());
   auto& sdlVerts = m_impl->vertices;
   sdlVerts.clear();
   sdlVerts.reserve(command.indexCount);
+  const auto* indices = reinterpret_cast<const std::uint32_t*>(iBytes.data());
   for (std::uint32_t k = 0; k < command.indexCount; ++k) {
     const Vertex2D& v = vertices[indices[command.indexOffset + k]];
     const Color c = util::unpackColorABGR32(v.colorABGR);

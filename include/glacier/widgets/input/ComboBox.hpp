@@ -48,7 +48,8 @@ private:
   std::unique_ptr<render::RenderWindow> m_popup;
   Rect m_popupRect{};
   int m_highlight = -1;
-  int m_first = 0, m_rows = 0;
+  int m_first = 0;
+  int m_rows = 0;
   std::vector<std::string> m_items;
   int m_currentIndex = -1;
 };

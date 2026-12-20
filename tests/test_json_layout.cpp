@@ -105,9 +105,9 @@ void checkTranslatedText() {
 void checkTristate() {
   using namespace glacier;
   using enum render::InputEventType;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   JsonLayout form;
   form.setGeometry({0, 0, 360, 180});
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   require(form.registerLayout("Choice", R"([{"type":"CheckBox","id":"control","checked":true}])", diagnostics));
   require(form.load(R"({
     "children":[
@@ -144,9 +144,9 @@ void checkTristate() {
 
 void checkGridColumns() {
   using namespace glacier;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   JsonLayout grid;
   grid.setGeometry({20, 40, 340, 160});
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   require(grid.load(R"({"type":"Grid","columns":3,"padding":8,"spacing":6,"children":["A","A","A","A","A"]})", diagnostics));
   require(grid.childCount() == 5);
   const auto cell = [&](int index) { return grid.childAt(index)->geometry(); };
@@ -185,10 +185,10 @@ int main() {
   checkTristate();
   using namespace glacier;
   using enum render::InputEventType;
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   struct PluginButton final : PushButton {};
   JsonLayout flow;
   flow.setGeometry({0, 0, 800, 100});
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   require(flow.load(
       R"({"type":"HBox","children":[{"text":"Name","buddy":"name"},{"type":"LineEdit","id":"name","tabIndex":2},{"type":"Spring"},{"type":"PushButton","id":"skip","tabStop":false},{"type":"PushButton","id":"go","tabIndex":1}]})",
       diagnostics));

@@ -48,7 +48,9 @@ public:
   Signal<DialogCode> finished;
 
 private:
-  bool m_movable = true, m_dragging = false, m_positioned = false;
+  bool m_movable = true;
+  bool m_dragging = false;
+  bool m_positioned = false;
   Vec2 m_offset{};
   DialogCode m_result = DialogCode::Rejected;
 };

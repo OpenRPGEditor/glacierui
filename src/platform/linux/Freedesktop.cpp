@@ -102,7 +102,9 @@ Freedesktop::Appearance Freedesktop::portalAppearance() {
     if (g_variant_lookup(settings, "color-scheme", "u", &scheme) && (scheme == 1 || scheme == 2)) {
       result.dark = scheme == 1;
     }
-    double r, g, b;
+    double r;
+    double g;
+    double b;
     if (g_variant_lookup(settings, "accent-color", "(ddd)", &r, &g, &b) && r >= 0 && r <= 1 && g >= 0 && g <= 1 && b >= 0 && b <= 1) {
       result.accent = Color::rgba(float(r), float(g), float(b));
     }
@@ -129,7 +131,6 @@ std::optional<Theme> Freedesktop::palette(const Theme& fallback) const {
     };
     const auto bg = lookup("theme_bg_color", fallback.palette.windowBg);
     const auto defaults = util::colorRelativeLuminance(bg) > .4f ? Theme::light().palette : Theme::dark().palette;
-    const auto text = lookup("theme_fg_color", defaults.textPrimary);
 
     // Resolve the actual button states even when the theme has no named
     // hover or active color. Gradient-only themes can return transparent.
@@ -145,6 +146,7 @@ std::optional<Theme> Freedesktop::palette(const Theme& fallback) const {
       gdk_rgba_free(rgba);
       return value;
     };
+    const auto text = lookup("theme_fg_color", defaults.textPrimary);
     auto result = fromColors(bg, stateColor(GTK_STATE_FLAG_NORMAL, "background-color", bg), lookup("theme_base_color", defaults.base), text, lookup("theme_selected_bg_color", fallback.palette.accent),
                              lookup("theme_selected_fg_color", defaults.accentText));
     auto& p = result.palette;

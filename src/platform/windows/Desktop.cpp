@@ -28,13 +28,13 @@ void appendBorders(std::string& rules, const wchar_t* name, int part, std::strin
 class WindowsDesktop final : public Desktop {
 public:
   DialogButtonMetrics dialogButtons() const override {
-    DialogButtonMetrics result;
-    const auto units = GetDialogBaseUnits();
     HDC screen = GetDC(nullptr);
     const auto dpi = screen ? GetDeviceCaps(screen, LOGPIXELSX) : 96;
     if (screen) {
       ReleaseDC(nullptr, screen);
     }
+    DialogButtonMetrics result;
+    const auto units = GetDialogBaseUnits();
     if (units && dpi > 0) {
       result.width = 50.f * LOWORD(units) * 96 / (4 * dpi);
       result.height = 14.f * HIWORD(units) * 96 / (8 * dpi);

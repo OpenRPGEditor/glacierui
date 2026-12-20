@@ -95,7 +95,8 @@ Handler builtIn(View key, Tokens value) {
 }
 
 struct Selector {
-  std::string type, name;
+  std::string type;
+  std::string name;
   StyleState state;
   bool direct = false;
 

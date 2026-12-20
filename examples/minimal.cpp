@@ -7,7 +7,6 @@ int main(int argc, char** argv) {
   Application app("Hello Glacier");
   render::Renderer renderer({.initialWidth = 420, .initialHeight = 240});
   auto& window = renderer.window();
-  const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
   const auto theme = Theme::system();
 
   Widget panel;
@@ -23,6 +22,7 @@ int main(int argc, char** argv) {
   auto connection = button->clicked.connectScoped([&] { greeting->setText("Hello " + std::to_string(++clicks)); });
 
   FocusChain focus(panel);
+  const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
   do {
     const auto& display = window.displayMetrics();
     panel.setGeometry({0, 0, display.logicalViewportWidth(), display.logicalViewportHeight()});

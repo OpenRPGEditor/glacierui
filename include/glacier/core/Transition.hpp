@@ -36,7 +36,8 @@ public:
   }
 
 private:
-  T m_from{}, m_target{};
+  T m_from{};
+  T m_target{};
   FrameClock::time_point m_start{};
   bool m_initialized = false;
 };

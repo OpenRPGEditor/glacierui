@@ -15,7 +15,9 @@ int main() try {
 
   {
     DialogButtonBox box;
-    PushButton reset("Reset Page"), ok("OK"), cancel("Cancel");
+    PushButton reset("Reset Page");
+    PushButton ok("OK");
+    PushButton cancel("Cancel");
     CheckBox remember("Remember");
     for (auto alignment : {DialogAlignment::Left, DialogAlignment::Center, DialogAlignment::Right, DialogAlignment::Split}) {
       box.setAlignment(alignment);
@@ -151,10 +153,10 @@ int main() try {
     CheckBox selection("Select all");
     AbstractButton& button = selection;
     std::vector<CheckState> states;
-    std::vector<bool> toggles;
-    int clicks = 0;
     selection.checkStateChanged.connect([&](CheckState state) { states.push_back(state); });
+    std::vector<bool> toggles;
     button.toggled.connect([&](bool checked) { toggles.push_back(checked); });
+    int clicks = 0;
     button.clicked.connect([&] { ++clicks; });
     selection.setTristate();
     button.click();
@@ -197,9 +199,9 @@ int main() try {
 
   // 6. Glacial default theme + snowfield light preset
   const Theme glacierTheme = Theme::defaultTheme();
-  const Theme lightTheme = Theme::light();
   CHECK(glacierTheme.palette.windowBg == Theme::dark().palette.windowBg);
   CHECK(glacierTheme.palette.accent == Theme::glacier().palette.accent);
+  const Theme lightTheme = Theme::light();
   CHECK(glacierTheme.palette.windowBg != lightTheme.palette.windowBg);
 
   for (const auto& palette : {glacierTheme.palette, lightTheme.palette}) {
@@ -244,9 +246,9 @@ int main() try {
   CHECK(stats.bufferUploads >= 3);
 
   {
-    std::string order;
     auto& target = defaultRenderer.window();
     using enum render::RenderStage;
+    std::string order;
     target.schedule({Overlay, [&](auto&, auto&) { order += 'b'; }});
     target.schedule({AfterPresent, [&](auto&, auto&) { order += 'd'; }});
     target.schedule({Background, [&](auto&, auto& win) {
@@ -297,7 +299,8 @@ int main() try {
     CHECK(key(KeyHome) && dial->value() == dial->minimum());
 
     ActionGroup modes;
-    Action one("One"), two("Two");
+    Action one("One");
+    Action two("Two");
     modes.addAction(&one);
     modes.addAction(&two);
     one.trigger();
@@ -742,7 +745,10 @@ int main() try {
     using namespace glacier::dock;
     using enum render::InputEventType;
     DockManager manager;
-    DockWidget a("Alpha"), b("Beta"), c("Gamma"), d("Delta");
+    DockWidget a("Alpha");
+    DockWidget b("Beta");
+    DockWidget c("Gamma");
+    DockWidget d("Delta");
     Widget editor;
     manager.setCentralWidget(&editor);
     manager.addDockWidget(&a, DockArea::Left);
@@ -988,7 +994,10 @@ int main() try {
           unsetenv(key);
       }
     };
-    const SavedVariable bus("DBUS_SESSION_BUS_ADDRESS"), desktop("XDG_CURRENT_DESKTOP"), homeDir("HOME"), config("XDG_CONFIG_HOME");
+    const SavedVariable bus("DBUS_SESSION_BUS_ADDRESS");
+    const SavedVariable desktop("XDG_CURRENT_DESKTOP");
+    const SavedVariable homeDir("HOME");
+    const SavedVariable config("XDG_CONFIG_HOME");
     CHECK(unsetenv("DBUS_SESSION_BUS_ADDRESS") == 0);
     CHECK(setenv("XDG_CURRENT_DESKTOP", "KDE", 1) == 0);
     CHECK(setenv("HOME", root.c_str(), 1) == 0);

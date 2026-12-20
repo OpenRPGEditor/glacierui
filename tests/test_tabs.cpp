@@ -14,7 +14,9 @@ void check(bool ok, std::source_location line = std::source_location::current())
 int main() {
   using namespace glacier;
   using enum render::InputEventType;
-  Widget a, b, c;
+  Widget a;
+  Widget b;
+  Widget c;
   TabWidget tabs;
   tabs.setGeometry({10, 20, 500, 220});
   check(tabs.addTab(&a, "A") == 0 && tabs.addTab(&b, "B") == 1 && tabs.addTab(&c, "C") == 2);
