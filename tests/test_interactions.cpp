@@ -147,6 +147,40 @@ void viewInput() {
   check(difference.handleEvent({.type = KeyFindNext, .shift = true}) && selected == 0);
   check(difference.handleEvent({.type = KeyUp}) && selected == 1);
   check(difference.handleEvent({.type = MouseDown, .x = 68, .y = 38, .button = 1}) && selected == 0);
+  using Side = LineDiff::Side;
+  check(!difference.changeActionsVisible());
+  int decisions = 0;
+  difference.changeRequested.connect([&](int index, Side side) {
+    ++decisions;
+    difference.setResolution(index, side);
+  });
+  difference.setChangeActionsVisible(true);
+  auto send = [&](render::InputEventType type, Side side, bool accept) {
+    const auto box = difference.changeActionRect(1, side, accept);
+    check(box.width > 0);
+    const auto p = util::rectCenter(box);
+    return difference.handleEvent({.type = type, .x = p.x, .y = p.y, .button = 1});
+  };
+  check(send(MouseDown, Side::Left, true));
+  check(send(MouseUp, Side::Right, true) && !decisions);
+  for (auto side : {Side::Left, Side::Right}) {
+    check(send(MouseDown, side, true) && send(MouseUp, side, true));
+    check(difference.resolution(1) == side && selected == 1);
+    check(send(MouseDown, side, false) && send(MouseUp, side, false));
+    check(difference.resolution(1) != side);
+  }
+  check(decisions == 4 && !difference.resolution(0));
+  check(difference.handleEvent({.type = KeyRight, .control = true}) && difference.resolution(1) == Side::Right);
+  difference.setResolution(1, std::nullopt);
+  check(!difference.resolution(1) && !difference.resolution(2));
+  check(send(MouseDown, Side::Right, true));
+  difference.handleEvent({.type = FocusLost});
+  send(MouseUp, Side::Right, true);
+  check(!difference.resolution(1));
+  difference.setTexts("A\nB\nC", "A\nC");
+  check(!difference.resolution(0) && difference.changeActionRect(1, Side::Left, true).width == 0);
+  difference.setChangeActionsVisible(false);
+  check(difference.changeActionRect(0, Side::Left, true).width == 0);
   difference.setTexts("same", "same");
   check(difference.currentChange() == -1 && !difference.handleEvent({.type = KeyFindNext}));
 }

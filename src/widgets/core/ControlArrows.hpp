@@ -8,19 +8,19 @@
 
 namespace glacier::detail {
 
-enum class Arrow { Up, Down, Right };
+enum class Arrow { Up, Down, Right, Left };
 
 inline void drawArrow(render::Renderer& renderer, const Rect& rect, Arrow direction, const Color& color) {
   const float pixel = renderer.pixelSize();
   const auto snap = [pixel](float value) { return std::round(value / pixel) * pixel; };
   const Vec2 center = util::rectCenter(rect);
   const float half = util::min(4.f, util::min(rect.width, rect.height) * .3f);
-  const bool right = direction == Arrow::Right;
+  const bool horizontal = direction == Arrow::Right || direction == Arrow::Left;
   // Snap the axis of symmetry and keep the end caps off pixel centers.
-  const float axis = snap(right ? center.y : center.x);
-  const float middle = snap(right ? center.x : center.y) + pixel * .25f;
-  const float depth = direction == Arrow::Up ? -half * .5f : half * .5f;
-  const auto point = [right](float u, float v) { return right ? Vec2{v, u} : Vec2{u, v}; };
+  const float axis = snap(horizontal ? center.y : center.x);
+  const float middle = snap(horizontal ? center.x : center.y) + pixel * .25f;
+  const float depth = direction == Arrow::Up || direction == Arrow::Left ? -half * .5f : half * .5f;
+  const auto point = [horizontal](float u, float v) { return horizontal ? Vec2{v, u} : Vec2{u, v}; };
   const std::array path{point(axis - half, middle - depth), point(axis, middle + depth), point(axis + half, middle - depth)};
   renderer.drawStroke(path, color, 1.6f);
 }

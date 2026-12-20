@@ -3,6 +3,7 @@
 #include "glacier/core/LineDiff.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 #include <array>
+#include <optional>
 
 namespace glacier {
 // A synchronized, read-only comparison. The caller decides which changes
@@ -15,6 +16,14 @@ public:
   void setHeaders(std::string left, std::string right);
   void setFont(FontDescriptor font);
   void setCurrentChange(int index);
+  // With actions enabled, the center pane previews the selected lines.
+  // Unresolved changes preview the original until the caller records a choice.
+  void setChangeActionsVisible(bool visible);
+  [[nodiscard]] bool changeActionsVisible() const { return m_actions; }
+  void setResolution(int change, std::optional<LineDiff::Side> side);
+  [[nodiscard]] std::optional<LineDiff::Side> resolution(int change) const;
+  [[nodiscard]] Rect changeActionRect(int change, LineDiff::Side side, bool accept) const;
+  void setJsonHighlighting(bool enabled) { m_json = enabled; }
   [[nodiscard]] int currentChange() const { return m_current; }
   [[nodiscard]] int changeCount() const { return int(m_diff.changes().size()); }
   [[nodiscard]] const LineDiff& difference() const { return m_diff; }
@@ -23,11 +32,21 @@ public:
   void setGeometry(const Rect& bounds) override;
   bool handleEvent(const render::InputEvent& event);
   Signal<int> currentChanged;
+  Signal<int, LineDiff::Side> changeRequested;
 
 protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  struct ActionHit {
+    int change;
+    LineDiff::Side side;
+    bool accept;
+    bool operator==(const ActionHit&) const = default;
+  };
+  [[nodiscard]] std::optional<ActionHit> actionAt(Vec2 point) const;
+  void drawActions(render::Renderer& renderer, const Theme& theme, int change, LineDiff::Side side);
+  void numberResult();
   void arrange();
   void reveal();
   void move(int offset);
@@ -43,5 +62,11 @@ private:
   int m_current{-1};
   bool m_measure{true};
   bool m_reveal{};
+  bool m_actions{};
+  bool m_json{};
+  bool m_renumber{};
+  std::optional<ActionHit> m_press;
+  std::vector<std::optional<LineDiff::Side>> m_choices;
+  std::vector<int> m_result;
 };
 } // namespace glacier
