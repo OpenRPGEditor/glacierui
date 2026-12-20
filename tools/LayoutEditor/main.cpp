@@ -2,7 +2,10 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <fstream>
+#include <print>
 #include <iostream>
 
 namespace {
@@ -51,11 +54,14 @@ bool handleButton(PushButton& button, const render::InputEvent& event) {
 int main(int argc, char** argv) {
   using namespace glacier;
   std::filesystem::path file, capture;
+  bool profile = false;
   bool smoke = false;
   bool design = true;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];
-    if (arg == "--smoke")
+    if (arg == "--profile")
+      profile = true;
+    else if (arg == "--smoke")
       smoke = true;
     else if (arg == "--preview")
       design = false;
@@ -64,16 +70,18 @@ int main(int argc, char** argv) {
     else if (!arg.starts_with("--") && file.empty())
       file = argv[i];
     else {
-      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--snapshot preview.ppm] [--smoke]\n";
+      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--snapshot preview.ppm] [--smoke] [--profile]\n";
       return 2;
     }
   }
+  if (profile && (smoke || !capture.empty()))
+    return 2;
   const bool example = file.empty() && smoke;
   if (file.empty())
     file = "layout.json";
 
   Application app("GlacierUI Layout Editor");
-  render::Renderer renderer({.initialWidth = 1100, .initialHeight = 660, .windowTitle = "GlacierUI Layout Editor"});
+  render::Renderer renderer({.vsync = !profile, .initialWidth = 1100, .initialHeight = 660, .windowTitle = "GlacierUI Layout Editor"});
   auto& window = renderer.window();
   const auto theme = Theme::glacier();
   LayoutEditor editor;
@@ -121,7 +129,15 @@ int main(int argc, char** argv) {
     }
     confirmReload = false;
   });
+  using Clock = std::chrono::steady_clock;
+  constexpr int Warmup = 60;
+  constexpr int Samples = 1000;
+  std::array<std::vector<double>, 3> times;
+  for (auto& series : times)
+    series.reserve(Samples);
+  int frame = 0;
   do {
+    const auto start = Clock::now();
     const auto metrics = window.displayMetrics();
     const auto width = metrics.logicalViewportWidth();
     const auto height = metrics.logicalViewportHeight();
@@ -139,6 +155,7 @@ int main(int argc, char** argv) {
         continue;
       editor.handleEvent(event);
     }
+    const auto ready = Clock::now();
     renderer.beginFrame(theme);
     const auto& p = theme.palette;
     renderer.drawRectFilled({0, 0, width, 50}, p.surface);
@@ -150,7 +167,25 @@ int main(int argc, char** argv) {
     reload.render(renderer, theme);
     save.render(renderer, theme);
     editor.render(renderer, theme);
+    const auto drawn = Clock::now();
     renderer.endFrame(capture.empty());
+    if (profile && ++frame > Warmup) {
+      const auto end = Clock::now();
+      using Microseconds = std::chrono::duration<double, std::micro>;
+      times[0].push_back(Microseconds(ready - start).count());
+      times[1].push_back(Microseconds(drawn - ready).count());
+      times[2].push_back(Microseconds(end - start).count());
+      if (frame == Warmup + Samples) {
+        constexpr std::array names{"layout and input", "begin and draw", "whole frame including presentation"};
+        for (size_t i = 0; i < times.size(); ++i) {
+          auto& values = times[i];
+          std::ranges::sort(values);
+          std::println("{} in us  median {:.1f}  p95 {:.1f}  p99 {:.1f}  worst {:.1f}", names[i], values[500], values[949], values[989], values.back());
+        }
+        std::println("Frames over 100 us  {} / {}", std::ranges::count_if(times.back(), [](double time) { return time > 100; }), Samples);
+        break;
+      }
+    }
     if (!capture.empty())
       return snapshot(window, capture) ? 0 : 1;
   } while (!smoke && window.isNativeWindow() && window.isOpen());
