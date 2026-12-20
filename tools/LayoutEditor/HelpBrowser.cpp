@@ -243,6 +243,7 @@ void HelpBrowser::open() {
     button->setPressed(false);
     button->setHovered(false);
   }
+  m->pointer = {-1, -1};
   m->scroll.setPressed(false);
   m->search->setFocused(true);
   m->dialog.setOpen(true);
@@ -287,18 +288,20 @@ void HelpBrowser::Impl::typeset(render::Renderer& renderer) {
       float x = indent;
       auto append = [&](std::string_view text, bool code, int link) {
         while (!text.empty()) {
-          if (text.front() == ' ') {
-            x += space;
-            text.remove_prefix(1);
-            continue;
-          }
-          auto word = text.substr(0, text.find(' '));
-          const float w = renderer.measureText(word).width + (code ? 8 : 0);
-          if (x > indent && x + w > wrapWidth) {
+          const bool blank = text.front() == ' ';
+          const auto word = text.substr(0, blank ? 1 : text.find(' '));
+          const float w = blank ? space : renderer.measureText(word).width + (code ? 8 : 0);
+          if (!blank && x > indent && x + w > wrapWidth) {
             x = indent;
             height += lineHeight;
           }
-          runs.push_back({{x, height, w, lineHeight}, std::string(word), 0, code, link});
+          // One underline and hit target per visual line, including spaces.
+          if (link >= 0 && !runs.empty() && runs.back().link == link && runs.back().bounds.y == height) {
+            runs.back().text += word;
+            runs.back().bounds.width += w;
+          } else if (!blank || link >= 0) {
+            runs.push_back({{x, height, w, lineHeight}, std::string(word), 0, code, link});
+          }
           x += w;
           text.remove_prefix(word.size());
         }
@@ -356,9 +359,17 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
       renderer.drawRectFilled(box, palette.surfaceActive, 3);
     auto color = run.heading == 2 && run.bounds.y == h.sections[h.current()].y ? palette.accent : palette.textPrimary;
     if (run.link >= 0) {
-      const bool active = run.link == hovered || run.link == h.focusedLink;
-      color = active ? palette.accentHover : palette.accent;
-      renderer.drawLine({box.x, box.bottom() - 4}, {box.right(), box.bottom() - 4}, color, active ? 2.f : 1.f);
+      const bool over = run.link == hovered;
+      const bool pressed = over && run.link == h.pressedLink;
+      if (pressed)
+        renderer.drawRectFilled(box, palette.surfaceActive, 3);
+      if (run.link == h.focusedLink)
+        renderer.drawRect(box, {0, 0, 0, 0}, palette.focusBorder.value_or(palette.accent), 3);
+      color = pressed ? palette.textPrimary : over ? palette.accentHover : palette.accent;
+      if (over) {
+        renderer.requestCursor(Cursor::Shape::Pointer);
+        renderer.drawLine({box.x, box.bottom() - 4}, {box.right(), box.bottom() - 4}, color, pressed ? 2.f : 1.f);
+      }
     }
     renderer.drawText({box.x + (run.code ? 4.f : 0.f), box.y}, run.text, color, h.fonts[run.heading]);
   }
@@ -410,6 +421,10 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
       h.scroll.setValue(h.scroll.value() - event.y * 60);
     return;
   }
+  if (type == MouseDown && (event.button == 4 || event.button == 5)) {
+    (event.button == 4 ? h.back : h.forward)->click();
+    return;
+  }
   if (type == MouseDown && event.button == 1) {
     h.focusedLink = -1;
     h.pointer = point;
@@ -432,6 +447,7 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
   if (type == MouseUp && event.button == 1) {
+    h.pointer = point;
     h.contents->handleEvent(event);
     h.scroll.setPressed(false);
     for (auto* b : buttons) {
