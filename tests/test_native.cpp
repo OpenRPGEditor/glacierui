@@ -46,6 +46,11 @@ int main(int argc, char** argv) try {
     std::array<Vertex2D, 4> quad = {{{{0, 0}, {0, 0}}, {{w, 0}, {1, 0}}, {{w, h}, {1, 1}}, {{0, h}, {0, 1}}}};
     v->upload(std::as_bytes(std::span(quad)));
     device->drawIndexed(*pipeline, *v, *i, texture.get(), {0, 6, {w * .1f, h * .1f, w * .8f, h * .8f}});
+    if (frame == 11) {
+      const Rect stripe{w * .15f, h * .15f, w * .05f, h * .05f};
+      for (auto mode : {BlendMode::Multiply, BlendMode::Subtractive})
+        device->drawIndexed(*pipeline, *v, *i, texture.get(), {.indexCount = 6, .clipRect = stripe, .blendMode = mode});
+    }
     window->endPass();
     if (frame == 11) {
       std::vector<uint8_t> pixels;
@@ -69,6 +74,9 @@ int main(int argc, char** argv) try {
           return 4;
         }
       }
+      const auto stripe = 4 * ((y / 6) * x + x / 6);
+      if (pixels[stripe] || pixels[stripe + 1] || pixels[stripe + 2] || pixels[stripe + 3] != 255)
+        return 12;
       if (pixels[0] > 25) {
         return 5;
       }

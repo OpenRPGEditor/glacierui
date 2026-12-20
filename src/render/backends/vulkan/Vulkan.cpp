@@ -27,7 +27,7 @@ class Vulkan final : public Graphics {
   vk::UniqueDescriptorPool descriptors;
   vk::DescriptorSet set;
   vk::UniquePipelineLayout pipelineLayout;
-  vk::UniquePipeline pipeline, additive, opaque;
+  vk::UniquePipeline pipeline, additive, opaque, subtractive, multiply;
   vk::UniqueSwapchainKHR chain;
   vk::PresentModeKHR presentation = vk::PresentModeKHR::eFifo;
   bool presentationChanged{};
@@ -139,6 +139,13 @@ class Vulkan final : public Graphics {
     pipeline = device->createGraphicsPipelineUnique(*pc, info).value;
     blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = B::eOne;
     additive = device->createGraphicsPipelineUnique(*pc, info).value;
+    blend.srcAlphaBlendFactor = B::eZero;
+    blend.colorBlendOp = vk::BlendOp::eReverseSubtract;
+    subtractive = device->createGraphicsPipelineUnique(*pc, info).value;
+    blend.colorBlendOp = vk::BlendOp::eAdd;
+    blend.srcColorBlendFactor = B::eZero;
+    blend.dstColorBlendFactor = B::eSrcColor;
+    multiply = device->createGraphicsPipelineUnique(*pc, info).value;
     blend.blendEnable = false;
     opaque = device->createGraphicsPipelineUnique(*pc, info).value;
     auto updated = device->getPipelineCacheData(*pc);
@@ -266,11 +273,12 @@ public:
       c.bindVertexBuffers(0, *vertex.buffer, vk::DeviceSize(0));
       c.bindIndexBuffer(*index.buffer, 0, vk::IndexType::eUint32);
       c.setViewport(0, vk::Viewport(0, float(h), float(w), -float(h), 0, 1));
+      const std::array blendStates{*opaque, *pipeline, *additive, *subtractive, *multiply};
       auto blend = BlendMode::AlphaBlend;
       for (auto& b : f.batches) {
         if (blend != b.blend) {
           blend = b.blend;
-          c.bindPipeline(vk::PipelineBindPoint::eGraphics, blend == BlendMode::Additive ? *additive : blend == BlendMode::Opaque ? *opaque : *pipeline);
+          c.bindPipeline(vk::PipelineBindPoint::eGraphics, blendStates[static_cast<size_t>(blend)]);
         }
         c.setScissor(0, vk::Rect2D({b.x, b.y}, {unsigned(b.w), unsigned(b.h)}));
         auto t = f.textures.at(b.texture);

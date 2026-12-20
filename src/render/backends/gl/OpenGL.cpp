@@ -126,6 +126,7 @@ public:
     glClearColor(f.clear.r, f.clear.g, f.clear.b, f.clear.a);
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_SCISSOR_TEST);
     glUseProgram(program);
@@ -153,7 +154,12 @@ public:
     for (const auto& b : f.batches) {
       if (b.blend != blend) {
         blend = b.blend;
-        if (blend == BlendMode::Opaque)
+        glBlendEquationSeparate(blend == BlendMode::Subtractive ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);
+        if (blend == BlendMode::Subtractive)
+          glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+        else if (blend == BlendMode::Multiply)
+          glBlendFuncSeparate(GL_ZERO, GL_SRC_COLOR, GL_ZERO, GL_ONE);
+        else if (blend == BlendMode::Opaque)
           glBlendFunc(GL_ONE, GL_ZERO);
         else
           glBlendFuncSeparate(GL_SRC_ALPHA, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ONE, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
