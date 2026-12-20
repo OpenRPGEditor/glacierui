@@ -184,6 +184,15 @@ void ComboBox::renderPopup(render::Renderer& renderer, const Theme& theme, bool 
     return;
   }
   if (m_popup) {
+    // A native popup has its own pass. Opening it while the parent is
+    // recording would clear the parent draw list and replace its projection.
+    if (auto* owner = renderer.recordingWindow()) {
+      owner->schedule({render::RenderStage::AfterFrame, [this, popup = std::weak_ptr(m_popup), theme, present](render::Renderer& target, render::RenderWindow&) {
+                         if (!popup.expired())
+                           renderPopup(target, theme, present);
+                       }});
+      return;
+    }
     const auto& dm = m_popup->displayMetrics();
     renderer.beginFrame(*m_popup, theme);
     drawItems(renderer, theme, {0, 0, dm.logicalViewportWidth(), dm.logicalViewportHeight()});

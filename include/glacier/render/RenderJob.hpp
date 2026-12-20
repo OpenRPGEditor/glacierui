@@ -4,7 +4,7 @@
 namespace glacier::render {
 class Renderer;
 class RenderWindow;
-enum class RenderStage { Background, Overlay, AfterPresent };
+enum class RenderStage { Background, Overlay, AfterPresent, AfterFrame };
 
 struct RenderJob {
   RenderStage stage;

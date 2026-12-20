@@ -16,6 +16,29 @@ void require(bool ok, const char* message) {
   }
 }
 
+void checkNativePopup(Renderer& renderer) {
+  ComboBox combo;
+  combo.setItems({"First", "Second"});
+  combo.setGeometry({32, 24, 190, 28});
+  combo.showPopup(renderer);
+  if (!combo.popupWindow()) {
+    return;
+  }
+  const auto theme = Theme::defaultTheme();
+  for (int frame = 0; frame < 2; ++frame) {
+    renderer.beginFrame(theme);
+    renderer.drawRectFilled({0, 0, 220, 160}, Color::fromHex(0xff00ff));
+    const auto count = renderer.drawList().vertices.size();
+    combo.renderPopup(renderer, theme);
+    require(renderer.recordingWindow() == &renderer.window() && renderer.drawList().vertices.size() == count, "Popup replaced the parent pass");
+    if (frame == 1) {
+      combo.hidePopup();
+    }
+    renderer.endFrame();
+    require(!renderer.recordingWindow(), "Unfinished popup pass");
+  }
+}
+
 void checkWaylandPlacement(Renderer& renderer) {
   using namespace glacier::dock;
   WindowManager windows(renderer.device());
@@ -114,6 +137,7 @@ int main(int argc, char** argv) try {
   if (const char* expected = std::getenv("SDL_RENDER_DRIVER")) {
     require(primary.graphicsDriverName() == expected, "Unexpected renderer fallback");
   }
+  checkNativePopup(renderer);
   if (primary.displayMetrics().platform == PlatformKind::Wayland) {
     checkWaylandPlacement(renderer);
   }
