@@ -1,5 +1,6 @@
 #include "LayoutCompiler.hpp"
 #include "widgets/containers/LayoutDecoder.hpp"
+#include "widgets/containers/LayoutFields.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -57,62 +58,10 @@ std::string literal(float value) {
 std::string literal(int value) { return std::to_string(value); }
 std::string literal(bool value) { return value ? "true" : "false"; }
 
-void visitFields(const glacier::LayoutNode& node, const auto& field) {
-  if (!node.type.empty())
-    field("type", node.type);
-  if (!node.id.empty())
-    field("id", node.id);
-  const auto optional = [&]<class T>(std::string_view name, const std::optional<T>& value) {
-    if (value) {
-      field(name, *value);
-    }
-  };
-  optional("text", node.text);
-  if (node.translatable)
-    field("translatable", node.translatable);
-  optional("horizontalTextAlignment", node.horizontalTextAlignment);
-  optional("verticalTextAlignment", node.verticalTextAlignment);
-  if (!node.action.empty())
-    field("action", node.action);
-  if (!node.placeholder.empty())
-    field("placeholder", node.placeholder);
-  if (!node.toolTip.empty())
-    field("toolTip", node.toolTip);
-  optional("buddy", node.buddy);
-  optional("styleSheet", node.styleSheet);
-  const glacier::LayoutNode defaults;
-  if (node.readOnly != defaults.readOnly)
-    field("readOnly", node.readOnly);
-  optional("checked", node.checked);
-  optional("tristate", node.tristate);
-  optional("checkState", node.checkState);
-  optional("dialStyle", node.dialStyle);
-  if (node.enabled != defaults.enabled)
-    field("enabled", node.enabled);
-  if (node.visible != defaults.visible)
-    field("visible", node.visible);
-  optional("tabStop", node.tabStop);
-  optional("tabIndex", node.tabIndex);
-  optional("stretch", node.stretch);
-  optional("columns", node.columns);
-  optional("x", node.x);
-  optional("y", node.y);
-  optional("width", node.width);
-  optional("height", node.height);
-  optional("spacing", node.spacing);
-  optional("padding", node.padding);
-  if (node.minimum != defaults.minimum)
-    field("minimum", node.minimum);
-  if (node.maximum != defaults.maximum)
-    field("maximum", node.maximum);
-  if (node.step != defaults.step)
-    field("step", node.step);
-  optional("value", node.value);
-}
 void writeNode(std::ostream& output, const glacier::LayoutNode& node, const std::string& indent) {
   output << "{\n";
   const auto field = [&](std::string_view name, const auto& value) { output << indent << "  ." << name << " = " << literal(value) << ",\n"; };
-  visitFields(node, field);
+  glacier::layout_detail::visitFields(node, field);
   if (!node.children.empty()) {
     output << indent << "  .children = {\n";
     for (const auto& child : node.children) {
@@ -220,7 +169,7 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
     const int index = count++;
     const auto attributes = std::format("{}_attributes_{}", symbol, index);
     size_t fields = 0;
-    visitFields(node, [&](std::string_view key, const auto& value) {
+    glacier::layout_detail::visitFields(node, [&](std::string_view key, const auto& value) {
       if (key == "type" || key == "id" || key == "text")
         return;
       if (fields == 0)

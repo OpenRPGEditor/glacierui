@@ -55,6 +55,12 @@ struct LayoutConnection {
 struct LayoutDefinition {
   LayoutNode root{};
   std::vector<LayoutConnection> connections{};
+
+#if GLACIER_DEV_LAYOUTS
+  // Reconstruct the declarative layout, independent of live widget state.
+  // Connection arguments use their compiled string representation.
+  [[nodiscard]] std::string toJson() const;
+#endif
 };
 
 } // namespace glacier
