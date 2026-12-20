@@ -187,6 +187,121 @@ void rangeInput() {
   check(!dial->isPressed() && dial->value() == value);
 }
 
+void dialOutline() {
+  LayoutEditor editor;
+  editor.setToolBarVisible(false);
+  editor.setPaletteVisible(false);
+  editor.setGeometry({0, 0, 1100, 760});
+  editor.setDesignMode(true);
+  constexpr auto source = R"({"type":"Canvas","children":[{"type":"Dial","id":"level","x":64,"y":72,"width":320,"height":320,"value":65}]})";
+  check(editor.setSource(source));
+  auto* dial = editor.preview().widget("level");
+  check(dial != nullptr);
+  const auto bounds = dial->geometry();
+  check(bounds.width == 320 && bounds.height == 320);
+  const auto start = util::rectCenter(bounds);
+  const auto end = start + Vec2{376, 88};
+  for (auto cancel : {KeyEscape, FocusLost, MouseLeave}) {
+    check(editor.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}));
+    check(editor.handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}));
+    check(editor.selectedIndex() == 0 && dial->geometry() == bounds);
+    editor.handleEvent({.type = cancel});
+    editor.handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1});
+    check(editor.source() == source && !editor.canUndo());
+    check(editor.preview().widget("level") == dial && dial->geometry() == bounds);
+  }
+}
+
+void previewInput() {
+  LayoutEditor editor;
+  editor.setToolBarVisible(false);
+  constexpr auto source = R"({"type":"Canvas","children":[
+    {"type":"LineEdit","id":"name","tabIndex":1,"x":10,"y":12,"width":180,"height":30},
+    {"type":"PushButton","id":"run","text":"Run","action":"go","tabIndex":2,"x":210,"y":12,"width":120,"height":30},
+    {"type":"CheckBox","id":"flag","text":"On","tabIndex":3,"x":10,"y":58,"width":120,"height":30},
+    {"type":"SpinBox","id":"count","x":160,"y":58,"width":160,"height":30},
+    {"type":"Slider","id":"zoom","min":0,"max":100,"x":10,"y":108,"width":320,"height":30},
+    {"type":"Dial","id":"pan","x":10,"y":150,"width":90,"height":90},
+    {"type":"DoubleSpinBox","id":"rate","x":160,"y":152,"width":160,"height":30},
+    {"type":"PushButton","id":"off","text":"Disabled","enabled":false,"x":160,"y":200,"width":160,"height":30},
+    {"type":"LineEdit","id":"copy","x":360,"y":12,"width":170,"height":30},
+    {"type":"Label","id":"echo","x":360,"y":60,"width":170,"height":30}
+  ],"connections":[["name","textChanged","copy","setText"],["copy","textChanged","echo","setText"],
+      ["copy","textChanged","name","setText"],["run","clicked","name","clear"]]})";
+  auto& form = editor.preview();
+  int clicks = 0;
+  editor.action.connect([&](const JsonLayoutEvent& event) {
+    check(event.id != "off");
+    if (event.id == "run")
+      ++clicks;
+  });
+  const auto point = [&](std::string_view id, float x = .5f) {
+    auto* item = form.widget(id);
+    check(item != nullptr);
+    const auto g = item->geometry();
+    return Vec2{g.x + g.width * x, g.y + g.height * .5f};
+  };
+  const auto mouse = [&](InputEventType type, Vec2 p, bool held = false) { editor.handleEvent({.type = type, .x = p.x, .y = p.y, .button = 1, .leftButtonHeld = held}); };
+  const auto click = [&](std::string_view id) {
+    const auto p = point(id);
+    mouse(MouseMove, p);
+    mouse(MouseDown, p, true);
+    mouse(MouseUp, p);
+  };
+  for (int pass = 0; pass < 500; ++pass) {
+    editor.setDesignMode(false);
+    editor.setGeometry({float(pass % 19), float(pass % 11), float(680 + pass % 600), float(520 + pass % 300)});
+    check(editor.setSource(source));
+    check(editor.handleEvent({.type = KeyTab}));
+    check(form.widget("name")->isFocused());
+    check(editor.handleEvent({.type = TextInput, .text = "Map 世界"}));
+    check(editor.handleEvent({.type = KeyBackspace}));
+    check(form.value("name") == "Map 世" && form.value("echo") == "Map 世");
+    check(editor.handleEvent({.type = KeyTab}));
+    check(form.widget("run")->isFocused());
+    check(editor.handleEvent({.type = KeySpace}));
+    check(form.value("name").empty() && form.value("echo").empty());
+    mouse(MouseDown, point("run"), true);
+    mouse(MouseUp, point("name"));
+    click("off");
+    check(clicks == pass * 2 + 1);
+    click("run");
+    check(clicks == pass * 2 + 2);
+    click("flag");
+    check(form.value("flag") == "true");
+    for (auto id : {"count", "rate"}) {
+      mouse(MouseMove, point(id));
+      auto initial = form.value(id);
+      check(editor.handleEvent({.type = MouseWheel, .y = 1}));
+      check(form.value(id) != initial);
+      editor.handleEvent({.type = FocusLost});
+      check(!form.widget(id)->isHovered());
+      auto after = form.value(id);
+      editor.handleEvent({.type = MouseWheel, .y = 1});
+      check(form.value(id) == after);
+    }
+    for (auto id : {"zoom", "pan"}) {
+      mouse(MouseDown, point(id, .2f), true);
+      auto before = form.value(id);
+      mouse(MouseMove, point(id, .9f), true);
+      check(form.value(id) != before);
+      editor.setDesignMode(true);
+      check(form.value("flag") == "false");
+      check(!form.widget(id)->isPressed());
+      editor.setDesignMode(false);
+      before = form.value(id);
+      mouse(MouseMove, point(id, .2f), true);
+      check(form.value(id) == before);
+    }
+    mouse(MouseDown, point("run"), true);
+    editor.setEnabled(false);
+    mouse(MouseUp, point("run"));
+    editor.setEnabled(true);
+    check(!form.widget("run")->isPressed());
+    check(!editor.canUndo() && editor.source() == source);
+  }
+}
+
 void formInput(bool native) {
   JsonLayout form;
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
@@ -282,5 +397,7 @@ int main(int argc, char** argv) {
   barInput();
   choiceInput();
   rangeInput();
+  dialOutline();
+  previewInput();
   formInput(argc == 2 && std::string_view(argv[1]) == "--native");
 }
