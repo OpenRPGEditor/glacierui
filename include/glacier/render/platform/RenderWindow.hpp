@@ -102,6 +102,7 @@ public:
   virtual void setUserScale(float scale) { (void)scale; }
 
   [[nodiscard]] virtual std::string_view title() const noexcept = 0;
+  [[nodiscard]] virtual bool isAltPressed() const noexcept { return false; }
   [[nodiscard]] virtual bool isOpen() const noexcept = 0;
 
   [[nodiscard]] virtual bool isNativeWindow() const noexcept { return false; }

@@ -251,7 +251,7 @@ void MenuBar::paint(render::Renderer& renderer, const Theme& theme) {
     const Size titleSize = renderer.measureText(menu->displayTitle());
     const Vec2 textPos = util::centerTextInRect(r, titleSize, 10.0f, 0.0f);
     renderer.drawText(textPos, menu->displayTitle(), i == m_openMenuIndex ? theme.palette.accent : theme.palette.textPrimary);
-    if (menu->underlineIndex() >= 0) {
+    if (menu->underlineIndex() >= 0 && renderer.window().isAltPressed()) {
       renderer.drawRectFilled(underlineBounds(menu->displayTitle(), menu->underlineIndex(), textPos), i == m_openMenuIndex ? theme.palette.accent : theme.palette.textSecondary, 0.0f);
     }
   }
@@ -312,7 +312,7 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
     const float ty = util::centerTextInRect(row, labelSize).y;
     const Color fg = act->isEnabled() ? theme.palette.textPrimary : theme.palette.textDisabled;
     renderer.drawText({tx, ty}, accel.displayText, fg);
-    if (accel.underlineIndex >= 0) {
+    if (accel.underlineIndex >= 0 && renderer.window().isAltPressed()) {
       renderer.drawRectFilled(underlineBounds(accel.displayText, accel.underlineIndex, {tx, ty}), theme.palette.accent, 0.0f);
     }
     float right = row.right() - 10.f;

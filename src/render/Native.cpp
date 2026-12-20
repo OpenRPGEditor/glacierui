@@ -78,6 +78,7 @@ struct Window final : RenderWindow {
 
   std::string_view title() const noexcept override { return desc.title; }
 
+  bool isAltPressed() const noexcept override { return surface->isAltPressed(); }
   bool isOpen() const noexcept override { return open; }
 
   bool isNativeWindow() const noexcept override { return true; }

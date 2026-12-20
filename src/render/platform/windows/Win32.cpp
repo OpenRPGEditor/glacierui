@@ -191,6 +191,7 @@ struct Win32 final : Surface {
 
   void* handle() override { return hwnd; }
 
+  bool isAltPressed() const noexcept override { return GetFocus() == hwnd && GetKeyState(VK_MENU) < 0; }
   void pump() override {
     MSG m;
     while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
