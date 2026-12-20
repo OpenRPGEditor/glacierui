@@ -572,18 +572,22 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
   const auto tree = m_root->objectId();
   m_pending = &pending;
   const bool handled = dispatch(event);
-  m_pending = nullptr;
-  // Only input enqueues signals. A slot can update a peer or itself without
-  // turning a bidirectional connection into a recursive call.
+  // A slot may change another control. Queue those signals, allowing each
+  // wire to fire once per input so cycles cannot recurse into the form.
+  const auto direct = pending.size();
+  std::vector<bool> fired(m_connections.size());
   std::vector<JsonLayoutEvent> outgoing;
-  for (auto& [message, signal] : pending) {
+  for (size_t i = 0; i < pending.size(); ++i) {
+    auto [message, signal] = std::move(pending[i]);
     const auto count = outgoing.size();
     // Run internal connections before forwarding through each enclosing
     // instance. Only the outermost id emits the default action.
     for (;;) {
-      for (const auto& link : m_connections) {
-        if (link.sender != message.id || link.signal != signal)
+      for (size_t index = 0; index < m_connections.size(); ++index) {
+        const auto& link = m_connections[index];
+        if (fired[index] || link.sender != message.id || link.signal != signal)
           continue;
+        fired[index] = true;
         const auto& value = link.value ? *link.value : message.value;
         if (link.receiver.empty())
           outgoing.push_back({message.id, link.slot, value});
@@ -595,9 +599,10 @@ bool JsonLayout::handleEvent(const render::InputEvent& event) {
         break;
       message.id = proxy->second;
     }
-    if (outgoing.size() == count)
+    if (i < direct && outgoing.size() == count)
       outgoing.push_back(std::move(message));
   }
+  m_pending = nullptr;
   for (const auto& message : outgoing) {
     action.emit(message);
     if (m_root->objectId() != tree)
@@ -615,7 +620,15 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     m_pressed->setFocused(false);
     m_pressed = nullptr;
   }
+  const auto clearHover = [&](auto&& visit, Widget& item) -> void {
+    item.setHovered(false);
+    for (const auto& child : item.children())
+      if (auto* widget = dynamic_cast<Widget*>(child.get()))
+        visit(visit, *widget);
+  };
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
+    if (key != KeyEscape)
+      clearHover(clearHover, *this);
     if (m_pressed)
       m_pressed->setPressed(false);
     m_pressed = nullptr;
@@ -625,12 +638,6 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
   }
   const Vec2 point{event.x, event.y};
   if (key == MouseMove || key == MouseLeave) {
-    const auto clearHover = [&](auto&& visit, Widget& item) -> void {
-      item.setHovered(false);
-      for (const auto& child : item.children())
-        if (auto* widget = dynamic_cast<Widget*>(child.get()))
-          visit(visit, *widget);
-    };
     focus.handleEvent(event);
     clearHover(clearHover, *this);
     if (key == MouseMove) {

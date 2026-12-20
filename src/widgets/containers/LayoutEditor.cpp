@@ -142,6 +142,7 @@ LayoutEditor::LayoutEditor(Widget* parent)
 
   m_source->textChanged.connect([this](std::string_view source) { refresh(source); });
   m_preview->action.connect([this](const JsonLayoutEvent& event) {
+    m_previewChanged = true;
     std::string line = event.id.empty() ? event.action : event.id + "  ·  " + event.action;
     if (!event.value.empty())
       line += "  →  " + event.value;
@@ -522,8 +523,10 @@ void LayoutEditor::refresh(std::string_view source) {
     select(m_history[m_position].selected, m_history[m_position].nestedPath);
   else
     select(-1);
-  if (m_valid)
+  if (m_valid) {
+    m_previewChanged = false;
     m_events.clear();
+  }
   sourceChanged.emit(source);
 }
 
@@ -576,6 +579,11 @@ void LayoutEditor::setDesignMode(bool enabled) {
   m_drag.reset();
   select(-1);
   m_preview->handleEvent({.type = render::InputEventType::FocusLost});
+  if (enabled && m_valid && m_previewChanged) {
+    DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+    if (m_preview->load(source(), diagnostics))
+      m_previewChanged = false;
+  }
   setGeometry(geometry());
 }
 
@@ -1139,7 +1147,11 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
 
 bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
-  if (!isVisible() || !isEnabled())
+  if (!isVisible() || !isEnabled()) {
+    m_preview->handleEvent({.type = FocusLost});
+    return false;
+  }
+  if (!designMode() && !m_source->isFocused() && (event.type == KeyUndo || event.type == KeyRedo))
     return false;
   if (event.type == KeyUndo)
     return undo();
