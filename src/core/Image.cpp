@@ -1,9 +1,11 @@
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Resource.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <mutex>
+#include <unordered_map>
 #if GLACIER_HAVE_SVG
 #include <librsvg/rsvg.h>
 #endif
@@ -21,7 +23,23 @@ bool validSize(unsigned width, unsigned height) {
 struct Image::VectorData {
   std::unique_ptr<RsvgHandle, decltype(&g_object_unref)> handle{nullptr, g_object_unref};
   std::mutex mutex;
+  // Retain the four most recently requested sizes. An evicted raster can
+  // still belong to a widget, so keep a weak reference until its last release.
   std::vector<Image> cache;
+  std::unordered_map<std::uint64_t, std::weak_ptr<const std::vector<std::uint8_t>>> borrowed;
+
+  static std::uint64_t key(unsigned width, unsigned height) { return (std::uint64_t(width) << 32) | height; }
+
+  void retain(const Image& image) {
+    std::erase_if(borrowed, [](const auto& entry) { return entry.second.expired(); });
+    if (cache.size() >= 4) {
+      const auto& oldest = cache.front();
+      if (oldest.isShared())
+        borrowed[key(oldest.width(), oldest.height())] = oldest.m_pixels;
+      cache.erase(cache.begin());
+    }
+    cache.push_back(image);
+  }
 };
 #endif
 
@@ -79,9 +97,22 @@ Image Image::rasterized(unsigned width, unsigned height) const {
     return {};
   }
   std::lock_guard lock(m_svg->mutex);
-  for (const auto& item : m_svg->cache) {
-    if (item.width() == width && item.height() == height) {
-      return item.withFilter(m_filter);
+  auto& cache = m_svg->cache;
+  for (auto it = cache.begin(); it != cache.end(); ++it) {
+    if (it->width() == width && it->height() == height) {
+      std::rotate(it, it + 1, cache.end());
+      return cache.back().withFilter(m_filter);
+    }
+  }
+  Image result;
+  result.m_width = width;
+  result.m_height = height;
+  if (const auto it = m_svg->borrowed.find(VectorData::key(width, height)); it != m_svg->borrowed.end()) {
+    result.m_pixels = it->second.lock();
+    m_svg->borrowed.erase(it);
+    if (result.m_pixels) {
+      m_svg->retain(result);
+      return result.withFilter(m_filter);
     }
   }
   // Supersample icons on a 4x4 grid. Keep the working surface bounded
@@ -123,14 +154,8 @@ Image Image::rasterized(unsigned width, unsigned height) const {
       (*rgba)[index++] = (alpha + count / 2) / count;
     }
   }
-  Image result;
-  result.m_width = width;
-  result.m_height = height;
   result.m_pixels = std::move(rgba);
-  if (m_svg->cache.size() >= 4) {
-    m_svg->cache.erase(m_svg->cache.begin());
-  }
-  m_svg->cache.push_back(result);
+  m_svg->retain(result);
   return result.withFilter(m_filter);
 #else
   (void)width;

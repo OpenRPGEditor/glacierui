@@ -27,9 +27,21 @@ int main() {
     return 3;
   }
 #if GLACIER_HAVE_SVG
-  if (!Image::loadSVG(":/assets/icons/glacier.svg").isScalable()) {
+  const auto svg = Image::loadSVG(":/assets/icons/glacier.svg");
+  if (!svg.isScalable()) {
     return 4;
   }
+  const auto hot = svg.rasterized(16, 16);
+  const auto held = svg.rasterized(24, 24);
+  for (unsigned size : {32u, 48u, 16u, 64u}) {
+    if (svg.rasterized(size, size).isNull())
+      return 13;
+  }
+  if (!hot.isShared() || held.isShared())
+    return 14;
+  const auto restored = svg.withFilter(render::TextureFilter::Nearest).rasterized(24, 24);
+  if (restored != held.withFilter(render::TextureFilter::Nearest) || !held.isShared())
+    return 15;
 #endif
   FontManager fonts;
   auto font = fonts.defaultFont();
