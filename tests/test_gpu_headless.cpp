@@ -255,6 +255,40 @@ int main() try {
     CHECK(output[blue] == 0 && output[blue + 1] == 0 && output[blue + 2] == 255);
   }
 
+  // A rectangular leaf icon keeps its aspect ratio and stays inside column zero.
+  {
+    TreeView tree;
+    tree.setGeometry({0, 0, 220, 110});
+    const auto icon = Image::fromRGBA8(2, 1, std::array<uint8_t, 8>{255, 0, 255, 255, 255, 0, 255, 255});
+    auto& parent = tree.addRootItem("Root", icon);
+    auto& child = parent.children.emplace_back();
+    child.label = "Leaf";
+    child.icon = icon;
+    child.columns = {"42"};
+    tree.addRootItem("Standalone", icon);
+    for (bool columns : {false, true}) {
+      if (columns) {
+        tree.setHeaders({"Name", "Value"});
+        tree.setFirstColumnWidth(104);
+      }
+      renderer.beginFrame(darkTheme);
+      tree.render(renderer, darkTheme);
+      renderer.endFrame(false);
+      std::vector<uint8_t> output;
+      uint32_t width{}, height{};
+      readFrame(renderer.window(), output, width, height);
+      auto magenta = [&](unsigned x, int row, int y) {
+        const auto offset = 4 * ((unsigned(tree.rowRect(row).y) + y) * width + x);
+        return output[offset] == 255 && !output[offset + 1] && output[offset + 2] == 255;
+      };
+      CHECK(!magenta(32, 0, 10));
+      CHECK(magenta(48, 1, 10) && !magenta(48, 1, 2));
+      CHECK(magenta(32, 2, 10));
+      CHECK(tree.handleClick({48, tree.rowRect(1).y + 10}) && tree.selectedRow() == 1);
+      CHECK(tree.cellText(1, 0) == "Leaf");
+    }
+  }
+
   // Two sampling modes can share the same source image in a single frame.
   {
     const std::array<std::uint8_t, 8> pixels{255, 0, 0, 255, 0, 0, 255, 255};

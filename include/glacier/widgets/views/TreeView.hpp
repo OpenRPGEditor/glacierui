@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glacier/core/Image.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
@@ -15,6 +16,8 @@ struct TreeNode {
   // The label occupies column zero. Additional cells follow it in header order.
   std::vector<std::string> columns;
   std::vector<std::optional<Color>> columnColors;
+  // Leaf icon in column zero. Branches retain their disclosure arrow.
+  Image icon{};
 };
 
 class TreeView : public Widget {
@@ -52,7 +55,7 @@ public:
   void clear();
   Signal<int, bool> expansionChanged;
 
-  TreeNode& addRootItem(std::string label);
+  TreeNode& addRootItem(std::string label, Image icon = {});
 
   [[nodiscard]] std::vector<TreeNode>& roots() noexcept { return m_roots; }
 
