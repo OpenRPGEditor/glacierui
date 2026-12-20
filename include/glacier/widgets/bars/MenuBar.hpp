@@ -87,6 +87,7 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  bool canInteract();
   int m_openMenuIndex = -1;
   int m_hoveredMenuIndex = -1;
   int m_hoveredActionIndex = -1;

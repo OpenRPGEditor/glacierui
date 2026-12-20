@@ -133,12 +133,18 @@ Rect MenuBar::actionRect(int menuIndex, int actionIndex) const noexcept {
   return {inner.x, inner.y + static_cast<float>(actionIndex) * kItemHeight, inner.width, kItemHeight};
 }
 
+bool MenuBar::canInteract() {
+  if (isVisible() && isEnabled())
+    return true;
+  closeMenus();
+  clearHover();
+  setHovered(false);
+  return false;
+}
+
 bool MenuBar::handleMouseMove(const Vec2& pos) {
-  if (!isVisible() || !isEnabled()) {
-    closeMenus();
-    clearHover();
+  if (!canInteract())
     return false;
-  }
   const auto list = menus();
   m_hoveredMenuIndex = -1;
   m_hoveredActionIndex = -1;
@@ -168,11 +174,8 @@ bool MenuBar::handleMouseMove(const Vec2& pos) {
 }
 
 bool MenuBar::handleClick(const Vec2& pos) {
-  if (!isVisible() || !isEnabled()) {
-    closeMenus();
-    clearHover();
+  if (!canInteract())
     return false;
-  }
   const auto list = menus();
   // Check top-level headers first
   for (int i = 0; i < static_cast<int>(list.size()); ++i) {
@@ -203,11 +206,8 @@ bool MenuBar::handleClick(const Vec2& pos) {
 }
 
 bool MenuBar::handleAccelerator(char key) {
-  if (!isVisible() || !isEnabled()) {
-    closeMenus();
-    clearHover();
+  if (!canInteract())
     return false;
-  }
   const char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(key)));
   const auto list = menus();
   // If a menu is already open, match action accelerators inside it first.
@@ -265,7 +265,7 @@ void MenuBar::render(render::Renderer& renderer, const Theme& theme) {
 }
 
 void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
-  if (!isVisible() || m_openMenuIndex < 0) {
+  if (!canInteract() || m_openMenuIndex < 0) {
     return;
   }
   const auto list = menus();
@@ -336,11 +336,8 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
 } // namespace glacier
 
 bool glacier::MenuBar::handleKey(const render::InputEvent& event) {
-  if (!isVisible() || !isEnabled()) {
-    closeMenus();
-    clearHover();
+  if (!canInteract())
     return false;
-  }
   using enum render::InputEventType;
   const auto key = event.type;
   if (key != KeyMenu && m_openMenuIndex < 0) {
