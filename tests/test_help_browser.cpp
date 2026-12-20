@@ -69,7 +69,7 @@ int main() {
   assert(help.currentPage() == "spacing");
   click(470, 207);
   assert(help.currentPage() == "start");
-  click(1018, 130);
+  click(1065, 89);
   assert(!help.isOpen());
   help.open();
   viewport = {0, 0, 560, 320};
