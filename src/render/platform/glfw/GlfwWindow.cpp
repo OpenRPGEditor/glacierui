@@ -106,6 +106,11 @@ struct GlfwWindow final : Surface {
       e.control = (mods & GLFW_MOD_CONTROL) != 0;
 #endif
       switch (k) {
+      case GLFW_KEY_O:
+        if (a != GLFW_PRESS || !e.control || e.shift || (mods & GLFW_MOD_ALT))
+          return;
+        e.type = KeyOpen;
+        break;
       case GLFW_KEY_C:
       case GLFW_KEY_X:
       case GLFW_KEY_V:
