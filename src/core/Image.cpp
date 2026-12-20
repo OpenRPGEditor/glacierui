@@ -84,23 +84,41 @@ Image Image::rasterized(unsigned width, unsigned height) const {
       return item.withFilter(m_filter);
     }
   }
-  std::vector<std::uint32_t> argb(width * height);
+  // Supersample icons on a 4x4 grid. Keep the working surface bounded
+  // for large artwork and only retain the resolved pixels in the cache.
+  const unsigned samples = width <= 256 && height <= 256 ? 4 : 1;
+  const unsigned stride = width * samples;
+  const unsigned rows = height * samples;
+  std::vector<std::uint32_t> argb(stride * rows);
   std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> surface(
-      cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(argb.data()), CAIRO_FORMAT_ARGB32, width, height, width * 4), cairo_surface_destroy);
+      cairo_image_surface_create_for_data(reinterpret_cast<unsigned char*>(argb.data()), CAIRO_FORMAT_ARGB32, stride, rows, stride * 4), cairo_surface_destroy);
   std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(surface.get()), cairo_destroy);
-  RsvgRectangle viewport{0, 0, double(width), double(height)};
+  RsvgRectangle viewport{0, 0, double(stride), double(rows)};
   if (!rsvg_handle_render_document(m_svg->handle.get(), context.get(), &viewport, nullptr) || cairo_status(context.get()) != CAIRO_STATUS_SUCCESS) {
     return {};
   }
   cairo_surface_flush(surface.get());
-  auto rgba = std::make_shared<std::vector<std::uint8_t>>(argb.size() * 4);
+  // Cairo stores premultiplied channels. Resolve coverage before converting
+  // to straight RGBA so transparent samples cannot darken the silhouette.
+  const unsigned count = samples * samples;
+  auto rgba = std::make_shared<std::vector<std::uint8_t>>(width * height * 4);
   size_t index = 0;
-  for (auto pixel : argb) {
-    const unsigned alpha = pixel >> 24;
-    for (unsigned shift : {16u, 8u, 0u}) {
-      (*rgba)[index++] = alpha ? util::min(255u, (((pixel >> shift) & 255u) * 255u + alpha / 2) / alpha) : 0;
+  for (unsigned y = 0; y < rows; y += samples) {
+    for (unsigned x = 0; x < stride; x += samples) {
+      unsigned red = 0, green = 0, blue = 0, alpha = 0;
+      for (unsigned j = 0; j < samples; ++j) {
+        for (unsigned i = 0; i < samples; ++i) {
+          const auto pixel = argb[(y + j) * stride + x + i];
+          red += (pixel >> 16) & 255u;
+          green += (pixel >> 8) & 255u;
+          blue += pixel & 255u;
+          alpha += pixel >> 24;
+        }
+      }
+      for (unsigned channel : {red, green, blue})
+        (*rgba)[index++] = alpha ? util::min(255u, (channel * 255u + alpha / 2) / alpha) : 0;
+      (*rgba)[index++] = (alpha + count / 2) / count;
     }
-    (*rgba)[index++] = alpha;
   }
   Image result;
   result.m_width = width;
