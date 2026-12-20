@@ -41,6 +41,9 @@ public:
     bool numeric{};
     bool tristate{};
     std::function<void(std::string)> setPlaceholder;
+    // Button captions are independent of checked state and clicks.
+    std::function<std::string()> readText;
+    std::function<void(std::function<void()>)> subscribeText;
   };
 
   using Creator = std::function<Control(Widget&, const Properties&)>;
@@ -144,6 +147,9 @@ public:
                   }) {
       result.setText = [&widget](std::string text) { widget.setText(std::move(text)); };
       result.read = [&widget] { return std::string(widget.text()); };
+      result.readText = result.read;
+      if constexpr (requires { widget.textChanged; })
+        result.subscribeText = [&widget](auto send) { widget.textChanged.connect([send](auto&&...) { send(); }); };
       result.write = [&widget](std::string_view text) {
         widget.setText(std::string(text));
         return true;

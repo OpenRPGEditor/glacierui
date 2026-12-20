@@ -13,6 +13,7 @@ Label::Label(std::string text, Widget* parent)
 void Label::setText(std::string text) {
   if (m_text != text) {
     m_text = std::move(text);
+    textChanged.emit(m_text);
     updateGeometry();
   }
 }

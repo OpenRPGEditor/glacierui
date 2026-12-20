@@ -19,6 +19,7 @@ public:
   [[nodiscard]] std::uint64_t buddyId() const noexcept { return m_buddy; }
 
   void setText(std::string text);
+  Signal<std::string_view> textChanged;
 
   [[nodiscard]] Size sizeHint() const override;
 

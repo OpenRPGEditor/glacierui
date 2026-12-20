@@ -70,6 +70,7 @@ void AbstractButton::drawCaption(render::Renderer& renderer, Rect bounds, std::s
 void AbstractButton::setText(std::string text) {
   if (m_text != text) {
     m_text = std::move(text);
+    textChanged.emit(m_text);
     updateGeometry();
   }
 }

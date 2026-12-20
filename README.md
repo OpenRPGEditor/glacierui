@@ -342,7 +342,15 @@ See [Volume.json](examples/layouts/Volume.json) for a two-way connection.
 The dial and integer spin box share whole numbers, rounded to the nearest
 integer with ties away from zero. The first direction supplies the initial
 value. Use `DoubleSpinBox` for fractional values. Programmatic changes
-synchronize numeric controls without sending user actions to the host.
+synchronize connected properties without sending user actions to the host.
+
+[Bindings.json](examples/layouts/Bindings.json) pairs a checkbox’s caption
+with a text field and its checked state with a toggle button. Connect each
+direction separately. All widgets support `enabledChanged` → `setEnabled`
+and `visibilityChanged` → `setVisible`. Use `textChanged` → `setText` for
+captions, `toggled` → `setChecked` for switches and `checkStateChanged` →
+`setCheckState` for three-state controls. A wire runs at most once per
+change. Click actions and constant arguments remain input-driven.
 
 Add `"toolTip": "Save the current project"` to a layout node to show help on
 hover. Set `"translatable": true` to translate the hint with its caption.

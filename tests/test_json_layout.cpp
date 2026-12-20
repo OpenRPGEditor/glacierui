@@ -1,4 +1,5 @@
 #include "glacier/core/Translation.hpp"
+#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
@@ -18,6 +19,94 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkPropertyWires() {
+  using namespace glacier;
+  using enum render::InputEventType;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  form.setGeometry({0, 0, 500, 550});
+  int actions = 0;
+  form.action.connect([&](const auto&) { ++actions; });
+  require(form.registerLayout("Caption", R"([{"type":"LineEdit","id":"control"}])", diagnostics));
+  require(form.load(R"({
+    "children":[
+      {"type":"LineEdit","id":"name","text":"Draft"},
+      {"type":"Caption","id":"copy"},
+      {"type":"CheckBox","id":"option","checked":true,"text":"Original"},
+      {"type":"PushButton","id":"pin","checked":false},
+      {"type":"GroupBox","id":"panel","children":[{"type":"Label","id":"label"}]},
+      {"type":"Spacer","id":"space"}
+    ],
+    "connections":[
+      ["name","textChanged","copy","setText"],
+      ["copy","textChanged","name","setText"],
+      ["copy","textChanged","option","setText"],
+      ["option","textChanged","copy","setText"],
+      ["option","toggled","pin","setChecked"],
+      ["pin","toggled","option","setChecked"],
+      ["option","textChanged","panel","setText"],
+      ["panel","textChanged","option","setText"],
+      ["panel","textChanged","label","setText"],
+      ["label","textChanged","panel","setText"],
+      ["name","textChanged","","edited"],
+      ["name","textChanged","label","hide"]
+    ]
+  })",
+                    diagnostics));
+  auto* option = dynamic_cast<CheckBox*>(form.widget("option"));
+  require(option && option->text() == "Draft" && form.value("pin") == "true");
+  require(form.value("label") == "Draft" && actions == 0);
+  int changes = 0;
+  option->textChanged.connect([&](auto) { ++changes; });
+  for (int i = 0; i < 200; ++i) {
+    const auto text = std::to_string(i) + " 日本語";
+    require(form.setValue(i % 2 ? "label" : "name", text));
+    require(option->text() == text && form.value("copy.control") == text && form.value("name") == text);
+    require(form.value("panel") == text && form.value("label") == text && changes == i + 1);
+    require(form.setValue("pin", i % 2 ? "true" : "false"));
+    require(option->isChecked() == bool(i % 2) && option->text() == text);
+  }
+  require(!actions && form.widget("label")->isVisible());
+  require(form.handleEvent({.type = KeyTab}));
+  require(form.handleEvent({.type = TextInput, .text = "!"}));
+  require(form.value("label").ends_with("!") && !form.widget("label")->isVisible() && actions == 1);
+  const auto center = util::rectCenter(option->geometry());
+  for (auto type : {MouseDown, MouseUp})
+    require(form.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+  require(form.value("pin") == "false" && !option->isChecked() && actions == 2);
+  require(form.load(R"({"children":[
+    {"type":"CheckBox","id":"a","tristate":true,"checkState":"partial"},
+    {"type":"CheckBox","id":"b","tristate":true}],
+    "connections":[["a","checkStateChanged","b","setCheckState"],["b","checkStateChanged","a","setCheckState"]]})",
+                    diagnostics));
+  require(form.value("b") == "partial");
+  require(form.handleEvent({.type = KeyTab}));
+  require(form.handleEvent({.type = KeySpace}) && form.value("b") == "true");
+  require(form.setValue("b", "false") && form.value("a") == "false");
+  require(form.setValue("b", "partial") && form.value("a") == "partial" && actions == 3);
+  for (const auto type : {"Label", "LineEdit", "PushButton", "RadioButton", "CheckBox", "Dial", "SpinBox", "DoubleSpinBox", "ProgressBar", "Slider", "Spring", "Spacer", "Caption", "HBox", "VBox",
+                          "Grid", "Canvas", "GroupBox"}) {
+    std::string json = R"({"children":[{"type":"TYPE","id":"one","enabled":false},{"type":"Spacer","id":"two","visible":false}],
+      "connections":[["one","enabledChanged","two","setEnabled"],["two","enabledChanged","one","setEnabled"],
+      ["two","visibilityChanged","one","setVisible"],["one","visibilityChanged","two","setVisible"]]})";
+    json.replace(json.find("TYPE"), 4, type);
+    require(form.load(json, diagnostics));
+    auto* a = form.widget("one");
+    auto* b = form.widget("two");
+    require(!b->isEnabled() && !a->isVisible());
+    int count = 0;
+    a->visibilityChanged.connect([&](bool) { ++count; });
+    b->visibilityChanged.connect([&](bool) { ++count; });
+    a->setVisible(true);
+    b->setEnabled(true);
+    require(b->isVisible() && a->isEnabled() && count == 2);
+    b->setVisible(false);
+    a->setEnabled(false);
+    require(!a->isVisible() && !b->isEnabled() && count == 4);
+  }
+  require(actions == 3);
 }
 
 void checkNumericWires() {
@@ -249,6 +338,7 @@ void checkGridColumns() {
 
 int main() {
   checkNumericWires();
+  checkPropertyWires();
   checkGridColumns();
   checkButtonSizing();
   checkTranslatedText();

@@ -1,0 +1,16 @@
+{
+  "type": "Grid",
+  "columns": 2,
+  "children": [
+    {"type": "LineEdit", "id": "caption", "text": "Monitor audio"},
+    {"type": "CheckBox", "id": "monitor", "checked": true},
+    {"type": "Label", "text": "Mirror"},
+    {"type": "PushButton", "id": "mirror", "text": "Monitor", "checked": false}
+  ],
+  "connections": [
+    ["caption", "textChanged", "monitor", "setText"],
+    ["monitor", "textChanged", "caption", "setText"],
+    ["monitor", "toggled", "mirror", "setChecked"],
+    ["mirror", "toggled", "monitor", "setChecked"]
+  ]
+}

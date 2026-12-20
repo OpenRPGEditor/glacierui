@@ -37,7 +37,13 @@ public:
 
   [[nodiscard]] bool isEnabled() const noexcept;
 
-  void setEnabled(bool enabled) noexcept { m_enabled = enabled; }
+  [[nodiscard]] bool isLocallyEnabled() const noexcept { return m_enabled; }
+  void setEnabled(bool enabled) noexcept {
+    if (m_enabled != enabled) {
+      m_enabled = enabled;
+      enabledChanged.emit(enabled);
+    }
+  }
 
   [[nodiscard]] bool isHovered() const noexcept { return m_hovered; }
 
@@ -154,6 +160,7 @@ public:
   virtual void render(render::Renderer& renderer, const Theme& theme);
 
   Signal<bool> visibilityChanged;
+  Signal<bool> enabledChanged;
 
 protected:
   [[nodiscard]] virtual bool allowsChildInput(const Widget&) const noexcept { return true; }
