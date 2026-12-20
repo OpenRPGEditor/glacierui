@@ -222,23 +222,7 @@ bool TreeView::handleMouseMove(const Vec2& pos) {
   return inside;
 }
 
-bool TreeView::handleClick(const Vec2& pos) {
-  const int targetRow = rowAt(pos);
-  if (targetRow < 0) {
-    return false;
-  }
-  int index = targetRow;
-  auto* node = visibleNode(m_roots, index);
-  if (!node) {
-    return false;
-  }
-  if (!node->children.empty()) {
-    setExpanded(targetRow, !node->expanded);
-    return true;
-  }
-  setSelectedRow(targetRow);
-  return true;
-}
+bool TreeView::handleClick(const Vec2& pos) { return handleEvent({.type = render::InputEventType::MouseDown, .x = pos.x, .y = pos.y, .button = 1}); }
 
 std::string_view TreeView::rowLabel(int targetRow) const noexcept {
   if (targetRow >= 0) {

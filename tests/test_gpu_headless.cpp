@@ -297,6 +297,7 @@ int main() try {
       CHECK(magenta(32, 0, 10) && !magenta(32, 0, 2));
       CHECK(magenta(48, 1, 10) && !magenta(48, 1, 2));
       CHECK(magenta(32, 2, 10));
+      CHECK(tree.handleClick({32, tree.rowRect(0).y + 10}) && tree.selectedRow() == 0 && tree.rowCount() == 3);
       CHECK(tree.handleClick({48, tree.rowRect(1).y + 10}) && tree.selectedRow() == 1);
       CHECK(tree.cellText(1, 0) == "Leaf");
     }
