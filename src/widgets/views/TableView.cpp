@@ -313,9 +313,7 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
   float dividerX = g.x;
   for (int column = 0; column + 1 < columnCount(); ++column) {
     dividerX += columnWidth(column);
-    const bool active = m_columns.highlighted(column);
-    const float stroke = active ? 2.f : renderer.pixelSize();
-    renderer.drawRectFilled({dividerX - stroke * .5f, g.y, stroke, g.height}, active ? theme.palette.accent : theme.palette.border);
+    m_columns.paintDivider(renderer, theme, column, dividerX, g, theme.palette.border);
   }
   m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
