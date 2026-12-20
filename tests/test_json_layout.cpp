@@ -9,6 +9,7 @@
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,24 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkListWidget() {
+  using namespace glacier;
+  DiagnosticBag diagnostics;
+  JsonLayout form;
+  form.setGeometry({0, 0, 200, 200});
+  require(form.load(R"([{"type":"ListWidget","id":"files","stretch":1}])", diagnostics));
+  auto* list = dynamic_cast<ListWidget*>(form.widget("files"));
+  require(list && list->count() == 0 && !list->isHeaderVisible());
+  list->addItem("Battle");
+  list->addItem("Theme");
+  int selected = -1;
+  list->rowSelected.connect([&](int row) { selected = row; });
+  list->setCurrentRow(1);
+  require(selected == 1 && list->currentText() == "Theme");
+  list->clear();
+  require(list->currentRow() == -1 && list->count() == 0);
 }
 
 void checkHeaderedGroup() {
@@ -404,6 +423,7 @@ void checkGridColumns() {
 int main() {
   checkNumericWires();
   checkHeaderedGroup();
+  checkListWidget();
   checkPropertyWires();
   checkBaseClass();
   checkGridColumns();

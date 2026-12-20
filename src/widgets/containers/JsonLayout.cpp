@@ -21,6 +21,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include "LayoutDecoder.hpp"
@@ -59,6 +60,7 @@ WidgetFactory::WidgetFactory() {
   registerType<TabWidget>("TabWidget", "Containers");
   registerType<ComboBox>("ComboBox", "Input");
   registerType<ScriptEditor>("ScriptEditor", "Input");
+  registerType<ListWidget>("ListWidget", "Views");
   registerType<TableView>("TableView", "Views");
   registerType<TreeView>("TreeView", "Views");
   finishBuiltins();
