@@ -5,6 +5,24 @@
 #include <vector>
 
 namespace glacier::detail {
+struct ConnectionEndpoint {
+  Rect bounds;
+  bool round = false;
+
+  [[nodiscard]] Vec2 onEdge(Vec2 point) const {
+    if (!round)
+      return point;
+    const auto center = util::rectCenter(bounds);
+    const auto offset = point - center;
+    return center + util::mul(offset, bounds.width * .5f * util::invLength(offset));
+  }
+  [[nodiscard]] bool contains(Vec2 point) const {
+    if (!round)
+      return bounds.contains(point);
+    return bounds.width > 0 && util::lengthSqr(point - util::rectCenter(bounds)) <= bounds.width * bounds.width * .25f;
+  }
+};
+
 struct ConnectionPath {
   Vec2 start;
   Vec2 first;
@@ -74,18 +92,51 @@ public:
   , m_width(1 + int(canvas.width / m_step))
   , m_height(1 + int(canvas.height / m_step)) {}
 
+  void reserveEndpoint(ConnectionEndpoint endpoint) {
+    const auto r = endpoint.bounds;
+    if (!endpoint.round) {
+      reserveWidget(r);
+      return;
+    }
+    const auto center = util::rectCenter(r);
+    const float radius = r.width * .5f - m_step;
+    if (radius <= 0)
+      return;
+    for (int y = row(r.y); y <= row(r.bottom()); ++y) {
+      const float top = m_canvas.y + (y + .5f) * m_step;
+      const float dy = top - center.y;
+      if (std::abs(dy) >= radius)
+        continue;
+      const float span = std::sqrt(radius * radius - dy * dy);
+      mark({center.x - span, top, 2 * span, 0});
+    }
+  }
   void reserveWidget(Rect r) {
     if (r.width > 2 * m_step && r.height > 2 * m_step)
       mark(r.inset(Margins::uniform(m_step)));
   }
 
-  RoutedConnection route(Rect from, Rect to, size_t index, size_t count, float labelWidth) {
+  RoutedConnection route(Rect from, Rect to, size_t index, size_t count, float labelWidth) { return routeEndpoints({from}, {to}, index, count, labelWidth); }
+
+  RoutedConnection routeEndpoints(ConnectionEndpoint sender, ConnectionEndpoint receiver, size_t index, size_t count, float labelWidth) {
+    const Rect from = sender.bounds;
+    const Rect to = receiver.bounds;
     const auto direct = connectionPath(from, to, m_canvas, index, count);
     if (std::abs(direct.end.x - direct.start.x) <= labelWidth + 22)
       labelWidth = 0;
     RoutedConnection best{direct};
     auto score = std::numeric_limits<int>::max();
     const auto consider = [&](ConnectionPath path) {
+      // Project each lane independently, including detours and drag previews.
+      if (sender.round) {
+        path.start = sender.onEdge(path.start);
+      }
+      if (receiver.round) {
+        path.end = receiver.onEdge(path.end);
+        const auto tangent = path.second - path.end;
+        if (util::lengthSqr(tangent) > .001f)
+          path.arrowBack = util::mul(tangent, util::invLength(tangent));
+      }
       int cost = 0;
       sample(path, [&](Vec2 point) {
         if (!m_canvas.contains(point))

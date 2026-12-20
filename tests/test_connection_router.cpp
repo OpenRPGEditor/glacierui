@@ -30,6 +30,25 @@ void checkClearance(const RoutedConnection& first, const RoutedConnection& secon
 
 int main() {
   constexpr Rect canvas{0, 0, 900, 640};
+  {
+    ConnectionRouter router(canvas);
+    const ConnectionEndpoint dial{{120, 100, 72, 72}, true};
+    const ConnectionEndpoint box{{510, 142, 118, 32}};
+    assert(dial.contains({156, 136}));
+    assert(!dial.contains({121, 101}));
+    router.reserveEndpoint(dial);
+    router.reserveEndpoint(box);
+    const auto first = router.routeEndpoints(dial, box, 0, 2, 0);
+    const auto second = router.routeEndpoints(box, dial, 1, 2, 0);
+    const auto center = util::rectCenter(dial.bounds);
+    assert(std::abs(util::length(first.path.start - center) - 36) < .001f);
+    assert(std::abs(util::length(second.path.end - center) - 36) < .001f);
+    assert(util::length(first.path.start - second.path.end) > 8);
+    for (int i = 1; i < 100; ++i) {
+      assert(!dial.contains(point(first.path, i * .01f)));
+      assert(!dial.contains(point(second.path, i * .01f)));
+    }
+  }
   constexpr Rect volume{80, 82, 80, 80};
   constexpr Rect volumeBox{644, 380, 124, 32};
   constexpr Rect pan{80, 356, 80, 80};

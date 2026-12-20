@@ -161,6 +161,18 @@ int main() {
     wires.setToolBarVisible(false);
     wires.setGeometry({0, 0, 425, 205});
     wires.setConnectionMode(true);
+    assert(wires.setSource(R"([{"type":"Dial","id":"d","width":130,"height":80,"x":12,"y":10},{"type":"SpinBox","id":"s","x":180,"y":30}])"));
+    const auto dialBounds = wires.preview().widget("d")->geometry();
+    const auto spinCenter = util::rectCenter(wires.preview().widget("s")->geometry());
+    const auto drop = [&](Vec2 point) {
+      assert(wires.handleEvent({.type = MouseDown, .x = spinCenter.x, .y = spinCenter.y, .button = 1}));
+      assert(wires.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}));
+      wires.handleEvent({.type = KeyEnter});
+    };
+    drop({dialBounds.x + 3, dialBounds.y + 3});
+    assert(wires.preview().connections().empty());
+    drop(util::rectCenter(dialBounds));
+    assert(wires.preview().connections().size() == 1);
     assert(wires.setSource(
         R"([{"type":"CheckBox","id":"a","text":"First","tristate":true,"x":10,"y":8},{"type":"CheckBox","id":"b","text":"Second","tristate":true,"x":170,"y":8},{"id":"label","text":"Caption","x":10,"y":60}])"));
     const auto connect = [&](std::string_view from, std::string_view to, bool shift = false, int button = 1) {

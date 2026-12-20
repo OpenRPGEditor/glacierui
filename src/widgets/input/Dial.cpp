@@ -25,10 +25,15 @@ void Dial::paintFocus(render::Renderer& renderer, const Theme& theme) {
   }
 }
 
+std::optional<float> Dial::connectionRadius() const noexcept {
+  const float radius = util::min(geometry().width, geometry().height) * .5f - 4;
+  return radius >= 3 ? radius : 0.f;
+}
+
 void Dial::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   const auto g = geometry();
-  const float r = util::min(g.width, g.height) * .5f - 4;
+  const float r = *connectionRadius();
   if (r < 3) {
     return;
   }

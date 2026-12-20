@@ -66,6 +66,9 @@ public:
     return WidgetState::Idle;
   }
 
+  // Round controls expose their painted radius to the connection designer.
+  // Other controls use their rectangular bounds.
+  [[nodiscard]] virtual std::optional<float> connectionRadius() const noexcept { return {}; }
   [[nodiscard]] const Rect& geometry() const noexcept { return m_geometry; }
 
   [[nodiscard]] virtual Rect contentsRect() const noexcept { return m_geometry; }

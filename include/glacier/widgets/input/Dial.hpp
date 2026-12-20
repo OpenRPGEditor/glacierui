@@ -16,6 +16,7 @@ public:
 
   [[nodiscard]] Size sizeHint() const override { return {80, 80}; }
 
+  [[nodiscard]] std::optional<float> connectionRadius() const noexcept override;
   void setValueFromPoint(Vec2 point) override;
 
 protected:
