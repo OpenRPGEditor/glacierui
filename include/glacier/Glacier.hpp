@@ -60,6 +60,7 @@
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"

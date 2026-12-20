@@ -55,6 +55,7 @@ add_library(glacier_ui STATIC
   src/widgets/input/Dial.cpp
   src/widgets/input/DoubleSpinBox.cpp
   src/widgets/input/LineEdit.cpp
+  src/widgets/input/ScriptEditor.cpp
   src/widgets/input/ScrollBar.cpp
   src/widgets/input/Slider.cpp
   src/widgets/input/SpinBox.cpp
@@ -184,6 +185,8 @@ endif()
 
 include(cmake/GlacierResources.cmake)
 find_package(ZLIB REQUIRED)
+find_package(nlohmann_json REQUIRED)
+target_link_libraries(glacier_ui PRIVATE nlohmann_json::nlohmann_json)
 target_link_libraries(glacier_ui PRIVATE ZLIB::ZLIB)
 add_subdirectory(tools)
 if(GLACIER_WITH_GRC)

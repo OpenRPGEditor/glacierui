@@ -8,7 +8,7 @@ for windows and input. It doesn’t depend on Qt.
 ## Try the gallery
 
 You’ll need CMake 3.25 or newer, a C++23 compiler, pkg-config, and the
-development packages for SDL3, FreeType, HarfBuzz, FriBidi, libpng, and zlib.
+development packages for SDL3, FreeType, HarfBuzz, FriBidi, libpng, nlohmann_json and zlib.
 On Linux, install Fontconfig as well. Install librsvg for SVG icons.
 
 The default Linux build includes OpenGL and Vulkan support. It needs
@@ -188,6 +188,23 @@ Use `app.fontManager()` to register a font file, choose the default face,
 or change the fallback order. For a single heading, pass a `FontDescriptor`
 to both `measureText` and `drawText`. Despite its name, `pointSize` is
 measured in logical UI pixels.
+
+## Script editor
+
+`ScriptEditor` is a multiline widget. Pass input to `handleEvent` and listen
+to `textChanged`. Load a language with `LanguageDefinition::load(path)` and
+pass the result to `setLanguage` when it succeeds. A malformed file returns
+an empty optional, so the editor can keep the last working definition.
+
+```json
+{
+  "name": "Example",
+  "keywords": ["if", "else", "return"],
+  "lineComment": "//",
+  "quotes": "\"'",
+  "indentation": 2
+}
+```
 
 ## Tests
 
