@@ -1,6 +1,7 @@
 #pragma once
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include <array>
+#include <initializer_list>
 #include <optional>
 
 namespace glacier {
@@ -27,6 +28,8 @@ public:
   void setAlignment(std::optional<DialogAlignment> alignment) { m_alignment = alignment; }
   [[nodiscard]] DialogButtonMetrics metrics() const;
   void layout(Rect bounds, Buttons buttons) const;
+  // The caller owns the optional widgets. Hidden controls reserve no space.
+  void layout(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading) const;
 
 private:
   static inline std::optional<DialogAlignment> s_userAlignment;

@@ -117,6 +117,7 @@ struct GlfwWindow final : Surface {
           return;
         e.type = k == GLFW_KEY_Y || e.shift ? KeyRedo : KeyUndo;
         break;
+      case GLFW_KEY_MENU:
       case GLFW_KEY_F10:
         e.type = KeyMenu;
         break;

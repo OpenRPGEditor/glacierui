@@ -44,6 +44,7 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
   case SDLK_END:
     out.type = InputEventType::KeyEnd;
     break;
+  case SDLK_APPLICATION:
   case SDLK_F10:
     out.type = InputEventType::KeyMenu;
     break;

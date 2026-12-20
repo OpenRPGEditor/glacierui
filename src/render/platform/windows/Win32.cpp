@@ -57,6 +57,14 @@ struct Win32 final : Surface {
       e.shift = (wp & MK_SHIFT) != 0;
       e.y = float(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA;
       break;
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONUP:
+      e.type = msg == WM_RBUTTONDOWN ? MouseDown : MouseUp;
+      e.button = 3;
+      e.x = GET_X_LPARAM(lp);
+      e.y = GET_Y_LPARAM(lp);
+      e.leftButtonHeld = bool(wp & MK_LBUTTON);
+      break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONUP:
     case WM_MOUSEMOVE:
@@ -89,6 +97,7 @@ struct Win32 final : Surface {
           return DefWindowProcW(h, msg, wp, lp);
         e.type = wp == 'Y' || e.shift ? KeyRedo : KeyUndo;
         break;
+      case VK_APPS:
       case VK_F10:
         e.type = KeyMenu;
         break;

@@ -14,6 +14,26 @@ int main() try {
   using namespace glacier;
 
   {
+    DialogButtonBox box;
+    PushButton reset("Reset Page"), ok("OK"), cancel("Cancel");
+    CheckBox remember("Remember");
+    for (auto alignment : {DialogAlignment::Left, DialogAlignment::Center, DialogAlignment::Right, DialogAlignment::Split}) {
+      box.setAlignment(alignment);
+      for (float width : {650.f, 180.f}) {
+        box.layout({10, 40, width, 36}, {&ok, &cancel, nullptr}, {&reset, nullptr, &remember});
+        CHECK(reset.geometry().x == 10);
+        CHECK(reset.geometry().right() <= remember.geometry().x);
+        for (auto* button : {&ok, &cancel}) {
+          CHECK(remember.geometry().right() <= button->geometry().x);
+          CHECK(button->geometry().right() <= width + 10.01f);
+        }
+      }
+    }
+    remember.setVisible(false);
+    box.layout({10, 40, 650, 36}, {}, {&remember, &reset});
+    CHECK(reset.geometry().x == 10);
+  }
+  {
     Cursor cursor;
     cursor.setShape(Cursor::Shape::Text);
     cursor.request(Cursor::Shape::Pointer);
