@@ -751,7 +751,7 @@ Color Renderer::ensureReadableText(const Color& fg, const Color& bg, float minCo
   return util::colorContrastRatio(dark, bg) >= util::colorContrastRatio(light, bg) ? dark : light;
 }
 
-void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font) {
+void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font, const Rect* center) {
   if (run.glyphs.empty()) {
     return;
   }
@@ -777,6 +777,37 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
   // A bitmap texel must cover one physical pixel, including at fractional DPI.
   const float rasterScale = scale;
   Vec2 pen{pos.x, pos.y + run.ascent};
+  if (center) {
+    // Align the ink, including marks and descenders, using the same device
+    // glyphs as the draw pass. Advance widths include invisible side bearings.
+    Vec2 cursor{};
+    Rect inkBounds{};
+    bool found = false;
+    for (const auto& glyph : run.glyphs) {
+      const auto& entry = m_atlas->lookup(glyph, physical);
+      if (entry.handle) {
+        const auto& bitmap = entry.bounds;
+        const Rect box{cursor.x + glyph.xOffset + bitmap.x / scale, cursor.y - glyph.yOffset + bitmap.y / scale, bitmap.width / scale, bitmap.height / scale};
+        if (found) {
+          const float left = util::min(box.x, inkBounds.x);
+          const float top = util::min(box.y, inkBounds.y);
+          inkBounds = {left, top, util::max(box.right(), inkBounds.right()) - left, util::max(box.bottom(), inkBounds.bottom()) - top};
+        } else {
+          inkBounds = box;
+          found = true;
+        }
+      }
+      cursor.x += glyph.xAdvance;
+      cursor.y -= glyph.yAdvance;
+    }
+    if (!found)
+      return;
+    const auto target = util::rectCenter(*center);
+    const auto origin = util::rectCenter(inkBounds);
+    if (inkBounds.width <= center->width)
+      pen.x = target.x - origin.x;
+    pen.y = target.y - origin.y;
+  }
   for (const auto& glyph : run.glyphs) {
     const auto& entry = m_atlas->lookup(glyph, physical);
     if (entry.handle) {
@@ -790,6 +821,13 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
     pen.x += glyph.xAdvance;
     pen.y -= glyph.yAdvance;
   }
+}
+
+void Renderer::drawCenteredText(const Rect& bounds, std::string_view text, const Color& color) {
+  auto& fonts = FontManager::current();
+  const auto run = fonts.shape(text);
+  const Vec2 origin{bounds.x + util::max(0.f, (bounds.width - run.totalAdvance) * .5f), bounds.y + (bounds.height - run.height) * .5f};
+  drawRun(origin, run, color, fonts.defaultFont(), &bounds);
 }
 
 void Renderer::drawText(const Vec2& pos, std::string_view text, const Color& color) {

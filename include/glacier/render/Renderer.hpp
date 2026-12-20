@@ -88,6 +88,7 @@ public:
   void drawImage(const Rect& bounds, const Image& image, float opacity = 1.f);
   void drawCheckmark(const Rect& box, const Color& color, float thickness = 2.0f);
   void drawText(const Vec2& pos, std::string_view text, const Color& color);
+  void drawCenteredText(const Rect& bounds, std::string_view text, const Color& color);
   void drawText(const Vec2& pos, std::string_view text, const Color& color, const FontDescriptor& font, const ShapingOptions& options = {});
   [[nodiscard]] Size measureText(std::string_view text) const;
   [[nodiscard]] Size measureText(std::string_view text, const FontDescriptor& font, const ShapingOptions& options = {}) const;
@@ -109,7 +110,7 @@ private:
   };
   struct FontAtlas;
   Texture2D& fontPage() noexcept;
-  void drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font);
+  void drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font, const Rect* center = nullptr);
   void updateProjectionUniform();
   void drawRoundedMesh(const Rect& rect, float radius, const Color& start, const Color& end, float thickness, float blur = 0.f);
   Texture2D* imageTexture(const Image& image);
