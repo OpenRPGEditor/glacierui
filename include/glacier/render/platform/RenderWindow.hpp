@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/core/Cursor.hpp"
 #include "glacier/render/RenderJob.hpp"
 #include <mutex>
 
@@ -76,6 +77,9 @@ struct InputEvent {
 class RenderWindow {
 public:
   virtual ~RenderWindow() = default;
+  [[nodiscard]] Cursor& cursor() noexcept { return m_cursor; }
+  [[nodiscard]] const Cursor& cursor() const noexcept { return m_cursor; }
+
   // Thread-safe submission. Each job runs once on the rendering thread.
   void schedule(RenderJob job);
 
@@ -151,6 +155,8 @@ public:
   }
 
 private:
+  Cursor m_cursor;
+  virtual void applyCursor(Cursor::Shape) {}
   virtual void setNativeMoveRegion(Rect) {}
 
   friend class Renderer;

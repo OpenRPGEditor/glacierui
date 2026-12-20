@@ -1,4 +1,5 @@
 #pragma once
+#include "SdlCursor.hpp"
 #include "../../backends/sdl/SDL3SharedState.hpp"
 #include "SdlMoveRegion.hpp"
 namespace glacier::render::sdl {
@@ -37,7 +38,11 @@ public:
     refreshMetrics();
   }
 
+  SdlCursor m_pointer;
+  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(m_window, shape); }
+
   ~SDL3RenderWindow() override {
+    m_pointer.release();
     m_moveRegion.update(m_window, {});
     if (m_windowId != 0) {
       m_state.windowsById.erase(m_windowId);

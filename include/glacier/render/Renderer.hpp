@@ -29,6 +29,7 @@ public:
 
   [[nodiscard]] const RenderDevice& device() const noexcept { return *m_device; }
 
+  void requestCursor(Cursor::Shape shape) { m_activeWindow->cursor().request(shape); }
   [[nodiscard]] RenderWindow& window() noexcept { return *m_window; }
 
   [[nodiscard]] const RenderWindow& window() const noexcept { return *m_window; }

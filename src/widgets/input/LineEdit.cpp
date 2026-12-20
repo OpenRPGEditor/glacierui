@@ -26,6 +26,8 @@ Size LineEdit::sizeHint() const {
 }
 
 void LineEdit::paint(render::Renderer& renderer, const Theme& theme) {
+  if (isHovered() && isEnabled())
+    renderer.requestCursor(Cursor::Shape::Text);
   const WidgetState st = interactionState();
   const bool focused = isFocused() && isEnabled();
   const Color fill = isEnabled() ? theme.palette.base : theme.palette.windowBg;

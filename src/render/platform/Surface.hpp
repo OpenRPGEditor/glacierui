@@ -8,6 +8,7 @@ struct Surface {
   virtual void resize(int, int) = 0;
   virtual void title(const char*) = 0;
   virtual void show(bool) = 0;
+  virtual void applyCursor(Cursor::Shape shape) = 0;
   virtual void position(int, int) = 0;
   virtual Vec2 position() = 0;
   virtual void border(bool) = 0;

@@ -668,12 +668,16 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
   if (m_centralWidget) {
     m_centralWidget->render(renderer, theme);
   }
+  if (m_dragging)
+    renderer.requestCursor(Cursor::Shape::Move);
   const auto drawDivider = [&](Rect bar, bool vertical, bool grabbed, Transition<float>& fade) {
     if (bar.width <= 0 || bar.height <= 0) {
       return;
     }
     const auto& palette = theme.palette;
     const bool hover = !m_pressed && !m_resizing && m_edge == DockArea::None && m_hoverPoint && contains(bar, *m_hoverPoint);
+    if (hover || grabbed)
+      renderer.requestCursor(vertical ? Cursor::Shape::ResizeHorizontal : Cursor::Shape::ResizeVertical);
     const float intensity = fade.sample(grabbed || hover ? 1.f : 0.f, renderer.frameTime(), grabbed ? 0.f : renderer.transitionMs());
     const Color track = grabbed ? palette.accent : util::colorLerp(palette.windowBg, palette.accent, .55f * intensity);
     renderer.drawRectFilled(bar, track);

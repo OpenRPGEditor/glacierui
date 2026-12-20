@@ -1,4 +1,5 @@
 #include "../Surface.hpp"
+#include "Win32Cursor.hpp"
 #include <windows.h>
 #include <windowsx.h>
 
@@ -24,6 +25,12 @@ struct Win32 final : Surface {
     using enum InputEventType;
     InputEvent e;
     switch (msg) {
+    case WM_SETCURSOR:
+      if (LOWORD(lp) == HTCLIENT) {
+        self->m_pointer.refresh();
+        return TRUE;
+      }
+      return DefWindowProcW(h, msg, wp, lp);
     case WM_CLOSE:
       e.type = Quit;
       break;
@@ -143,6 +150,9 @@ struct Win32 final : Surface {
     resize(d.width, d.height);
     show(true);
   }
+
+  Win32Cursor m_pointer;
+  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(hwnd, shape); }
 
   ~Win32() { DestroyWindow(hwnd); }
 

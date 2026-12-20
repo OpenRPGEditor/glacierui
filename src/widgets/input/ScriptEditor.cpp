@@ -172,6 +172,8 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
 }
 
 void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
+  if (isHovered() && isEnabled())
+    r.requestCursor(Cursor::Shape::Text);
   const auto g = geometry();
   const auto& p = theme.palette;
   m_height = r.measureText("Mg").height + 4;

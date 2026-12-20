@@ -1,4 +1,5 @@
 #include "../Surface.hpp"
+#include "GlfwCursor.hpp"
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -128,7 +129,11 @@ struct GlfwWindow final : Surface {
     });
   }
 
+  GlfwCursor m_pointer;
+  void applyCursor(Cursor::Shape shape) override { m_pointer.apply(win, shape); }
+
   ~GlfwWindow() {
+    m_pointer.release();
     glfwDestroyWindow(win);
     if (!--count) {
       glfwTerminate();

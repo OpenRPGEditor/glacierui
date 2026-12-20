@@ -81,6 +81,7 @@ struct Window final : RenderWindow {
 
   std::string_view graphicsDriverName() const noexcept override { return driver; }
 
+  void applyCursor(Cursor::Shape shape) override { surface->applyCursor(shape); }
   void setVisible(bool v) override { surface->show(v); }
 
   void setNativeMoveRegion(Rect region) override { surface->setMoveRegion(region); }
