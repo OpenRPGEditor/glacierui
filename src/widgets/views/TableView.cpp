@@ -28,6 +28,19 @@ void TableView::scrollToRow(int row) {
   m_hoveredRow = -1;
 }
 
+bool TableView::handleScrollBarEvent(const render::InputEvent& event) {
+  if (!isEnabled() || !isVisible()) {
+    m_scroll = {};
+    return false;
+  }
+  int first = firstVisibleRow();
+  if (!m_scroll.handle(scrollTrack(), event, first))
+    return false;
+  m_firstRow = first;
+  m_hoveredRow = -1;
+  return true;
+}
+
 bool TableView::handleWheel(float delta, Vec2 position) {
   if (!isVisible() || !isEnabled() || !geometry().contains(position) || !std::isfinite(delta) || delta == 0) {
     return false;
@@ -67,6 +80,8 @@ void TableView::setHoveredRow(int row) noexcept {
 }
 
 int TableView::rowAt(const Vec2& p) const noexcept {
+  if (scrollTrack().bounds.contains(p))
+    return -1;
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {
     return -1;
   }
@@ -203,11 +218,7 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       renderer.popClipRect();
     }
   }
-  if (rowCount() > visibleRowCount() && bodyRect.height > 0) {
-    const float height = util::min(bodyRect.height, util::max(10.f, bodyRect.height * visibleRowCount() / rowCount()));
-    const float y = bodyRect.y + (bodyRect.height - height) * start / (rowCount() - visibleRowCount());
-    renderer.drawRectFilled({bodyRect.right() - 5, y, 3, height}, theme.palette.textDisabled, 1.5f);
-  }
+  m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
 }
 

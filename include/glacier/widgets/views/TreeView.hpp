@@ -1,6 +1,6 @@
 #pragma once
 
-#include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
 #include <string>
@@ -45,6 +45,7 @@ public:
   [[nodiscard]] int visibleRowCount() const noexcept;
   [[nodiscard]] int firstVisibleRow() const noexcept;
   void scrollToRow(int row);
+  bool handleScrollBarEvent(const render::InputEvent& event);
   bool handleWheel(float delta, Vec2 position);
   bool handleEvent(const render::InputEvent& event);
   void setExpanded(int row, bool expanded);
@@ -81,6 +82,8 @@ private:
   float headerHeight() const noexcept { return m_headers.empty() ? 4.f : 24.f; }
   std::vector<std::string> m_headers;
   std::vector<float> m_widths;
+  detail::ViewScrollBar m_scroll;
+  detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), rowCount(), visibleRowCount()); }
   int m_firstRow{};
   Vec2 m_pointer{};
   float m_branchRadius = 0.f;

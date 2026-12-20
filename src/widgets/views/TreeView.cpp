@@ -89,6 +89,19 @@ void TreeView::scrollToRow(int row) {
   m_firstRow = util::clamp(firstVisibleRow(), row - visibleRowCount() + 1, row);
   m_hoveredRow = -1;
 }
+bool TreeView::handleScrollBarEvent(const render::InputEvent& event) {
+  if (!isEnabled() || !isVisible()) {
+    m_scroll = {};
+    return false;
+  }
+  int first = firstVisibleRow();
+  if (!m_scroll.handle(scrollTrack(), event, first))
+    return false;
+  m_firstRow = first;
+  m_hoveredRow = -1;
+  return true;
+}
+
 bool TreeView::handleWheel(float delta, Vec2 position) {
   if (!isVisible() || !isEnabled() || !geometry().contains(position) || !std::isfinite(delta) || delta == 0)
     return false;
@@ -120,6 +133,8 @@ void TreeView::setExpanded(int row, bool expanded) {
   expansionChanged.emit(row, expanded);
 }
 bool TreeView::handleEvent(const render::InputEvent& event) {
+  if (handleScrollBarEvent(event))
+    return true;
   using enum render::InputEventType;
   if (!isEnabled() || !isVisible())
     return false;
@@ -199,6 +214,8 @@ void TreeView::setSelectedRow(int row) {
 }
 
 int TreeView::rowAt(const Vec2& pos) const noexcept {
+  if (scrollTrack().bounds.contains(pos))
+    return -1;
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), pos)) {
     return -1;
   }
@@ -371,6 +388,7 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     }
   };
   paintRows(paintRows, m_roots);
+  m_scroll.paint(renderer, theme, scrollTrack(), firstVisibleRow());
   renderer.popClipRect();
 }
 
