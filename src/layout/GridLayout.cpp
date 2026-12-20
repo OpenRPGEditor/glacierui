@@ -1,0 +1,313 @@
+#include "glacier/layout/GridLayout.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+
+#include <algorithm>
+#include <numeric>
+
+namespace glacier {
+
+namespace {
+
+bool isCellParticipating(const GridLayout::Cell& cell) noexcept {
+  if (!cell.widget) {
+    return false;
+  }
+  return cell.widget->isVisible() || cell.widget->sizePolicy().retainSizeWhenHidden();
+}
+
+} // namespace
+
+void GridLayout::addWidget(Widget* widget) { addWidget(widget, 0, m_autoColumn++, 1, 1); }
+
+void GridLayout::addWidget(Widget* widget, int row, int column, int rowSpan, int columnSpan) {
+  if (!widget || row < 0 || column < 0) {
+    return;
+  }
+  m_cells.push_back(Cell{
+      .widget = widget,
+      .row = row,
+      .column = column,
+      .rowSpan = util::max(1, rowSpan),
+      .columnSpan = util::max(1, columnSpan),
+  });
+  invalidate();
+}
+
+void GridLayout::setRowStretch(int row, int stretch) {
+  if (row < 0) {
+    return;
+  }
+  if (static_cast<std::size_t>(row) >= m_rowStretch.size()) {
+    m_rowStretch.resize(static_cast<std::size_t>(row) + 1, 0);
+  }
+  m_rowStretch[static_cast<std::size_t>(row)] = util::max(0, stretch);
+  invalidate();
+}
+
+void GridLayout::setColumnStretch(int column, int stretch) {
+  if (column < 0) {
+    return;
+  }
+  if (static_cast<std::size_t>(column) >= m_colStretch.size()) {
+    m_colStretch.resize(static_cast<std::size_t>(column) + 1, 0);
+  }
+  m_colStretch[static_cast<std::size_t>(column)] = util::max(0, stretch);
+  invalidate();
+}
+
+Size GridLayout::sizeHint() const {
+  const Margins m = margins();
+  int rows = 0;
+  int cols = 0;
+  for (const auto& cell : m_cells) {
+    rows = util::max(rows, cell.row + cell.rowSpan);
+    cols = util::max(cols, cell.column + cell.columnSpan);
+  }
+  if (rows == 0 || cols == 0) {
+    return {m.horizontal(), m.vertical()};
+  }
+
+  std::vector<float> colWidths(static_cast<std::size_t>(cols), 0.0f);
+  std::vector<float> rowHeights(static_cast<std::size_t>(rows), 0.0f);
+
+  for (const auto& cell : m_cells) {
+    if (!isCellParticipating(cell)) {
+      continue;
+    }
+    const Size hint = cell.widget->sizeHint();
+    const float w = hint.width / static_cast<float>(cell.columnSpan);
+    const float h = hint.height / static_cast<float>(cell.rowSpan);
+    for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
+      colWidths[static_cast<std::size_t>(c)] = util::max(colWidths[static_cast<std::size_t>(c)], w);
+    }
+    for (int r = cell.row; r < cell.row + cell.rowSpan; ++r) {
+      rowHeights[static_cast<std::size_t>(r)] = util::max(rowHeights[static_cast<std::size_t>(r)], h);
+    }
+  }
+
+  const float totalW = std::accumulate(colWidths.begin(), colWidths.end(), 0.0f) + spacing() * static_cast<float>(util::max(0, cols - 1)) + m.horizontal();
+  const float totalH = std::accumulate(rowHeights.begin(), rowHeights.end(), 0.0f) + spacing() * static_cast<float>(util::max(0, rows - 1)) + m.vertical();
+  return {totalW, totalH};
+}
+
+Size GridLayout::minimumSize() const {
+  const Margins m = margins();
+  int rows = 0;
+  int cols = 0;
+  for (const auto& cell : m_cells) {
+    rows = util::max(rows, cell.row + cell.rowSpan);
+    cols = util::max(cols, cell.column + cell.columnSpan);
+  }
+  if (rows == 0 || cols == 0) {
+    return {m.horizontal(), m.vertical()};
+  }
+
+  std::vector<float> colMin(static_cast<std::size_t>(cols), 0.0f);
+  std::vector<float> rowMin(static_cast<std::size_t>(rows), 0.0f);
+
+  for (const auto& cell : m_cells) {
+    if (!isCellParticipating(cell)) {
+      continue;
+    }
+    const Size minHint = cell.widget->minimumSizeHint();
+    const float w = minHint.width / static_cast<float>(cell.columnSpan);
+    const float h = minHint.height / static_cast<float>(cell.rowSpan);
+    for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
+      colMin[static_cast<std::size_t>(c)] = util::max(colMin[static_cast<std::size_t>(c)], w);
+    }
+    for (int r = cell.row; r < cell.row + cell.rowSpan; ++r) {
+      rowMin[static_cast<std::size_t>(r)] = util::max(rowMin[static_cast<std::size_t>(r)], h);
+    }
+  }
+
+  const float totalW = std::accumulate(colMin.begin(), colMin.end(), 0.0f) + spacing() * static_cast<float>(util::max(0, cols - 1)) + m.horizontal();
+  const float totalH = std::accumulate(rowMin.begin(), rowMin.end(), 0.0f) + spacing() * static_cast<float>(util::max(0, rows - 1)) + m.vertical();
+  return {totalW, totalH};
+}
+
+Size GridLayout::maximumSize() const { return {100000.0f, 100000.0f}; }
+
+std::uint8_t GridLayout::expandingDirections() const noexcept {
+  std::uint8_t dirs = 0;
+  for (const auto& cell : m_cells) {
+    if (isCellParticipating(cell)) {
+      dirs |= cell.widget->sizePolicy().expandingDirections();
+    }
+  }
+  for (int s : m_colStretch) {
+    if (s > 0) {
+      dirs |= SizePolicy::HorizontalDirection;
+      break;
+    }
+  }
+  for (int s : m_rowStretch) {
+    if (s > 0) {
+      dirs |= SizePolicy::VerticalDirection;
+      break;
+    }
+  }
+  return dirs;
+}
+
+void GridLayout::setGeometry(const Rect& bounds) {
+  const Rect inner = util::rectInset(bounds, margins());
+  int rows = 0;
+  int cols = 0;
+  for (const auto& cell : m_cells) {
+    rows = util::max(rows, cell.row + cell.rowSpan);
+    cols = util::max(cols, cell.column + cell.columnSpan);
+  }
+  if (rows == 0 || cols == 0) {
+    markClean();
+    return;
+  }
+
+  std::vector<float> colWidths(static_cast<std::size_t>(cols), 0.0f);
+  std::vector<float> rowHeights(static_cast<std::size_t>(rows), 0.0f);
+  std::vector<int> colStretch(static_cast<std::size_t>(cols), 0);
+  std::vector<int> rowStretch(static_cast<std::size_t>(rows), 0);
+  std::vector<bool> colExpand(static_cast<std::size_t>(cols), false);
+  std::vector<bool> rowExpand(static_cast<std::size_t>(rows), false);
+  std::vector<bool> colGrow(static_cast<std::size_t>(cols), false);
+  std::vector<bool> rowGrow(static_cast<std::size_t>(rows), false);
+
+  for (int c = 0; c < cols; ++c) {
+    if (static_cast<std::size_t>(c) < m_colStretch.size()) {
+      colStretch[static_cast<std::size_t>(c)] = m_colStretch[static_cast<std::size_t>(c)];
+    }
+  }
+  for (int r = 0; r < rows; ++r) {
+    if (static_cast<std::size_t>(r) < m_rowStretch.size()) {
+      rowStretch[static_cast<std::size_t>(r)] = m_rowStretch[static_cast<std::size_t>(r)];
+    }
+  }
+
+  for (const auto& cell : m_cells) {
+    if (!isCellParticipating(cell)) {
+      continue;
+    }
+    const Size hint = cell.widget->sizeHint();
+    const SizePolicy policy = cell.widget->sizePolicy();
+    const float w = hint.width / static_cast<float>(cell.columnSpan);
+    const float h = hint.height / static_cast<float>(cell.rowSpan);
+    for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
+      const auto idx = static_cast<std::size_t>(c);
+      colWidths[idx] = util::max(colWidths[idx], w);
+      colExpand[idx] = colExpand[idx] || policy.wantsToExpand(Orientation::Horizontal);
+      colGrow[idx] = colGrow[idx] || policy.canGrow(Orientation::Horizontal);
+      if (colStretch[idx] == 0 && policy.horizontalStretch() > 0) {
+        colStretch[idx] = policy.horizontalStretch();
+      }
+    }
+    for (int r = cell.row; r < cell.row + cell.rowSpan; ++r) {
+      const auto idx = static_cast<std::size_t>(r);
+      rowHeights[idx] = util::max(rowHeights[idx], h);
+      rowExpand[idx] = rowExpand[idx] || policy.wantsToExpand(Orientation::Vertical);
+      rowGrow[idx] = rowGrow[idx] || policy.canGrow(Orientation::Vertical);
+      if (rowStretch[idx] == 0 && policy.verticalStretch() > 0) {
+        rowStretch[idx] = policy.verticalStretch();
+      }
+    }
+  }
+
+  const auto distributeExtra = [](std::vector<float>& sizes, const std::vector<int>& stretches, const std::vector<bool>& expands, const std::vector<bool>& grows, float extra) {
+    if (extra <= 0.0f) {
+      return;
+    }
+    int weightSum = 0;
+    bool hasExplicitStretch = false;
+    bool hasExpanding = false;
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+      if (stretches[i] > 0) {
+        hasExplicitStretch = true;
+      }
+      if (expands[i]) {
+        hasExpanding = true;
+      }
+    }
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+      const bool eligible = hasExplicitStretch ? (stretches[i] > 0) : hasExpanding ? expands[i] : grows[i];
+      if (eligible) {
+        weightSum += (stretches[i] > 0) ? stretches[i] : 1;
+      }
+    }
+    if (weightSum <= 0) {
+      return;
+    }
+    for (std::size_t i = 0; i < sizes.size(); ++i) {
+      const bool eligible = hasExplicitStretch ? (stretches[i] > 0) : hasExpanding ? expands[i] : grows[i];
+      if (eligible) {
+        const int w = (stretches[i] > 0) ? stretches[i] : 1;
+        sizes[i] += extra * (static_cast<float>(w) / static_cast<float>(weightSum));
+      }
+    }
+  };
+
+  const float colGap = spacing() * static_cast<float>(util::max(0, cols - 1));
+  const float rowGap = spacing() * static_cast<float>(util::max(0, rows - 1));
+  const float usedW = std::accumulate(colWidths.begin(), colWidths.end(), 0.0f) + colGap;
+  const float usedH = std::accumulate(rowHeights.begin(), rowHeights.end(), 0.0f) + rowGap;
+
+  const auto fitShrink = [](std::vector<float>& sizes, float deficit) {
+    if (deficit <= 0.0f) {
+      return;
+    }
+    const float total = std::accumulate(sizes.begin(), sizes.end(), 0.0f);
+    if (total <= 0.0f) {
+      return;
+    }
+    const float scale = util::max(0.0f, (total - deficit) / total);
+    for (float& s : sizes) {
+      s *= scale;
+    }
+  };
+
+  if (inner.width >= usedW) {
+    distributeExtra(colWidths, colStretch, colExpand, colGrow, inner.width - usedW);
+  } else {
+    fitShrink(colWidths, usedW - inner.width);
+  }
+  if (inner.height >= usedH) {
+    distributeExtra(rowHeights, rowStretch, rowExpand, rowGrow, inner.height - usedH);
+  } else {
+    fitShrink(rowHeights, usedH - inner.height);
+  }
+
+  std::vector<float> colX(static_cast<std::size_t>(cols), inner.x);
+  std::vector<float> rowY(static_cast<std::size_t>(rows), inner.y);
+  for (int c = 1; c < cols; ++c) {
+    colX[static_cast<std::size_t>(c)] = colX[static_cast<std::size_t>(c - 1)] + colWidths[static_cast<std::size_t>(c - 1)] + spacing();
+  }
+  for (int r = 1; r < rows; ++r) {
+    rowY[static_cast<std::size_t>(r)] = rowY[static_cast<std::size_t>(r - 1)] + rowHeights[static_cast<std::size_t>(r - 1)] + spacing();
+  }
+
+  for (const auto& cell : m_cells) {
+    if (!cell.widget || !cell.widget->isVisible()) {
+      continue;
+    }
+    const float cellX = colX[static_cast<std::size_t>(cell.column)];
+    const float cellY = rowY[static_cast<std::size_t>(cell.row)];
+    float cellW = spacing() * static_cast<float>(cell.columnSpan - 1);
+    float cellH = spacing() * static_cast<float>(cell.rowSpan - 1);
+    for (int c = cell.column; c < cell.column + cell.columnSpan; ++c) {
+      cellW += colWidths[static_cast<std::size_t>(c)];
+    }
+    for (int r = cell.row; r < cell.row + cell.rowSpan; ++r) {
+      cellH += rowHeights[static_cast<std::size_t>(r)];
+    }
+
+    const Size hint = cell.widget->sizeHint();
+    const SizePolicy policy = cell.widget->sizePolicy();
+    const float w = (cell.hAlign == Alignment::Stretch && policy.canGrow(Orientation::Horizontal)) ? cellW : util::min(hint.width, cellW);
+    const float h = (cell.vAlign == Alignment::Stretch && policy.canGrow(Orientation::Vertical)) ? cellH : util::min(hint.height, cellH);
+
+    cell.widget->setGeometry({cellX, cellY, w, h});
+  }
+
+  markClean();
+}
+
+} // namespace glacier

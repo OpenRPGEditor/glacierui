@@ -1,0 +1,197 @@
+# GlacierUI
+
+GlacierUI is a C++23 widget toolkit for desktop applications. If you’ve built
+an editor with Qt Widgets, the layout system, signals, and parent-owned widgets
+should feel familiar. GlacierUI draws its own controls and uses SDL3 by default
+for windows and input. It doesn’t depend on Qt.
+
+## Try the gallery
+
+You’ll need CMake 3.25 or newer, a C++23 compiler, pkg-config, and the
+development packages for SDL3, FreeType, HarfBuzz, FriBidi, libpng, and zlib.
+On Linux, install Fontconfig as well. Install librsvg for SVG icons.
+
+The default Linux build includes OpenGL and Vulkan support. It needs
+Vulkan 1.3, libepoxy, GLFW 3.4 or newer and the glslang development library.
+CMake uses installed SDL ShaderCross or builds a pinned copy with SPIRV-Cross.
+At runtime glslang compiles the GLSL sources in `assets/shaders` to SPIR-V.
+ShaderCross translates those modules to HLSL or Metal source on demand.
+Only the source files are listed in the optional resource manifest. Compiled
+modules are cached in the application configuration directory. For a smaller
+Linux build using only the SDL renderer, pass `-DGLACIER_NATIVE_GRAPHICS=OFF`.
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+./build/glacier_demo
+```
+
+For a small working example, start with [minimal.cpp](examples/minimal.cpp)
+and run `./build/glacier_minimal`. To try the gallery with a different
+renderer, pass `--gl` or `--vulkan`. Add `--glfw` to use GLFW for input
+and windows on Linux.
+
+In the gallery, start with the Inspector. Drag its title over the Hierarchy panel and release
+on the middle target to put the two panels in tabs. The four side targets
+split the panel instead. You can drag a divider to resize the panels, press
+Escape to cancel a drag, or double-click a title to move the panel into its
+own window. Drag the dotted grip to float a toolbar. Use the button at
+the right of a floating toolbar or panel title to dock it again.
+
+On Wayland, use SDL for borderless dragging. The compositor moves the
+window when you drag its title or grip. GLFW currently lacks that
+operation on Wayland.
+
+The gallery remembers your layout and theme. You can switch between the
+dark Glacier palette and the light Snowfield palette from the View menu.
+
+## Colors and styles
+
+The gallery’s **View → UI Animations** switch remembers your preference.
+Set `theme.metrics.transitionMs` to adjust the duration in milliseconds
+or use zero for immediate updates. The default is 90 ms.
+
+
+Choose **View → Use System Colors** in the gallery, or call `Theme::system()`
+on the UI thread to read the current desktop palette. Call it again to pick
+up later changes. On Linux the desktop settings portal supplies the color
+scheme and accent. GTK 3 can supply the rest of the palette. Windows and
+macOS use their native color APIs. If no palette is available, it falls back to a built-in
+theme using SDL’s light or dark preference when available.
+
+You can change a single control or apply rules across a theme.
+
+```cpp
+auto theme = glacier::Theme::system();
+glacier::PushButton save("Save");
+save.setObjectName("save");
+theme.setStyleSheet(R"(
+  PushButton#save {
+    background: #145876;
+    color: white;
+  }
+
+  PushButton#save:hover {
+    background: #187195;
+  }
+)");
+save.setStyleSheet("border: 1px solid #82daff; border-radius: 5px;");
+```
+
+Use GlacierUI class names in selectors. A stylesheet on a widget also
+applies to its descendants. For example, `GroupBox > PushButton` selects
+direct children and `GroupBox PushButton` matches buttons at any depth.
+You can combine `*`, object names, comma-separated selectors and the states `:hover`,
+`:pressed`, `:disabled`, `:focus` and `:checked` where applicable.
+Buttons, labels, check boxes, line edits, combo boxes, spin boxes and plain
+widgets use these rules. More specific rules win, then later rules. Local
+styles take precedence over theme rules.
+
+Use `color`, `background-color` (or `background`), `border-color`,
+`border-width`, `border-radius` and solid borders or `border: none`.
+Colors accept `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `black`, `white` and
+`transparent`. Pass an empty string to clear a sheet. Syntax errors return
+`false` and leave the existing rules intact.
+
+## Add GlacierUI to a project
+
+If you’ve checked out this repository under `external/glacierui`, add these
+lines after creating your application target.
+
+```cmake
+set(GLACIER_BUILD_EXAMPLES OFF)
+set(GLACIER_BUILD_TESTS OFF)
+add_subdirectory(external/glacierui)
+target_link_libraries(my_app PRIVATE Glacier::UI)
+```
+
+Keep the `assets` directory available in your application’s working directory.
+The gallery build copies it for you by default.
+
+To embed assets, set `GLACIER_WITH_GRC` to `ON` before adding GlacierUI.
+This builds the C++23 resource compiler in [tools/ResourceCompiler](tools/ResourceCompiler)
+and requires nlohmann_json. You can pass files directly.
+
+```cmake
+glacier_add_resources(my_app PREFIX /icons FILES save.png)
+```
+
+Read the bytes with `glacier::Resource::read(":/icons/save.png")`.
+For aliases or groups of files, use `MANIFESTS assets/app.grc` instead
+of `FILES`. See the gallery’s [JSON manifest](assets/glacier.grc).
+
+## Build a small panel
+
+Create widgets once and keep them in a parent widget. The parent owns them,
+and the layout decides where they go. Here’s a panel that updates its label
+when you click Apply.
+
+```cpp
+#include <glacier/Glacier.hpp>
+
+int main() {
+  glacier::Widget panel;
+  auto* layout = panel.setLayout<glacier::VBoxLayout>();
+  auto* status = panel.emplaceChild<glacier::Label>("Ready");
+  auto* apply = panel.emplaceChild<glacier::PushButton>("Apply");
+  apply->setIcon(glacier::Image::loadPNG("assets/icons/apply.png"));
+
+  layout->addWidget(status);
+  layout->addWidget(apply);
+  auto connection = apply->clicked.connectScoped([status] {
+    status->setText("Changes applied");
+  });
+  panel.setGeometry({0, 0, 240, 96});
+  apply->click();
+}
+```
+
+Keep `connection` alive for as long as you want the handler to run. The
+application’s event loop routes input to the widgets and renders the panel
+each frame. See [the gallery](examples/main_demo.cpp) for a complete example.
+
+The same `PushButton` handles all three button styles. Leave out `setIcon`
+for a text button or pass an empty label for an image button. `setIconSize`
+sets the space available for the image in logical pixels. The image keeps
+its aspect ratio. You can also use `Image::fromRGBA8` for pixels already
+in memory.
+
+## Fonts
+
+The default is Noto Sans. Try the Persian, Japanese and Sinhala fields in
+the gallery. GlacierUI uses Noto Sans Arabic, an installed Japanese font and
+Noto Sans Sinhala as fallbacks. FriBidi orders mixed-direction text, HarfBuzz
+shapes it, and FreeType rasterizes the glyphs at the window’s display scale.
+
+For Sinhala the font manager looks for the installed regular face first and
+falls back to the bundled copy. Use `FontManager::systemFonts()` to list
+installed faces or `registerSystemFont("Family Name")` to load a regular face.
+Use `app.fontManager()` to register a font file, choose the default face,
+or change the fallback order. For a single heading, pass a `FontDescriptor`
+to both `measureText` and `drawText`. Despite its name, `pointSize` is
+measured in logical UI pixels.
+
+## Tests
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+With SDL3 available, the tests exercise offscreen OpenGL and Vulkan. To
+save the gallery test frames, set `GLACIER_SCREENSHOT_DIR` to a directory
+before running the tests. The files are written in PPM format.
+
+For a longer HiDPI run on your current display, try
+`./build/glacier_hidpi_tests 10`. Each pass draws two windows at twelve
+zoom levels across four scaling modes. On Linux, set `SDL_VIDEO_DRIVER`
+to `x11`, `wayland`, or `offscreen` to choose the display backend.
+
+For a build without a window system, configure with
+`-DGLACIER_WITH_SDL3=OFF`. The null backend exercises layout and drawing
+commands without opening a window.
+
+## License
+
+GlacierUI is available under the [MIT license](LICENSE). See the
+[third-party notices](THIRD_PARTY_NOTICES.md) for font licenses, library
+credits, and design references.

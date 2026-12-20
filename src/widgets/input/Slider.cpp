@@ -1,0 +1,56 @@
+#include "glacier/widgets/input/Slider.hpp"
+#include "../core/Indicators.hpp"
+#include "glacier/util/Utilities.hpp"
+
+namespace glacier {
+
+Slider::Slider(float minVal, float maxVal, float value, Widget* parent)
+: AbstractSlider(minVal, maxVal, value, parent) {
+  setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
+}
+
+Rect Slider::trackRect() const noexcept {
+  const Rect& g = geometry();
+  constexpr float kTrackH = 6.0f;
+  const float y = util::floor(util::rectCenter(g).y - kTrackH * 0.5f);
+  return {g.x, y, g.width, kTrackH};
+}
+
+Rect Slider::knobRect() const noexcept {
+  const Rect& g = geometry();
+  const Rect track = trackRect();
+  const float diameter = util::max(0.f, util::min(kKnobWidth, util::min(g.width, g.height)));
+  const float center = util::rectCenter(g).y;
+  return {track.x + (track.width - diameter) * normalizedValue(), center - diameter / 2, diameter, diameter};
+}
+
+Rect Slider::hitRect() const noexcept { return util::rectExpandVec2(geometry(), {kKnobWidth * 0.5f, 4.0f}); }
+
+void Slider::setValueFromPosition(float x) {
+  const Rect track = trackRect();
+  const float halfKnob = knobRect().width * .5f;
+  if (track.width <= 2 * halfKnob) {
+    return;
+  }
+  const float t = util::invLerp(track.x + halfKnob, track.right() - halfKnob, x);
+  setValue(util::lerp(m_min, m_max, t));
+}
+
+Size Slider::sizeHint() const { return {util::max(140.0f, minimumSize().width), util::max(26.0f, minimumSize().height)}; }
+
+void Slider::paint(render::Renderer& renderer, const Theme& theme) {
+  const auto& p = theme.palette;
+  const auto ink = !isEnabled() ? p.textDisabled : isPressed() || isHovered() ? p.accentHover : p.accent;
+  const auto style = animatedStyle(renderer, theme, "Slider", {ink, p.base, p.border, 1.f, 3.f});
+  const auto track = trackRect(), knob = knobRect();
+  const auto center = util::rectCenter(knob);
+  renderer.drawRect(track, style.background, style.border, style.radius, style.borderWidth);
+  renderer.drawRectFilled({track.x, track.y, center.x - track.x, track.height}, style.foreground, style.radius);
+  detail::valueMarker(renderer, center, knob.width * .5f, style.foreground, style.background);
+}
+
+void Slider::paintFocus(render::Renderer& renderer, const Theme& theme) {
+  const auto ring = util::rectExpandVec2(knobRect(), {1, 1});
+  renderer.drawRectBorder(ring, theme.palette.accent, 1.5f, ring.width / 2);
+}
+} // namespace glacier

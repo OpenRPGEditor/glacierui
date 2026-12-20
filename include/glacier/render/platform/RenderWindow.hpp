@@ -1,0 +1,163 @@
+#pragma once
+#include "glacier/render/RenderJob.hpp"
+#include <mutex>
+
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/DisplayMetrics.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace glacier::render {
+
+struct RenderWindowDesc {
+  std::string title = "GlacierUI";
+  std::uint32_t width = 1280;
+  std::uint32_t height = 720;
+  bool hasPosition = false;
+  int x = 0;
+  int y = 0;
+  bool vsync = true;
+  bool highDpi = true;
+  HiDpiMode hiDpiMode = HiDpiMode::Auto;
+  float userScale = 1.0f;
+  void* nativeHandle = nullptr;
+  bool bordered = true;
+  bool popupMenu = false;
+};
+
+enum class InputEventType : std::uint8_t {
+  Quit,
+  Resize,
+  WindowMoved,
+  DpiChanged,
+  MouseMove,
+  MouseDown,
+  MouseUp,
+  MouseWheel,
+  TextInput,
+  KeyBackspace,
+  KeyEscape,
+  MouseLeave,
+  KeyUp,
+  KeyDown,
+  KeyEnter,
+  FocusLost,
+  KeyLeft,
+  KeyRight,
+  KeyTab,
+  KeySpace,
+  KeyMenu,
+  KeyHome,
+  KeyEnd,
+};
+
+struct InputEvent {
+  InputEventType type = InputEventType::Quit;
+  std::uint32_t windowId = 0;
+  float x = 0.0f;
+  float y = 0.0f;
+  int button = 0;
+  std::uint32_t width = 0;
+  std::uint32_t height = 0;
+  float pixelDensity = 1.0f;
+  float displayScale = 1.0f;
+  std::string text{};
+  int clicks = 1;
+  // Synthetic input may omit the physical button snapshot.
+  std::optional<bool> leftButtonHeld{};
+  bool shift = false;
+};
+
+// Separate GPU/OS primitive representing a presentable window surface & event source.
+class RenderWindow {
+public:
+  virtual ~RenderWindow() = default;
+  // Thread-safe submission. Each job runs once on the rendering thread.
+  void schedule(RenderJob job);
+
+  [[nodiscard]] virtual std::uint32_t width() const noexcept = 0;
+  [[nodiscard]] virtual std::uint32_t height() const noexcept = 0;
+  [[nodiscard]] virtual float dpiScale() const noexcept = 0;
+  [[nodiscard]] virtual const DisplayMetrics& displayMetrics() const noexcept = 0;
+  virtual void setHiDpiMode(HiDpiMode mode) = 0;
+
+  [[nodiscard]] virtual float userScale() const noexcept { return displayMetrics().userScale; }
+
+  virtual void setUserScale(float scale) { (void)scale; }
+
+  [[nodiscard]] virtual std::string_view title() const noexcept = 0;
+  [[nodiscard]] virtual bool isOpen() const noexcept = 0;
+
+  [[nodiscard]] virtual bool isNativeWindow() const noexcept { return false; }
+
+  [[nodiscard]] virtual std::string_view graphicsDriverName() const noexcept { return "none"; }
+
+  virtual void setVisible(bool visible) { (void)visible; }
+
+  virtual void setBordered(bool) {}
+
+  // Convert a client-side handle into the window system's coordinate space.
+  void setMoveRegion(Rect region) {
+    const auto& metrics = displayMetrics();
+    if (metrics.platform != PlatformKind::Wayland) {
+      return;
+    }
+    const auto scale = metrics.effectiveRenderScale();
+    setNativeMoveRegion(metrics.pixelToLogical(Rect{region.x * scale.x, region.y * scale.y, region.width * scale.x, region.height * scale.y}));
+  }
+
+  [[nodiscard]] virtual bool isBordered() const noexcept { return true; }
+
+  virtual void setTitle(std::string title) = 0;
+  virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
+
+  [[nodiscard]] virtual Vec2 position() const noexcept { return {0.0f, 0.0f}; }
+
+  virtual void setPosition(int x, int y) {
+    (void)x;
+    (void)y;
+  }
+
+  [[nodiscard]] virtual std::uint32_t parentWindowId() const noexcept { return 0; }
+
+  [[nodiscard]] virtual std::uint32_t nativeWindowId() const noexcept { return 0; }
+
+  virtual bool pollEvent(InputEvent& outEvent) {
+    (void)outEvent;
+    return false;
+  }
+
+  virtual void beginPass(const Color& clearColor) = 0;
+
+  virtual bool beginLayer() { return false; }
+
+  virtual void endLayer(float) {}
+
+  virtual void endPass() = 0;
+  virtual void present() = 0;
+  virtual void close() = 0;
+
+  // Reads back the current window framebuffer as tightly packed RGBA8 pixels.
+  // Returns false on headless/null backends that have no pixel backing store.
+  [[nodiscard]] virtual bool readPixelsRGBA8(std::vector<std::uint8_t>& outPixels, std::uint32_t& outWidth, std::uint32_t& outHeight) const {
+    (void)outPixels;
+    outWidth = 0;
+    outHeight = 0;
+    return false;
+  }
+
+private:
+  virtual void setNativeMoveRegion(Rect) {}
+
+  friend class Renderer;
+  std::mutex m_jobMutex;
+  std::vector<RenderJob> m_jobs;
+  void runJobs(Renderer& renderer, RenderStage stage);
+  Vec2 m_previousScale{};
+};
+
+} // namespace glacier::render

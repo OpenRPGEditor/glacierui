@@ -1,0 +1,69 @@
+#include "Native.hpp"
+#include <array>
+#include <cstdio>
+#include <fstream>
+using namespace glacier;
+using namespace glacier::render;
+int main(int argc, char** argv) try {
+  if (argc < 3) {
+    return 2;
+  }
+  std::string_view api = argv[1], provider = argv[2];
+  RendererConfig c;
+  c.backend = api == "gl" ? BackendType::OpenGL : api == "vk" ? BackendType::Vulkan : api == "dx11" ? BackendType::Direct3D11 : BackendType::Direct3D12;
+  c.provider = provider == "glfw" ? WindowProvider::GLFW : provider == "sdl" ? WindowProvider::SDL3 : WindowProvider::Win32;
+  auto device = createNativeDevice(c);
+  auto window = device->createWindow({.title = "Glacier native test", .width = 640, .height = 360});
+  auto v = device->createBuffer({}), i = device->createBuffer({.type = BufferType::Index});
+  auto pipeline = device->createPipeline({});
+  auto texture = device->createTexture({.width = 2, .height = 2, .filter = TextureFilter::Nearest});
+  std::array<unsigned, 4> colors = {0xff2266ee, 0xff99cc22, 0xffee9911, 0xffbbaabb};
+  texture->uploadRGBA8(std::as_bytes(std::span(colors)), 2, 2);
+  std::array<unsigned, 6> indices = {0, 1, 2, 2, 3, 0};
+  i->upload(std::as_bytes(std::span(indices)));
+  for (int frame = 0; frame < 12; frame++) {
+    if (frame == 5) {
+      window->resize(704, 396);
+    }
+    InputEvent e;
+    while (window->pollEvent(e)) {}
+    window->setUserScale(frame < 5 ? 1.f : 1.75f);
+    window->beginPass(Color::rgba(0.05f, 0.1f, 0.2f, 1));
+    float w = window->displayMetrics().logicalViewportWidth(), h = window->displayMetrics().logicalViewportHeight();
+    std::array<Vertex2D, 4> quad = {{{{0, 0}, {0, 0}}, {{w, 0}, {1, 0}}, {{w, h}, {1, 1}}, {{0, h}, {0, 1}}}};
+    v->upload(std::as_bytes(std::span(quad)));
+    device->drawIndexed(*pipeline, *v, *i, texture.get(), {0, 6, {w * .1f, h * .1f, w * .8f, h * .8f}});
+    window->endPass();
+    if (frame == 11) {
+      std::vector<uint8_t> pixels;
+      unsigned x, y;
+      if (!window->readPixelsRGBA8(pixels, x, y) || pixels.size() != size_t(x) * y * 4) {
+        return 3;
+      }
+      if (argc > 3) {
+        std::ofstream out(argv[3], std::ios::binary);
+        out << "P6\n" << x << " " << y << "\n255\n";
+        for (size_t k = 0; k < pixels.size(); k += 4) {
+          out.write((char*)&pixels[k], 3);
+        }
+      }
+      for (unsigned n = 0; n < 4; n++) {
+        unsigned value;
+        memcpy(&value, pixels.data() + 4 * ((y / 4 + (n / 2) * y / 2) * x + x / 4 + (n % 2) * x / 2), 4);
+        if (value != colors[n]) {
+          fprintf(stderr, "pixel mismatch %x vs %x\n", value, colors[n]);
+          return 4;
+        }
+      }
+      if (pixels[0] > 25) {
+        return 5;
+      }
+      printf("%s %s %ux%u passed\n", argv[1], argv[2], x, y);
+    }
+    window->present();
+  }
+  return 0;
+} catch (const std::exception& e) {
+  fprintf(stderr, "%s\n", e.what());
+  return 1;
+}

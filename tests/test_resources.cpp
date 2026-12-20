@@ -1,0 +1,29 @@
+#include "glacier/Glacier.hpp"
+
+int main() {
+  using namespace glacier;
+  if (Resource::mount({}) || Resource::read(":/missing") || !Resource::exists(":/direct/apply.png")) {
+    return 6;
+  }
+  if (Resource::children(":/assets") != std::vector<std::string>{"fonts", "icons", "shaders"}) {
+    return 1;
+  }
+  if (Resource::read(":/missing")) {
+    return 2;
+  }
+  if (Image::loadPNG(":/assets/icons/apply.png").isNull()) {
+    return 3;
+  }
+#if GLACIER_HAVE_SVG
+  if (!Image::loadSVG(":/assets/icons/glacier.svg").isScalable()) {
+    return 4;
+  }
+#endif
+  FontManager fonts;
+  auto font = fonts.defaultFont();
+  font.family = "Embedded";
+  font.assetPath = ":/assets/fonts/NotoSans-Regular.ttf";
+  if (!fonts.registerFont(font) || !fonts.setDefaultFont(font) || !fonts.shape("Glacier").usedHarfBuzz) {
+    return 5;
+  }
+}

@@ -1,0 +1,217 @@
+cmake_minimum_required(VERSION 3.25)
+project(GlacierUI VERSION 0.4.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(GLACIER_WITH_SDL3 "Enable the default SDL3 GPU/Window backend" ON)
+option(GLACIER_WITH_GRC "Build grc and embed the example assets" OFF)
+option(GLACIER_WITH_SVG "Render SVG images with librsvg when available" ON)
+option(GLACIER_BUILD_TESTS "Build GlacierUI unit tests" ON)
+option(GLACIER_BUILD_EXAMPLES "Build GlacierUI examples" ON)
+
+add_library(glacier_ui STATIC
+  src/core/Application.cpp
+  src/core/Font.cpp
+  src/core/SystemFonts.cpp
+  src/core/Image.cpp
+  src/core/Object.cpp
+  src/core/Resource.cpp
+  src/core/Settings.cpp
+  src/core/SettingsManager.cpp
+  src/core/TextShaper.cpp
+  src/core/Theme.cpp
+  src/core/SystemTheme.cpp
+  src/core/StyleSheet.cpp
+  src/core/CssLexer.cpp
+  src/dock/DockManager.cpp
+  src/dock/DockLayout.cpp
+  src/dock/DockWidget.cpp
+  src/layout/BoxLayout.cpp
+  src/layout/GridLayout.cpp
+  src/layout/Layout.cpp
+  src/util/Utilities.cpp
+  src/widgets/bars/MenuBar.cpp
+  src/widgets/bars/StatusBar.cpp
+  src/widgets/bars/ToolBar.cpp
+  src/widgets/bars/ToolBarManager.cpp
+  src/widgets/buttons/AbstractButton.cpp
+  src/widgets/buttons/CheckBox.cpp
+  src/widgets/buttons/PushButton.cpp
+  src/widgets/buttons/RadioButton.cpp
+  src/widgets/containers/GroupBox.cpp
+  src/widgets/containers/ScrollArea.cpp
+  src/widgets/containers/Splitter.cpp
+  src/widgets/containers/TabWidget.cpp
+  src/widgets/core/FocusChain.cpp
+  src/widgets/core/Widget.cpp
+  src/widgets/dialogs/Dialog.cpp
+  src/widgets/dialogs/DialogButtonBox.cpp
+  src/widgets/display/Label.cpp
+  src/widgets/display/ProgressBar.cpp
+  src/widgets/input/AbstractSlider.cpp
+  src/widgets/input/ComboBox.cpp
+  src/widgets/input/Dial.cpp
+  src/widgets/input/DoubleSpinBox.cpp
+  src/widgets/input/LineEdit.cpp
+  src/widgets/input/ScrollBar.cpp
+  src/widgets/input/Slider.cpp
+  src/widgets/input/SpinBox.cpp
+  src/widgets/views/TableView.cpp
+  src/widgets/views/TreeView.cpp
+  src/widgets/windows/Window.cpp
+)
+add_library(Glacier::UI ALIAS glacier_ui)
+
+target_include_directories(glacier_ui
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+)
+
+target_compile_features(glacier_ui PUBLIC cxx_std_23)
+
+if(MSVC)
+  target_compile_options(glacier_ui PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(glacier_ui PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+find_package(Freetype REQUIRED)
+find_package(PNG REQUIRED)
+find_package(PkgConfig REQUIRED)
+include(src/render/Renderers.cmake)
+if(GLACIER_WITH_SVG)
+  pkg_check_modules(RSVG QUIET IMPORTED_TARGET librsvg-2.0>=2.52)
+  if(RSVG_FOUND)
+    target_link_libraries(glacier_ui PRIVATE PkgConfig::RSVG)
+    target_compile_definitions(glacier_ui PUBLIC GLACIER_HAVE_SVG=1)
+  else()
+    message(STATUS "librsvg unavailable, using PNG icons")
+  endif()
+endif()
+if(WIN32)
+  target_sources(glacier_ui PRIVATE src/platform/windows/Desktop.cpp)
+  target_link_libraries(glacier_ui PRIVATE user32 gdi32 shell32 ole32 uuid dwrite)
+elseif(APPLE)
+  enable_language(OBJCXX)
+  target_sources(glacier_ui PRIVATE src/platform/macos/Desktop.mm)
+  set_source_files_properties(src/core/SettingsManager.cpp PROPERTIES LANGUAGE OBJCXX)
+  set_property(TARGET glacier_ui PROPERTY OBJCXX_STANDARD 23)
+  target_link_libraries(glacier_ui PRIVATE "-framework AppKit" "-framework CoreText")
+else()
+  target_sources(glacier_ui PRIVATE src/platform/linux/Freedesktop.cpp
+    src/platform/linux/GnomeDesktop.cpp src/platform/linux/PlasmaDesktop.cpp)
+  pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
+  target_link_libraries(glacier_ui PRIVATE PkgConfig::FONTCONFIG)
+  pkg_check_modules(GIO QUIET IMPORTED_TARGET gio-2.0)
+  if(GIO_FOUND)
+    target_link_libraries(glacier_ui PRIVATE PkgConfig::GIO)
+    target_compile_definitions(glacier_ui PRIVATE GLACIER_HAVE_GIO=1)
+  endif()
+  pkg_check_modules(GTK3 QUIET IMPORTED_TARGET gtk+-3.0)
+  if(GTK3_FOUND)
+    target_link_libraries(glacier_ui PRIVATE PkgConfig::GTK3)
+    target_compile_definitions(glacier_ui PRIVATE GLACIER_HAVE_GTK3=1)
+  endif()
+endif()
+pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
+pkg_check_modules(FRIBIDI REQUIRED IMPORTED_TARGET fribidi)
+target_link_libraries(glacier_ui PRIVATE PNG::PNG Freetype::Freetype PkgConfig::HARFBUZZ PkgConfig::FRIBIDI)
+target_compile_definitions(glacier_ui PUBLIC GLACIER_WITH_HARFBUZZ=1
+  PRIVATE GLACIER_ASSET_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+if(NOT GLACIER_WITH_GRC)
+  file(COPY assets/fonts assets/icons DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/assets")
+endif()
+
+if(GLACIER_BUILD_TESTS)
+  enable_testing()
+  # The existing test executables use assertions for both setup and checks.
+  if(MSVC)
+    set(GLACIER_ASSERTIONS /UNDEBUG)
+  else()
+    set(GLACIER_ASSERTIONS -UNDEBUG)
+  endif()
+  add_executable(glacier_core_tests tests/test_core.cpp)
+  target_link_libraries(glacier_core_tests PRIVATE glacier_ui)
+  target_compile_options(glacier_core_tests PRIVATE ${GLACIER_ASSERTIONS})
+  add_test(NAME glacier_core_tests COMMAND glacier_core_tests)
+  set_tests_properties(glacier_core_tests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
+
+  if(GLACIER_WITH_SDL3 AND SDL3_FOUND)
+    add_executable(glacier_hidpi_tests tests/test_hidpi.cpp)
+    target_link_libraries(glacier_hidpi_tests PRIVATE glacier_ui)
+    add_test(NAME glacier_hidpi COMMAND glacier_hidpi_tests)
+    set_tests_properties(glacier_hidpi PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+    add_executable(glacier_gpu_headless_tests tests/test_gpu_headless.cpp)
+    target_link_libraries(glacier_gpu_headless_tests PRIVATE glacier_ui)
+    target_compile_options(glacier_gpu_headless_tests PRIVATE ${GLACIER_ASSERTIONS})
+    add_test(NAME glacier_gpu_headless_opengl COMMAND glacier_gpu_headless_tests)
+    set_tests_properties(glacier_gpu_headless_opengl PROPERTIES
+      ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl"
+    )
+    add_test(NAME glacier_gpu_headless_vulkan COMMAND glacier_gpu_headless_tests)
+    set_tests_properties(glacier_gpu_headless_vulkan PROPERTIES
+      ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=vulkan"
+    )
+  endif()
+endif()
+
+if(GLACIER_BUILD_EXAMPLES)
+  add_executable(glacier_minimal examples/minimal.cpp)
+  target_link_libraries(glacier_minimal PRIVATE glacier_ui)
+  if(GLACIER_BUILD_TESTS)
+    add_test(NAME minimal_example COMMAND glacier_minimal --smoke)
+    set_tests_properties(minimal_example PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+  endif()
+  add_executable(glacier_demo examples/main_demo.cpp)
+  target_link_libraries(glacier_demo PRIVATE glacier_ui)
+
+endif()
+
+if(GLACIER_BUILD_TESTS AND (TARGET PkgConfig::DESKTOP OR WIN32))
+  add_executable(glacier_native_tests tests/test_native.cpp)
+  target_include_directories(glacier_native_tests PRIVATE src/render)
+  target_link_libraries(glacier_native_tests PRIVATE glacier_ui)
+endif()
+if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_font_tests tests/test_system_fonts.cpp)
+  target_link_libraries(glacier_font_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_system_fonts COMMAND glacier_font_tests)
+  set_tests_properties(glacier_system_fonts PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+include(cmake/GlacierResources.cmake)
+find_package(ZLIB REQUIRED)
+target_link_libraries(glacier_ui PRIVATE ZLIB::ZLIB)
+add_subdirectory(tools)
+if(GLACIER_WITH_GRC)
+  add_library(glacier_example_assets OBJECT)
+  target_include_directories(glacier_example_assets PRIVATE include)
+  glacier_add_resources(glacier_example_assets assets/glacier.grc)
+
+  foreach(target glacier_demo glacier_minimal)
+    if(TARGET ${target})
+      target_link_libraries(${target} PRIVATE glacier_example_assets)
+    endif()
+  endforeach()
+  if(GLACIER_BUILD_TESTS)
+    add_executable(glacier_resource_tests tests/test_resources.cpp)
+    target_link_libraries(glacier_resource_tests PRIVATE glacier_ui)
+    target_link_libraries(glacier_resource_tests PRIVATE glacier_example_assets)
+    glacier_add_resources(glacier_resource_tests PREFIX /direct FILES assets/icons)
+    add_test(NAME glacier_resources COMMAND glacier_resource_tests)
+  endif()
+endif()
+
+if(GLACIER_BUILD_TESTS AND TARGET SDL3_shadercross::SDL3_shadercross AND TARGET glslang::glslang)
+  add_executable(glacier_shader_tests tests/test_shader_compiler.cpp)
+  target_include_directories(glacier_shader_tests PRIVATE src/render)
+  target_link_libraries(glacier_shader_tests PRIVATE glacier_ui)
+  if(GLACIER_WITH_GRC)
+    target_link_libraries(glacier_shader_tests PRIVATE glacier_example_assets)
+  endif()
+  add_test(NAME glacier_shader_compiler COMMAND glacier_shader_tests)
+  set_tests_properties(glacier_shader_compiler PROPERTIES ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-config")
+endif()

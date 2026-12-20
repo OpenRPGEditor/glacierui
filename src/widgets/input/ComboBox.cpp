@@ -1,0 +1,224 @@
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "../core/ControlArrows.hpp"
+#include "../core/Indicators.hpp"
+#include "glacier/util/Utilities.hpp"
+
+namespace glacier {
+
+ComboBox::ComboBox(Widget* parent)
+: Widget(parent) {
+  SizePolicy policy(SizePolicy::Expanding, SizePolicy::Fixed, SizePolicy::ControlType::ComboBox);
+  setSizePolicy(policy);
+}
+
+void ComboBox::addItem(std::string item) {
+  m_items.push_back(std::move(item));
+  if (m_currentIndex < 0) {
+    m_currentIndex = 0;
+  }
+  updateGeometry();
+}
+
+void ComboBox::setItems(std::vector<std::string> items) {
+  hidePopup();
+  m_items = std::move(items);
+  m_currentIndex = m_items.empty() ? -1 : 0;
+  updateGeometry();
+}
+
+void ComboBox::setCurrentIndex(int index) {
+  if (m_items.empty()) {
+    m_currentIndex = -1;
+    return;
+  }
+  const int clamped = util::clamp(index, 0, static_cast<int>(m_items.size()) - 1);
+  if (clamped != m_currentIndex) {
+    m_currentIndex = clamped;
+    currentIndexChanged.emit(m_currentIndex);
+  }
+}
+
+std::string_view ComboBox::currentText() const noexcept {
+  if (m_currentIndex < 0 || static_cast<std::size_t>(m_currentIndex) >= m_items.size()) {
+    return {};
+  }
+  return m_items[static_cast<std::size_t>(m_currentIndex)];
+}
+
+Size ComboBox::sizeHint() const {
+  float maxTextW = 0.0f;
+  for (const auto& item : m_items) {
+    maxTextW = util::max(maxTextW, measureDefaultText(item).width);
+  }
+  const float preferredW = util::max(maxTextW + 44.0f, 120.0f);
+  const float preferredH = 28.0f;
+  return Size{preferredW, preferredH}.expandedTo(minimumSize()).boundedTo(maximumSize());
+}
+
+namespace {
+constexpr float rowHeight = 26.f;
+}
+
+void ComboBox::showPopup(render::Renderer& renderer) {
+  if (isPopupVisible() || !isEnabled() || !isVisible() || m_items.empty()) {
+    return;
+  }
+  const auto& dm = renderer.window().displayMetrics();
+  const auto scale = dm.effectiveRenderScale(), fb = dm.framebufferScale();
+  const auto& g = geometry();
+  const float below = dm.logicalViewportHeight() - g.bottom() - 2.f;
+  const float above = g.y - 2.f;
+  m_rows = util::min(8, static_cast<int>(m_items.size()));
+  const bool flip = below < rowHeight * m_rows + 4 && above > below;
+  m_rows = util::clamp(static_cast<int>(((flip ? above : below) - 4) / rowHeight), 1, m_rows);
+  const float h = m_rows * rowHeight + 4.f;
+  const float w = util::min(dm.logicalViewportWidth(), util::max(g.width, sizeHint().width));
+  m_popupRect = {util::clamp(g.x, 0.f, dm.logicalViewportWidth() - w), flip ? g.y - h - 2 : g.bottom() + 2, w, h};
+  m_highlight = m_currentIndex;
+  m_first = util::max(0, m_highlight - m_rows + 1);
+  setPressed(true);
+  if (renderer.window().isNativeWindow()) {
+    render::RenderWindowDesc desc;
+    desc.title = "Choices";
+    desc.x = static_cast<int>(util::round(m_popupRect.x * scale.x / fb.x));
+    desc.y = static_cast<int>(util::round(m_popupRect.y * scale.y / fb.y));
+    desc.width = static_cast<unsigned>(std::ceil(w * scale.x / fb.x));
+    desc.height = static_cast<unsigned>(std::ceil(h * scale.y / fb.y));
+    desc.userScale = dm.userScale;
+    desc.vsync = false;
+    desc.popupMenu = true;
+    m_popup = renderer.device().createWindow(desc);
+  }
+}
+
+void ComboBox::hidePopup() {
+  m_popup.reset();
+  m_highlight = -1;
+  setPressed(false);
+}
+
+bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
+  using enum render::InputEventType;
+  if (!isPopupVisible()) {
+    return false;
+  }
+  const int last = static_cast<int>(m_items.size()) - 1;
+  if (!isVisible() || !isEnabled() || e.type == KeyEscape || e.type == Quit || (native && e.type == FocusLost)) {
+    hidePopup();
+    return true;
+  }
+  if (!native && (e.type == Resize || e.type == DpiChanged || e.type == WindowMoved)) {
+    hidePopup();
+    return false;
+  }
+  bool accept = e.type == KeyEnter;
+  if (e.type == KeyDown || e.type == KeyUp) {
+    m_highlight = util::clamp(m_highlight + (e.type == KeyDown ? 1 : -1), 0, last);
+  }
+  if (e.type == MouseWheel && e.y != 0) {
+    m_highlight = util::clamp(m_highlight + (e.y < 0 ? 1 : -1), 0, last);
+  }
+  if (e.type == MouseMove || e.type == MouseDown) {
+    const Vec2 point{e.x, e.y};
+    if (!native && (m_popup || !m_popupRect.contains(point))) {
+      if (e.type == MouseDown) {
+        hidePopup();
+      }
+      return true;
+    }
+    const float y = e.y - (native ? 0.f : m_popupRect.y) - 2;
+    const float x = e.x - (native ? 0.f : m_popupRect.x);
+    if (y < 0 || y >= rowHeight * m_rows || x < 0 || x >= m_popupRect.width) {
+      if (e.type == MouseDown) {
+        hidePopup();
+      }
+      return true;
+    }
+    m_highlight = m_first + static_cast<int>(y / rowHeight);
+    accept = e.type == MouseDown && e.button == 1;
+  }
+  m_first = util::clamp(m_first, m_highlight - m_rows + 1, m_highlight);
+  if (accept) {
+    const int index = m_highlight;
+    hidePopup();
+    setCurrentIndex(index);
+  }
+  return true;
+}
+
+bool ComboBox::handlePopupEvent(const render::InputEvent& event) { return popupInput(event, false); }
+
+void ComboBox::pollPopupEvents() {
+  render::InputEvent event;
+  while (m_popup && m_popup->pollEvent(event)) {
+    popupInput(event, true);
+  }
+  if (m_popup && !m_popup->isOpen()) {
+    hidePopup();
+  }
+}
+
+void ComboBox::drawItems(render::Renderer& renderer, const Theme& theme, Rect bounds) {
+  const auto& p = theme.palette;
+  renderer.drawRect(bounds, p.surface, p.border, theme.metrics.cornerRadius);
+  renderer.pushClipRect(bounds);
+  for (int i = 0; i < m_rows; ++i) {
+    const int index = m_first + i;
+    const Rect row{bounds.x + 2, bounds.y + 2 + i * rowHeight, bounds.width - 4, rowHeight};
+    if (index == m_highlight) {
+      detail::rowHighlight(renderer, row, theme, true);
+    }
+    if (index == m_currentIndex) {
+      renderer.drawCheckmark({row.x + 4, row.y + 5, 16, 16}, p.accent, 2.f);
+    }
+    const auto& label = m_items[index];
+    renderer.drawText({row.x + 26, util::centerTextInRect(row, renderer.measureText(label)).y}, label, p.textPrimary);
+  }
+  renderer.popClipRect();
+}
+
+void ComboBox::renderPopup(render::Renderer& renderer, const Theme& theme, bool present) {
+  if (!isPopupVisible()) {
+    return;
+  }
+  if (m_popup) {
+    const auto& dm = m_popup->displayMetrics();
+    renderer.beginFrame(*m_popup, theme);
+    drawItems(renderer, theme, {0, 0, dm.logicalViewportWidth(), dm.logicalViewportHeight()});
+    renderer.endFrame(*m_popup, present);
+  } else {
+    renderer.drawDropShadow(m_popupRect, 3.f);
+    drawItems(renderer, theme, m_popupRect);
+  }
+}
+
+void ComboBox::paint(render::Renderer& renderer, const Theme& theme) {
+  const WidgetState st = interactionState();
+  const Color fill = (st == WidgetState::Active)     ? theme.palette.surfaceActive
+                     : (st == WidgetState::Hover)    ? theme.palette.surfaceHover
+                     : (st == WidgetState::Disabled) ? theme.palette.windowBg
+                                                     : theme.palette.surface;
+  const Color border = (st == WidgetState::Hover || st == WidgetState::Active) ? theme.palette.accent : theme.palette.border;
+  const Color textCol = (st == WidgetState::Disabled) ? theme.palette.textDisabled : theme.palette.textPrimary;
+
+  const Rect& g = geometry();
+  const auto style = animatedStyle(renderer, theme, "ComboBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
+  renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
+
+  constexpr float kArrowZoneW = 24.0f;
+  const float textZoneW = util::max(0.0f, g.width - kArrowZoneW);
+  const auto [textZone, arrowZone] = util::rectSplitHorizontal(g, textZoneW, 0.0f);
+
+  const std::string_view text = currentText();
+  const Size textSize = renderer.measureText(text);
+  const Rect textClip = util::rectInset(textZone, Margins{theme.metrics.framePaddingX, 1.0f, 2.0f, 1.0f});
+  renderer.pushClipRect(textClip);
+  renderer.drawText({textClip.x, util::centerTextInRect(g, textSize).y}, text, style.foreground);
+  renderer.popClipRect();
+
+  if (arrowZone.width >= 12.0f) {
+    detail::drawArrow(renderer, arrowZone, detail::Arrow::Down, st == WidgetState::Hover ? theme.palette.accent : style.foreground);
+  }
+}
+
+} // namespace glacier

@@ -1,0 +1,23 @@
+{
+  "prefix": "/assets",
+  "files": [
+    "shaders/ui.vert",
+    "shaders/ui.frag",
+    "fonts/NotoSans-Bold.ttf",
+    "fonts/NotoSans-BoldItalic.ttf",
+    "fonts/NotoSans-Italic.ttf",
+    "fonts/NotoSans-Medium.ttf",
+    "fonts/NotoSans-Regular.ttf",
+    "fonts/NotoSansArabic-Regular.ttf",
+    "fonts/NotoSansSinhala-Regular.ttf",
+    "fonts/OFL.txt",
+    "icons/apply.png",
+    "icons/apply.svg",
+    "icons/detach.png",
+    "icons/detach.svg",
+    "icons/glacier.png",
+    "icons/glacier.svg",
+    "icons/reset.png",
+    "icons/reset.svg"
+  ]
+}
