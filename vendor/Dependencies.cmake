@@ -1,0 +1,88 @@
+include(FetchContent)
+
+# Prefer an unpacked checkout for offline builds. Standard FetchContent overrides take precedence.
+function(glacier_dependency name repository revision)
+  string(TOUPPER "${name}" key)
+  set(local "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${name}")
+  if(FETCHCONTENT_SOURCE_DIR_${key})
+    set(source "${FETCHCONTENT_SOURCE_DIR_${key}}")
+  elseif(EXISTS "${local}/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_${key} "${local}")
+    set(source "${local}")
+  else()
+    set(source "${repository} at ${revision}")
+  endif()
+  message(STATUS "GlacierUI: building ${name} from ${source} (dependency fallback)")
+  FetchContent_Declare(${name}
+    GIT_REPOSITORY https://github.com/${repository}.git
+    GIT_TAG ${revision}
+    GIT_SUBMODULES ""
+    ${ARGN})
+  FetchContent_MakeAvailable(${name})
+endfunction()
+
+function(glacier_dependencies)
+  # Consumers embedding GlacierUI may also link these dependency targets.
+  set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
+  set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+  find_package(nlohmann_json QUIET)
+  if(NOT TARGET nlohmann_json::nlohmann_json)
+    set(JSON_BuildTests OFF)
+    glacier_dependency(json nlohmann/json 55f93686c01528224f448c19128836e7df245f72)
+  endif()
+
+  find_package(ZLIB QUIET)
+  if(NOT TARGET ZLIB::ZLIB)
+    set(ZLIB_BUILD_TESTING OFF)
+    set(ZLIB_BUILD_SHARED OFF)
+    set(ZLIB_INSTALL OFF)
+    glacier_dependency(zlib madler/zlib da607da739fa6047df13e66a2af6b8bec7c2a498 OVERRIDE_FIND_PACKAGE)
+    add_library(ZLIB::ZLIB ALIAS zlibstatic)
+    # Let libpng resolve its required lookup through the FetchContent redirect.
+    set(CMAKE_DISABLE_FIND_PACKAGE_ZLIB OFF)
+    # libpng also preprocesses its generated header outside the target build.
+    FetchContent_GetProperties(zlib)
+    set(ZLIB_INCLUDE_DIRS "${zlib_BINARY_DIR};${zlib_SOURCE_DIR}")
+  endif()
+
+  find_package(PNG QUIET)
+  if(NOT TARGET PNG::PNG)
+    set(SKIP_INSTALL_ALL ON)
+    set(PNG_SHARED OFF)
+    set(PNG_STATIC ON)
+    set(PNG_TESTS OFF)
+    set(PNG_TOOLS OFF)
+    glacier_dependency(libpng pnggroup/libpng 3061454d980de7d53608f594194cfac722721d2a)
+    add_library(PNG::PNG ALIAS png_static)
+  endif()
+
+  find_package(Freetype QUIET)
+  if(NOT TARGET Freetype::Freetype)
+    set(FT_DISABLE_HARFBUZZ ON)
+    set(FT_DISABLE_PNG ON)
+    set(FT_DISABLE_ZLIB ON)
+    glacier_dependency(freetype freetype/freetype 526ec5c47b9ebccc4754c85ac0c0cdf7c85a5e9b)
+    add_library(Freetype::Freetype ALIAS freetype)
+  endif()
+
+  pkg_check_modules(HARFBUZZ QUIET IMPORTED_TARGET harfbuzz)
+  if(TARGET PkgConfig::HARFBUZZ)
+    target_link_libraries(glacier_ui PRIVATE PkgConfig::HARFBUZZ)
+  else()
+    set(HB_HAVE_FREETYPE ON)
+    set(HB_BUILD_SUBSET OFF)
+    glacier_dependency(harfbuzz harfbuzz/harfbuzz 33a3f8de60dcad7535f14f07d6710144548853ac)
+    target_link_libraries(glacier_ui PRIVATE harfbuzz)
+  endif()
+
+  if(GLACIER_WITH_SDL3 OR WIN32 OR APPLE)
+    find_package(SDL3 CONFIG QUIET)
+    if(NOT TARGET SDL3::SDL3)
+      set(SDL_TEST_LIBRARY OFF)
+      set(SDL_TESTS OFF)
+      glacier_dependency(sdl3 libsdl-org/SDL 40c03e4a9150d1d69095b2f90fe55bdea2193d45)
+    endif()
+  endif()
+endfunction()
+
+glacier_dependencies()

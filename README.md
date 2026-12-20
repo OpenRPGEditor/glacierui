@@ -7,13 +7,19 @@ for windows and input. It doesn’t depend on Qt.
 
 ## Try the gallery
 
-You’ll need CMake 3.25 or newer, a C++23 compiler, pkg-config, and the
-development packages for SDL3, FreeType, HarfBuzz, FriBidi, libpng, nlohmann_json and zlib.
+Start with CMake 3.25 or newer, a C++23 compiler, pkg-config and FriBidi.
 On Linux, install Fontconfig as well. Install librsvg for SVG icons.
 
-The default Linux build includes OpenGL and Vulkan support. It needs
-Vulkan 1.3, libepoxy, GLFW 3.4 or newer and the glslang development library.
-CMake uses installed SDL ShaderCross or builds a pinned copy with SPIRV-Cross.
+CMake looks for SDL3, FreeType, HarfBuzz, libpng, nlohmann_json and zlib on
+your system. If a package is missing, CMake tells you which source it will
+build and fetches a pinned revision on the first build. For offline builds,
+unpack the dependency under `vendor/<name>` or pass a path such as
+`-DFETCHCONTENT_SOURCE_DIR_HARFBUZZ=/path/to/harfbuzz`. The names and
+revisions are in `vendor/Dependencies.cmake` and `cmake/Shaders.cmake`.
+
+On Linux, install Vulkan 1.3, libepoxy and GLFW 3.4 or newer for the native
+renderers. If any are missing, CMake warns you and uses SDL3. Native builds
+use installed glslang and SDL ShaderCross or build them from pinned sources.
 At runtime glslang compiles the GLSL sources in `assets/shaders` to SPIR-V.
 ShaderCross translates those modules to HLSL or Metal source on demand.
 Only the source files are listed in the optional resource manifest. Compiled
