@@ -219,6 +219,9 @@ struct SdlWindow final : Surface {
         case SDLK_RETURN:
           e.type = KeyEnter;
           break;
+        case SDLK_DELETE:
+          e.type = KeyDelete;
+          break;
         case SDLK_BACKSPACE:
           e.type = KeyBackspace;
           break;

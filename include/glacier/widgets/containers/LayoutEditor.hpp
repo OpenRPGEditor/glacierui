@@ -4,6 +4,7 @@
 
 #include <deque>
 #include <filesystem>
+#include <optional>
 
 namespace glacier {
 class PushButton;
@@ -26,6 +27,12 @@ public:
   [[nodiscard]] std::string_view error() const noexcept { return m_error; }
   [[nodiscard]] JsonLayout& preview() noexcept { return *m_preview; }
 
+  void setDesignMode(bool enabled);
+  [[nodiscard]] bool designMode() const noexcept;
+  void setSnapToGrid(bool enabled);
+  [[nodiscard]] bool snapToGrid() const noexcept;
+  [[nodiscard]] int selectedIndex() const noexcept { return m_selected; }
+
   bool load(const std::filesystem::path& path);
   bool save(const std::filesystem::path& path);
   bool undo();
@@ -41,6 +48,25 @@ private:
   void refresh(std::string_view source);
   void insert(std::string_view type);
   void arrangePreview();
+  void select(int index);
+  void removeSelection();
+  void place(Rect rect, std::string_view type = {});
+  void paintSelection(render::Renderer& renderer, const Theme& theme);
+  bool designEvent(const render::InputEvent& event);
+
+  struct Drag {
+    std::string_view type;
+    Rect original;
+    Rect target;
+    Vec2 anchor;
+    unsigned edges{};
+  };
+  std::optional<Drag> m_drag;
+  std::optional<Vec2> m_pointer;
+  int m_selected = -1;
+  PushButton* m_design{};
+  PushButton* m_snap{};
+  PushButton* m_remove{};
 
   ScriptEditor* m_source{};
   JsonLayout* m_preview{};

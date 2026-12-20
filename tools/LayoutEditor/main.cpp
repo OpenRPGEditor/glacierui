@@ -52,16 +52,19 @@ int main(int argc, char** argv) {
   using namespace glacier;
   std::filesystem::path file, capture;
   bool smoke = false;
+  bool design = true;
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg = argv[i];
     if (arg == "--smoke")
       smoke = true;
+    else if (arg == "--preview")
+      design = false;
     else if (arg == "--snapshot" && i + 1 < argc)
       capture = argv[++i];
     else if (!arg.starts_with("--") && file.empty())
       file = argv[i];
     else {
-      std::cerr << "Usage: glacier_editor [layout.json] [--snapshot preview.ppm] [--smoke]\n";
+      std::cerr << "Usage: glacier_editor [layout.json] [--preview] [--snapshot preview.ppm] [--smoke]\n";
       return 2;
     }
   }
@@ -74,6 +77,7 @@ int main(int argc, char** argv) {
   auto& window = renderer.window();
   const auto theme = Theme::glacier();
   LayoutEditor editor;
+  editor.setDesignMode(design);
   PushButton save("Save"), reload("Reload");
   std::error_code ec;
   bool exists = !example && std::filesystem::exists(file, ec);

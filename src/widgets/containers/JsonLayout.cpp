@@ -13,6 +13,7 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <nlohmann/json.hpp>
@@ -22,6 +23,54 @@ namespace glacier {
 namespace {
 using Json = nlohmann::json;
 
+class CanvasLayout final : public Layout {
+public:
+  explicit CanvasLayout(Widget* owner)
+  : Layout(owner) {
+    setMargins({});
+  }
+
+  void addWidget(Widget* widget) override { addWidget(widget, {}); }
+
+  void addWidget(Widget* widget, Vec2 offset) {
+    m_items.push_back({widget, offset});
+    invalidate();
+  }
+
+  [[nodiscard]] Size sizeHint() const override {
+    Size result{};
+    for (const auto& item : m_items) {
+      const auto rect = item.bounds();
+      result = result.expandedTo({rect.right(), rect.bottom()});
+    }
+    return result;
+  }
+
+  void setGeometry(const Rect& bounds) override {
+    for (const auto& item : m_items) {
+      auto rect = item.bounds();
+      rect.x += bounds.x;
+      rect.y += bounds.y;
+      item.widget->setGeometry(rect);
+    }
+    markClean();
+  }
+
+private:
+  struct Item {
+    Widget* widget;
+    Vec2 offset;
+
+    [[nodiscard]] Rect bounds() const {
+      const auto size = widget->sizeHint().expandedTo(widget->minimumSize()).boundedTo(widget->maximumSize());
+      return {offset.x, offset.y, size.width, size.height};
+    }
+  };
+  std::vector<Item> m_items;
+};
+
+bool positioned(const Json& node) { return node.contains("x") || node.contains("y"); }
+
 bool validProperty(std::string_view name, const Json& value) {
   if (name == "type" || name == "id" || name == "action" || name == "text" || name == "placeholder" || name == "styleSheet")
     return value.is_string();
@@ -29,6 +78,8 @@ bool validProperty(std::string_view name, const Json& value) {
     return value.is_boolean();
   if (name == "children")
     return value.is_array();
+  if (name == "x" || name == "y")
+    return value.is_number() && value >= -100000 && value <= 100000;
   if (name == "stretch")
     return value.is_number_integer() && value >= 0 && value <= 10000;
   if (name == "padding" || name == "spacing" || name == "width" || name == "height")
@@ -67,27 +118,40 @@ public:
       m_diagnostics.error("{} reuses widget id '{}'", path, id);
       return nullptr;
     }
-    const auto type = properties.value("type", properties.contains("text") ? "Label" : "VBox");
+    const auto& children = node.is_array() ? node : properties.contains("children") ? properties["children"] : m_empty;
+    auto type = properties.value("type", "");
+    if (type.empty()) {
+      if (properties.contains("text"))
+        type = "Label";
+      else
+        type = std::ranges::any_of(children, positioned) ? "Canvas" : "VBox";
+    }
     const auto text = properties.value("text", "");
     Widget* widget = nullptr;
-    if (type == "VBox" || type == "HBox" || type == "GroupBox") {
+    if (type == "Canvas" || type == "VBox" || type == "HBox" || type == "GroupBox") {
       widget = type == "GroupBox" ? parent.emplaceChild<GroupBox>(text) : parent.emplaceChild<Widget>();
-      BoxLayout* layout = nullptr;
-      if (type == "HBox")
-        layout = widget->setLayout<HBoxLayout>();
-      else
-        layout = widget->setLayout<VBoxLayout>();
-      layout->setSpacing(properties.value("spacing", layout->spacing()));
-      layout->setMargins(Margins::uniform(properties.value("padding", layout->margins().left)));
-      if (node.is_array() || properties.contains("children")) {
-        const auto& children = node.is_array() ? node : properties["children"];
-        for (size_t i = 0; i < children.size(); ++i) {
-          const auto& child = children[i];
-          auto* item = add(*widget, child, std::format("{}{}[{}]", path, node.is_array() ? "" : ".children", i), depth + 1);
-          if (!item)
-            return nullptr;
-          layout->addWidget(item, child.is_object() ? child.value("stretch", 0) : 0);
-        }
+      CanvasLayout* canvas = nullptr;
+      BoxLayout* box = nullptr;
+      if (type == "Canvas" || (type == "GroupBox" && std::ranges::any_of(children, positioned))) {
+        canvas = widget->setLayout<CanvasLayout>();
+      } else {
+        if (type == "HBox")
+          box = widget->setLayout<HBoxLayout>();
+        else
+          box = widget->setLayout<VBoxLayout>();
+        box->setSpacing(properties.value("spacing", box->spacing()));
+        box->setMargins(Margins::uniform(properties.value("padding", box->margins().left)));
+      }
+      for (size_t i = 0; i < children.size(); ++i) {
+        const auto& child = children[i];
+        auto* item = add(*widget, child, std::format("{}{}[{}]", path, node.is_array() ? "" : ".children", i), depth + 1);
+        if (!item)
+          return nullptr;
+        const auto& props = child.is_object() ? child : m_defaults;
+        if (canvas)
+          canvas->addWidget(item, {props.value("x", 0.f), props.value("y", 0.f)});
+        else
+          box->addWidget(item, props.value("stretch", 0));
       }
     } else if (properties.contains("children")) {
       m_diagnostics.error("{} cannot contain children of type {}", path, type);
@@ -160,6 +224,7 @@ private:
   DiagnosticBag& m_diagnostics;
   std::unordered_set<std::string> m_ids;
   const Json m_defaults = Json::object();
+  const Json m_empty = Json::array();
   size_t m_count = 0;
 };
 
@@ -223,6 +288,46 @@ void JsonLayout::bind(Widget& control, std::string name) {
 }
 
 Widget* JsonLayout::widget(std::string_view id) const { return id.empty() ? nullptr : dynamic_cast<Widget*>(findChild(id)); }
+
+bool JsonLayout::isCanvas() const noexcept { return m_root && dynamic_cast<CanvasLayout*>(m_root->layout()); }
+
+int JsonLayout::childCount() const noexcept {
+  if (!m_root)
+    return 0;
+  return m_root->layout() ? static_cast<int>(m_root->children().size()) : 1;
+}
+
+Widget* JsonLayout::childAt(int index) const noexcept {
+  if (index < 0 || index >= childCount())
+    return nullptr;
+  return m_root->layout() ? dynamic_cast<Widget*>(m_root->children()[index].get()) : m_root;
+}
+
+int JsonLayout::indexAt(Vec2 point) const noexcept {
+  if (!m_root || !isVisible() || !m_root->isVisible() || !contentsRect().contains(point))
+    return -1;
+  for (int i = childCount() - 1; i >= 0; --i) {
+    auto* item = childAt(i);
+    if (item && item->isVisible() && item->geometry().contains(point))
+      return i;
+  }
+  return -1;
+}
+
+Widget* JsonLayout::widgetAt(Vec2 point) const noexcept {
+  auto* hit = childAt(indexAt(point));
+  while (hit) {
+    const auto& nodes = hit->children();
+    auto child = std::find_if(nodes.rbegin(), nodes.rend(), [&](const auto& node) {
+      const auto* widget = dynamic_cast<const Widget*>(node.get());
+      return widget && widget->isVisible() && widget->geometry().contains(point);
+    });
+    if (child == nodes.rend())
+      break;
+    hit = static_cast<Widget*>(child->get());
+  }
+  return hit;
+}
 
 std::string JsonLayout::value(std::string_view id) const {
   const auto* control = widget(id);
@@ -311,14 +416,18 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
   }
   const Vec2 point{event.x, event.y};
   if (key == MouseMove || key == MouseLeave) {
-    const auto hover = [&](auto&& visit, Widget& item, bool inside) -> void {
-      inside = inside && item.isVisible() && item.isEnabled() && item.geometry().contains(point);
-      item.setHovered(inside);
+    const auto clearHover = [&](auto&& visit, Widget& item) -> void {
+      item.setHovered(false);
       for (const auto& child : item.children())
         if (auto* widget = dynamic_cast<Widget*>(child.get()))
-          visit(visit, *widget, inside);
+          visit(visit, *widget);
     };
-    hover(hover, *this, key == MouseMove);
+    clearHover(clearHover, *this);
+    if (key == MouseMove) {
+      for (auto* hit = widgetAt(point); hit && hit != this; hit = hit->parentWidget())
+        hit->setHovered(hit->isEnabled());
+      setHovered(contentsRect().contains(point));
+    }
     if (key == MouseMove && m_pressed) {
       if (event.leftButtonHeld == false) {
         m_pressed->setPressed(false);
@@ -342,6 +451,11 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     m_pressed = focus.current();
     if (!m_pressed)
       return false;
+    if (m_pressed != widgetAt(point)) {
+      m_pressed->setFocused(false);
+      m_pressed = nullptr;
+      return false;
+    }
     m_pressed->setPressed(true);
     if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed))
       slider->setValueFromPoint(point);
@@ -352,7 +466,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     control->setPressed(false);
     if (control != focus.current())
       return true;
-    if (auto* button = dynamic_cast<AbstractButton*>(control); button && contentsRect().contains(point) && button->geometry().contains(point))
+    if (auto* button = dynamic_cast<AbstractButton*>(control); button && widgetAt(point) == button)
       button->click();
     else if (auto* slider = dynamic_cast<AbstractSlider*>(control))
       slider->setValueFromPoint(point);

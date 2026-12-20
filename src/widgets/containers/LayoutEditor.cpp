@@ -5,6 +5,8 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
+#include <array>
+#include <cmath>
 #include <fstream>
 #include <nlohmann/json.hpp>
 
@@ -14,6 +16,49 @@ using Json = nlohmann::ordered_json;
 constexpr size_t MaxHistory = 64;
 constexpr size_t MaxFileSize = 1024 * 1024;
 constexpr float Gap = 8;
+constexpr float Grid = 8;
+constexpr std::array<std::string_view, 4> Tools{"Label", "LineEdit", "CheckBox", "PushButton"};
+
+enum Edge : unsigned { Left = 1, Right = 2, Top = 4, Bottom = 8 };
+
+struct Handle {
+  Rect rect;
+  unsigned edges;
+  Cursor::Shape cursor;
+};
+
+auto handles(Rect r) {
+  using enum Cursor::Shape;
+  constexpr auto box = [](float x, float y) { return Rect{x - 4, y - 4, 8, 8}; };
+  const float x = r.x + r.width / 2, y = r.y + r.height / 2;
+  return std::array<Handle, 8>{{{box(r.x, r.y), Left | Top, ResizeNWSE},
+                                {box(r.right(), r.y), Right | Top, ResizeNESW},
+                                {box(r.x, r.bottom()), Left | Bottom, ResizeNESW},
+                                {box(r.right(), r.bottom()), Right | Bottom, ResizeNWSE},
+                                {box(r.x, y), Left, ResizeHorizontal},
+                                {box(r.right(), y), Right, ResizeHorizontal},
+                                {box(x, r.y), Top, ResizeVertical},
+                                {box(x, r.bottom()), Bottom, ResizeVertical}}};
+}
+
+Json newNode(std::string_view type) {
+  if (type == "Label")
+    return "Label";
+  Json node{{"type", type}};
+  if (type == "LineEdit")
+    node["placeholder"] = "Text";
+  else
+    node["text"] = type == "PushButton" ? "Button" : "Option";
+  return node;
+}
+
+Json* items(Json& root) {
+  if (root.is_array())
+    return &root;
+  if (root.is_object() && root.contains("children"))
+    return &root["children"];
+  return nullptr;
+}
 
 std::string formatLayout(const Json& root) {
   if (!root.is_array())
@@ -43,12 +88,19 @@ LayoutEditor::LayoutEditor(Widget* parent)
     m_buttons.push_back(control);
     return control;
   };
-  button("Label", [this] { insert("Label"); });
-  button("Text field", [this] { insert("LineEdit"); });
-  button("Check box", [this] { insert("CheckBox"); });
-  button("Button", [this] { insert("PushButton"); });
+  constexpr std::array labels{"Label", "Text field", "Check box", "Button"};
+  for (size_t i = 0; i < Tools.size(); ++i)
+    button(labels[i], [this, i] { insert(Tools[i]); });
   m_undo = button("Undo", [this] { undo(); });
   m_redo = button("Redo", [this] { redo(); });
+
+  m_design = button("Design", [this] { setDesignMode(m_design->isChecked()); });
+  m_design->setCheckable(true);
+  m_snap = button("Snap", [] {});
+  m_snap->setCheckable(true);
+  m_snap->setChecked(true);
+  m_remove = button("Remove", [this] { removeSelection(); });
+  setDesignMode(false);
 
   m_source->textChanged.connect([this](std::string_view source) { refresh(source); });
   m_preview->action.connect([this](const JsonLayoutEvent& event) {
@@ -69,6 +121,8 @@ void LayoutEditor::setGeometry(const Rect& rect) {
   float x = area.x + 56;
   float y = area.y;
   for (auto* control : m_buttons) {
+    if (!control->isVisible())
+      continue;
     const auto width = control->sizeHint().width;
     if (x + width > area.right()) {
       x = area.x;
@@ -85,7 +139,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
 void LayoutEditor::arrangePreview() {
   const auto handle = m_splitter->handleRect();
   const auto area = m_splitter->geometry();
-  const float logHeight = util::min(146.f, area.height * .4f);
+  const float logHeight = util::min(designMode() ? 68.f : 146.f, area.height * .4f);
   m_preview->setGeometry({handle.right() + Gap, area.y, util::max(0.f, area.right() - handle.right() - Gap), area.height - logHeight});
   m_source->setGeometry({area.x, area.y, util::max(0.f, handle.x - area.x - Gap), area.height});
 }
@@ -117,8 +171,10 @@ void LayoutEditor::refresh(std::string_view source) {
   m_valid = m_preview->load(source, diagnostics);
   m_error = diagnostics.lastError();
   for (auto* button : m_buttons)
-    if (button != m_undo && button != m_redo)
+    if (button != m_undo && button != m_redo && button != m_design)
       button->setEnabled(m_valid);
+  m_drag.reset();
+  select(-1);
   if (m_valid)
     m_events.clear();
   sourceChanged.emit(source);
@@ -146,16 +202,12 @@ void LayoutEditor::insert(std::string_view type) {
   auto root = Json::parse(source(), nullptr, false);
   if (!m_valid || root.is_discarded())
     return;
-  Json node;
-  if (type == "Label")
-    node = "Label";
-  else {
-    node["type"] = type;
-    if (type == "LineEdit")
-      node["placeholder"] = "Text";
-    else
-      node["text"] = type == "PushButton" ? "Button" : "Option";
+  if (designMode()) {
+    const float offset = 16 + 32 * (m_preview->childCount() % 7);
+    place({16, offset, 144, 32}, type);
+    return;
   }
+  auto node = newNode(type);
   if (root.is_array())
     root.push_back(std::move(node));
   else if (root.is_object() && (root.contains("children") || root.empty() || root.value("type", "") == "HBox" || root.value("type", "") == "VBox" || root.value("type", "") == "GroupBox"))
@@ -163,6 +215,256 @@ void LayoutEditor::insert(std::string_view type) {
   else
     root = Json::array({root, node});
   m_source->setText(formatLayout(root));
+}
+
+void LayoutEditor::setDesignMode(bool enabled) {
+  m_design->setChecked(enabled);
+  m_design->setText(enabled ? "Preview" : "Design");
+  m_snap->setVisible(enabled);
+  m_remove->setVisible(enabled);
+  m_drag.reset();
+  select(-1);
+  m_preview->handleEvent({.type = render::InputEventType::FocusLost});
+  setGeometry(geometry());
+}
+
+bool LayoutEditor::designMode() const noexcept { return m_design->isChecked(); }
+
+void LayoutEditor::setSnapToGrid(bool enabled) { m_snap->setChecked(enabled); }
+
+bool LayoutEditor::snapToGrid() const noexcept { return m_snap->isChecked(); }
+
+void LayoutEditor::select(int index) {
+  m_selected = index;
+  m_remove->setEnabled(index >= 0);
+}
+
+void LayoutEditor::removeSelection() {
+  if (!m_valid || m_selected < 0)
+    return;
+  auto root = Json::parse(source(), nullptr, false);
+  if (auto* children = items(root)) {
+    if (size_t(m_selected) >= children->size())
+      return;
+    if (root.contains("connections")) {
+      const auto id = m_preview->childAt(m_selected)->objectName();
+      auto& connections = root["connections"];
+      if (!id.empty() && connections.is_array()) {
+        std::erase_if(connections.get_ref<Json::array_t&>(), [&](const auto& wire) { return wire.is_array() && wire.size() >= 3 && (wire[0] == id || wire[2] == id); });
+      }
+    }
+    children->erase(size_t(m_selected));
+    if (root.contains("connections") && root["connections"].empty())
+      root.erase("connections");
+  } else {
+    root = Json::array();
+  }
+  m_source->setText(formatLayout(root));
+}
+
+void LayoutEditor::place(Rect rect, std::string_view type) {
+  if (!m_valid || (m_selected < 0 && type.empty()))
+    return;
+  auto root = Json::parse(source(), nullptr, false);
+  if (root.is_discarded())
+    return;
+  const auto area = m_preview->rootWidget()->contentsRect();
+  const auto store = [](Json& node, Rect bounds, const Widget* previous = nullptr) {
+    if (node.is_string())
+      node = Json{{"text", node}};
+    else if (node.is_array())
+      node = Json{{"children", node}};
+    const auto x = int(std::round(bounds.x)), y = int(std::round(bounds.y));
+    // At least one coordinate distinguishes a manual layout from a vertical one.
+    if (x || !y)
+      node["x"] = x;
+    else
+      node.erase("x");
+    if (y)
+      node["y"] = y;
+    else
+      node.erase("y");
+    if (!previous || previous->geometry().width != bounds.width)
+      node["width"] = int(std::round(bounds.width));
+    if (!previous || previous->geometry().height != bounds.height)
+      node["height"] = int(std::round(bounds.height));
+  };
+  if (!items(root)) {
+    if (m_preview->childCount() == 0)
+      root["children"] = Json::array();
+    else
+      root = Json::array({root});
+  }
+  // Convert a managed layout only when the first manual edit is committed.
+  // Freeze sibling geometry so dragging one control leaves the others in place.
+  if (!m_preview->isCanvas() && root.is_object()) {
+    if (root.value("type", "") != "GroupBox")
+      root.erase("type");
+    root.erase("padding");
+    root.erase("spacing");
+  }
+  auto& children = *items(root);
+  if (!m_preview->isCanvas()) {
+    for (int i = 0; i < m_preview->childCount(); ++i) {
+      auto bounds = m_preview->childAt(i)->geometry();
+      bounds.x -= area.x;
+      bounds.y -= area.y;
+      store(children[i], bounds);
+      children[i].erase("stretch");
+    }
+  }
+  const int index = type.empty() ? m_selected : int(children.size());
+  if (!type.empty())
+    children.push_back(newNode(type));
+  if (size_t(index) >= children.size())
+    return;
+  store(children[index], rect, m_preview->childAt(index));
+  m_source->setText(formatLayout(root));
+  if (m_valid)
+    select(index);
+}
+
+bool LayoutEditor::designEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  const auto area = m_preview->rootWidget()->contentsRect();
+  const Vec2 pointer{event.x, event.y};
+  const Vec2 local = pointer - area.pos();
+  auto* selected = m_preview->childAt(m_selected);
+  if (event.type == KeyEscape || event.type == FocusLost || event.type == MouseLeave) {
+    const bool active = m_drag.has_value();
+    for (size_t i = 0; i < Tools.size(); ++i)
+      m_buttons[i]->setPressed(false);
+    m_drag.reset();
+    m_pointer.reset();
+    if (!active && event.type == KeyEscape && selected) {
+      select(-1);
+      return true;
+    }
+    return active && event.type == KeyEscape;
+  }
+  if (!m_drag && selected && !m_source->isFocused()) {
+    if (event.type == KeyDelete || event.type == KeyBackspace) {
+      removeSelection();
+      return true;
+    }
+    const float step = event.shift ? Grid : 1;
+    const float dx = event.type == KeyLeft ? -step : event.type == KeyRight ? step : 0;
+    const float dy = event.type == KeyUp ? -step : event.type == KeyDown ? step : 0;
+    if (dx || dy) {
+      auto bounds = selected->geometry();
+      bounds.x = util::clamp(bounds.x - area.x + dx, 0.f, util::max(0.f, area.width - bounds.width));
+      bounds.y = util::clamp(bounds.y - area.y + dy, 0.f, util::max(0.f, area.height - bounds.height));
+      place(bounds);
+      return true;
+    }
+  }
+  if (event.type == MouseMove || event.type == MouseDown || event.type == MouseUp)
+    m_pointer = pointer;
+  if (event.type == MouseDown && event.button == 1) {
+    for (size_t i = 0; i < Tools.size(); ++i) {
+      if (m_buttons[i]->geometry().contains(pointer)) {
+        m_buttons[i]->setPressed(true);
+        m_source->setFocused(false);
+        m_drag = Drag{Tools[i], {}, {}, local};
+        return true;
+      }
+    }
+    if (!area.contains(pointer))
+      return false;
+    m_source->setFocused(false);
+    for (auto* control : m_buttons)
+      control->setFocused(false);
+    unsigned edges = 0;
+    if (selected)
+      for (auto handle : handles(selected->geometry()))
+        if (handle.rect.contains(pointer))
+          edges = handle.edges;
+    if (!edges)
+      select(m_preview->indexAt(pointer));
+    if (auto* target = m_preview->childAt(m_selected)) {
+      auto bounds = target->geometry();
+      bounds.x -= area.x;
+      bounds.y -= area.y;
+      m_drag = Drag{{}, bounds, bounds, local, edges};
+    }
+    return true;
+  }
+  if (!m_drag || (event.type != MouseMove && (event.type != MouseUp || event.button != 1)))
+    return false;
+  auto& drag = *m_drag;
+  const auto snap = [&](float value) { return snapToGrid() ? std::round(value / Grid) * Grid : std::round(value); };
+  const auto delta = local - drag.anchor;
+  auto bounds = drag.original;
+  if (!drag.type.empty()) {
+    bounds = {local.x, local.y, util::min(144.f, area.width), util::min(32.f, area.height)};
+  } else if (!drag.edges) {
+    bounds.x += delta.x;
+    bounds.y += delta.y;
+  }
+  if (!drag.edges) {
+    bounds.x = util::clamp(snap(bounds.x), 0.f, util::max(0.f, area.width - bounds.width));
+    bounds.y = util::clamp(snap(bounds.y), 0.f, util::max(0.f, area.height - bounds.height));
+  } else {
+    const float right = bounds.right(), bottom = bounds.bottom();
+    if (drag.edges & Left) {
+      bounds.x = util::clamp(snap(bounds.x + delta.x), 0.f, util::max(0.f, right - 16));
+      bounds.width = right - bounds.x;
+    }
+    if (drag.edges & Top) {
+      bounds.y = util::clamp(snap(bounds.y + delta.y), 0.f, util::max(0.f, bottom - 16));
+      bounds.height = bottom - bounds.y;
+    }
+    if (drag.edges & Right)
+      bounds.width = util::clamp(snap(right + delta.x) - bounds.x, 16.f, util::max(16.f, area.width - bounds.x));
+    if (drag.edges & Bottom)
+      bounds.height = util::clamp(snap(bottom + delta.y) - bounds.y, 16.f, util::max(16.f, area.height - bounds.y));
+  }
+  drag.target = bounds;
+  if (event.type == MouseUp || event.leftButtonHeld == false) {
+    const auto type = drag.type;
+    m_drag.reset();
+    for (size_t i = 0; i < Tools.size(); ++i) {
+      m_buttons[i]->setPressed(false);
+      if (type == Tools[i] && m_buttons[i]->geometry().contains(pointer)) {
+        insert(type);
+        return true;
+      }
+    }
+    const bool commit = type.empty() ? delta != Vec2{} : area.contains(pointer);
+    if (commit)
+      place(bounds, type);
+  }
+  return true;
+}
+
+void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme) {
+  const auto& p = theme.palette;
+  const auto area = m_preview->rootWidget()->contentsRect();
+  auto* selected = m_preview->childAt(m_selected);
+  if (!selected && !m_drag)
+    return;
+  Rect bounds{};
+  if (m_drag) {
+    if (!m_drag->type.empty() && (!m_pointer || !area.contains(*m_pointer)))
+      return;
+    bounds = m_drag->target;
+    bounds.x += area.x;
+    bounds.y += area.y;
+  } else {
+    bounds = selected->geometry();
+  }
+  renderer.pushClipRect(area);
+  auto tint = p.accent;
+  tint.a = m_drag ? .22f : .08f;
+  renderer.drawRect(bounds, tint, p.accent, 3, 1.5f);
+  if (m_pointer && bounds.contains(*m_pointer))
+    renderer.requestCursor(Cursor::Shape::Move);
+  for (const auto handle : handles(bounds)) {
+    renderer.drawRect(handle.rect, p.accent, p.base, 2);
+    if ((m_drag && m_drag->edges == handle.edges) || (m_pointer && handle.rect.contains(*m_pointer)))
+      renderer.requestCursor(handle.cursor);
+  }
+  renderer.popClipRect();
 }
 
 bool LayoutEditor::load(const std::filesystem::path& path) {
@@ -211,6 +513,8 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled())
     return false;
+  if (designMode() && m_valid && !m_splitter->isDragging() && designEvent(event))
+    return true;
   if (event.type == KeyTab && (!m_source->isFocused() || event.shift))
     return FocusChain(*this).handleEvent(event);
   if (event.type == KeyEscape && m_source->isFocused()) {
@@ -246,6 +550,8 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   bool toolbar = false;
   for (auto* control : m_buttons) {
     const bool inside = control->geometry().contains(pointer) && control->isEnabled();
+    if (!control->isVisible())
+      continue;
     if ((event.type == KeyEnter || event.type == KeySpace) && control->isFocused() && control->isEnabled()) {
       control->click();
       return true;
@@ -267,7 +573,7 @@ bool LayoutEditor::handleEvent(const render::InputEvent& event) {
   const bool edited = m_source->handleEvent(event);
   if (edited && event.type != MouseDown)
     return true;
-  return m_preview->handleEvent(event) || edited || toolbar;
+  return (!designMode() && m_preview->handleEvent(event)) || edited || toolbar;
 }
 
 void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
@@ -275,6 +581,8 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
     return;
   renderer.pushClipRect(geometry());
   Widget::render(renderer, theme);
+  if (designMode() && m_valid)
+    paintSelection(renderer, theme);
   if (m_splitter->isHovered() || m_splitter->isDragging())
     renderer.requestCursor(Cursor::Shape::ResizeHorizontal);
   renderer.popClipRect();
@@ -287,18 +595,43 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto previewRect = m_preview->geometry();
   renderer.drawText({area.x, area.y + 4}, "Insert", p.textSecondary);
   renderer.drawText({sourceRect.x, sourceRect.y - 25}, "Layout JSON", p.textPrimary);
-  renderer.drawText({previewRect.x, previewRect.y - 25}, m_valid ? "Live preview" : "Last valid preview", p.textPrimary);
+  renderer.drawText({previewRect.x, previewRect.y - 25}, !m_valid ? "Last valid preview" : designMode() ? "Design surface" : "Live preview", p.textPrimary);
   renderer.drawRect(previewRect, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
-  const float y = previewRect.bottom() + 30;
-  const Rect log{previewRect.x, y, previewRect.width, util::max(0.f, sourceRect.bottom() - y)};
-  renderer.drawText({log.x, y - 24}, "Events", p.textPrimary);
-  renderer.drawRect(log, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
-  renderer.pushClipRect(log.inset(Margins::uniform(3)));
-  if (m_events.empty())
-    renderer.drawText({log.x + 10, y + 9}, "Interact with the preview to see events.", p.textSecondary);
-  for (size_t i = 0; i < m_events.size(); ++i)
-    renderer.drawText({log.x + 10, y + 9 + i * 24}, m_events[i], i == 0 ? p.accent : p.textSecondary);
-  renderer.popClipRect();
+  if (designMode()) {
+    if (snapToGrid() && m_valid) {
+      auto dot = p.textSecondary;
+      dot.a = .22f;
+      const auto area = m_preview->rootWidget()->contentsRect();
+      for (float y = Grid * 2; y < area.height; y += Grid * 2)
+        for (float x = Grid * 2; x < area.width; x += Grid * 2)
+          renderer.drawRectFilled({area.x + x, area.y + y, 1.5f, 1.5f}, dot);
+    }
+    std::string hint = "Drag a control here or select one to move it.";
+    if (auto* selected = m_preview->childAt(m_selected)) {
+      const auto origin = m_preview->rootWidget()->contentsRect().pos();
+      auto bounds = selected->geometry();
+      bounds.x -= origin.x;
+      bounds.y -= origin.y;
+      if (m_drag && m_drag->type.empty())
+        bounds = m_drag->target;
+      hint = std::format("{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}", selected->styleType(), bounds.x, bounds.y, bounds.width, bounds.height);
+    }
+    renderer.pushClipRect({previewRect.x, previewRect.bottom(), previewRect.width, 68});
+    renderer.drawText({previewRect.x, previewRect.bottom() + 10}, hint, p.textPrimary);
+    renderer.drawText({previewRect.x, previewRect.bottom() + 36}, "Arrows move by 1 px. Shift moves by 8 px.", p.textSecondary);
+    renderer.popClipRect();
+  } else {
+    const float y = previewRect.bottom() + 30;
+    const Rect log{previewRect.x, y, previewRect.width, util::max(0.f, sourceRect.bottom() - y)};
+    renderer.drawText({log.x, y - 24}, "Events", p.textPrimary);
+    renderer.drawRect(log, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
+    renderer.pushClipRect(log.inset(Margins::uniform(3)));
+    if (m_events.empty())
+      renderer.drawText({log.x + 10, y + 9}, "Interact with the preview to see events.", p.textSecondary);
+    for (size_t i = 0; i < m_events.size(); ++i)
+      renderer.drawText({log.x + 10, y + 9 + i * 24}, m_events[i], i == 0 ? p.accent : p.textSecondary);
+    renderer.popClipRect();
+  }
   renderer.drawText({area.x, area.bottom() - 21}, m_error.empty() ? "Layout valid" : m_error, m_error.empty() ? p.success : p.danger);
 }
 } // namespace glacier

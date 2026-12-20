@@ -59,4 +59,43 @@ int main() {
   assert(!editor->save(directory / "missing" / "form.json"));
   assert(std::filesystem::remove(file, ec));
   assert(std::filesystem::remove(directory, ec));
+
+  editor->setDesignMode(true);
+  assert(editor->designMode() && editor->snapToGrid());
+  const auto area = editor->preview().geometry();
+  const auto drag = [&](Vec2 start, Vec2 end) {
+    const std::string before(editor->source());
+    assert(editor->handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}));
+    assert(editor->handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}));
+    assert(editor->source() == before);
+    assert(editor->handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}));
+  };
+  const auto position = [&](int i) { return editor->preview().childAt(i)->geometry().pos() - area.pos(); };
+  drag({96, 56}, area.pos() + Vec2{51, 162});
+  assert(editor->isValid() && editor->preview().isCanvas());
+  assert(editor->selectedIndex() == 2 && (position(2) == Vec2{48, 160}));
+  assert(editor->undo() && editor->source() == layout && !editor->preview().isCanvas());
+  assert(editor->redo() && editor->preview().childCount() == 3);
+
+  editor->setSnapToGrid(false);
+  drag(area.pos() + Vec2{50, 162}, area.pos() + Vec2{83, 211});
+  assert((position(2) == Vec2{81, 209}));
+  assert(editor->handleEvent({.type = KeyRight}));
+  assert(editor->handleEvent({.type = KeyDown, .shift = true}));
+  assert((position(2) == Vec2{82, 217}));
+  const auto start = editor->preview().childAt(2)->geometry();
+  drag({start.right(), start.bottom()}, {start.right() + 23, start.bottom() + 6});
+  assert((editor->preview().childAt(2)->geometry().size() == Size{start.width + 23, start.height + 6}));
+  assert(editor->handleEvent({.type = KeyDelete}));
+  assert(editor->selectedIndex() == -1 && editor->preview().childCount() == 2);
+  assert(editor->undo() && editor->preview().childCount() == 3);
+  editor->setDesignMode(false);
+  lastEvent = {};
+  run = editor->preview().widget("run");
+  assert(run);
+  click = {.type = MouseDown, .x = run->geometry().x + 4, .y = run->geometry().y + 4, .button = 1};
+  editor->handleEvent(click);
+  click.type = MouseUp;
+  editor->handleEvent(click);
+  assert(lastEvent.action == "go");
 }
