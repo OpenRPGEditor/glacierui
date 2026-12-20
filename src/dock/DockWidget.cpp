@@ -1,0 +1,88 @@
+#include "glacier/dock/DockWidget.hpp"
+#include "glacier/util/Utilities.hpp"
+
+namespace glacier::dock {
+
+DockWidget::DockWidget(std::string title, Widget* parent)
+: Widget(parent, title)
+, m_title(std::move(title)) {}
+
+void DockWidget::setArea(DockArea area) {
+  if (m_area == area) {
+    return;
+  }
+  const bool wasFloating = isFloating();
+  m_area = area;
+  dockLocationChanged.emit(m_area);
+  if (wasFloating != isFloating()) {
+    floatingChanged.emit(isFloating());
+  }
+}
+
+Rect DockWidget::headerRect(const Rect& bounds) const noexcept {
+  const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
+  (void)body;
+  return header;
+}
+
+Rect DockWidget::contentRectFor(const Rect& bounds) const noexcept {
+  const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
+  (void)header;
+  return util::rectInset(body, Margins::uniform(StyleMetrics{}.framePaddingY));
+}
+
+void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, const Rect& bounds, bool drawWindowFrame) {
+  if (!isVisible()) {
+    return;
+  }
+  if (drawWindowFrame) {
+    if (isFloating()) {
+      renderer.drawDropShadow(bounds, theme.metrics.cornerRadius);
+    }
+    renderer.drawRect(bounds, theme.palette.surface, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
+  } else {
+    renderer.drawRectFilled(bounds, theme.palette.surface, 0.0f);
+  }
+
+  const Rect header = headerRect(bounds);
+  renderer.drawTitleBar(header, drawWindowFrame ? theme.metrics.cornerRadius : 0.f);
+  const Size titleSize = renderer.measureText(m_title);
+  const Vec2 titlePos{
+      header.x + 8.0f,
+      util::centerTextInRect(header, titleSize, 0.0f, 0.0f).y,
+  };
+  const bool canToggle = header.width >= 72.f && (isFloating() || areaAllowed(m_allowedAreas, DockArea::Floating));
+  const float reserved = canToggle ? 24.f : 0.f;
+  renderer.pushClipRect({header.x, header.y, header.width - reserved, header.height});
+  renderer.drawText(titlePos, m_title, theme.palette.textPrimary);
+  renderer.popClipRect();
+
+  if (canToggle) {
+    const Rect icon{header.right() - 18.f, header.y + 7.f, 11.f, 10.f};
+    if (isFloating()) {
+      renderer.drawRectBorder(icon, theme.palette.textPrimary, 1.f);
+      renderer.drawRectFilled({icon.x, icon.y, 4.f, icon.height}, theme.palette.accent);
+    } else {
+      renderer.drawRectBorder({icon.x + 2.f, icon.y - 2.f, icon.width, icon.height}, theme.palette.textSecondary, 1.f);
+      renderer.drawRect(icon, theme.palette.surfaceHover, theme.palette.textPrimary, 0.f, 1.f);
+    }
+  }
+
+  if (m_content) {
+    const Rect contentRect = contentRectFor(bounds);
+    renderer.pushClipRect(contentRect);
+    m_content->setGeometry(contentRect);
+    m_content->render(renderer, theme);
+    renderer.popClipRect();
+  }
+}
+
+void DockWidget::render(render::Renderer& renderer, const Theme& theme) {
+  if (!isVisible()) {
+    return;
+  }
+  const Rect bounds = isFloating() ? m_floatingBounds : geometry();
+  renderInBounds(renderer, theme, bounds, true);
+}
+
+} // namespace glacier::dock

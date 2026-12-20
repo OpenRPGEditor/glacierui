@@ -1,0 +1,155 @@
+#include "../Graphics.hpp"
+#include "ShaderCache.hpp"
+#include "ShaderCompiler.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <epoxy/gl.h>
+
+namespace glacier::render {
+namespace {
+class OpenGL final : public Graphics {
+  Surface& window;
+  GLuint program = 0, vao = 0, buffers[4]{};
+  unsigned width = 0, height = 0;
+
+  void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
+    auto shader = glCreateShader(type);
+    if (specialize) {
+      glShaderBinary(1, &shader, GL_SHADER_BINARY_FORMAT_SPIR_V, binary.data(), binary.size_bytes());
+      glSpecializeShaderARB(shader, "main", 0, nullptr, nullptr);
+    } else {
+      glShaderSource(shader, 1, &source, nullptr);
+      glCompileShader(shader);
+    }
+    glAttachShader(program, shader);
+    glDeleteShader(shader);
+  }
+
+public:
+  explicit OpenGL(Surface& s)
+  : window(s) {
+    window.current();
+    bool specialize = epoxy_has_gl_extension("GL_ARB_gl_spirv") && !std::getenv("GLACIER_FORCE_GLSL");
+    std::string identity(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
+    identity += reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::OpenGL);
+    const auto fragment = compileShader(ShaderStageKind::Fragment, ShaderTarget::OpenGL);
+    if (specialize) {
+      program = glCreateProgram();
+      attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, true);
+      attach(GL_FRAGMENT_SHADER, fragment.source.c_str(), fragment.spirv, true);
+      glLinkProgram(program);
+      GLint ok;
+      glGetProgramiv(program, GL_LINK_STATUS, &ok);
+      if (!ok) {
+        glDeleteProgram(program);
+        specialize = false;
+      } else {
+        fprintf(stderr, "GlacierUI GL %s (SPIR-V%s)\n", glGetString(GL_RENDERER), vertex.cached && fragment.cached ? " cache" : "");
+      }
+    }
+    if (!specialize) {
+      ShaderCache fallback("gl-glsl", identity + vertex.source + fragment.source, vertex.spirv, fragment.spirv);
+      auto bytes = fallback.load();
+      GLint linked = 0;
+      if (bytes.size() > 4) {
+        GLenum format;
+        memcpy(&format, bytes.data(), 4);
+        program = glCreateProgram();
+        glProgramBinary(program, format, bytes.data() + 4, GLsizei(bytes.size() - 4));
+        glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (!linked) {
+          glDeleteProgram(program);
+        }
+      }
+      while (!linked) {
+        program = glCreateProgram();
+        glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+        attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, specialize);
+        attach(GL_FRAGMENT_SHADER, fragment.source.c_str(), fragment.spirv, specialize);
+        glLinkProgram(program);
+        GLint ok;
+        glGetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (ok) {
+          GLint length;
+          glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &length);
+          if (length > 0) {
+            bytes.resize(length + 4);
+            GLenum format;
+            glGetProgramBinary(program, length, &length, &format, bytes.data() + 4);
+            memcpy(bytes.data(), &format, 4);
+            fallback.store(bytes);
+          }
+          break;
+        }
+        glDeleteProgram(program);
+        throw std::runtime_error("OpenGL UI shader link failed");
+      }
+      fprintf(stderr, "GlacierUI GL %s (%s)\n", glGetString(GL_RENDERER), linked ? "cache" : specialize ? "SPIR-V" : "GLSL");
+    }
+    glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+    glGenBuffers(4, buffers);
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[0]);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex2D), nullptr);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex2D), (void*)offsetof(Vertex2D, uv));
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex2D), (void*)offsetof(Vertex2D, colorABGR));
+    for (int i = 0; i < 3; i++) {
+      glEnableVertexAttribArray(i);
+    }
+  }
+
+  ~OpenGL() {
+    window.current();
+    glDeleteVertexArrays(1, &vao);
+    glDeleteBuffers(4, buffers);
+    glDeleteProgram(program);
+  }
+
+  void render(const Frame& f, unsigned w, unsigned h) override {
+    window.current();
+    width = w;
+    height = h;
+    glViewport(0, 0, w, h);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(f.clear.r, f.clear.g, f.clear.b, f.clear.a);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_BLEND);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glEnable(GL_SCISSOR_TEST);
+    glUseProgram(program);
+    glBindVertexArray(vao);
+    glBufferData(GL_ARRAY_BUFFER, f.vertices.size() * sizeof(Vertex2D), f.vertices.data(), GL_STREAM_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, f.indices.size(), f.indices.data(), GL_STREAM_DRAW);
+    glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffers[2]);
+    glBufferData(GL_SHADER_STORAGE_BUFFER, f.pixels.size() * 4, f.pixels.data(), GL_STREAM_DRAW);
+    for (auto& b : f.batches) {
+      auto t = f.textures.at(b.texture);
+      glBindBufferBase(GL_UNIFORM_BUFFER, 1, buffers[3]);
+      glBufferData(GL_UNIFORM_BUFFER, sizeof(t), &t, GL_STREAM_DRAW);
+      glScissor(b.x, h - b.y - b.h, b.w, b.h);
+      glDrawElements(GL_TRIANGLES, b.count, GL_UNSIGNED_INT, reinterpret_cast<void*>(size_t(b.first) * 4));
+    }
+  }
+
+  void present() override {
+    window.current();
+    window.swap();
+  }
+
+  bool read(std::vector<uint8_t>& p) override {
+    window.current();
+    size_t stride = width * 4;
+    p.resize(stride * height);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());
+    for (unsigned y = 0; y < height / 2; y++) {
+      std::swap_ranges(p.begin() + stride * y, p.begin() + stride * (y + 1), p.begin() + stride * (height - y - 1));
+    }
+    return glGetError() == GL_NO_ERROR;
+  }
+};
+} // namespace
+
+std::unique_ptr<Graphics> createGL(Surface& s) { return std::make_unique<OpenGL>(s); }
+} // namespace glacier::render

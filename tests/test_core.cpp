@@ -1,0 +1,748 @@
+#include "glacier/Glacier.hpp"
+#include "TestSupport.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+int main() try {
+  useHeadlessDefaults();
+  using namespace glacier;
+
+  {
+    using namespace std::chrono_literals;
+    const FrameClock::time_point start{};
+    Transition<float> fade;
+    CHECK(fade.sample(0.f, start, 100) == 0.f);
+    CHECK(fade.sample(1.f, start, 100) == 0.f);
+    CHECK(fade.sample(1.f, start + 50ms, 100) == .5f);
+    CHECK(fade.sample(0.f, start + 50ms, 100) == .5f);
+    CHECK(fade.sample(0.f, start + 100ms, 100) == .25f);
+    CHECK(fade.sample(0.f, start + 150ms, 100) == 0.f);
+    CHECK(fade.sample(1.f, start + 150ms, 0) == 1.f);
+  }
+
+  // 1. Signal & ScopedConnection safety
+  Signal<int> onValue;
+  int received = 0;
+  {
+    auto scoped = onValue.connectScoped([&](int v) { received += v; });
+    onValue.emit(10);
+    CHECK(received == 10);
+  }
+  onValue.emit(25);
+  CHECK(received == 10);
+
+  // 2. Object ownership tree & lookup
+  Object root(nullptr, "root");
+  auto* child = root.emplaceChild<Object>(nullptr, "child");
+  auto* leaf = child->emplaceChild<PushButton>("Save");
+  leaf->setObjectName("saveBtn");
+  CHECK(root.findChild("saveBtn") == leaf);
+
+  // 3. PushButton signal emission
+  bool clicked = false;
+  auto clickConn = leaf->clicked.connectScoped([&]() { clicked = true; });
+  leaf->click();
+  CHECK(clicked);
+
+  // 4. VBoxLayout & GridLayout geometry
+  Window window("Test", {0.0f, 0.0f, 300.0f, 200.0f});
+  auto* vbox = window.setLayout<VBoxLayout>();
+  vbox->setMargins(Margins::uniform(10.0f));
+  vbox->setSpacing(6.0f);
+
+  auto* lbl = window.emplaceChild<Label>("Title");
+  auto* btn = window.emplaceChild<PushButton>("OK");
+  vbox->addWidget(lbl);
+  vbox->addStretch(1);
+  vbox->addWidget(btn);
+
+  window.setGeometry({0.0f, 0.0f, 300.0f, 200.0f});
+  CHECK(lbl->geometry().x == 10.0f);
+  CHECK(std::fabs(lbl->geometry().width - 280.0f) < 0.01f);
+
+  Widget gridHost;
+  auto* grid = gridHost.setLayout<GridLayout>();
+  grid->setMargins(Margins::uniform(0.0f));
+  grid->setSpacing(4.0f);
+  auto* a = gridHost.emplaceChild<Label>("A");
+  auto* b = gridHost.emplaceChild<LineEdit>("B");
+  grid->addWidget(a, 0, 0);
+  grid->addWidget(b, 0, 1);
+  gridHost.setGeometry({0.0f, 0.0f, 300.0f, 40.0f});
+  CHECK(b->geometry().x > a->geometry().right());
+
+  // 5. Widget state & signals
+  CheckBox cb("Active");
+  bool toggledValue = false;
+  auto cbConn = cb.toggled.connectScoped([&](bool v) { toggledValue = v; });
+  cb.setChecked(true);
+  CHECK(cb.isChecked() && toggledValue);
+
+  Slider slider(0.0f, 10.0f, 5.0f);
+  slider.setValue(99.0f);
+  CHECK(std::fabs(slider.value() - 10.0f) < 0.001f);
+
+  ComboBox combo;
+  combo.addItem("One");
+  combo.addItem("Two");
+  combo.setCurrentIndex(1);
+  CHECK(combo.currentText() == "Two");
+
+  // 6. Glacial default theme + snowfield light preset
+  const Theme glacierTheme = Theme::defaultTheme();
+  const Theme lightTheme = Theme::light();
+  CHECK(glacierTheme.palette.windowBg == Theme::dark().palette.windowBg);
+  CHECK(glacierTheme.palette.accent == Theme::glacier().palette.accent);
+  CHECK(glacierTheme.palette.windowBg != lightTheme.palette.windowBg);
+
+  for (const auto& palette : {glacierTheme.palette, lightTheme.palette}) {
+    CHECK(util::colorContrastRatio(palette.textPrimary, palette.base) >= 4.5f);
+    CHECK(util::colorContrastRatio(palette.textSecondary, palette.surface) >= 4.5f);
+    CHECK(util::colorContrastRatio(palette.accentText, palette.accent) >= 4.5f);
+  }
+
+  // 7. Glacier utility helpers (non-rendering)
+  CHECK(util::hashString("glacier_btn") == util::hashString("glacier_btn"));
+  const std::uint32_t packed = util::packColorABGR32(glacierTheme.palette.accent);
+  const Color unpacked = util::unpackColorABGR32(packed);
+  CHECK(std::fabs(unpacked.r - glacierTheme.palette.accent.r) < 0.01f);
+  util::TextFilter filter("ice");
+  CHECK(filter.passFilter("Glacier Ice Theme"));
+  CHECK(!filter.passFilter("Desert Sand"));
+
+  // 8. Default SDL3 backend + separate GPU primitives
+  render::RendererConfig cfg{};
+  CHECK(cfg.backend == render::BackendType::SDL3);
+  cfg.initialWidth = 800;
+  cfg.initialHeight = 600;
+  cfg.windowTitle = "UnitTestWindow";
+
+  render::Renderer defaultRenderer(cfg);
+  CHECK(defaultRenderer.device().backendType() == render::BackendType::SDL3);
+  CHECK(defaultRenderer.window().width() == 800 && defaultRenderer.window().height() == 600);
+  CHECK(defaultRenderer.vertexBuffer().type() == render::BufferType::Vertex);
+  CHECK(defaultRenderer.indexBuffer().type() == render::BufferType::Index);
+  CHECK(defaultRenderer.uniformBuffer().type() == render::BufferType::Uniform);
+  CHECK(defaultRenderer.uiShaderProgram().isLinked());
+  CHECK(defaultRenderer.uiPipeline().shaderProgram() == &defaultRenderer.uiShaderProgram());
+  CHECK(defaultRenderer.whiteTexture().width() == 1 && defaultRenderer.whiteTexture().height() == 1);
+
+  defaultRenderer.beginFrame(glacierTheme);
+  window.render(defaultRenderer, glacierTheme);
+  defaultRenderer.endFrame();
+
+  const auto& stats = defaultRenderer.lastFrameStats();
+  CHECK(stats.drawCalls > 0);
+  CHECK(stats.indexCount >= stats.drawCalls * 3);
+  CHECK(stats.bufferUploads >= 3);
+
+  {
+    std::string order;
+    auto& target = defaultRenderer.window();
+    using enum render::RenderStage;
+    target.schedule({Overlay, [&](auto&, auto&) { order += 'b'; }});
+    target.schedule({AfterPresent, [&](auto&, auto&) { order += 'd'; }});
+    target.schedule({Background, [&](auto&, auto& win) {
+                       order += 'a';
+                       win.schedule({Background, [&](auto&, auto&) { order += 'c'; }});
+                     }});
+    defaultRenderer.beginFrame(glacierTheme);
+    defaultRenderer.endFrame(false);
+    CHECK(order == "ab");
+    defaultRenderer.beginFrame(glacierTheme);
+    defaultRenderer.endFrame();
+    CHECK(order == "abcd");
+  }
+
+  {
+    using enum render::InputEventType;
+    Widget panel;
+    auto* first = panel.emplaceChild<RadioButton>("Stereo");
+    auto* second = panel.emplaceChild<RadioButton>("Mono");
+    auto* disabled = panel.emplaceChild<PushButton>("Disabled");
+    disabled->setEnabled(false);
+    auto* dial = panel.emplaceChild<Dial>();
+    auto* bar = panel.emplaceChild<ScrollBar>(Orientation::Horizontal);
+    FocusChain chain(panel);
+    const auto key = [&](render::InputEventType type, bool shift = false) { return chain.handleEvent(defaultRenderer, {.type = type, .shift = shift}); };
+    CHECK(key(KeyTab) && chain.current() == first);
+    CHECK(key(KeySpace) && first->isChecked());
+    CHECK(key(KeyRight) && second->isChecked() && !first->isChecked());
+    CHECK(key(KeyTab) && chain.current() == dial);
+    CHECK(key(KeyEnd) && dial->value() == dial->maximum());
+    CHECK(key(KeyLeft) && dial->value() == 99);
+    CHECK(key(KeyTab) && chain.current() == bar);
+    CHECK(key(KeyTab, true) && chain.current() == dial);
+    CHECK(key(KeyHome) && dial->value() == dial->minimum());
+
+    ActionGroup modes;
+    Action one("One"), two("Two");
+    modes.addAction(&one);
+    modes.addAction(&two);
+    one.trigger();
+    two.trigger();
+    CHECK(!one.isChecked() && modes.checkedAction() == &two);
+    one.setDecoration("Ctrl+1");
+    CHECK(one.decorationText() == "Ctrl+1");
+    MenuBar menus;
+    auto* menu = menus.addMenu("Mode");
+    menu->addAction(&one);
+    menu->addAction(&two);
+    CHECK(menus.handleKey({.type = KeyMenu}));
+    CHECK(menus.handleKey({.type = KeyEnter}));
+    CHECK(menus.openMenuIndex() == -1 && modes.checkedAction() == &one);
+  }
+
+  // 9. Drop-in custom backend registration test
+  render::BackendRegistry::instance().registerBackend(render::BackendType::Custom, "MockDropIn", []() { return std::make_unique<render::NullRenderDevice>(); });
+
+  render::RendererConfig customCfg{};
+  customCfg.backend = render::BackendType::Custom;
+  customCfg.customBackendName = "MockDropIn";
+  render::Renderer customRenderer(customCfg);
+  CHECK(customRenderer.device().backendType() == render::BackendType::Null);
+
+  // 10. Modular Hi-DPI / DisplayMetrics across macOS, Wayland, X11, Windows
+  const auto macRetina = render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.0f, render::PlatformKind::MacOS);
+  CHECK(std::fabs(macRetina.effectiveContentScale() - 2.0f) < 0.001f);
+  CHECK(std::fabs(macRetina.framebufferScale().x - 2.0f) < 0.001f);
+  const Vec2 px = macRetina.logicalToPixel(Vec2{100.0f, 50.0f});
+  CHECK(std::fabs(px.x - 200.0f) < 0.001f && std::fabs(px.y - 100.0f) < 0.001f);
+  const Vec2 back = macRetina.pixelToLogical(px);
+  CHECK(std::fabs(back.x - 100.0f) < 0.001f && std::fabs(back.y - 50.0f) < 0.001f);
+
+  const auto waylandFrac = render::DisplayMetrics::computeFromPlatform(1280, 720, 1920, 1080, 1.5f, 1.5f, render::PlatformKind::Wayland);
+  CHECK(std::fabs(waylandFrac.effectiveContentScale() - 1.5f) < 0.001f);
+
+  const auto x11Dpi = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.75f, render::PlatformKind::X11);
+  CHECK(std::fabs(x11Dpi.effectiveContentScale() - 1.75f) < 0.001f);
+
+  const auto winPerMon = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.25f, render::PlatformKind::Windows);
+  CHECK(std::fabs(winPerMon.effectiveContentScale() - 1.25f) < 0.001f);
+
+  const auto physOnly = render::DisplayMetrics::computeFromPlatform(1280, 720, 2560, 1440, 2.0f, 1.5f, render::PlatformKind::MacOS, render::HiDpiMode::PhysicalPixels);
+  CHECK(std::fabs(physOnly.effectiveContentScale() - 1.0f) < 0.001f);
+  CHECK(defaultRenderer.window().displayMetrics().platform == render::PlatformKind::Headless);
+  defaultRenderer.window().setHiDpiMode(render::HiDpiMode::DisplayScaleOnly);
+  CHECK(defaultRenderer.window().displayMetrics().mode == render::HiDpiMode::DisplayScaleOnly);
+  const auto zoomedWin = render::DisplayMetrics::computeFromPlatform(1280, 720, 1280, 720, 1.0f, 1.0f, render::PlatformKind::X11, render::HiDpiMode::Auto, 1.5f);
+  CHECK(std::fabs(zoomedWin.effectiveRenderScale().x - 1.5f) < 0.001f);
+  CHECK(std::fabs(zoomedWin.logicalViewportWidth() - (1280.0f / 1.5f)) < 0.5f);
+
+  // 11. Default application font
+  FontManager fonts;
+  CHECK(fonts.defaultFont().family == FontManager::FLAGSHIP_FAMILY);
+  CHECK(fonts.defaultFont().assetPath == FontManager::FLAGSHIP_PATH);
+  CHECK(fonts.defaultHinting() == FontHinting::Full);
+  CHECK(fontHintingName(fonts.defaultHinting()) == "Full");
+
+  CHECK(fonts.defaultFont().family == "Noto Sans");
+  CHECK(fonts.findFont("Noto Sans", FontWeight::Bold, true)->italic);
+  CHECK(fonts.measureText("WWW").width > fonts.measureText("iii").width);
+  const auto ligature = fonts.shape("ffi");
+  ShapingOptions options;
+  options.features = {"liga=0"};
+  CHECK(ligature.usedHarfBuzz && ligature.glyphs.size() < fonts.shape("ffi", fonts.defaultFont(), options).glyphs.size());
+  CHECK(ligature.glyphs.front().cluster == 0);
+  const auto mixed = fonts.shape("Aسلامසි");
+  CHECK(mixed.glyphs.front().faceId != mixed.glyphs.back().faceId);
+  for (const auto& glyph : mixed.glyphs) {
+    CHECK(glyph.glyphId != 0);
+    CHECK(!fonts.rasterize(glyph, fonts.defaultFont()).coverage.empty());
+  }
+  // Reference clusters shaped directly with HarfBuzz and the bundled Noto Sans Sinhala Regular.
+  CHECK(fonts.registerFont({.family = "Noto Sans Sinhala", .assetPath = "assets/fonts/NotoSansSinhala-Regular.ttf"}));
+  const auto checkSinhala = [&](std::string_view text, std::initializer_list<unsigned> glyphs) {
+    for (float scale : {1.f, 1.75f, 2.f}) {
+      auto font = fonts.defaultFont();
+      font.pointSize *= scale;
+      const auto run = fonts.shape(text, font);
+      CHECK(run.script == TextScript::Sinhala);
+      CHECK(run.usedHarfBuzz && run.direction == TextDirection::LeftToRight);
+      CHECK(run.glyphs.size() == glyphs.size());
+      auto expected = glyphs.begin();
+      for (const auto& glyph : run.glyphs) {
+        CHECK(glyph.cluster == 0);
+        CHECK(glyph.glyphId == *expected);
+        ++expected;
+        CHECK(glyph.faceId != mixed.glyphs.front().faceId);
+        CHECK(!fonts.rasterize(glyph, font).coverage.empty());
+      }
+    }
+  };
+  checkSinhala("ශ්‍රී", {58, 130, 96});
+  checkSinhala("ක්‍ර", {23, 130});
+  checkSinhala("කෙ", {114, 23});
+  checkSinhala("කො", {114, 23, 82});
+  checkSinhala("කෞ", {114, 23, 120});
+  checkSinhala("කු", {209});
+  for (const auto& glyph : fonts.shape("UI ආයුබෝවන්! ශ්‍රී ලංකාව • සිංහල භාෂාව").glyphs) {
+    CHECK(glyph.glyphId != 0);
+  }
+  auto custom = fonts.defaultFont();
+  custom.family = "Custom";
+  CHECK(fonts.registerFont(custom));
+  custom.pointSize = 24;
+  CHECK(fonts.setDefaultFont(custom));
+  CHECK(fonts.measureText("ffi").width > ligature.totalAdvance);
+  CHECK(!fonts.removeFamily("Custom"));
+  CHECK(fonts.setDefaultFont(FontDescriptor{}));
+  CHECK(fonts.removeFamily("Custom"));
+  custom.assetPath = "missing-font.ttf";
+  CHECK(!fonts.registerFont(custom));
+  CHECK(!fonts.setFallbackFamilies({"Unknown"}));
+  CHECK(fonts.setFallbackFamilies({}));
+  CHECK(fonts.shape("氷").glyphs.front().glyphId == 0);
+
+  const auto checkImage = Image::loadPNG("assets/icons/apply.png");
+  CHECK(!checkImage.isNull() && checkImage.width() == 64);
+  CHECK(Image::loadPNG("missing.png").isNull());
+  CHECK(Image::fromRGBA8(2, 2, {}).isNull());
+  PushButton iconButton;
+  iconButton.setIcon(checkImage);
+  CHECK(iconButton.sizeHint() == (Size{28, 28}));
+  iconButton.setIconSize({32, 32});
+  CHECK(iconButton.sizeHint() == (Size{44, 44}));
+  iconButton.setText("Confirm selection");
+  const auto combined = iconButton.sizeHint();
+  iconButton.setIcon({});
+  CHECK(combined.width == iconButton.sizeHint().width + 38);
+  Theme sheetTheme = Theme::dark();
+  CHECK(sheetTheme.setStyleSheet(R"(
+    PushButton, Label {
+      color: #fff;
+    }
+
+    PushButton#commit:hover {
+      background: #08c;
+      border: 2px solid #112233;
+      border-radius: 6px;
+    }
+
+    PushButton {
+      background: #111;
+    }
+  )"));
+  iconButton.setObjectName("commit");
+  CHECK(iconButton.styled(sheetTheme, "PushButton", {}).background.toABGR32() == Color::fromHex(0x111111).toABGR32());
+  iconButton.setHovered(true);
+  auto style = iconButton.styled(sheetTheme, "PushButton", {});
+  CHECK(style.background.toABGR32() == Color::fromHex(0x0088cc).toABGR32());
+  CHECK(style.border.toABGR32() == Color::fromHex(0x112233).toABGR32());
+  CHECK(style.radius == 6 && style.borderWidth == 2);
+  CHECK(iconButton.setStyleSheet("border-radius: 3px;"));
+  CHECK(!iconButton.setStyleSheet("border-radius: -4px;"));
+  CHECK(iconButton.styled(sheetTheme, "PushButton", {}).radius == 3);
+  CHECK(iconButton.setStyleSheet(""));
+  CHECK(iconButton.styled(sheetTheme, "PushButton", {}).radius == 6);
+
+  {
+    Widget panel;
+    auto* group = panel.emplaceChild<GroupBox>("Scope");
+    auto* direct = group->emplaceChild<PushButton>("Direct");
+    auto* nested = group->emplaceChild<Widget>()->emplaceChild<PushButton>("Nested");
+    auto* outside = panel.emplaceChild<PushButton>("Outside");
+    group->registerStyleProperty("outline", [](std::span<const CssToken> tokens) -> StyleSheet::Handler {
+      if (tokens.size() != 1 || tokens.front().kind != CssKind::String) {
+        return {};
+      }
+      return [](ControlStyle& style) { style.borderWidth = 4; };
+    });
+    CHECK(group->setStyleSheet(R"css(
+      GroupBox AbstractButton {
+        border-radius: 8px;
+      }
+
+      GroupBox > PushButton {
+        outline: "solid; icy";
+      }
+    )css"));
+    const auto resolve = [&](Widget* widget) { return widget->styled(sheetTheme, widget->styleType(), {}); };
+    CHECK(resolve(direct).radius == 8 && resolve(direct).borderWidth == 4);
+    CHECK(resolve(nested).radius == 8 && resolve(nested).borderWidth == 0);
+    CHECK(resolve(outside).radius == 0);
+    CHECK(direct->setStyleSheet("border-radius: 2px;"));
+    CHECK(resolve(direct).radius == 2);
+    CHECK(!group->setStyleSheet("PushButton { outline: /* unfinished"));
+    CHECK(resolve(direct).borderWidth == 4);
+  }
+
+  // 12. Qt Core: Variant, Property, Action, UndoStack, Timer, Settings
+  Variant vStr(std::string("Glacier"));
+  CHECK(vStr.isValid() && vStr.valueOr<std::string>({}) == "Glacier");
+
+  Property<int> prop(5);
+  int propSeen = 0;
+  auto propConn = prop.changed.connectScoped([&](const int& val) { propSeen = val; });
+  prop.setValue(42);
+  CHECK(propSeen == 42);
+
+  Action saveAct("Save");
+  saveAct.setShortcut("Ctrl+S");
+  bool actTriggered = false;
+  auto actConn = saveAct.triggered.connectScoped([&](bool) { actTriggered = true; });
+  saveAct.trigger();
+  CHECK(actTriggered);
+
+  struct IncCmd final : UndoCommand {
+    int& target;
+
+    explicit IncCmd(int& t)
+    : UndoCommand("Inc")
+    , target(t) {}
+
+    void undo() override { --target; }
+
+    void redo() override { ++target; }
+  };
+
+  int counter = 0;
+  UndoStack undoStack;
+  undoStack.push(std::make_unique<IncCmd>(counter));
+  CHECK(counter == 1 && undoStack.canUndo());
+  undoStack.undo();
+  CHECK(counter == 0 && undoStack.canRedo());
+  undoStack.redo();
+  CHECK(counter == 1);
+
+  Timer timer(0.5);
+  int ticks = 0;
+  auto tConn = timer.timeout.connectScoped([&]() { ++ticks; });
+  timer.start();
+  timer.tick(0.6);
+  CHECK(ticks == 1);
+
+  Settings settings;
+  settings.setValue("theme", "glacier");
+  Settings loaded;
+  loaded.deserialize(settings.serialize());
+  CHECK(loaded.value("theme") == "glacier");
+
+  {
+    using enum render::InputEventType;
+    using Area = ToolBar::Area;
+    ToolBarManager tools;
+    auto& first = tools.addToolBar("First");
+    auto& second = tools.addToolBar("Second");
+    auto& bottom = tools.addToolBar("Bottom", Area::Bottom);
+    auto& left = tools.addToolBar("Left", Area::Left);
+    auto& right = tools.addToolBar("Right", Area::Right);
+    const Rect workspace{10, 26, 800, 600};
+    const auto free = tools.layoutIn(workspace);
+    CHECK(first.geometry().right() < second.geometry().x);
+    CHECK(free.y == first.geometry().bottom() && free.bottom() == bottom.geometry().y);
+    CHECK(free.x == left.geometry().right() && free.right() == right.geometry().x);
+    const auto mouse = [&](render::InputEventType type, float x, float y) { return tools.handleEvent(defaultRenderer, {.type = type, .x = x, .y = y, .button = 1}); };
+    CHECK(mouse(MouseDown, second.geometry().x + 5, 40));
+    CHECK(mouse(MouseMove, 12, 40));
+    const auto preview = second.dropPreview();
+    CHECK(preview.x == workspace.x && first.geometry().x == workspace.x);
+    CHECK(mouse(MouseUp, 12, 40));
+    CHECK(second.geometry() == preview && second.geometry().right() < first.geometry().x);
+    CHECK(tools.layoutIn({10, 26, 110, 600}).y > free.y);
+    first.setVisible(false);
+    CHECK(tools.layoutIn(workspace) == free);
+    CHECK(mouse(MouseDown, 15, 40));
+    CHECK(mouse(MouseMove, 300, 610));
+    const auto lower = second.dropPreview();
+    CHECK(mouse(MouseUp, 300, 610));
+    CHECK(second.dockArea() == Area::Bottom && second.geometry() == lower);
+    CHECK(tools.removeToolBar(bottom));
+    CHECK(tools.toolBars().size() == 4);
+  }
+
+  // 13. Extra Qt widgets: SpinBox, ProgressBar, Splitter, TreeView, TableView, MenuBar, ToolBar, StatusBar, Dialog
+  SpinBox spin(0, 10, 3);
+  spin.setGeometry({0.0f, 0.0f, 140.0f, 28.0f});
+  CHECK(spin.plusButtonRect().bottom() == spin.minusButtonRect().y);
+  CHECK(spin.plusButtonRect().right() == spin.geometry().right());
+  CHECK(!spin.handleClick({10.0f, 14.0f}));
+  CHECK(spin.value() == 3);
+  spin.stepUp();
+  CHECK(spin.value() == 4);
+
+  ProgressBar progress(0.0f, 100.0f, 50.0f);
+  CHECK(std::fabs(progress.progress() - 0.5f) < 0.001f);
+
+  TreeView tree;
+  tree.addRootItem("Scene").children.push_back(TreeNode{"Player", true, {}});
+  tree.setSelectedRow(1);
+  CHECK(tree.selectedRow() == 1);
+  tree.setBranchRadius(-1.f);
+  CHECK(tree.branchRadius() == 0.f);
+  tree.setBranchRadius(100.f);
+  CHECK(tree.branchRadius() == TreeView::kRowHeight * .5f);
+  tree.setBranchRadius(6.f);
+  CHECK(tree.branchRadius() == 6.f);
+  tree.setGeometry({0, 0, 200, 160});
+  tree.roots()[0].children[0].children.push_back(TreeNode{"Sword"});
+  tree.roots()[0].children[0].children[0].children.push_back(TreeNode{"Gem"});
+  tree.roots()[0].children.push_back(TreeNode{"Camera"});
+  CHECK(tree.rowLabel(3) == "Gem" && tree.rowLabel(4) == "Camera");
+  CHECK(tree.rowLabel(2) == "Sword" && tree.rowAt({50, 50}) == 2);
+  CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Camera" && tree.rowLabel(3).empty());
+  CHECK(tree.handleClick({29, 34}) && tree.rowLabel(2) == "Sword");
+
+  TableView table;
+  table.setHeaders({"Key", "Value"});
+  table.addRow({"Font", "Noto Sans"});
+  table.setSelectedRow(0);
+  CHECK(table.rowCount() == 1 && table.selectedRow() == 0);
+
+  Dialog dlg("Confirm");
+  bool accepted = false;
+  auto dConn = dlg.accepted.connectScoped([&]() { accepted = true; });
+  dlg.accept();
+  CHECK(accepted && dlg.result() == DialogCode::Accepted);
+
+  // 14. Multi-window & Docking manager
+  dock::WindowManager winMgr(defaultRenderer.device());
+  dock::DockManager dockMgr;
+  Widget central;
+  dock::DockWidget leftDock("Hierarchy");
+  dock::DockWidget rightDock("Inspector");
+  dock::DockWidget bottomDock("Console");
+  dockMgr.setCentralWidget(&central);
+  dockMgr.addDockWidget(&leftDock, dock::DockArea::Left);
+  dockMgr.addDockWidget(&rightDock, dock::DockArea::Right);
+  dockMgr.addDockWidget(&bottomDock, dock::DockArea::Bottom);
+  dockMgr.layout({0.0f, 0.0f, 1280.0f, 720.0f});
+  CHECK(central.geometry().x > 0.0f && central.geometry().width > 0.0f);
+
+  dockMgr.floatDockWidget(&rightDock, {100.0f, 100.0f, 320.0f, 240.0f}, &winMgr);
+  CHECK(rightDock.isFloating());
+  CHECK(winMgr.windowCount() == 1);
+  CHECK(dockMgr.hasNativeFloatingWindow(&rightDock));
+  CHECK(dockMgr.floatingWindowFor(&rightDock) != nullptr);
+
+  Settings dockSettings;
+  dockMgr.saveLayout(dockSettings);
+  dockMgr.redockWidget(&rightDock, dock::DockArea::Left);
+  CHECK(winMgr.windowCount() == 0);
+  dockMgr.restoreLayout(dockSettings);
+  CHECK(rightDock.isFloating());
+  CHECK(winMgr.windowCount() == 1);
+
+  {
+    using namespace glacier::dock;
+    using enum render::InputEventType;
+    DockManager manager;
+    DockWidget a("Alpha"), b("Beta"), c("Gamma"), d("Delta");
+    Widget editor;
+    manager.setCentralWidget(&editor);
+    manager.addDockWidget(&a, DockArea::Left);
+    manager.addDockWidget(&b, DockArea::Right);
+    manager.layout({10, 50, 1000, 600});
+    const auto mouse = [&](render::InputEventType type, Vec2 point) { return manager.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1}); };
+    CHECK(mouse(MouseDown, {40, 60}));
+    CHECK(mouse(MouseMove, {1000, 300}));
+    CHECK(manager.isDragging());
+    const auto preview = manager.dropPreview();
+    CHECK(preview.width > 0 && preview.y > b.geometry().y);
+    CHECK(mouse(MouseUp, {1000, 300}));
+    CHECK(a.area() == DockArea::Right && a.geometry() == preview);
+    CHECK(manager.splitDockWidget(&b, &c, DockArea::Left));
+    CHECK(c.geometry().right() < b.geometry().x);
+    CHECK(manager.tabifyDockWidget(&c, &d));
+    CHECK(manager.isDockActive(&d) && !manager.isDockActive(&c));
+    const auto box = c.geometry();
+    CHECK(mouse(MouseDown, {box.x + 8, box.y + 10}));
+    CHECK(mouse(MouseUp, {box.x + 8, box.y + 10}));
+    CHECK(manager.isDockActive(&c));
+    CHECK(mouse(MouseDown, {box.right() + 2, box.y + 40}));
+    CHECK(mouse(MouseUp, {box.right() + 25, box.y + 40}));
+    CHECK(glacier::util::abs(c.geometry().width - box.width - 23.f) < .01f);
+    const auto resized = c.geometry();
+    Settings state;
+    manager.saveLayout(state);
+    manager.redockWidget(&c, DockArea::Bottom);
+    manager.restoreLayout(state);
+    CHECK(glacier::util::abs(c.geometry().width - resized.width) < 0.01f && manager.isDockActive(&c));
+    CHECK(!manager.isDockActive(&d));
+    c.setAllowedAreas(DockArea::Right);
+    manager.floatDockWidget(&c, {0, 0, 200, 200});
+    CHECK(!c.isFloating());
+    CHECK(mouse(MouseDown, {box.x + 8, box.y + 10}));
+    CHECK(mouse(MouseMove, {11, 300}));
+    CHECK(manager.dropPreview().width == 0);
+    CHECK(manager.handleEvent({.type = KeyEscape}));
+    CHECK(c.area() == DockArea::Right && !manager.isDragging());
+    {
+      WindowManager temporary(defaultRenderer.device());
+      manager.setWindowManager(&temporary);
+      manager.floatDockWidget(&a, {0, 0, 300, 240});
+      CHECK(manager.floatingWindowCount() == 1);
+    }
+    CHECK(manager.windowManager() == nullptr && !a.isFloating());
+    {
+      DockWidget transient("Transient");
+      manager.addDockWidget(&transient, DockArea::Center);
+      CHECK(transient.geometry().bottom() <= editor.geometry().y);
+    }
+    CHECK(manager.dockCount() == 4);
+    manager.removeDockWidget(&d);
+    CHECK(manager.dockCount() == 3);
+  }
+
+  // 15. Qt SizePolicy API, button content autosizing, and layout-to-window fitting
+  SizePolicy sp(SizePolicy::Expanding, SizePolicy::Fixed, SizePolicy::ControlType::PushButton);
+  sp.setHorizontalStretch(3);
+  sp.setRetainSizeWhenHidden(true);
+  CHECK(sp.horizontalPolicy() == SizePolicy::Expanding);
+  CHECK(sp.verticalPolicy() == SizePolicy::Fixed);
+  CHECK(sp.horizontalStretch() == 3);
+  CHECK(sp.retainSizeWhenHidden());
+  CHECK(sp.wantsToExpand(Orientation::Horizontal));
+  CHECK(!sp.canGrow(Orientation::Vertical));
+  CHECK(sp.expandingDirections() == SizePolicy::HorizontalDirection);
+  const SizePolicy transposed = sp.transposed();
+  CHECK(transposed.horizontalPolicy() == SizePolicy::Fixed);
+  CHECK(transposed.verticalPolicy() == SizePolicy::Expanding);
+
+  Window policyWin("Policy Demo", {0.0f, 0.0f, 520.0f, 120.0f});
+  auto* hbox = policyWin.setLayout<HBoxLayout>();
+  hbox->setMargins(Margins::uniform(10.0f));
+  hbox->setSpacing(8.0f);
+
+  auto* longBtn = policyWin.emplaceChild<PushButton>("Save Project Configuration");
+  auto* expandBtn = policyWin.emplaceChild<PushButton>("OK");
+  expandBtn->setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
+  hbox->addWidget(longBtn);
+  hbox->addWidget(expandBtn);
+
+  policyWin.setGeometry({0.0f, 0.0f, 520.0f, 120.0f});
+  CHECK(longBtn->geometry().width >= measureDefaultText("Save Project Configuration").width + 20.0f);
+  CHECK(std::fabs(longBtn->geometry().height - 28.0f) < 0.01f);     // Fixed height respected
+  CHECK(expandBtn->geometry().width > expandBtn->sizeHint().width); // Expanding absorbs extra width
+  CHECK(policyWin.contentsRect().y == Window::kTitleBarHeight);
+  CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + Window::kTitleBarHeight);
+
+  longBtn->setText("Save");
+  CHECK(hbox->isDirty());
+  hbox->activate();
+  CHECK(!hbox->isDirty());
+  CHECK(longBtn->geometry().width < measureDefaultText("Save Project Configuration").width);
+
+  // 16. Application identity, device name propagation & SettingsManager config paths
+  {
+    Application app("FrostStudio", "ArcticLabs", "0.5.0");
+    CHECK(Application::instance() == &app);
+    CHECK(app.deviceName() == "ArcticLabs - FrostStudio");
+
+    render::Renderer appRenderer{};
+    CHECK(appRenderer.device().deviceName() == "ArcticLabs - FrostStudio");
+
+    const auto winDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::Windows, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+      if (key == "APPDATA") {
+        return "C:/Users/Dev/AppData/Roaming";
+      }
+      return {};
+    });
+    CHECK(winDir.generic_string() == "C:/Users/Dev/AppData/Roaming/ArcticLabs/FrostStudio");
+
+    const auto macDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::MacOS, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+      if (key == "HOME") {
+        return "/Users/dev";
+      }
+      return {};
+    });
+    CHECK(macDir.generic_string() == "/Users/dev/Library/Application Support/ArcticLabs/FrostStudio");
+
+    const auto xdgDir = SettingsManager::resolveConfigDirectory(ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+      if (key == "XDG_CONFIG_HOME") {
+        return "/home/dev/.custom_config";
+      }
+      return {};
+    });
+    CHECK(xdgDir.generic_string() == "/home/dev/.custom_config/ArcticLabs/FrostStudio");
+
+    const auto linuxFallback = SettingsManager::resolveConfigDirectory(ConfigPlatform::Linux, "FrostStudio", "ArcticLabs", [](std::string_view key) -> std::string {
+      if (key == "HOME") {
+        return "/home/dev";
+      }
+      return {};
+    });
+    CHECK(linuxFallback.generic_string() == "/home/dev/.config/ArcticLabs/FrostStudio");
+
+    SettingsManager mgr("test_settings.ini");
+    const auto tempDir = std::filesystem::temp_directory_path() / "glacierui_settings_test";
+    mgr.setConfigDirectory(tempDir);
+    mgr.settings().setValue("window.width", "1440");
+    CHECK(mgr.save());
+
+    SettingsManager reloaded("test_settings.ini");
+    reloaded.setConfigDirectory(tempDir);
+    CHECK(reloaded.load());
+    CHECK(reloaded.settings().value("window.width") == "1440");
+    std::error_code ec;
+    std::filesystem::remove_all(tempDir, ec);
+  }
+  CHECK(Application::instance() == nullptr);
+
+  // 17. MenuBar accelerator parsing & dropdown dispatch
+  {
+    MenuBar mb;
+    mb.setGeometry({0.0f, 0.0f, 640.0f, 26.0f});
+    Menu* fm = mb.addMenu("&File");
+    Action saveItem("&Save");
+    saveItem.setShortcut("Ctrl+S");
+    bool saved = false;
+    auto sConn = saveItem.triggered.connectScoped([&](bool) { saved = true; });
+    fm->addAction(&saveItem);
+    CHECK(fm->displayTitle() == "File");
+    CHECK(fm->acceleratorKey() == 'f');
+    CHECK(fm->underlineIndex() == 0);
+    CHECK(mb.handleAccelerator('f'));
+    CHECK(mb.openMenuIndex() == 0);
+    CHECK(mb.handleAccelerator('s'));
+    CHECK(saved && mb.openMenuIndex() == -1);
+  }
+
+  // 18. Widget interaction states and automatic text contrast
+  {
+    PushButton stateBtn("Go");
+    CHECK(stateBtn.interactionState() == WidgetState::Idle);
+    stateBtn.setHovered(true);
+    CHECK(stateBtn.interactionState() == WidgetState::Hover);
+    stateBtn.setPressed(true);
+    CHECK(stateBtn.interactionState() == WidgetState::Active);
+    stateBtn.setEnabled(false);
+    CHECK(stateBtn.interactionState() == WidgetState::Disabled);
+
+    const Color lightText = Color::fromHex(0xEAF4FB, 1.0f);
+    const Color lightBg = Color::fromHex(0xF8FCFF, 1.0f);
+    const Color fixedDark = render::Renderer::ensureReadableText(lightText, lightBg);
+    CHECK(fixedDark.r < 0.2f && fixedDark.g < 0.2f && fixedDark.b < 0.25f);
+
+    const Color darkText = Color::fromHex(0x102130, 1.0f);
+    const Color darkBg = Color::fromHex(0x0E1621, 1.0f);
+    const Color fixedLight = render::Renderer::ensureReadableText(darkText, darkBg);
+    CHECK(fixedLight.r > 0.9f && fixedLight.g > 0.9f && fixedLight.b > 0.9f);
+  }
+
+  // 19. HarfBuzz-ready TextShaper (Farsi RTL, Japanese CJK, Latin)
+  {
+    TextShaper shaper;
+    const ShapedRun farsi = shaper.shape("سلام گلیشیر", 15.0f);
+    CHECK(farsi.direction == TextDirection::RightToLeft);
+    CHECK(farsi.script == TextScript::Arabic);
+    CHECK(farsi.glyphs.size() > 0 && farsi.totalAdvance > 0.0f);
+
+    const ShapedRun jp = shaper.shape("こんにちは氷河UI", 15.0f);
+    CHECK(jp.direction == TextDirection::LeftToRight);
+    CHECK(jp.script == TextScript::Japanese);
+    CHECK(jp.glyphs.size() > 0 && jp.totalAdvance > 0.0f);
+
+    const ShapedRun en = shaper.shape("GlacierUI", 15.0f);
+    CHECK(en.direction == TextDirection::LeftToRight);
+    CHECK(en.script == TextScript::Latin);
+    CHECK(en.glyphs.size() == 9);
+  }
+
+  std::cout << "All GlacierUI core, app, settings, font, Qt, sizing policy, docking, multi-window & Hi-DPI tests passed.\n";
+  return 0;
+} catch (const std::exception& error) {
+  std::cerr << error.what() << '\n';
+  return 1;
+}

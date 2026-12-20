@@ -1,0 +1,14 @@
+build/
+out/
+cmake-build-*/
+.vs/
+.vscode/
+*.user
+*.suo
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+imgui.ini

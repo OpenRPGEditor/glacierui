@@ -1,0 +1,149 @@
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/buttons/AbstractButton.hpp"
+#include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/ScrollArea.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/input/AbstractSlider.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/DoubleSpinBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+
+namespace glacier {
+std::vector<Widget*> FocusChain::controls() const {
+  std::vector<Widget*> result;
+  auto visit = [&](auto&& self, Widget* w) -> void {
+    if (!w->isVisible() || !w->isEnabled()) {
+      return;
+    }
+    if (dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<SpinBox*>(w) ||
+        dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TabWidget*>(w)) {
+      result.push_back(w);
+    }
+    for (auto& child : w->children()) {
+      if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+        self(self, widget);
+      }
+    }
+  };
+  visit(visit, &m_root);
+  return result;
+}
+
+Widget* FocusChain::current() const {
+  for (auto* w : controls()) {
+    if (w->isFocused()) {
+      return w;
+    }
+  }
+  return nullptr;
+}
+
+void FocusChain::select(Widget* next) {
+  auto visit = [&](auto&& self, Widget* w) -> void {
+    w->setFocused(w == next);
+    for (auto& child : w->children()) {
+      if (auto* widget = dynamic_cast<Widget*>(child.get())) {
+        self(self, widget);
+      }
+    }
+  };
+  visit(visit, &m_root);
+  if (!next) {
+    return;
+  }
+  for (auto* p = next->parentWidget(); p; p = p->parentWidget()) {
+    if (auto* scroll = dynamic_cast<ScrollArea*>(p)) {
+      const auto item = next->geometry(), view = scroll->geometry();
+      float dy = util::min(0.f, item.y - view.y) + util::max(0.f, item.bottom() - view.bottom());
+      scroll->setScrollOffsetY(scroll->scrollOffsetY() + dy);
+    }
+  }
+}
+
+bool FocusChain::handleEvent(render::Renderer& renderer, const render::InputEvent& event) {
+  using enum render::InputEventType;
+  auto key = event.type;
+  if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
+    return false;
+  }
+  auto items = controls();
+  if (items.empty()) {
+    return false;
+  }
+  if (key == MouseDown) {
+    Widget* hit = nullptr;
+    for (auto* w : items) {
+      if (!w->geometry().contains({event.x, event.y})) {
+        continue;
+      }
+      bool visible = true;
+      for (auto* p = w->parentWidget(); p; p = p->parentWidget()) {
+        if (auto* scroll = dynamic_cast<ScrollArea*>(p); scroll && !scroll->geometry().contains({event.x, event.y})) {
+          visible = false;
+        }
+      }
+      if (visible) {
+        hit = w;
+      }
+    }
+    select(hit);
+    return false;
+  }
+  auto it = std::ranges::find_if(items, [](auto* w) { return w->isFocused(); });
+  if (key == KeyTab) {
+    const auto n = items.size();
+    auto pos = it == items.end() ? (event.shift ? 0 : n - 1) : size_t(it - items.begin());
+    select(items[(pos + (event.shift ? n - 1 : 1)) % n]);
+    return true;
+  }
+  if (it == items.end()) {
+    return false;
+  }
+  auto* w = *it;
+  if (key == KeySpace || key == KeyEnter) {
+    if (auto* button = dynamic_cast<AbstractButton*>(w)) {
+      button->click();
+    } else if (auto* combo = dynamic_cast<ComboBox*>(w)) {
+      combo->showPopup(renderer);
+    } else {
+      return false;
+    }
+    return true;
+  }
+  int step = key == KeyLeft || key == KeyDown ? -1 : 1;
+  auto index = [&](int start, int count) { return key == KeyHome ? 0 : key == KeyEnd ? count - 1 : util::clamp(start + step, 0, util::max(0, count - 1)); };
+  if (auto* slider = dynamic_cast<AbstractSlider*>(w)) {
+    slider->setValue(key == KeyHome ? slider->minimum() : key == KeyEnd ? slider->maximum() : slider->value() + step * slider->singleStep());
+  } else if (auto* tabs = dynamic_cast<TabWidget*>(w)) {
+    tabs->setCurrentIndex(index(tabs->currentIndex(), tabs->count()));
+  } else if (auto* combo = dynamic_cast<ComboBox*>(w)) {
+    if (key == KeyDown || key == KeyUp) {
+      step = -step;
+    }
+    combo->setCurrentIndex(index(combo->currentIndex(), int(combo->items().size())));
+  } else if (auto* table = dynamic_cast<TableView*>(w)) {
+    if (key == KeyDown || key == KeyUp) {
+      step = -step;
+    }
+    table->setSelectedRow(index(table->selectedRow(), table->rowCount()));
+  } else if (auto* radio = dynamic_cast<RadioButton*>(w)) {
+    if (key == KeyDown || key == KeyUp) {
+      step = -step;
+    }
+    std::erase_if(items, [&](Widget* item) { return !dynamic_cast<RadioButton*>(item) || item->parentWidget() != radio->parentWidget(); });
+    auto pos = std::ranges::find(items, w) - items.begin();
+    auto* next = static_cast<RadioButton*>(items[index(int(pos), int(items.size()))]);
+    select(next);
+    next->click();
+  } else if (auto* spin = dynamic_cast<SpinBox*>(w)) {
+    step > 0 ? spin->stepUp() : spin->stepDown();
+  } else if (auto* spin = dynamic_cast<DoubleSpinBox*>(w)) {
+    step > 0 ? spin->stepUp() : spin->stepDown();
+  } else {
+    return false;
+  }
+  return true;
+}
+} // namespace glacier

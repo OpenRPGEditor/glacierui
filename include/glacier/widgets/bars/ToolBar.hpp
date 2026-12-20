@@ -1,0 +1,94 @@
+#pragma once
+
+#include "glacier/core/Action.hpp"
+#include "glacier/widgets/core/Widget.hpp"
+
+#include "glacier/dock/DockWidget.hpp"
+#include <initializer_list>
+#include <vector>
+
+namespace glacier {
+
+class ToolBar : public Widget {
+public:
+  [[nodiscard]] std::string_view styleType() const noexcept override { return "ToolBar"; }
+
+  explicit ToolBar(Widget* parent = nullptr)
+  : Widget(parent, "ToolBar") {}
+
+  void setIconOnly(bool icons) noexcept { m_iconOnly = icons; }
+  void addAction(Action* action) { m_items.push_back(action); }
+
+  void addSeparator() { m_items.push_back(nullptr); }
+
+  [[nodiscard]] const std::vector<Action*>& items() const noexcept { return m_items; }
+
+  bool handleClick(const Vec2& pos);
+  bool handleMouseMove(const Vec2& pos);
+
+  void clearHover() noexcept { m_hoveredIndex = -1; }
+
+  [[nodiscard]] Size sizeHint() const override;
+  using Area = dock::DockArea;
+  void setAllowedAreas(std::initializer_list<Area> areas);
+
+  [[nodiscard]] Area dockArea() const noexcept { return m_area; }
+
+  bool setDockArea(Area area);
+  [[nodiscard]] Rect layoutIn(Rect workspace);
+
+  void setMovable(bool movable) {
+    m_movable = movable;
+    if (!movable) {
+      redock();
+    }
+  }
+
+  [[nodiscard]] bool isFloating() const noexcept { return bool(m_window); }
+
+  [[nodiscard]] render::RenderWindow* floatingWindow() const noexcept { return m_window.get(); }
+
+  bool floatAt(render::Renderer& renderer, Vec2 position);
+  void redock();
+  bool handleEvent(render::Renderer& renderer, const render::InputEvent& event);
+  void pollFloatingEvents();
+  void renderPreview(render::Renderer& renderer, const Theme& theme);
+
+  [[nodiscard]] Rect dropPreview() const noexcept { return m_preview; }
+
+  void renderFloating(render::Renderer& renderer, const Theme& theme, bool present = true);
+  void setGeometry(const Rect& rect) override;
+  void render(render::Renderer& renderer, const Theme& theme) override;
+  Signal<bool> floatingChanged;
+
+protected:
+  void paint(render::Renderer& renderer, const Theme& theme) override;
+
+private:
+  friend class ToolBarManager;
+  class ToolBarManager* m_manager = nullptr;
+  size_t m_insertIndex = 0;
+  bool m_iconOnly = false;
+  bool m_movable = true;
+  Area m_area = Area::Top, m_target = Area::None;
+  Area m_allowed = Area::AllAreas;
+  Rect m_workspace{};
+  Rect strip(Area area) const;
+  bool vertical() const;
+  Rect nextItem(float& cursor, const Action* action) const;
+  int itemAt(Vec2 pos) const;
+  bool m_dragging = false;
+  Vec2 m_press{}, m_offset{}, m_origin{}, m_units{1, 1};
+  Rect m_preview{};
+  bool m_paintPreview = false;
+  void previewAt(Vec2 position);
+  void cancelDrag();
+  void releaseDrag(render::Renderer& renderer);
+  Rect m_docked{};
+  std::unique_ptr<render::RenderWindow> m_window;
+  void updateFloatingGeometry();
+  std::vector<Action*> m_items;
+  int m_hoveredIndex = -1;
+};
+
+} // namespace glacier

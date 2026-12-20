@@ -1,0 +1,167 @@
+#pragma once
+
+#include "glacier/core/Object.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/Layout.hpp"
+#include "glacier/layout/SizePolicy.hpp"
+#include "glacier/render/Renderer.hpp"
+
+#include <memory>
+#include <string>
+
+namespace glacier {
+
+enum class WidgetState : std::uint8_t {
+  Idle,
+  Hover,
+  Active,
+  Disabled,
+};
+
+class Widget : public Object {
+public:
+  explicit Widget(Widget* parent = nullptr, std::string name = {});
+  ~Widget() override = default;
+
+  [[nodiscard]] Widget* parentWidget() const noexcept;
+
+  [[nodiscard]] bool isVisible() const noexcept { return m_visible; }
+
+  void setVisible(bool visible) noexcept;
+
+  [[nodiscard]] bool isEnabled() const noexcept { return m_enabled; }
+
+  void setEnabled(bool enabled) noexcept { m_enabled = enabled; }
+
+  [[nodiscard]] bool isHovered() const noexcept { return m_hovered; }
+
+  void setHovered(bool hovered) noexcept { m_hovered = hovered; }
+
+  [[nodiscard]] bool isPressed() const noexcept { return m_pressed; }
+
+  void setPressed(bool pressed) noexcept { m_pressed = pressed; }
+
+  [[nodiscard]] WidgetState interactionState() const noexcept {
+    if (!m_enabled) {
+      return WidgetState::Disabled;
+    }
+    if (m_pressed) {
+      return WidgetState::Active;
+    }
+    if (m_hovered) {
+      return WidgetState::Hover;
+    }
+    return WidgetState::Idle;
+  }
+
+  [[nodiscard]] const Rect& geometry() const noexcept { return m_geometry; }
+
+  [[nodiscard]] virtual Rect contentsRect() const noexcept { return m_geometry; }
+
+  virtual void setGeometry(const Rect& rect);
+
+  [[nodiscard]] Size minimumSize() const noexcept { return m_minimumSize; }
+
+  void setMinimumSize(Size size) noexcept {
+    m_minimumSize = size;
+    updateGeometry();
+  }
+
+  [[nodiscard]] Size maximumSize() const noexcept { return m_maximumSize; }
+
+  void setMaximumSize(Size size) noexcept {
+    m_maximumSize = size;
+    updateGeometry();
+  }
+
+  void setFixedSize(Size size) noexcept {
+    m_minimumSize = size;
+    m_maximumSize = size;
+    updateGeometry();
+  }
+
+  void setFixedWidth(float width) noexcept {
+    m_minimumSize.width = width;
+    m_maximumSize.width = width;
+    updateGeometry();
+  }
+
+  void setFixedHeight(float height) noexcept {
+    m_minimumSize.height = height;
+    m_maximumSize.height = height;
+    updateGeometry();
+  }
+
+  [[nodiscard]] SizePolicy sizePolicy() const noexcept { return m_sizePolicy; }
+
+  void setSizePolicy(SizePolicy policy) noexcept {
+    if (m_sizePolicy != policy) {
+      m_sizePolicy = policy;
+      updateGeometry();
+    }
+  }
+
+  void setSizePolicy(SizePolicy::Policy horizontal, SizePolicy::Policy vertical) noexcept {
+    SizePolicy updated = m_sizePolicy;
+    updated.setHorizontalPolicy(horizontal);
+    updated.setVerticalPolicy(vertical);
+    setSizePolicy(updated);
+  }
+
+  template <std::derived_from<Layout> T, typename... Args>
+  T* setLayout(Args&&... args) {
+    auto layout = std::make_unique<T>(this, std::forward<Args>(args)...);
+    T* raw = layout.get();
+    m_layout = std::move(layout);
+    m_layout->setGeometry(contentsRect());
+    updateGeometry();
+    return raw;
+  }
+
+  [[nodiscard]] Layout* layout() const noexcept { return m_layout.get(); }
+
+  [[nodiscard]] virtual Size sizeHint() const;
+  [[nodiscard]] virtual Size minimumSizeHint() const;
+
+  [[nodiscard]] StyleState styleState() const noexcept { return {isEnabled() && isHovered(), isEnabled() && isPressed(), !isEnabled(), m_focused, false}; }
+
+  bool isFocused() const noexcept { return m_focused; }
+
+  void setFocused(bool focus) noexcept { m_focused = focus; }
+
+  [[nodiscard]] virtual std::string_view styleType() const noexcept { return "Widget"; }
+
+  void registerStyleProperty(std::string name, StyleSheet::Parser parser) { m_styleSheet.registerProperty(std::move(name), std::move(parser)); }
+
+  bool setStyleSheet(std::string_view source) { return m_styleSheet.parse(source); }
+
+  [[nodiscard]] ControlStyle styled(const Theme& theme, std::string_view type, ControlStyle defaults, bool focused = false, bool checked = false) const;
+  void updateGeometry();
+  void adjustSize();
+  void updateLayout();
+  virtual void render(render::Renderer& renderer, const Theme& theme);
+
+  Signal<bool> visibilityChanged;
+
+protected:
+  ControlStyle animatedStyle(render::Renderer& renderer, const Theme& theme, std::string_view type, ControlStyle defaults, bool focused = false, bool checked = false);
+  virtual void paint(render::Renderer& renderer, const Theme& theme);
+  virtual void paintFocus(render::Renderer& renderer, const Theme& theme);
+
+private:
+  StyleSheet m_styleSheet;
+  Transition<ControlStyle> m_transition;
+  bool m_focused = false;
+  bool m_visible = true;
+  bool m_enabled = true;
+  bool m_hovered = false;
+  bool m_pressed = false;
+  Rect m_geometry{};
+  Size m_minimumSize{0.0f, 0.0f};
+  Size m_maximumSize{100000.0f, 100000.0f};
+  SizePolicy m_sizePolicy{};
+  std::unique_ptr<Layout> m_layout;
+};
+
+} // namespace glacier

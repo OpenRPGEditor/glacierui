@@ -1,0 +1,238 @@
+#include "Native.hpp"
+
+namespace glacier::render {
+namespace {
+struct Window final : RenderWindow {
+  RenderWindowDesc desc;
+  std::unique_ptr<Surface> surface;
+  std::unique_ptr<Graphics> gpu;
+  DisplayMetrics metrics;
+  Frame frame;
+  Window*& active;
+  Window*& root;
+  unsigned parent;
+  bool open = true;
+
+  Window(const RendererConfig& cfg, const RenderWindowDesc& d, Window*& current, Window*& main)
+  : desc(d)
+  , surface(createSurface(cfg, d, main ? main->surface.get() : nullptr))
+  , active(current)
+  , root(main)
+  , parent(main ? main->nativeWindowId() : 0) {
+    switch (cfg.backend) {
+#ifdef GLACIER_GL_VK
+    case BackendType::OpenGL:
+      gpu = createGL(*surface);
+      break;
+    case BackendType::Vulkan:
+      gpu = createVulkan(*surface);
+      break;
+#endif
+#ifdef _WIN32
+    case BackendType::Direct3D11:
+    case BackendType::Direct3D12:
+      gpu = createDX(*surface, cfg.backend == BackendType::Direct3D12, d.vsync);
+      break;
+#endif
+    default:
+      throw std::runtime_error("Unsupported graphics API");
+    }
+    driver = backendTypeName(cfg.backend);
+    refresh();
+    if (!main) {
+      main = this;
+    }
+  }
+
+  std::string_view driver;
+
+  ~Window() {
+    if (active == this) {
+      active = nullptr;
+    }
+    if (root == this) {
+      root = nullptr;
+    }
+  }
+
+  void refresh() {
+    metrics = surface->metrics();
+    metrics.userScale = desc.userScale;
+    metrics.mode = desc.hiDpiMode;
+  }
+
+  uint32_t width() const noexcept override { return metrics.logicalWidth; }
+
+  uint32_t height() const noexcept override { return metrics.logicalHeight; }
+
+  float dpiScale() const noexcept override { return metrics.effectiveContentScale(); }
+
+  const DisplayMetrics& displayMetrics() const noexcept override { return metrics; }
+
+  void setHiDpiMode(HiDpiMode v) override { desc.hiDpiMode = metrics.mode = v; }
+
+  void setUserScale(float v) override { desc.userScale = metrics.userScale = util::clamp(v, .25f, 8.f); }
+
+  std::string_view title() const noexcept override { return desc.title; }
+
+  bool isOpen() const noexcept override { return open; }
+
+  bool isNativeWindow() const noexcept override { return true; }
+
+  std::string_view graphicsDriverName() const noexcept override { return driver; }
+
+  void setVisible(bool v) override { surface->show(v); }
+
+  void setNativeMoveRegion(Rect region) override { surface->setMoveRegion(region); }
+
+  void setBordered(bool v) override { surface->border(desc.bordered = v); }
+
+  bool isBordered() const noexcept override { return desc.bordered; }
+
+  void setTitle(std::string v) override {
+    surface->title(v.c_str());
+    desc.title = std::move(v);
+  }
+
+  void resize(unsigned w, unsigned h) override {
+    surface->resize(w, h);
+    refresh();
+  }
+
+  Vec2 position() const noexcept override { return surface->position(); }
+
+  void setPosition(int x, int y) override { surface->position(x, y); }
+
+  unsigned parentWindowId() const noexcept override { return parent; }
+
+  unsigned nativeWindowId() const noexcept override { return surface->id; }
+
+  bool pollEvent(InputEvent& e) override {
+    auto& q = surface->events;
+    if (q.empty()) {
+      surface->pump();
+    }
+    if (q.empty()) {
+      return false;
+    }
+    e = std::move(q.front());
+    q.pop_front();
+    e.windowId = surface->id;
+    if (e.type == InputEventType::MouseMove || e.type == InputEventType::MouseDown || e.type == InputEventType::MouseUp) {
+      auto s = metrics.effectiveRenderScale(), b = metrics.framebufferScale();
+      e.x *= b.x / s.x;
+      e.y *= b.y / s.y;
+    }
+    if (e.type == InputEventType::Resize || e.type == InputEventType::DpiChanged) {
+      refresh();
+      e.width = width();
+      e.height = height();
+      e.displayScale = metrics.displayScale;
+      e.pixelDensity = metrics.pixelDensity;
+    }
+    return true;
+  }
+
+  void beginPass(const Color& c) override {
+    refresh();
+    active = this;
+    frame.clear = c;
+    frame.vertices.clear();
+    frame.batches.clear();
+    frame.indices = {};
+    frame.pixels.assign(1, ~0u);
+    frame.textures.clear();
+  }
+
+  void endPass() override {
+    gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
+    active = nullptr;
+  }
+
+  void present() override { gpu->present(); }
+
+  void close() override {
+    open = false;
+    surface->show(false);
+  }
+
+  bool readPixelsRGBA8(std::vector<uint8_t>& p, unsigned& w, unsigned& h) const override {
+    w = metrics.pixelWidth;
+    h = metrics.pixelHeight;
+    return gpu->read(p);
+  }
+};
+
+struct Device final : RenderDevice {
+  RendererConfig config;
+  Window *active = nullptr, *root = nullptr;
+  RenderStats counters;
+  uint64_t next = 1;
+
+  explicit Device(const RendererConfig& c)
+  : config(c) {}
+
+  BackendType backendType() const noexcept override { return config.backend; }
+
+  std::string_view backendName() const noexcept override { return backendTypeName(config.backend); }
+
+  std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& d) override { return std::make_unique<Window>(config, d, active, root); }
+
+  std::unique_ptr<GpuBuffer> createBuffer(const BufferDesc& d) override { return std::make_unique<StagedBuffer>(next++, d, counters); }
+
+  std::unique_ptr<Texture2D> createTexture(const TextureDesc& d) override { return std::make_unique<StagedTexture2D>(next++, d); }
+
+  std::unique_ptr<RenderPipeline> createPipeline(const PipelineDesc& d) override { return std::make_unique<StagedPipeline>(next++, d); }
+
+  std::unique_ptr<ShaderProgram> createShaderProgram(const ShaderProgramDesc& d) override { return std::make_unique<StagedShaderProgram>(next++, d); }
+
+  const RenderStats& stats() const noexcept override { return counters; }
+
+  void resetStats() noexcept override { counters = {}; }
+
+  void drawIndexed(RenderPipeline&, GpuBuffer& vb, GpuBuffer& ib, Texture2D* tex, const DrawCommand& cmd) override {
+    if (!active || !cmd.indexCount) {
+      return;
+    }
+    auto& f = active->frame;
+    auto& m = active->metrics;
+    auto scale = m.effectiveRenderScale();
+    if (f.vertices.empty()) {
+      auto bytes = dynamic_cast<StagedBuffer&>(vb).data();
+      f.vertices.resize(bytes.size() / sizeof(Vertex2D));
+      memcpy(f.vertices.data(), bytes.data(), f.vertices.size() * sizeof(Vertex2D));
+      f.indices = dynamic_cast<StagedBuffer&>(ib).data();
+      for (auto& v : f.vertices) {
+        v.position.x = v.position.x * 2 * scale.x / m.pixelWidth - 1;
+        v.position.y = 1 - v.position.y * 2 * scale.y / m.pixelHeight;
+      }
+      counters.vertexCount = unsigned(f.vertices.size());
+    }
+    if (size_t(cmd.indexOffset) + cmd.indexCount > f.indices.size() / 4) {
+      throw std::out_of_range("Invalid index range");
+    }
+    auto r = cmd.clipRect;
+    int x = util::max(0, int(r.x * scale.x)), y = util::max(0, int(r.y * scale.y));
+    int w = util::min(int(m.pixelWidth), int(ceil((r.x + r.width) * scale.x))) - x, h = util::min(int(m.pixelHeight), int(ceil((r.y + r.height) * scale.y))) - y;
+    if (w <= 0 || h <= 0) {
+      return;
+    }
+    auto* texture = dynamic_cast<StagedTexture2D*>(tex);
+    if (!f.textures.contains(texture)) {
+      TextureInfo info{0, 1, 1, 0};
+      if (texture && !texture->pixels.empty()) {
+        info = {int(f.pixels.size()), int(texture->width()), int(texture->height()), int(texture->filter == TextureFilter::Linear)};
+        f.pixels.resize(f.pixels.size() + texture->pixels.size() / 4);
+        memcpy(f.pixels.data() + info.offset, texture->pixels.data(), texture->pixels.size());
+      }
+      f.textures.emplace(texture, info);
+    }
+    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, dynamic_cast<StagedTexture2D*>(tex)});
+    ++counters.drawCalls;
+    counters.indexCount += cmd.indexCount;
+  }
+};
+} // namespace
+
+std::unique_ptr<RenderDevice> createNativeDevice(const RendererConfig& cfg) { return std::make_unique<Device>(cfg); }
+} // namespace glacier::render

@@ -1,0 +1,192 @@
+#include "../Surface.hpp"
+#include <windows.h>
+#include <windowsx.h>
+
+namespace glacier::render {
+namespace {
+std::wstring wide(const char* text) {
+  int n = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+  std::wstring result(n, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text, -1, result.data(), n);
+  return result;
+}
+
+struct Win32 final : Surface {
+  HWND hwnd{};
+  DWORD style;
+  static inline unsigned next = 1;
+
+  static LRESULT CALLBACK dispatch(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    auto* self = reinterpret_cast<Win32*>(GetWindowLongPtrW(h, GWLP_USERDATA));
+    if (!self) {
+      return DefWindowProcW(h, msg, wp, lp);
+    }
+    using enum InputEventType;
+    InputEvent e;
+    switch (msg) {
+    case WM_CLOSE:
+      e.type = Quit;
+      break;
+    case WM_SIZE:
+      e.type = Resize;
+      break;
+    case WM_MOVE:
+      e.type = WindowMoved;
+      e.x = GET_X_LPARAM(lp);
+      e.y = GET_Y_LPARAM(lp);
+      break;
+    case WM_DPICHANGED: {
+      auto r = reinterpret_cast<RECT*>(lp);
+      SetWindowPos(h, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOACTIVATE | SWP_NOZORDER);
+      e.type = DpiChanged;
+      break;
+    }
+    case WM_KILLFOCUS:
+      e.type = FocusLost;
+      break;
+    case WM_MOUSEWHEEL:
+      e.type = MouseWheel;
+      e.y = float(GET_WHEEL_DELTA_WPARAM(wp)) / WHEEL_DELTA;
+      break;
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_MOUSEMOVE:
+      if (msg == WM_LBUTTONDOWN) {
+        SetCapture(h);
+      }
+      if (msg == WM_LBUTTONUP) {
+        ReleaseCapture();
+      }
+      e.type = msg == WM_MOUSEMOVE ? MouseMove : msg == WM_LBUTTONDOWN ? MouseDown : MouseUp;
+      e.button = 1;
+      e.x = GET_X_LPARAM(lp);
+      e.y = GET_Y_LPARAM(lp);
+      e.leftButtonHeld = bool(wp & MK_LBUTTON);
+      break;
+    case WM_KEYDOWN:
+      e.shift = GetKeyState(VK_SHIFT) < 0;
+      switch (wp) {
+      case VK_F10:
+        e.type = KeyMenu;
+        break;
+      case VK_HOME:
+        e.type = KeyHome;
+        break;
+      case VK_END:
+        e.type = KeyEnd;
+        break;
+      case VK_UP:
+        e.type = KeyUp;
+        break;
+      case VK_DOWN:
+        e.type = KeyDown;
+        break;
+      case VK_LEFT:
+        e.type = KeyLeft;
+        break;
+      case VK_RIGHT:
+        e.type = KeyRight;
+        break;
+      case VK_TAB:
+        e.type = KeyTab;
+        break;
+      case VK_SPACE:
+        e.type = KeySpace;
+        break;
+      case VK_RETURN:
+        e.type = KeyEnter;
+        break;
+      case VK_BACK:
+        e.type = KeyBackspace;
+        break;
+      case VK_ESCAPE:
+        e.type = KeyEscape;
+        break;
+      default:
+        return DefWindowProcW(h, msg, wp, lp);
+      }
+      break;
+    case WM_CHAR: {
+      if (wp < 32) {
+        return 0;
+      }
+      wchar_t c = wchar_t(wp);
+      char utf[4];
+      int n = WideCharToMultiByte(CP_UTF8, 0, &c, 1, utf, 4, nullptr, nullptr);
+      e.type = TextInput;
+      e.text.assign(utf, n);
+      break;
+    }
+    default:
+      return DefWindowProcW(h, msg, wp, lp);
+    }
+    self->events.push_back(std::move(e));
+    return 0;
+  }
+
+  Win32(const RenderWindowDesc& d, Surface* parent) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = dispatch;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"GlacierWindow";
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    RegisterClassW(&wc);
+    style = d.bordered && !d.popupMenu ? WS_OVERLAPPEDWINDOW : WS_POPUP;
+    hwnd = CreateWindowExW(parent ? WS_EX_TOOLWINDOW : 0, wc.lpszClassName, wide(d.title.c_str()).c_str(), style, d.hasPosition ? d.x : CW_USEDEFAULT, d.hasPosition ? d.y : CW_USEDEFAULT, d.width,
+                           d.height, parent ? HWND(parent->handle()) : nullptr, nullptr, wc.hInstance, nullptr);
+    if (!hwnd) {
+      throw std::runtime_error("CreateWindowEx failed");
+    }
+    id = next++;
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, LONG_PTR(this));
+    resize(d.width, d.height);
+    show(true);
+  }
+
+  ~Win32() { DestroyWindow(hwnd); }
+
+  void* handle() override { return hwnd; }
+
+  void pump() override {
+    MSG m;
+    while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+      TranslateMessage(&m);
+      DispatchMessageW(&m);
+    }
+  }
+
+  void show(bool v) override { ShowWindow(hwnd, v ? SW_SHOW : SW_HIDE); }
+
+  void title(const char* s) override { SetWindowTextW(hwnd, wide(s).c_str()); }
+
+  void border(bool v) override {
+    style = v ? WS_OVERLAPPEDWINDOW : WS_POPUP;
+    SetWindowLongPtrW(hwnd, GWL_STYLE, style | WS_VISIBLE);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
+  }
+
+  void resize(int w, int h) override {
+    RECT r{0, 0, w, h};
+    AdjustWindowRectExForDpi(&r, style, FALSE, 0, GetDpiForWindow(hwnd));
+    SetWindowPos(hwnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+  }
+
+  Vec2 position() override {
+    POINT pt{};
+    ClientToScreen(hwnd, &pt);
+    return {float(pt.x), float(pt.y)};
+  }
+
+  void position(int x, int y) override { SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER); }
+
+  DisplayMetrics metrics() override {
+    RECT r{};
+    GetClientRect(hwnd, &r);
+    return DisplayMetrics::computeFromPlatform(r.right, r.bottom, r.right, r.bottom, 1, float(GetDpiForWindow(hwnd)) / 96, PlatformKind::Windows, HiDpiMode::Auto);
+  }
+};
+} // namespace
+
+std::unique_ptr<Surface> createSurface(const RendererConfig&, const RenderWindowDesc& d, Surface* p) { return std::make_unique<Win32>(d, p); }
+} // namespace glacier::render
