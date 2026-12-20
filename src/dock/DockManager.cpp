@@ -167,6 +167,8 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
   });
   if (nativeWin) {
     m_floatingWindows[dock] = nativeWin;
+    if (dock->isMinimized() || !dock->isVisible())
+      nativeWin->setVisible(false);
     // Set geometry in local window space so content layout matches the OS window immediately.
     dock->setGeometry({0.0f, 0.0f, nativeWin->displayMetrics().logicalViewportWidth(), nativeWin->displayMetrics().logicalViewportHeight()});
     dockFloated.emit(dock, nativeWin);
@@ -183,7 +185,7 @@ void DockManager::detachNativeWindow(DockWidget* dock, bool syncBoundsFirst) {
   if (!win) {
     return;
   }
-  if (syncBoundsFirst && win->isOpen()) {
+  if (syncBoundsFirst && win->isOpen() && !dock->isMinimized()) {
     const Vec2 pos = win->position();
     dock->setFloatingBounds({pos.x, pos.y, static_cast<float>(win->width()), static_cast<float>(win->height())});
   }
@@ -246,7 +248,7 @@ std::vector<DockWidget*> DockManager::docksInArea(DockArea area) const {
 }
 
 bool DockManager::renderFloatingWindow(DockWidget* dock, render::Renderer& renderer, const Theme& theme, bool presentFrame) {
-  if (!dock || !dock->isVisible() || !dock->isFloating()) {
+  if (!dock || !dock->isVisible() || dock->isMinimized() || !dock->isFloating()) {
     return false;
   }
   render::RenderWindow* nativeWin = floatingWindowFor(dock);
@@ -257,7 +259,7 @@ bool DockManager::renderFloatingWindow(DockWidget* dock, render::Renderer& rende
   dock->setGeometry(localBounds);
   auto handle = dock->headerRect(localBounds);
   if (handle.width >= 72.f) {
-    handle.width -= 24.f;
+    handle.width -= 24.f + dock->minimizeButtonRect(localBounds).width;
   }
   nativeWin->setMoveRegion(handle);
   renderer.beginFrame(*nativeWin, theme);
@@ -272,8 +274,10 @@ void DockManager::renderFloatingWindows(render::Renderer& renderer, const Theme&
   floatingDocks.reserve(m_floatingWindows.size());
   for (const auto& [dock, win] : m_floatingWindows) {
     if (dock && win && win->isOpen()) {
-      win->setVisible(dock->isVisible());
-      floatingDocks.push_back(dock);
+      const bool visible = dock->isVisible() && !dock->isMinimized();
+      win->setVisible(visible);
+      if (visible)
+        floatingDocks.push_back(dock);
     }
   }
   for (DockWidget* dock : floatingDocks) {
@@ -291,6 +295,8 @@ void DockManager::syncFloatingWindows() {
       closedDocks.push_back(dock);
       continue;
     }
+    if (dock->isMinimized())
+      continue;
     const Vec2 pos = win->position();
     dock->setFloatingBounds({pos.x, pos.y, static_cast<float>(win->width()), static_cast<float>(win->height())});
   }
@@ -317,6 +323,8 @@ void DockManager::pollFloatingWindowEvents(const std::function<void(DockWidget*,
         shouldRedock = true;
         break;
       }
+      if (dock->isMinimized() || !dock->isVisible())
+        continue;
       if (ev.type == render::InputEventType::Resize || ev.type == render::InputEventType::DpiChanged) {
         const Rect cur = dock->floatingBounds();
         dock->setFloatingBounds({cur.x, cur.y, util::max(120.0f, static_cast<float>(ev.width)), util::max(80.0f, static_cast<float>(ev.height))});
@@ -350,6 +358,7 @@ void DockManager::saveLayout(Settings& settings) const {
       continue;
     }
     const std::string name(dock->objectName());
+    settings.setValue("dock.minimized." + name, dock->isMinimized() ? "1" : "0");
     settings.setValue("dock.visible." + name, dock->isVisible() ? "1" : "0");
     if (auto it = m_lastDockedAreas.find(const_cast<DockWidget*>(dock)); it != m_lastDockedAreas.end()) {
       settings.setValue("dock.previous." + name, std::to_string(static_cast<int>(it->second)));
@@ -397,6 +406,7 @@ void DockManager::restoreLayout(const Settings& settings) {
     const auto area = readArea("dock.area.");
     if (area == DockArea::Floating) {
       floatDockWidget(dock, fb);
+      setDockMinimized(dock, settings.value("dock.minimized." + name) == "1");
       const auto previous = readArea("dock.previous.");
       if (previous != DockArea::Floating && previous != DockArea::None) {
         m_lastDockedAreas[dock] = previous;

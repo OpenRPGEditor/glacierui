@@ -880,6 +880,55 @@ int main() try {
   CHECK(dockMgr.hasNativeFloatingWindow(&rightDock));
   CHECK(dockMgr.floatingWindowFor(&rightDock) != nullptr);
 
+  {
+    auto* floating = dockMgr.floatingWindowFor(&rightDock);
+    const auto button = rightDock.minimizeButtonRect(rightDock.geometry());
+    CHECK(dockMgr.handleEvent({.type = render::InputEventType::MouseDown, .x = button.x + 8, .y = button.y + 8, .button = 1}, &rightDock));
+    CHECK(rightDock.isMinimized() && rightDock.isVisible() && rightDock.isFloating());
+    CHECK(!dockMgr.isDockActive(&rightDock));
+    CHECK(!dockMgr.renderFloatingWindow(&rightDock, defaultRenderer, Theme{}, false));
+    CHECK(winMgr.windowCount() == 1 && dockMgr.floatingWindowFor(&rightDock) == floating);
+    Settings minimized;
+    dockMgr.saveLayout(minimized);
+    const auto restore = dockMgr.restoreButtonRect(&rightDock);
+    CHECK(restore.width > 0 && restore.y >= dockMgr.restoreStripRect().y);
+    CHECK(dockMgr.handleEvent({.type = render::InputEventType::MouseDown, .x = restore.x + 8, .y = restore.y + 8, .button = 1}));
+    CHECK(!rightDock.isMinimized() && dockMgr.floatingWindowFor(&rightDock) == floating);
+    CHECK(dockMgr.restoreStripRect().height == 0);
+    dockMgr.restoreLayout(minimized);
+    CHECK(rightDock.isMinimized());
+    CHECK(dockMgr.activateDockWidget(&rightDock));
+    CHECK(!rightDock.isMinimized());
+  }
+  {
+    using namespace glacier::dock;
+    DockManager manager;
+    DockWidget a("First");
+    DockWidget b("Second");
+    Widget editor;
+    manager.setCentralWidget(&editor);
+    manager.addDockWidget(&a, DockArea::Left);
+    manager.addDockWidget(&b, DockArea::Right);
+    const Rect workspace{10, 20, 245, 400};
+    manager.layout(workspace);
+    CHECK(!manager.setDockMinimized(&a, true));
+    const Rect original{30, 50, 190, 135};
+    manager.floatDockWidget(&a, original);
+    manager.floatDockWidget(&b, {40, 60, 175, 140});
+    CHECK(manager.setDockMinimized(&a, true));
+    CHECK(manager.setDockMinimized(&b, true));
+    CHECK(manager.restoreButtonRect(&a).bottom() < manager.restoreButtonRect(&b).y);
+    CHECK(editor.geometry().bottom() == manager.restoreStripRect().y);
+    b.setVisible(false);
+    manager.layout(workspace);
+    CHECK(manager.restoreButtonRect(&b).width == 0);
+    CHECK(manager.setDockMinimized(&a, false));
+    CHECK(a.floatingBounds() == original && editor.geometry() == workspace);
+    b.setVisible(true);
+    manager.redockWidget(&b, DockArea::Right);
+    CHECK(!b.isMinimized() && manager.restoreStripRect().height == 0);
+  }
+
   Settings dockSettings;
   dockMgr.saveLayout(dockSettings);
   dockMgr.redockWidget(&rightDock, dock::DockArea::Left);

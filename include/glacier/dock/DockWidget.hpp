@@ -46,6 +46,8 @@ public:
   void setAllowedAreas(DockArea mask) noexcept { m_allowedAreas = mask; }
 
   [[nodiscard]] bool isFloating() const noexcept { return m_area == DockArea::Floating; }
+  [[nodiscard]] bool isMinimized() const noexcept { return m_minimized; }
+  [[nodiscard]] Rect minimizeButtonRect(const Rect& bounds) const noexcept;
 
   void setFloatingBounds(const Rect& bounds) noexcept { m_floatingBounds = bounds; }
 
@@ -61,6 +63,9 @@ public:
   Signal<bool> floatingChanged;
 
 private:
+  friend class DockManager;
+  bool m_minimized{};
+  bool m_hoverMinimize{};
   std::string m_title;
   Widget* m_content = nullptr;
   DockArea m_area = DockArea::Left;
