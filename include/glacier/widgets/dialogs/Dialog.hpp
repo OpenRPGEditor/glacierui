@@ -14,7 +14,9 @@ public:
   [[nodiscard]] std::string_view styleType() const noexcept override { return "Dialog"; }
 
   explicit Dialog(std::string title, Rect initialBounds = {160.0f, 120.0f, 420.0f, 240.0f}, Widget* parent = nullptr)
-  : Window(std::move(title), initialBounds, parent) {}
+  : Window(std::move(title), initialBounds, parent) {
+    setClosable(true);
+  }
 
   void setMovable(bool enabled) noexcept {
     m_movable = enabled;
@@ -48,6 +50,7 @@ public:
   Signal<DialogCode> finished;
 
 private:
+  void closeFromTitleBar() override { reject(); }
   bool m_movable = true;
   bool m_dragging = false;
   bool m_positioned = false;
