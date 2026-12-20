@@ -75,13 +75,17 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   if (m_closable) {
     const auto button = closeRect();
     caption.width = util::max(0.f, button.x - caption.x - 4);
-    if (m_hotClose)
-      renderer.drawRectFilled(button, m_pressClose ? theme.palette.surfaceActive : theme.palette.danger, 4);
     const float x = button.x + button.width * .5f;
     const float y = button.y + button.height * .5f;
-    const auto ink = theme.palette.titleText.value_or(theme.palette.textPrimary);
-    renderer.drawLine({x - 5, y - 5}, {x + 5, y + 5}, ink, 1.7f);
-    renderer.drawLine({x - 5, y + 5}, {x + 5, y - 5}, ink, 1.7f);
+    const float radius = m_pressClose && m_hotClose ? 9.f : 10.f;
+    const auto ink = m_hotClose ? theme.palette.accentText : theme.palette.buttonText.value_or(theme.palette.textPrimary);
+    renderer.drawRectFilled({x - radius, y - radius, radius * 2, radius * 2}, m_hotClose ? theme.palette.danger : theme.palette.surfaceHover, radius);
+    const float arm = radius * .39f;
+    for (const float sign : {-1.f, 1.f}) {
+      renderer.drawLine({x - arm, y - sign * arm}, {x + arm, y + sign * arm}, ink, 2.f);
+      for (const float end : {-arm, arm})
+        renderer.drawRectFilled({x + end - 1, y + sign * end - 1, 2, 2}, ink, 1);
+    }
   }
   renderer.pushClipRect(caption);
   renderer.drawText({titleBar.x + 10.0f, util::centerTextInRect(titleBar, titleSize).y}, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
