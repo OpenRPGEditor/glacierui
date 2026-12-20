@@ -117,6 +117,9 @@ ResourceEditor::ResourceEditor(render::RenderWindow& window)
     open(path);
   });
   m_tree.setHeaders({tr("Resource"), tr("Source"), tr("Embed")});
+  m_tree.setColumnsResizable(true);
+  m_tree.setColumnWidth(2, 126);
+  m_tree.setColumnAlignment(2, Alignment::Center);
   m_tree.selectionChanged.connect([this](int row) { inspect(row); });
   m_tree.expansionChanged.connect([this](int row, bool) {
     const auto index = m_rows[row];
@@ -389,7 +392,6 @@ void ResourceEditor::layout(Rect viewport) {
   const float split = viewport.width * .63f;
   const auto height = util::max(0.f, viewport.bottom() - top - 38);
   m_tree.setGeometry({viewport.x + 10, top, split - 16, height});
-  m_tree.setColumnWidth(2, 126);
   m_form.setGeometry({viewport.x + split + 8, top, viewport.width - split - 18, 110});
   m_preview = {m_form.geometry().x, top + 126, m_form.geometry().width, util::max(0.f, height - 126)};
   for (auto* action : {&m_save, &m_add, &m_group})

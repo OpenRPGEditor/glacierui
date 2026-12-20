@@ -2,6 +2,7 @@
 
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Image.hpp"
+#include "glacier/widgets/views/ViewColumns.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
@@ -23,16 +24,26 @@ public:
   }
   [[nodiscard]] float rowHeight() const noexcept { return m_rowHeight; }
   void setColumnAlignment(int column, Alignment alignment) {
-    if (column < 0 || column >= columnCount())
-      return;
-    m_alignments.resize(m_headers.size(), Alignment::Leading);
-    m_alignments[column] = alignment == Alignment::Stretch ? Alignment::Leading : alignment;
+    if (column >= 0 && column < columnCount())
+      m_columns.setAlignment(column, alignment);
   }
-  [[nodiscard]] Alignment columnAlignment(int column) const noexcept { return column >= 0 && column < columnCount() && column < int(m_alignments.size()) ? m_alignments[column] : Alignment::Leading; }
-  void setFirstColumnWidth(float width) noexcept { m_firstColumnWidth = width; }
+  [[nodiscard]] Alignment columnAlignment(int column) const noexcept { return column < columnCount() ? m_columns.alignment(column) : Alignment::Leading; }
+  void setFirstColumnWidth(float width) { m_columns.setWidth(0, width); }
+  // Zero assigns an equal share of the remaining space.
+  void setColumnWidth(int column, float width) {
+    if (column >= 0 && column < columnCount())
+      m_columns.setWidth(column, width);
+  }
+  [[nodiscard]] float columnWidth(int column) const noexcept { return m_columns.width(column, columnCount(), geometry().width); }
+  void setColumnsResizable(bool on) { m_columns.setResizable(on); }
+  [[nodiscard]] bool columnsResizable() const { return m_columns.resizable(); }
   void setHeaderVisible(bool visible) noexcept { m_headerVisible = visible; }
   [[nodiscard]] bool isHeaderVisible() const noexcept { return m_headerVisible; }
-  void setHeaders(std::vector<std::string> headers) { m_headers = std::move(headers); }
+  void setHeaders(std::vector<std::string> headers) {
+    if (headers.size() != m_headers.size())
+      m_columns.cancel();
+    m_headers = std::move(headers);
+  }
 
   struct TextRun {
     std::string text;
@@ -116,7 +127,6 @@ protected:
 private:
   DummyRowMode m_dummyMode = DummyRowMode::Disabled;
   std::string m_dummyCaption;
-  float m_firstColumnWidth{};
   bool m_headerVisible = true;
   bool m_preserveRunColors{};
   [[nodiscard]] float headerHeight() const noexcept { return m_headerVisible ? (m_font ? m_rowHeight : 24.f) : 0.f; }
@@ -124,7 +134,8 @@ private:
   std::optional<FontDescriptor> m_font;
 
   std::vector<std::string> m_headers;
-  std::vector<Alignment> m_alignments;
+  detail::ViewColumns m_columns;
+  std::vector<float> m_edges;
   struct Row {
     std::vector<std::string> cells;
     bool enabled;

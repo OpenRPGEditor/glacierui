@@ -31,8 +31,12 @@ void TableView::scrollToRow(int row) {
 bool TableView::handleScrollBarEvent(const render::InputEvent& event) {
   if (!isEnabled() || !isVisible()) {
     m_scroll = {};
+    m_columns.cancel();
     return false;
   }
+  const auto g = geometry();
+  if (m_columns.handle({g.x, g.y, g.width, headerHeight()}, columnCount(), event))
+    return true;
   int first = firstVisibleRow();
   if (!m_scroll.handle(scrollTrack(), event, first))
     return false;
@@ -196,10 +200,20 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     else
       renderer.drawText(pos, text, color);
   };
-  const int numCols = util::max(1, columnCount());
-  const float first = numCols > 1 && m_firstColumnWidth > 0 ? util::min(g.width, m_firstColumnWidth) : g.width / numCols;
-  const float rest = numCols > 1 ? (g.width - first) / (numCols - 1) : 0;
-  const auto cell = [&](int column, float y, float height) { return Rect{column ? g.x + first + (column - 1) * rest : g.x, y, column ? rest : first, height}; };
+  m_columns.fit([&](int column) {
+    float width = measure(m_headers[column]).width;
+    for (const auto& row : m_rows)
+      if (column < int(row.cells.size()))
+        width = util::max(width, measure(row.cells[column]).width + (column < int(row.icons.size()) && !row.icons[column].isNull() ? m_rowHeight : 0.f));
+    return width + 14;
+  });
+  auto& edges = m_edges;
+  edges.clear();
+  edges.reserve(columnCount() + 1);
+  edges.push_back(g.x);
+  for (int i = 0; i < columnCount(); ++i)
+    edges.push_back(edges.back() + columnWidth(i));
+  const auto cell = [&](int column, float y, float height) { return Rect{edges[column], y, edges[column + 1] - edges[column], height}; };
   const auto alignedX = [this](int column, const Rect& area, float width) {
     const auto extra = util::max(0.f, area.width - width);
     switch (columnAlignment(column)) {
@@ -218,6 +232,10 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled({headerRect.x, util::max(headerRect.y, headerRect.bottom() - 1.0f), headerRect.width, 1.0f}, theme.palette.border);
     for (int c = 0; c < columnCount(); ++c) {
       const Rect cellRect = cell(c, headerRect.y, headerRect.height);
+      if (columnsResizable() && c + 1 < columnCount()) {
+        const bool active = m_columns.highlighted(c);
+        renderer.drawRectFilled({cellRect.right() - 1, headerRect.y + 3, active ? 3.f : 1.f, headerRect.height - 6}, active ? theme.palette.accent : theme.palette.border);
+      }
       const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
       const std::string& hdr = m_headers[static_cast<std::size_t>(c)];
       renderer.pushClipRect(cellClip);
