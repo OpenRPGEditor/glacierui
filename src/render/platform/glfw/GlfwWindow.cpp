@@ -74,7 +74,8 @@ struct GlfwWindow final : Surface {
                                 .y = float(y),
                                 .leftButtonHeld = glfwGetMouseButton(w, 0) == GLFW_PRESS,
                                 .shift = glfwGetKey(w, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(w, GLFW_KEY_RIGHT_SHIFT),
-                                .control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL)});
+                                .control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL),
+                                .alt = glfwGetKey(w, GLFW_KEY_LEFT_ALT) || glfwGetKey(w, GLFW_KEY_RIGHT_ALT)});
     });
     glfwSetMouseButtonCallback(win, [](auto* w, int b, int a, int mods) {
       double x;
@@ -87,7 +88,8 @@ struct GlfwWindow final : Surface {
                                           : b == 2 ? 2
                                                    : b + 1,
                                 .shift = bool(mods & GLFW_MOD_SHIFT),
-                                .control = bool(mods & GLFW_MOD_CONTROL)});
+                                .control = bool(mods & GLFW_MOD_CONTROL),
+                                .alt = bool(mods & GLFW_MOD_ALT)});
     });
     glfwSetScrollCallback(win, [](auto* w, double x, double y) {
       auto& event = self(w).events.emplace_back();
@@ -95,6 +97,7 @@ struct GlfwWindow final : Surface {
       event.x = float(x);
       event.y = float(y);
       event.shift = glfwGetKey(w, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(w, GLFW_KEY_RIGHT_SHIFT);
+      event.alt = glfwGetKey(w, GLFW_KEY_LEFT_ALT) || glfwGetKey(w, GLFW_KEY_RIGHT_ALT);
       event.control = glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) || glfwGetKey(w, GLFW_KEY_RIGHT_CONTROL);
     });
     glfwSetCharCallback(win, [](auto* w, unsigned c) {
@@ -114,6 +117,7 @@ struct GlfwWindow final : Surface {
       }
       InputEvent e;
       e.shift = mods & GLFW_MOD_SHIFT;
+      e.alt = (mods & GLFW_MOD_ALT) != 0;
 #ifdef __APPLE__
       e.control = (mods & GLFW_MOD_SUPER) != 0;
 #else

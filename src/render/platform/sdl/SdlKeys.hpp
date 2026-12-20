@@ -5,12 +5,14 @@
 namespace glacier::render::sdl {
 inline void pointerModifiers(InputEvent& event) {
   const auto mods = SDL_GetModState();
+  event.alt = (mods & SDL_KMOD_ALT) != 0;
   event.shift = (mods & SDL_KMOD_SHIFT) != 0;
   event.control = (mods & SDL_KMOD_CTRL) != 0;
 }
 
 // The SDL renderer and native SDL windows share the same keyboard mapping.
 inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
+  out.alt = (key.mod & SDL_KMOD_ALT) != 0;
   out.shift = (key.mod & SDL_KMOD_SHIFT) != 0;
 #ifdef __APPLE__
   out.control = (key.mod & SDL_KMOD_GUI) != 0;
