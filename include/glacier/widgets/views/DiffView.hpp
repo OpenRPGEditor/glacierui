@@ -14,10 +14,18 @@ public:
   [[nodiscard]] std::string_view styleType() const noexcept override { return "DiffView"; }
   void setTexts(std::string_view left, std::string_view right);
   void setHeaders(std::string left, std::string right);
-  void setFont(FontDescriptor font);
+  bool setFont(FontDescriptor font);
   void setCurrentChange(int index);
+  void nextChange() { move(1); }
+  void previousChange() { move(-1); }
+  [[nodiscard]] Rect navigationButtonRect(bool next) const;
   // With actions enabled, the center pane previews the selected lines.
   // Unresolved changes preview the original until the caller records a choice.
+  // Styles DiffView, DiffHeader and DiffGutter control the surface. In
+  // DiffConflict and DiffResolved, the background colors a line, border
+  // colors its connecting band and foreground marks the active change.
+  // DiffAction, DiffSelection, DiffKey, DiffString, DiffNumber, DiffLiteral
+  // and DiffPunctuation can also be overridden with setStyleSheet().
   void setChangeActionsVisible(bool visible);
   [[nodiscard]] bool changeActionsVisible() const { return m_actions; }
   void setResolution(int change, std::optional<LineDiff::Side> side);
@@ -46,7 +54,15 @@ private:
   };
   [[nodiscard]] std::optional<ActionHit> actionAt(Vec2 point) const;
   void drawActions(render::Renderer& renderer, const Theme& theme, int change, LineDiff::Side side);
-  void numberResult();
+  // Prefix lengths let each pane elide its own missing rows. Coordinates
+  // are projected from the shared scroll position without padding the text.
+  void numberResult() const;
+  [[nodiscard]] float laneOffset(int column) const;
+  [[nodiscard]] int firstChangeAt(float y, int column) const;
+  [[nodiscard]] int changeAt(Vec2 point) const;
+  [[nodiscard]] float bridgeWidth() const;
+  void paintMerge(render::Renderer& renderer, const Theme& theme, const FontDescriptor& font);
+  static std::string displayLine(std::string_view line);
   void arrange();
   void reveal();
   void move(int offset);
@@ -64,9 +80,10 @@ private:
   bool m_reveal{};
   bool m_actions{};
   bool m_json{};
-  bool m_renumber{};
+  mutable bool m_renumber{};
+  int m_navigationPress{};
   std::optional<ActionHit> m_press;
   std::vector<std::optional<LineDiff::Side>> m_choices;
-  std::vector<int> m_result;
+  mutable std::vector<std::array<int, 3>> m_offsets;
 };
 } // namespace glacier

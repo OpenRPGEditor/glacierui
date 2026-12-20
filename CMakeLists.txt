@@ -79,6 +79,7 @@ add_library(glacier_ui STATIC
   src/widgets/input/SpinBox.cpp
   src/widgets/views/TableView.cpp
   src/widgets/views/DiffView.cpp
+  src/widgets/views/DiffMerge.cpp
   src/widgets/views/TreeView.cpp
   src/widgets/views/TreeViewDrag.cpp
   src/widgets/windows/Window.cpp

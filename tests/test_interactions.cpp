@@ -179,6 +179,30 @@ void viewInput() {
   check(!difference.resolution(1));
   difference.setTexts("A\nB\nC", "A\nC");
   check(!difference.resolution(0) && difference.changeActionRect(1, Side::Left, true).width == 0);
+  check(!difference.setFont({.family = "NonexistentDiffFont"}));
+  check(!difference.setFont({.pointSize = 0}));
+  difference.setTexts("start\nleft\nremoved\nkeep\nafter\n", "start\nkeep\nnew\n");
+  check(difference.changeCount() == 2);
+  auto navigate = [&](bool next) {
+    auto center = util::rectCenter(difference.navigationButtonRect(next));
+    for (auto type : {MouseDown, MouseUp})
+      check(difference.handleEvent({.type = type, .x = center.x, .y = center.y, .button = 1}));
+  };
+  navigate(true);
+  check(difference.currentChange() == 1);
+  navigate(false);
+  check(difference.currentChange() == 0);
+  navigate(false);
+  check(difference.currentChange() == 1);
+  const auto a = difference.changeActionRect(1, Side::Left, true);
+  const auto b = difference.changeActionRect(1, Side::Right, true);
+  check(a.y > b.y && a.x < b.x);
+  const auto before = decisions;
+  check(send(MouseDown, Side::Right, true) && send(MouseUp, Side::Right, true));
+  check(decisions == before + 1 && difference.resolution(1) == Side::Right);
+  check(difference.setStyleSheet("DiffConflict {background: #7e351d; border-color: #a73710;} DiffKey {color: #fde4e5;}"));
+  difference.setTexts("a\nb\nc", "d");
+  check(difference.currentChange() == 0 && !difference.resolution(0));
   difference.setChangeActionsVisible(false);
   check(difference.changeActionRect(0, Side::Left, true).width == 0);
   difference.setTexts("same", "same");

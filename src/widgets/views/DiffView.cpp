@@ -4,6 +4,7 @@
 
 #include "../core/ControlArrows.hpp"
 #include <cmath>
+#include <utility>
 
 namespace glacier {
 namespace {
@@ -11,7 +12,8 @@ constexpr float kButton = 20;
 constexpr float kHeader = 28;
 constexpr float kPadding = 8;
 
-std::string displayLine(std::string_view line) {
+} // namespace
+std::string DiffView::displayLine(std::string_view line) {
   std::string out;
   out.reserve(line.size());
   for (char c : line) {
@@ -23,56 +25,24 @@ std::string displayLine(std::string_view line) {
   return out;
 }
 
-void drawJson(render::Renderer& renderer, Vec2 position, std::string_view line, const FontDescriptor& font, const Palette& palette) {
-  size_t i = 0;
-  while (i < line.size()) {
-    const size_t start = i;
-    const auto ch = line[i++];
-    Color color = palette.viewText.value_or(palette.textPrimary);
-    if (ch == '"') {
-      while (i < line.size()) {
-        if (line[i] == '\\' && i + 1 < line.size()) {
-          i += 2;
-          continue;
-        }
-        if (line[i++] == '"')
-          break;
-      }
-      auto next = line.find_first_not_of(" \t", i);
-      color = next < line.size() && line[next] == ':' ? palette.accentHover : palette.success;
-    } else if ((ch >= '0' && ch <= '9') || ch == '-') {
-      while (i < line.size() && std::string_view("0123456789.+-eE").contains(line[i]))
-        ++i;
-      color = palette.accent;
-    } else if (ch >= 'a' && ch <= 'z') {
-      while (i < line.size() && line[i] >= 'a' && line[i] <= 'z')
-        ++i;
-      color = palette.warning;
-    } else {
-      while (i < line.size() && std::string_view(" \t:,[{}]").contains(line[i]))
-        ++i;
-    }
-    const auto token = line.substr(start, i - start);
-    renderer.drawText(position, token, color, font);
-    position.x += renderer.measureText(token, font).width;
-  }
-}
-} // namespace
-
 DiffView::DiffView(Widget* parent)
 : Widget(parent, "DiffView")
 , m_headers{tr("Original"), tr("Modified")} {}
 
-void DiffView::setFont(FontDescriptor font) {
+bool DiffView::setFont(FontDescriptor font) {
+  if (!(font.pointSize >= 1 && font.pointSize <= 256) || !FontManager::current().findFont(font.family, font.weight, font.italic))
+    return false;
   m_font = std::move(font);
   m_measure = true;
   m_reveal = true;
+  return true;
 }
 
 void DiffView::setTexts(std::string_view left, std::string_view right) {
   m_diff.compare(left, right);
   m_choices.assign(changeCount(), std::nullopt);
   m_press.reset();
+  m_navigationPress = 0;
   m_renumber = true;
   m_viewport.scrollTo(0, 0);
   m_measure = true;
@@ -91,7 +61,7 @@ void DiffView::arrange() {
   auto area = geometry().inset(Margins::uniform(1));
   area.y += kHeader;
   area.height = util::max(0.f, area.height - kHeader);
-  float reserved = m_actions ? 2.f * area.width / 3 + 2 * kButton : area.width * .5f;
+  float reserved = m_actions ? 2.f * (area.width + util::min(2 * m_gutter + 2 * kButton + 24, area.width * .2f)) / 3 - m_gutter : area.width * .5f;
   m_viewport.layout(area, reserved + m_gutter + m_contentWidth + kPadding * 2, m_lineHeight * float(m_diff.rows().size()));
 }
 
@@ -126,6 +96,7 @@ void DiffView::setChangeActionsVisible(bool visible) {
   m_actions = visible;
   m_measure = true;
   m_press.reset();
+  m_navigationPress = 0;
   arrange();
 }
 
@@ -138,56 +109,92 @@ void DiffView::setResolution(int change, std::optional<LineDiff::Side> side) {
 
 std::optional<LineDiff::Side> DiffView::resolution(int change) const { return change >= 0 && change < changeCount() ? m_choices[change] : std::nullopt; }
 
-void DiffView::numberResult() {
-  m_result.resize(m_diff.rows().size());
-  int line = 0;
-  for (size_t i = 0; i < m_result.size(); ++i) {
+void DiffView::numberResult() const {
+  if (!m_renumber)
+    return;
+  m_offsets.resize(m_diff.rows().size() + 1);
+  m_offsets.front() = {};
+  for (size_t i = 0; i < m_diff.rows().size(); ++i) {
     const auto& row = m_diff.rows()[i];
-    const int index = resolution(row.change) == LineDiff::Side::Right ? row.right : row.left;
-    m_result[i] = index < 0 ? -1 : line++;
+    const auto& count = m_offsets[i];
+    const bool fromRight = resolution(row.change) == LineDiff::Side::Right;
+    m_offsets[i + 1] = {count[0] + (row.left >= 0), count[1] + ((fromRight ? row.right : row.left) >= 0), count[2] + (row.right >= 0)};
   }
   m_renumber = false;
 }
-
+float DiffView::bridgeWidth() const { return util::min(m_viewport.view().width * .2f, 2 * m_gutter + 2 * kButton + 24); }
+float DiffView::laneOffset(int column) const {
+  numberResult();
+  if (m_offsets.size() < 2)
+    return 0;
+  const float height = m_viewport.view().height;
+  const float center = (m_viewport.offset().y + height * .5f) / m_lineHeight;
+  const size_t row = util::min(size_t(center), m_offsets.size() - 2);
+  const float position = util::lerp(float(m_offsets[row][column]), float(m_offsets[row + 1][column]), center - float(row));
+  float maximum = util::max(0.f, m_offsets.back()[column] * m_lineHeight - height);
+  return util::clamp(position * m_lineHeight - height * .5f, 0.f, maximum);
+}
+int DiffView::firstChangeAt(float y, int column) const {
+  const float line = (y - m_viewport.view().y + laneOffset(column)) / m_lineHeight;
+  const auto& changes = m_diff.changes();
+  auto found = std::lower_bound(changes.begin(), changes.end(), line, [&](const auto& c, float target) {
+    auto last = util::max(m_offsets[c.first + c.count][column], m_offsets[c.first][column] + 1);
+    return last <= target;
+  });
+  return int(found - changes.begin());
+}
+int DiffView::changeAt(Vec2 pos) const {
+  const auto view = m_viewport.view();
+  const float third = (view.width - 2 * bridgeWidth()) / 3;
+  const int col = pos.x < view.x + third + bridgeWidth() * .5f ? 0 : pos.x > view.right() - third - bridgeWidth() * .5f ? 2 : 1;
+  const int change = firstChangeAt(pos.y, col);
+  if (change >= changeCount())
+    return -1;
+  const auto& group = m_diff.changes()[change];
+  return view.y + m_lineHeight * m_offsets[group.first][col] - laneOffset(col) <= pos.y ? change : -1;
+}
+Rect DiffView::navigationButtonRect(bool next) const {
+  const auto view = m_viewport.view();
+  if (!m_actions || view.width < 132)
+    return {};
+  return {view.x + 3 + (next ? 25.f : 0.f), view.y - kHeader + 2, 24, kHeader - 4};
+}
 Rect DiffView::changeActionRect(int change, LineDiff::Side side, bool accept) const {
   if (!m_actions || change < 0 || change >= changeCount())
     return {};
   const auto view = m_viewport.view();
-  const float width = view.width / 3;
-  if (width < 2 * kButton)
+  const auto bridge = bridgeWidth();
+  const auto width = (view.width - 2 * bridge) / 3;
+  if (bridge < 2 * kButton)
     return {};
+  const bool left = side == LineDiff::Side::Left;
+  const int column = left ? 0 : 2;
   const auto& block = m_diff.changes()[change];
-  const float top = m_viewport.origin().y + block.first * m_lineHeight;
-  const float end = top + block.count * m_lineHeight;
+  const float origin = view.y - laneOffset(column);
+  const float top = origin + m_offsets[block.first][column] * m_lineHeight;
+  const float end = util::max(top + m_lineHeight, origin + m_offsets[block.first + block.count][column] * m_lineHeight);
   if (end <= view.y || top >= view.bottom())
     return {};
-  // Keep one pair of controls pinned to the first visible line of a long hunk.
   const float y = util::min(util::max(view.y, top), end - m_lineHeight);
-  const bool left = side == LineDiff::Side::Left;
-  const float x = left ? view.x + width - (accept ? 1 : 2) * kButton : view.x + 2 * width + (accept ? 0 : 1) * kButton;
+  const float x = left ? view.x + width + (accept ? kButton : 0) : view.right() - width - (accept ? 2 * kButton : kButton);
   return {x, y, kButton, m_lineHeight};
 }
-
-std::optional<DiffView::ActionHit> DiffView::actionAt(Vec2 pos) const {
-  if (!m_actions || !m_viewport.view().contains(pos))
+std::optional<DiffView::ActionHit> DiffView::actionAt(Vec2 point) const {
+  if (!m_actions || !m_viewport.view().contains(point))
     return {};
-  int row = int((pos.y - m_viewport.origin().y) / m_lineHeight);
-  if (row < 0 || row >= int(m_diff.rows().size()))
-    return {};
-  int change = m_diff.rows()[row].change;
-  if (change < 0)
-    return {};
-  for (auto side : {LineDiff::Side::Left, LineDiff::Side::Right})
-    for (bool accept : {false, true}) {
-      auto box = changeActionRect(change, side, accept);
-      if (box.width > 0 && box.contains(pos))
-        return ActionHit{change, side, accept};
-    }
+  bool left = point.x < m_viewport.view().x + m_viewport.view().width / 2;
+  int change = firstChangeAt(point.y, left ? 0 : 2);
+  auto side = left ? LineDiff::Side::Left : LineDiff::Side::Right;
+  for (bool accept : {true, false}) {
+    auto area = changeActionRect(change, side, accept);
+    if (area.width > 0 && area.contains(point))
+      return ActionHit{change, side, accept};
+  }
   return {};
 }
-
 void DiffView::drawActions(render::Renderer& renderer, const Theme& theme, int change, LineDiff::Side side) {
   const auto& palette = theme.palette;
+  const auto idle = styled(theme, "DiffAction", {.foreground = palette.textPrimary, .background = palette.surfaceHover, .border = palette.surfaceActive});
   for (bool accept : {true, false}) {
     auto button = changeActionRect(change, side, accept);
     if (button.width <= 0)
@@ -196,8 +203,8 @@ void DiffView::drawActions(render::Renderer& renderer, const Theme& theme, int c
     const bool pressed = hot && m_press == ActionHit{change, side, accept};
     const bool chosen = resolution(change) == side;
     if (hot || pressed)
-      renderer.drawRectFilled(button.inset(Margins::uniform(1)), pressed ? palette.surfaceActive : palette.surfaceHover, 3);
-    const Color ink = hot ? (accept ? palette.accent : palette.danger) : chosen && accept ? palette.success : palette.textPrimary;
+      renderer.drawRectFilled(button.inset(Margins::uniform(1)), pressed ? idle.border : idle.background, 3);
+    const Color ink = hot ? (accept ? palette.accent : palette.danger) : chosen && accept ? palette.success : idle.foreground;
     const auto center = util::rectCenter(button);
     if (accept) {
       const auto dir = side == LineDiff::Side::Left ? detail::Arrow::Right : detail::Arrow::Left;
@@ -222,8 +229,25 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
     setFocused(false);
   if (event.type == MouseLeave || event.type == FocusLost)
     m_pointer = {-1, -1};
-  if (event.type == FocusLost || event.type == MouseDown || event.type == MouseWheel || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false))
+  if (event.type == FocusLost || event.type == MouseDown || event.type == MouseWheel || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false)) {
     m_press.reset();
+    m_navigationPress = 0;
+  }
+  if (m_actions && changeCount() && event.type == MouseDown && event.button == 1) {
+    for (bool next : {false, true}) {
+      auto box = navigationButtonRect(next);
+      if (box.width > 0 && box.contains(m_pointer)) {
+        m_navigationPress = next ? 1 : -1;
+        return true;
+      }
+    }
+  }
+  if (m_navigationPress && event.type == MouseUp && event.button == 1) {
+    int direction = std::exchange(m_navigationPress, 0);
+    if (navigationButtonRect(direction > 0).contains(m_pointer))
+      move(direction);
+    return true;
+  }
   if (m_press && event.type == MouseUp && event.button == 1) {
     const auto hit = *m_press;
     m_press.reset();
@@ -239,6 +263,12 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
   if (event.type == MouseDown && event.button == 1 && m_viewport.view().contains(m_pointer)) {
     if ((m_press = actionAt(m_pointer)))
       return true;
+    if (m_actions) {
+      const auto change = changeAt(m_pointer);
+      if (change >= 0)
+        setCurrentChange(change);
+      return true;
+    }
     const int row = int((m_pointer.y - m_viewport.origin().y) / m_lineHeight);
     if (row >= 0 && row < int(m_diff.rows().size()) && m_diff.rows()[row].change >= 0)
       setCurrentChange(m_diff.rows()[row].change);
@@ -280,7 +310,12 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
 
 void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
   using enum LineDiff::Side;
-  const auto& font = m_font ? *m_font : FontManager::current().defaultFont();
+  auto& fonts = FontManager::current();
+  if (m_font && !fonts.findFont(m_font->family, m_font->weight, m_font->italic)) {
+    m_font.reset();
+    m_measure = true;
+  }
+  const auto& font = m_font ? *m_font : fonts.defaultFont();
   if (m_measure || (!m_font && m_previousFont != font)) {
     m_previousFont = font;
     const auto digits = renderer.measureText(std::to_string(m_diff.rows().size()), font);
@@ -301,91 +336,68 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
     arrange();
     reveal();
   }
+  if (m_actions) {
+    paintMerge(renderer, theme, font);
+    return;
+  }
   const auto& palette = theme.palette;
   const Rect bounds = geometry();
   renderer.drawRect(bounds, palette.base, palette.border, 4, 1);
   const auto view = m_viewport.view();
   if (view.width <= 0 || view.height <= 0)
     return;
-  const int columns = m_actions ? 3 : 2;
-  const float width = view.width / columns;
+  const float half = view.width / 2;
   const auto offset = m_viewport.offset();
   const int first = int(offset.y / m_lineHeight);
   const int last = util::min(int(m_diff.rows().size()), first + int(std::ceil(view.height / m_lineHeight)) + 1);
-  const float rail = m_actions && width >= 2 * kButton ? 2 * kButton : 0;
-  if (m_actions && m_renumber)
-    numberResult();
-  for (int col = 0; col < columns; ++col) {
-    const bool result = m_actions && col == 1;
-    const bool right = col == columns - 1;
-    const float x = view.x + col * width;
-    const Rect header{x, view.y - kHeader, width, kHeader};
+  for (int side = 0; side < 2; ++side) {
+    const float x = view.x + side * half;
+    const Rect header{x, view.y - kHeader, half, kHeader};
     renderer.pushClipRect(header);
     renderer.drawRectFilled(header, palette.surface);
-    const auto label = result ? tr("Result") : m_headers[right];
-    const auto title = renderer.measureText(label);
-    renderer.drawText({x + kPadding, util::centerTextInRect(header, title).y}, label, palette.textPrimary);
+    const auto title = renderer.measureText(m_headers[side]);
+    renderer.drawText({x + kPadding, util::centerTextInRect(header, title).y}, m_headers[side], palette.textPrimary);
     renderer.popClipRect();
-    renderer.pushClipRect({x, view.y, width, view.height});
-    const float start = x + (right ? rail : 0);
-    const float end = x + width - (!col ? rail : 0);
-    renderer.drawRectFilled({start, view.y, m_gutter, view.height}, palette.surface);
-    if (!result && rail > 0)
-      renderer.drawRectFilled({right ? x : end, view.y, rail, view.height}, palette.surface);
+
+    renderer.pushClipRect({x, view.y, half, view.height});
+    renderer.drawRectFilled({x, view.y, m_gutter, view.height}, palette.surface);
     for (int i = first; i < last; ++i) {
       const auto& row = m_diff.rows()[i];
       const float y = view.y + m_lineHeight * i - offset.y;
-      const Rect cell{x, y, width, m_lineHeight};
-      const auto selected = resolution(row.change);
-      const bool fromRight = right || (result && selected == Right);
-      const int index = fromRight ? row.right : row.left;
+      const Rect cell{x, y, half, m_lineHeight};
+      const int index = side ? row.right : row.left;
       if (row.change >= 0) {
-        auto side = right ? Right : Left;
-        const bool active = row.change == m_current;
-        auto color = m_actions ? (selected ? palette.success : palette.danger) : (right ? palette.success : palette.danger);
-        if (m_actions && selected && !result && selected != side)
-          color = palette.border;
+        const auto color = side ? palette.success : palette.danger;
         auto fill = index < 0 ? palette.border : color;
-        fill.a *= active ? .23f : .12f;
+        const bool active = row.change == m_current;
+        fill.a *= active ? .3f : .15f;
         renderer.drawRectFilled(cell, fill);
         if (index >= 0)
-          renderer.drawRectFilled({x, y, 2, m_lineHeight}, color);
+          renderer.drawRectFilled({x, y, 3, m_lineHeight}, color);
         if (active) {
           const auto& change = m_diff.changes()[row.change];
           if (i == change.first)
-            renderer.drawRectFilled({x, y, width, 1}, palette.accent);
+            renderer.drawRectFilled({x, y, half, 1}, palette.accent);
           if (i == change.first + change.count - 1)
-            renderer.drawRectFilled({x, y + m_lineHeight - 1, width, 1}, palette.accent);
+            renderer.drawRectFilled({x, y + m_lineHeight - 1, half, 1}, palette.accent);
         }
       }
       if (index < 0)
         continue;
-      const auto number = std::to_string((result ? m_result[i] : index) + 1);
+      const auto number = std::to_string(index + 1);
       const auto size = renderer.measureText(number, font);
       const float baseline = util::centerTextInRect(cell, size).y;
-      renderer.drawText({start + m_gutter - size.width - 6, baseline}, number, palette.textSecondary, font);
-      if (end > start + m_gutter) {
-        const auto text = displayLine(m_diff.line(fromRight ? Right : Left, index));
-        renderer.pushClipRect({start + m_gutter, y, end - start - m_gutter, m_lineHeight});
-        Vec2 position{start + m_gutter + kPadding - offset.x, baseline};
-        if (m_json)
-          drawJson(renderer, position, text, font, palette);
-        else
-          renderer.drawText(position, text, palette.viewText.value_or(palette.textPrimary), font);
+      renderer.drawText({x + m_gutter - size.width - 6, baseline}, number, palette.textSecondary, font);
+      if (half > m_gutter) {
+        const auto text = displayLine(m_diff.line(side ? Right : Left, index));
+        renderer.pushClipRect({x + m_gutter, y, half - m_gutter, m_lineHeight});
+        renderer.drawText({x + m_gutter + kPadding - offset.x, baseline}, text, palette.viewText.value_or(palette.textPrimary), font);
         renderer.popClipRect();
       }
     }
-    if (m_actions && !result) {
-      for (int i = first; i < last; ++i) {
-        int change = m_diff.rows()[i].change;
-        if (change >= 0 && (i == first || m_diff.changes()[change].first == i))
-          drawActions(renderer, theme, change, right ? Right : Left);
-      }
-    }
     renderer.popClipRect();
-    if (col)
-      renderer.drawRectFilled({x, view.y - kHeader, 1, view.height + kHeader}, palette.border);
   }
+  renderer.drawRectFilled({view.x + half, view.y - kHeader, 1, view.height + kHeader}, palette.border);
   m_viewport.render(renderer, theme);
 }
 } // namespace glacier
