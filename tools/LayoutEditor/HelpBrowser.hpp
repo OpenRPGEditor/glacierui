@@ -1,6 +1,7 @@
 #pragma once
 #include "glacier/widgets/dialogs/Dialog.hpp"
 
+#include <filesystem>
 #include <memory>
 
 namespace glacier {
@@ -10,6 +11,9 @@ public:
   ~HelpBrowser();
   // Links use page IDs and optional heading anchors, such as connections#buddies.
   void addPage(std::string id, std::string markdown);
+  bool addFile(std::string id, const std::filesystem::path& file);
+  [[nodiscard]] bool canEdit() const;
+  [[nodiscard]] bool editing() const;
   void open();
   [[nodiscard]] bool isOpen() const;
   [[nodiscard]] std::string_view currentPage() const;

@@ -740,6 +740,7 @@ void DesignerWindow::setDocument(std::string source) {
   d.refreshPair();
 }
 void DesignerWindow::addHelpPage(std::string id, std::string markdown) { m_impl->browser.addPage(std::move(id), std::move(markdown)); }
+bool DesignerWindow::addHelpFile(std::string id, const fs::path& file) { return m_impl->browser.addFile(std::move(id), file); }
 void DesignerWindow::markClean() {
   m_impl->saved = m_impl->editor.source();
   m_impl->message.clear();

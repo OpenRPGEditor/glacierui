@@ -1,6 +1,8 @@
 #include "HelpBrowser.hpp"
 
 #include <cassert>
+#include <chrono>
+#include <fstream>
 
 int main() {
   using namespace glacier;
@@ -71,6 +73,53 @@ int main() {
   click(1065, 89);
   assert(!help.isOpen());
   help.open();
+  assert(!help.canEdit());
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const auto folder = fs::temp_directory_path(ec) / ("glacier-help-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  assert(!ec && fs::create_directory(folder, ec));
+  const auto file = folder / "local.md";
+  std::ofstream(file) << "# Example guide\n## Topic\nOriginal text";
+  assert(help.addFile("local", file));
+  assert(!help.addFile("local", file));
+  fs::permissions(file, fs::perms::owner_read, fs::perm_options::replace, ec);
+  assert(!ec);
+  search("example guide");
+  assert(!help.canEdit() && help.currentPage() == "local");
+  fs::permissions(file, fs::perms::owner_write, fs::perm_options::add, ec);
+  assert(!ec);
+  help.open();
+  draw();
+  assert(help.canEdit());
+  auto edit = [&] {
+    click(1028, 130);
+    draw();
+    assert(help.editing());
+    key(KeyEnd);
+    help.handle({.type = TextInput, .text = " revised"}, viewport);
+  };
+  edit();
+  click(840, 130);
+  draw();
+  key(KeySave);
+  draw();
+  assert(!help.editing());
+  std::string title;
+  std::getline(std::ifstream(file), title);
+  assert(title == "# Example guide revised");
+  search("guide revised");
+  assert(help.currentPage() == "local");
+  edit();
+  std::ofstream(file) << "# External changes";
+  key(KeySave);
+  assert(help.editing());
+  std::getline(std::ifstream(file), title);
+  assert(title == "# External changes");
+  click(1028, 130);
+  draw();
+  assert(!help.editing());
+  fs::remove_all(folder, ec);
+  assert(!ec);
   viewport = {0, 0, 560, 320};
   draw();
   help.handle({.type = MouseWheel, .y = -5}, viewport);
