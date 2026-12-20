@@ -1,8 +1,13 @@
 {
   "prefix": "/assets",
   "files": [
-    "shaders/ui.vert",
-    "shaders/ui.frag",
+    {
+      "path": "shaders",
+      "files": [
+        "ui.vert",
+        "ui.frag"
+      ]
+    },
     "fonts/NotoSans-Bold.ttf",
     "fonts/NotoSans-BoldItalic.ttf",
     "fonts/NotoSans-Italic.ttf",

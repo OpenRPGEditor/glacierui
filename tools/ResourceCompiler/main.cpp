@@ -117,25 +117,31 @@ struct Archive {
     }
   }
 
+  void addEntries(const Json& entries, const fs::path& base, const std::string& prefix) {
+    if (!entries.is_array()) {
+      throw std::runtime_error("Expected a files array under " + prefix);
+    }
+    for (const auto& entry : entries) {
+      if (entry.is_string()) {
+        const auto path = entry.get<std::string>();
+        add(base / path, prefix, path);
+      } else if (entry.contains("files")) {
+        const auto path = entry.value("path", "");
+        const auto name = entry.value("prefix", entry.value("alias", path));
+        const auto nested = name.empty() ? prefix : resourcePath(prefix, name).substr(2);
+        addEntries(entry.at("files"), base / path, nested);
+      } else {
+        const auto path = entry.at("path").get<std::string>();
+        add(base / path, prefix, entry.value("alias", path));
+      }
+    }
+  }
+
   void addManifest(const fs::path& manifest) {
     dependencies.insert(fs::canonical(manifest));
     std::ifstream input(manifest);
     const auto root = Json::parse(input);
-    const auto prefix = root.value("prefix", "");
-    const auto& entries = root.at("files");
-    if (!entries.is_array()) {
-      throw std::runtime_error("Expected a files array in " + manifest.string());
-    }
-
-    for (const auto& entry : entries) {
-      if (entry.is_string()) {
-        const auto path = entry.get<std::string>();
-        add(manifest.parent_path() / path, prefix, path);
-      } else {
-        const auto path = entry.at("path").get<std::string>();
-        add(manifest.parent_path() / path, prefix, entry.value("alias", path));
-      }
-    }
+    addEntries(root.at("files"), manifest.parent_path(), root.value("prefix", ""));
   }
 };
 

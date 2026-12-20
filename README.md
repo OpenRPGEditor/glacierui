@@ -118,7 +118,25 @@ glacier_add_resources(my_app PREFIX /icons FILES save.png)
 
 Read the bytes with `glacier::Resource::read(":/icons/save.png")`.
 For aliases or groups of files, use `MANIFESTS assets/app.grc` instead
-of `FILES`. See the gallery’s [JSON manifest](assets/glacier.grc).
+of `FILES`. Flat entries and nested groups can share the same array.
+A group's `path` sets the directory for its children. Use `prefix` to give
+the group a different name in the resource tree, or `alias` to rename a file.
+
+```json
+{
+  "prefix": "/app",
+  "files": [
+    "about.txt",
+    {"path": "icons", "prefix": "toolbar", "files": [
+      "save.svg",
+      {"path": "tools", "files": [{"path": "brush.svg", "alias": "paint.svg"}]}
+    ]}
+  ]
+}
+```
+
+This mounts `icons/tools/brush.svg` at `:/app/toolbar/tools/paint.svg`.
+See the gallery’s [JSON manifest](assets/glacier.grc).
 
 ## Build a small panel
 

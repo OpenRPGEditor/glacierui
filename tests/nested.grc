@@ -1,0 +1,10 @@
+{
+  "prefix": "/test",
+  "files": [
+    {"path": "../assets", "prefix": "gallery", "files": [
+      {"path": "icons", "files": ["reset.svg", {"path": "apply.svg", "alias": "ok.svg"}]},
+      {"prefix": "source", "files": ["shaders/ui.vert"]}
+    ]},
+    {"path": "../assets/icons/detach.svg", "alias": "float.svg"}
+  ]
+}
