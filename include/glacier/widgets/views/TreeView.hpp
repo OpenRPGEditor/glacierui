@@ -22,6 +22,7 @@ struct TreeNode {
   // Column zero, after the disclosure arrow on branch nodes.
   Image icon{};
   bool draggable{true};
+  std::optional<Color> labelColor;
 };
 
 class TreeView : public Widget {

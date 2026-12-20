@@ -379,7 +379,8 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
         labelX += side + 4.f;
       }
       const auto labelSize = renderer.measureText(node.label);
-      renderer.drawText({aligned(0, labelX, bounds.x + width, labelSize.width), util::centerTextInRect(bounds, labelSize).y}, node.label, fg);
+      const auto labelColor = theme.palette.systemColors && row == m_selectedRow ? fg : node.labelColor.value_or(fg);
+      renderer.drawText({aligned(0, labelX, bounds.x + width, labelSize.width), util::centerTextInRect(bounds, labelSize).y}, node.label, labelColor);
       renderer.popClipRect();
       float cellX = bounds.x + width;
       for (int col = 1; col < columnCount(); ++col) {
