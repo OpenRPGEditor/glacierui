@@ -9,14 +9,20 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
+#include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/views/TableView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include "LayoutDecoder.hpp"
 
 #include <algorithm>
@@ -47,6 +53,14 @@ WidgetFactory::WidgetFactory() {
         return describe(*spacer);
       },
       "Layout");
+  registerType<Widget>("Widget", "Containers");
+  registerType<HeaderedGroupBox>("HeaderedGroupBox", "Containers");
+  registerType<TabWidget>("TabWidget", "Containers");
+  registerType<ComboBox>("ComboBox", "Input");
+  registerType<ScriptEditor>("ScriptEditor", "Input");
+  registerType<TableView>("TableView", "Views");
+  registerType<TreeView>("TreeView", "Views");
+  finishBuiltins();
 }
 
 namespace {
@@ -190,7 +204,12 @@ public:
       m_diagnostics.error("{}", trFormat("{} exceeds the layout depth or widget limit", path));
       return nullptr;
     }
-    if (!layout_detail::validProperties(node) || (node.dialStyle && node.type != "Dial")) {
+    // Resolve locally so the declaration can be reused when a plugin becomes available.
+    auto type = node.type;
+    if (!node.baseClass.empty() && !type.empty() && !layout_detail::isContainerType(type) && !m_factory.find(type) && !m_factory.findLayout(type))
+      type = node.baseClass;
+    if (!layout_detail::validProperties(node) || (!node.baseClass.empty() && type.empty()) || (node.columns && type != "Grid") ||
+        (node.dialStyle && type != "Dial" && (node.baseClass != "Dial" || !m_factory.find(type)))) {
       m_diagnostics.error("{}", trFormat("{} has invalid properties", path));
       return nullptr;
     }
@@ -201,7 +220,6 @@ public:
       return nullptr;
     }
     const auto& children = node.children;
-    auto type = node.type;
     if (type.empty()) {
       if (node.text)
         type = "Label";
@@ -220,7 +238,7 @@ public:
     const auto value = proxy && proxy->value ? proxy->value : node.value;
     const auto& action = proxy && !proxy->action.empty() ? proxy->action : node.action;
     Widget* widget = nullptr;
-    if (layout_detail::isContainer(node)) {
+    if (layout_detail::isContainerType(type)) {
       if (tristate || checkState) {
         m_diagnostics.error("{}", trFormat("{} requires a check box for tristate or checkState", path));
         return nullptr;
@@ -471,7 +489,7 @@ bool JsonLayout::registerLayout(std::string name, std::string_view json, Diagnos
 }
 
 bool JsonLayout::registerLayout(std::string name, const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string category) {
-  if (name.empty() || layout_detail::isContainer(LayoutNode{.type = name}) || !m_factory.registerLayout(name, definition, std::move(category))) {
+  if (name.empty() || layout_detail::isContainerType(name) || !m_factory.registerLayout(name, definition, std::move(category))) {
     diagnostics.error("{}", trFormat("Invalid or duplicate widget type '{}'", name));
     return false;
   }

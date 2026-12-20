@@ -49,11 +49,41 @@ public:
   using Creator = std::function<Control(Widget&, const Properties&)>;
 
   WidgetFactory();
-  bool registerType(std::string name, Creator creator, std::string category = "Custom") {
-    if (name.empty() || !creator || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator)).second)
+  bool registerType(std::string name, Creator creator, std::string category = "Custom", std::string baseClass = {}) {
+    if (name.empty() || !creator || name == baseClass || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator), std::move(baseClass)).second)
       return false;
     m_types.push_back({std::move(name), std::move(category)});
     return true;
+  }
+
+  // Replace construction for this layout only. Keep the palette entry and
+  // its original type information, including the fallback for custom widgets.
+  bool overrideCreator(std::string_view name, Creator creator) {
+    const auto it = m_creators.find(std::string(name));
+    if (it == m_creators.end() || !creator)
+      return false;
+    it->second.create = std::move(creator);
+    return true;
+  }
+
+  // Use the existing palette sample to infer a portable base even if a
+  // subclass overrides styleType() or is supplied by a creator callback.
+  [[nodiscard]] std::string_view baseClass(std::string_view name, const Widget* sample = nullptr) const {
+    const auto it = m_creators.find(std::string(name));
+    if (it == m_creators.end())
+      return findLayout(std::string(name)) ? "Widget" : "";
+    if (it->second.builtin)
+      return {};
+    if (!it->second.baseClass.empty())
+      return it->second.baseClass;
+    if (sample) {
+      for (const auto& entry : m_types) {
+        const auto creator = m_creators.find(entry.name);
+        if (creator != m_creators.end() && creator->second.matches && creator->second.matches(*sample))
+          return entry.name;
+      }
+    }
+    return "Widget";
   }
 
   [[nodiscard]] const LayoutDefinition* findLayout(const std::string& name) const {
@@ -70,12 +100,12 @@ public:
 
   [[nodiscard]] const Creator* find(const std::string& name) const {
     const auto it = m_creators.find(name);
-    return it == m_creators.end() ? nullptr : &it->second;
+    return it == m_creators.end() ? nullptr : &it->second.create;
   }
 
   template <typename T>
-  bool registerType(std::string name, std::string category = "Custom") {
-    return registerType(
+  bool registerType(std::string name, std::string category = "Custom", std::string baseClass = {}) {
+    const bool registered = registerType(
         std::move(name),
         [](Widget& parent, const Properties& p) {
           auto* widget = parent.emplaceChild<T>();
@@ -132,7 +162,12 @@ public:
           }
           return describe(*widget);
         },
-        std::move(category));
+        std::move(category), std::move(baseClass));
+    if constexpr (!std::same_as<T, Widget>) {
+      if (registered && !m_builtinsComplete)
+        m_creators.find(m_types.back().name)->second.matches = [](const Widget& widget) { return dynamic_cast<const T*>(&widget) != nullptr; };
+    }
+    return registered;
   }
 
   template <typename T>
@@ -201,7 +236,7 @@ public:
     }
     if constexpr (requires { widget.clicked; }) {
       result.signal = "clicked";
-      result.subscribe = [&widget](auto send) { widget.clicked.connect(send); };
+      result.subscribe = [&widget](auto send) { widget.clicked.connect([send](auto&&...) { send(); }); };
     } else if constexpr (requires { widget.textChanged; }) {
       result.signal = "textChanged";
       result.subscribe = [&widget](auto send) { widget.textChanged.connect([send](auto&&...) { send(); }); };
@@ -238,6 +273,18 @@ public:
 private:
   friend class JsonLayout;
 
+  struct Registration {
+    Creator create;
+    std::string baseClass;
+    bool builtin{};
+    bool (*matches)(const Widget&){};
+  };
+  void finishBuiltins() {
+    for (auto& [name, registration] : m_creators)
+      registration.builtin = true;
+    m_builtinsComplete = true;
+  }
+
   bool registerLayout(std::string name, const LayoutDefinition& definition, std::string category) {
     if (name.empty() || m_creators.contains(name) || !m_layouts.try_emplace(name, definition).second)
       return false;
@@ -247,6 +294,7 @@ private:
 
   std::unordered_map<std::string, LayoutDefinition> m_layouts;
   std::vector<Entry> m_types;
-  std::unordered_map<std::string, Creator> m_creators;
+  std::unordered_map<std::string, Registration> m_creators;
+  bool m_builtinsComplete{};
 };
 } // namespace glacier

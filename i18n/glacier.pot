@@ -1050,6 +1050,22 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
+#: src/widgets/display/Toasts.cpp
+msgid "Success"
+msgstr ""
+
+#: src/widgets/display/Toasts.cpp
+msgid "Warning"
+msgstr ""
+
+#: src/widgets/display/Toasts.cpp
+msgid "Error"
+msgstr ""
+
+#: src/widgets/display/Toasts.cpp
+msgid "Information"
+msgstr ""
+
 #: src/widgets/input/ComboBox.cpp
 msgid "Choices"
 msgstr ""

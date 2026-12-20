@@ -2,6 +2,8 @@
   "type": "HBox",
   "children": [
     {
+      "type": "CustomLabel",
+      "baseClass": "Label",
       "id": "caption",
       "text": "Badge",
       "translatable": true

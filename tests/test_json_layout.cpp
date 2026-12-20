@@ -305,6 +305,33 @@ void checkTristate() {
   }
 }
 
+void checkBaseClass() {
+  using namespace glacier;
+  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+  JsonLayout form;
+  require(form.load(R"({"type":"Panel","baseClass":"Grid","columns":2,"children":[
+    {"type":"Volume","baseClass":"Dial","dialStyle":"volume","value":73,"id":"volume"},
+    {"type":"Tool","baseClass":"PushButton","text":"Run","id":"tool","toolTip":"Preview","tabIndex":2,"enabled":false}
+  ]})",
+                    diagnostics));
+  const auto* dial = dynamic_cast<Dial*>(form.widget("volume"));
+  require(dial && dial->dialStyle() == dialStyleFromName("volume") && dial->value() == 73);
+  const auto* button = dynamic_cast<PushButton*>(form.widget("tool"));
+  require(button && button->text() == "Run" && button->toolTip() == "Preview" && button->tabIndex() == 2 && !button->isEnabled());
+  require(form.registerLayout("Tool", R"([{"type":"LineEdit","id":"control"}])", diagnostics));
+  require(form.load(R"({"type":"Tool","baseClass":"PushButton","id":"tool","text":"Run"})", diagnostics));
+  require(dynamic_cast<LineEdit*>(form.widget("tool.control")) && form.value("tool") == "Run");
+  require(!diagnostics.hasErrors());
+
+  require(form.factory().registerType("Broken", [](Widget&, const WidgetFactory::Properties&) { return WidgetFactory::Control{}; }));
+  auto* original = form.rootWidget();
+  for (const auto* invalid : {R"({"type":"Broken","baseClass":"Label"})", R"({"type":"Unknown","baseClass":"Missing"})", R"({"type":"Unknown","baseClass":false})",
+                              R"({"type":"Unknown","baseClass":""})", R"({"baseClass":"Label"})"}) {
+    DiagnosticBag errors(DiagnosticBag::Sink{});
+    require(!form.load(invalid, errors) && errors.hasErrors() && form.rootWidget() == original);
+  }
+}
+
 void checkGridColumns() {
   using namespace glacier;
   JsonLayout grid;
@@ -344,6 +371,7 @@ void checkGridColumns() {
 int main() {
   checkNumericWires();
   checkPropertyWires();
+  checkBaseClass();
   checkGridColumns();
   checkButtonSizing();
   checkTranslatedText();

@@ -8,6 +8,8 @@ namespace glacier::layout_detail {
 inline void visitFields(const LayoutNode& node, const auto& field) {
   if (!node.type.empty())
     field("type", node.type);
+  if (!node.baseClass.empty())
+    field("baseClass", node.baseClass);
   if (!node.id.empty())
     field("id", node.id);
   const auto optional = [&]<class T>(std::string_view name, const std::optional<T>& value) {

@@ -48,6 +48,7 @@ add_library(glacier_ui STATIC
   src/widgets/buttons/PushButton.cpp
   src/widgets/buttons/RadioButton.cpp
   src/widgets/containers/GroupBox.cpp
+  src/widgets/containers/HeaderedGroupBox.cpp
   src/widgets/containers/JsonLayout.cpp
   src/widgets/containers/LayoutEditor.cpp
   src/widgets/containers/LayoutEditorModes.cpp
@@ -63,6 +64,7 @@ add_library(glacier_ui STATIC
   src/widgets/dialogs/file/FileBrowser.cpp
   src/widgets/dialogs/DialogButtonBox.cpp
   src/widgets/display/Label.cpp
+  src/widgets/display/Toasts.cpp
   src/widgets/display/ToolTip.cpp
   src/widgets/display/ProgressBar.cpp
   src/widgets/input/AbstractSlider.cpp
@@ -187,6 +189,14 @@ if(GLACIER_BUILD_TESTS)
     add_test(NAME glacier_clipboard COMMAND glacier_clipboard_tests)
     set_tests_properties(glacier_clipboard PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
   endif()
+
+  add_executable(glacier_toasts_tests tests/test_toasts.cpp)
+  target_link_libraries(glacier_toasts_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_toasts COMMAND glacier_toasts_tests)
+
+  add_executable(glacier_headered_group_tests tests/test_headered_group_box.cpp)
+  target_link_libraries(glacier_headered_group_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_headered_group_tests COMMAND glacier_headered_group_tests)
 
   add_executable(glacier_core_tests tests/test_core.cpp)
   target_link_libraries(glacier_core_tests PRIVATE glacier_ui)

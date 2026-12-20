@@ -10,6 +10,8 @@ namespace glacier {
 // widget defaults. Even an explicitly empty text implies a label.
 struct LayoutNode {
   std::string type{};
+  // Used only if the host has no registration for type.
+  std::string baseClass{};
   std::string id{};
   std::optional<std::string> text{};
   bool translatable{};

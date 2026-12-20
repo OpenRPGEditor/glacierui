@@ -120,7 +120,7 @@ int main() {
     properties.setGeometry({875, 0, 310, 650});
     assert(!form.setSource(R"({"type":"Dial","dialStyle":"unknown"})"));
     assert(!form.setSource(R"({"dialStyle":"volume","type":"Slider"})"));
-    assert(form.setSource(R"({"type":"Dial","id":"gain","value":37})"));
+    assert(form.setSource(R"({"type":"StudioDial","baseClass":"Dial","id":"gain","value":37,"toolTip":"Gain"})"));
     const auto dial = [&] { return dynamic_cast<Dial*>(form.preview().widget("gain")); };
     assert(dial() && dial()->dialStyle() == Dial::Style::Classic);
     const auto center = util::rectCenter(dial()->geometry());
@@ -148,6 +148,7 @@ int main() {
       assert(dial()->dialStyle() == style && dial()->value() == 37);
     }
     assert(!form.source().contains("dialStyle"));
+    assert(form.source().contains("StudioDial") && form.source().contains("baseClass") && form.source().contains("Gain"));
     assert(form.undo() && dial()->dialStyle() == Dial::Style::Orbit);
     assert(form.redo() && dial()->dialStyle() == Dial::Style::Classic);
     assert(form.setSource(R"({"dialStyle":"volume","id":"gain","type":"Dial","min":-20,"max":20})"));
@@ -395,6 +396,7 @@ int main() {
   assert(check.width > 0);
   drag(check.pos() + Vec2{120, 14}, area.pos() + Vec2{80, 200});
   assert(editor->preview().childAt(3)->styleType() == "CheckBox");
+  assert(!editor->source().contains("baseClass"));
   assert(editor->undo() && editor->preview().childCount() == 3);
   editor->setPaletteVisible(false);
   assert(!editor->isPaletteVisible() && editor->preview().geometry().width > area.width);
@@ -415,6 +417,19 @@ int main() {
   // valid samples can be dropped, and they retain their type on reload.
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   auto& preview = editor->preview();
+  struct BadgeCheck final : CheckBox {
+    std::string_view styleType() const noexcept override { return "BadgeCheck"; }
+  };
+  auto& factory = preview.factory();
+  assert(factory.registerType<BadgeCheck>("BadgeCheck"));
+  assert(factory.registerType<Widget>("BadgeIcon", "Custom", "Label"));
+  assert(factory.baseClass("BadgeIcon") == "Label");
+  assert(factory.baseClass("CheckBox").empty());
+  assert(!factory.overrideCreator("Missing", *factory.find("Label")));
+  assert(!factory.overrideCreator("Label", {}));
+  WidgetFactory copy = factory;
+  assert(copy.overrideCreator("CheckBox", *factory.find("BadgeCheck")));
+  assert(copy.baseClass("CheckBox").empty() && copy.types().size() == factory.types().size());
   assert(preview.registerLayout("Badge", R"(["Status",{"id":"control","type":"BadgeButton"}])", diagnostics));
   assert(preview.registerLayout("Recursive", R"({"type":"Recursive"})", diagnostics));
   assert(editor->setSource("[]"));
@@ -434,6 +449,18 @@ int main() {
   assert(editor->undo() && preview.childCount() == 0);
   assert(editor->setSource(saved) && preview.childCount() == 1);
   assert(preview.childAt(0)->geometry().height > 32);
+  assert(editor->setSource("[]"));
+  const auto custom = editor->paletteItem("BadgeCheck");
+  assert(custom.width > 0);
+  drag(custom.pos() + Vec2{12, 12}, preview.geometry().pos() + Vec2{32, 48});
+  assert(editor->isValid() && dynamic_cast<BadgeCheck*>(preview.childAt(0)));
+  assert(editor->source().contains(R"("baseClass":"CheckBox")"));
+  JsonLayout standalone;
+  assert(standalone.load(editor->source(), diagnostics));
+  assert(standalone.childAt(0)->styleType() == "CheckBox");
+  assert(editor->undo() && preview.childCount() == 0);
+  assert(editor->redo() && dynamic_cast<BadgeCheck*>(preview.childAt(0)));
+  assert(editor->setSource(saved));
   assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
   for (int i = 0; i < 5; ++i)
     assert(editor->handleEvent({.type = KeyBackspace}));
