@@ -1,5 +1,6 @@
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -134,6 +135,20 @@ void viewInput() {
   check(tree.firstVisibleRow() == 8);
   tree.centerRow(1);
   check(tree.firstVisibleRow() == 0);
+
+  DiffView difference;
+  difference.setGeometry({0, 0, 520, 260});
+  difference.setTexts("abc\nkeep\nold", "new\nkeep\ncurrent");
+  check(difference.currentChange() == 0 && difference.changeCount() == 2);
+  difference.setFocused(true);
+  int selected = -1;
+  difference.currentChanged.connect([&](int change) { selected = change; });
+  check(difference.handleEvent({.type = KeyFindNext}) && selected == 1);
+  check(difference.handleEvent({.type = KeyFindNext, .shift = true}) && selected == 0);
+  check(difference.handleEvent({.type = KeyUp}) && selected == 1);
+  check(difference.handleEvent({.type = MouseDown, .x = 68, .y = 38, .button = 1}) && selected == 0);
+  difference.setTexts("same", "same");
+  check(difference.currentChange() == -1 && !difference.handleEvent({.type = KeyFindNext}));
 }
 
 void barInput() {
