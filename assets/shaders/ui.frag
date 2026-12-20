@@ -15,6 +15,18 @@ vec4 fetch(ivec2 p) {
   return unpackUnorm4x8(data[image.offset + p.y * image.width + p.x]);
 }
 void main() {
+  if (texcoord.x < 0.0) {
+    vec2 encoded = vec2(-texcoord.x - 2.0, texcoord.y);
+    ivec2 origin = ivec2(floor(encoded * 0.5));
+    vec2 local = clamp(encoded - vec2(origin * 2), vec2(0.0), vec2(0.999999));
+    uint layoutBits = packUnorm4x8(tint);
+    uint quadrant = uint(local.x >= 0.5) + 2u * uint(local.y >= 0.5);
+    uint cell = (layoutBits >> (quadrant * 6u)) & 63u;
+    ivec2 patchOffset = ivec2(cell & 7u, cell >> 3u);
+    int side = int(layoutBits >> 24u);
+    pixel = fetch(origin + patchOffset * side + ivec2(fract(local * 2.0) * float(side)));
+    return;
+  }
   vec2 p = texcoord * vec2(image.width, image.height);
   if (image.linear == 0) {
     pixel = fetch(ivec2(floor(p))) * tint;

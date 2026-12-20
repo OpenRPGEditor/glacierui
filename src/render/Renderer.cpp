@@ -390,6 +390,10 @@ Rect Renderer::currentClipRect() const noexcept {
 }
 
 void Renderer::appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle) {
+  appendPackedQuad(rect, uv0, uv1, util::packColorABGR32(color), textureHandle);
+}
+
+void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle) {
   if (rect.width <= 0.0f || rect.height <= 0.0f) {
     return;
   }
@@ -397,7 +401,7 @@ void Renderer::appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, co
   if (clip.width <= 0.0f || clip.height <= 0.0f || !util::rectOverlaps(rect, clip)) {
     return;
   }
-  const std::uint32_t packed = util::packColorABGR32(color);
+
   const auto baseVertex = static_cast<std::uint32_t>(m_drawList.vertices.size());
   const auto indexOffset = static_cast<std::uint32_t>(m_drawList.indices.size());
 
@@ -675,17 +679,46 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
     }
     return;
   }
+  if (auto* texture = imageTexture(image))
+    appendQuad(bounds, {source.x, source.y}, {source.right(), source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), texture->handle());
+}
+
+Texture2D* Renderer::imageTexture(const Image& image) {
   auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) { return item.filter == image.filter() && item.pixels.lock() == image.m_pixels; });
   if (it == m_images.end()) {
     auto texture = m_device->createTexture({.width = image.width(), .height = image.height(), .filter = image.filter(), .debugName = "GlacierUI.Image"});
     if (!texture) {
-      return;
+      return nullptr;
     }
     texture->uploadRGBA8(std::as_bytes(std::span(*image.m_pixels)), image.width(), image.height());
     m_images.push_back({image.m_pixels, std::move(texture), image.filter()});
     it = std::prev(m_images.end());
   }
-  appendQuad(bounds, {source.x, source.y}, {source.right(), source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), it->texture->handle());
+  return it->texture.get();
+}
+
+bool Renderer::drawAtlasPatches(Rect bounds, const Image& image, int x, int y, int size, const std::array<std::array<int, 2>, 4>& patches) {
+  const auto backend = m_device->backendType();
+  if (backend != BackendType::OpenGL && backend != BackendType::Vulkan && backend != BackendType::Direct3D11 && backend != BackendType::Direct3D12)
+    return false;
+  if (image.isNull() || image.isScalable() || x < 0 || y < 0 || x > 32767 || y > 32767 || size <= 0 || size > 255)
+    return false;
+  // Six bits per source cell and eight for its side length. All vertices
+  // carry the same data so the shader can select a quadrant per fragment.
+  uint32_t packed = uint32_t(size) << 24;
+  for (size_t i = 0; i < patches.size(); ++i) {
+    const auto [column, row] = patches[i];
+    if (column < 0 || column > 7 || row < 0 || row > 7 || x + (column + 1) * size > int(image.width()) || y + (row + 1) * size > int(image.height()))
+      return false;
+    packed |= uint32_t(column + row * 8) << (6 * i);
+  }
+  auto* texture = imageTexture(image);
+  if (!texture)
+    return false;
+  // Ordinary UVs are nonnegative. A negative U identifies a patch quad.
+  const Vec2 origin{float(-2 * x - 2), float(2 * y)};
+  appendPackedQuad(bounds, origin, origin + Vec2{-1, 1}, packed, texture->handle());
+  return true;
 }
 
 void Renderer::drawCheckmark(const Rect& box, const Color& color, float thickness) {

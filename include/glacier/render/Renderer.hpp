@@ -9,6 +9,7 @@
 #include "glacier/render/RenderDevice.hpp"
 #include "glacier/render/RenderTypes.hpp"
 
+#include <array>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -80,6 +81,9 @@ public:
   void drawTitleBar(const Rect& bounds, float rounding, bool selected = true);
   [[nodiscard]] Image rasterizeAtlas(const Image& image, unsigned columns, unsigned rows, float logicalCellSize) const;
   // Source coordinates are fractions of the complete image.
+  // Four square atlas patches in reading order. Offsets are in patch units
+  // relative to a pixel origin. Returns false for unsupported backends.
+  [[nodiscard]] bool drawAtlasPatches(Rect bounds, const Image& image, int x, int y, int size, const std::array<std::array<int, 2>, 4>& patches);
   void drawImageRegion(const Rect& bounds, const Image& image, Rect source, float opacity = 1.f);
   void drawImage(const Rect& bounds, const Image& image, float opacity = 1.f);
   void drawCheckmark(const Rect& box, const Color& color, float thickness = 2.0f);
@@ -108,6 +112,8 @@ private:
   void drawRun(const Vec2& pos, const ShapedRun& run, const Color& color, const FontDescriptor& font);
   void updateProjectionUniform();
   void drawRoundedMesh(const Rect& rect, float radius, const Color& start, const Color& end, float thickness, float blur = 0.f);
+  Texture2D* imageTexture(const Image& image);
+  void appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle);
   void appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle);
 
   std::unique_ptr<RenderDevice> m_device;
