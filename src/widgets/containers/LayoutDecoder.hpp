@@ -142,6 +142,8 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
     children = &source;
   } else if (source.is_object()) {
     for (const auto& [key, value] : source.items()) {
+      if (depth == 0 && key == "sourceHeader" && value.is_string())
+        continue;
       if (depth == 0 && key == "connections" && value.is_array())
         continue;
       if (key == "children" && value.is_array()) {

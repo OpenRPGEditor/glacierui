@@ -25,7 +25,7 @@ public:
 
   // A failed load preserves the previous tree. A successful load replaces it,
   // invalidating previously returned widget pointers.
-  [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics);
+  [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr);
   [[nodiscard]] bool load(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
   [[nodiscard]] Widget* widget(std::string_view id) const;
   [[nodiscard]] Widget* rootWidget() const noexcept { return m_root; }

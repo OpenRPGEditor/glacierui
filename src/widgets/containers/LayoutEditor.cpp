@@ -87,6 +87,14 @@ Json* items(Json& root) {
   return nullptr;
 }
 
+Json wrapChildren(Json root) {
+  if (!root.contains("sourceHeader"))
+    return Json::array({root});
+  auto header = std::move(root["sourceHeader"]);
+  root.erase("sourceHeader");
+  return Json{{"sourceHeader", std::move(header)}, {"children", Json::array({root})}};
+}
+
 std::string formatLayout(const Json& root) {
   if (!root.is_array())
     return root.dump(2);
@@ -588,6 +596,31 @@ bool LayoutEditor::setSource(std::string source) {
 
 std::string_view LayoutEditor::source() const { return m_source->text(); }
 
+bool LayoutEditor::setSourceHeader(std::string_view relativePath) {
+  if (!m_valid)
+    return false;
+  if (relativePath == m_sourceHeader)
+    return true;
+  auto root = Json::parse(source(), nullptr, false);
+  if (root.is_array())
+    root = Json{{"children", std::move(root)}};
+  if (root.is_string())
+    root = Json{{"text", std::move(root)}};
+  if (!root.is_object())
+    return false;
+  if (relativePath.empty())
+    root.erase("sourceHeader");
+  else
+    root["sourceHeader"] = relativePath;
+  auto updated = formatLayout(root);
+  if (updated.size() > MaxFileSize)
+    return false;
+  if (m_selected >= 0)
+    return replaceSelection(std::move(updated));
+  m_source->setText(std::move(updated));
+  return m_valid;
+}
+
 void LayoutEditor::refresh(std::string_view source) {
   if (!m_restoring) {
     if (!m_history.empty()) {
@@ -609,7 +642,8 @@ void LayoutEditor::refresh(std::string_view source) {
   m_redo->setEnabled(m_position + 1 < m_history.size());
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   m_wire = {};
-  m_valid = m_preview->load(source, diagnostics);
+  m_sourceHeader.clear();
+  m_valid = m_preview->load(source, diagnostics, &m_sourceHeader);
   arrangePreview();
   if (m_knownTypes != m_preview->factory().types().size())
     arrangePalette(m_paletteArea);
@@ -662,8 +696,10 @@ void LayoutEditor::insert(std::string_view type) {
     root.push_back(std::move(node));
   else if (root.is_object() && (root.contains("children") || root.empty() || root.value("type", "") == "HBox" || root.value("type", "") == "VBox" || root.value("type", "") == "GroupBox"))
     root["children"].push_back(std::move(node));
-  else
-    root = Json::array({root, node});
+  else {
+    root = wrapChildren(std::move(root));
+    items(root)->push_back(std::move(node));
+  }
   m_source->setText(formatLayout(root));
 }
 
@@ -755,7 +791,7 @@ void LayoutEditor::removeSelection() {
     if (root.contains("connections") && root["connections"].empty())
       root.erase("connections");
   } else {
-    root = Json::array();
+    root = m_sourceHeader.empty() ? Json::array() : Json{{"sourceHeader", m_sourceHeader}, {"children", Json::array()}};
   }
   m_source->setText(formatLayout(root));
 }
@@ -791,7 +827,7 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
     if (m_preview->childCount() == 0)
       root["children"] = Json::array();
     else
-      root = Json::array({root});
+      root = wrapChildren(std::move(root));
   }
   // Convert a managed layout only when the first manual edit is committed.
   // Freeze sibling geometry so dragging one control leaves the others in place.

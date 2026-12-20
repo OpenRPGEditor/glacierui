@@ -381,7 +381,7 @@ std::vector<std::string_view> JsonLayout::signalsFor(const Widget& widget) const
 std::vector<std::string_view> JsonLayout::slotsFor(const Widget& widget) const { return slotsForControl(m_controls, widget); }
 
 namespace {
-bool parseLayout(std::string_view json, LayoutDefinition& definition, DiagnosticBag& diagnostics) {
+bool parseLayout(std::string_view json, LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr) {
   const auto document = Json::parse(json, nullptr, false);
   if (document.is_discarded()) {
     diagnostics.error("{}", tr("Invalid layout JSON"));
@@ -393,6 +393,8 @@ bool parseLayout(std::string_view json, LayoutDefinition& definition, Diagnostic
     diagnostics.error("{}", error);
     return false;
   }
+  if (sourceHeader)
+    *sourceHeader = document.contains("sourceHeader") ? document["sourceHeader"].get<std::string>() : std::string{};
   return true;
 }
 } // namespace
@@ -410,9 +412,9 @@ bool JsonLayout::registerLayout(std::string name, const LayoutDefinition& defini
   return true;
 }
 
-bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics) {
+bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader) {
   LayoutDefinition definition;
-  return parseLayout(json, definition, diagnostics) && load(definition, diagnostics);
+  return parseLayout(json, definition, diagnostics, sourceHeader) && load(definition, diagnostics);
 }
 
 bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnostics) {
