@@ -250,7 +250,7 @@ struct Device final : RenderDevice {
       }
       f.textures.emplace(texture, info);
     }
-    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, dynamic_cast<StagedTexture2D*>(tex)});
+    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, texture, cmd.blendMode});
     ++counters.drawCalls;
     counters.indexCount += cmd.indexCount;
   }

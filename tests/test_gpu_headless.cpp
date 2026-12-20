@@ -221,6 +221,40 @@ int main() try {
     win.present();
   };
 
+  // Keep additive and ordinary sprites separate even when sharing one texture.
+  {
+    using enum render::BlendMode;
+    std::array<render::Vertex2D, 4> corners{{{{0, 0}, {0, 0}}, {{48, 0}, {1, 0}}, {{48, 48}, {1, 1}}, {{0, 48}, {0, 1}}}};
+    const auto image = Image::fromRGBA8(1, 1, std::array<uint8_t, 4>{255, 255, 255, 255});
+    renderer.window().schedule({render::RenderStage::Background, [&](auto& target, auto&) {
+                                  for (auto& v : corners)
+                                    v.colorABGR = 0xff000080;
+                                  CHECK(target.drawImageQuad(corners, image, Opaque));
+                                  for (auto& v : corners)
+                                    v.colorABGR = 0x8000ff00;
+                                  CHECK(target.drawImageQuad(corners, image, Additive));
+                                  CHECK(target.drawImageQuad(corners, image, Additive));
+                                  for (auto& v : corners) {
+                                    v.position.x += 24;
+                                    v.colorABGR = 0xffff0000;
+                                  }
+                                  CHECK(target.drawImageQuad(corners, image));
+                                  corners[0].uv.x = -1;
+                                  CHECK(!target.drawImageQuad(corners, image));
+                                }});
+    renderer.beginFrame(darkTheme);
+    renderer.endFrame(false);
+    const auto& commands = renderer.drawList().commands;
+    CHECK(commands.size() == 3 && commands[1].indexCount == 12);
+    std::vector<uint8_t> output;
+    uint32_t width{}, height{};
+    readFrame(renderer.window(), output, width, height);
+    const auto mixed = (12 * width + 8) * 4;
+    const auto blue = (12 * width + 32) * 4;
+    CHECK(output[mixed] >= 126 && output[mixed] <= 130 && output[mixed + 1] >= 250 && output[mixed + 2] == 0);
+    CHECK(output[blue] == 0 && output[blue + 1] == 0 && output[blue + 2] == 255);
+  }
+
   // Two sampling modes can share the same source image in a single frame.
   {
     const std::array<std::uint8_t, 8> pixels{255, 0, 0, 255, 0, 0, 255, 255};

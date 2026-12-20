@@ -149,7 +149,15 @@ public:
     glBindBuffer(GL_UNIFORM_BUFFER, buffers[3]);
     glBufferData(GL_UNIFORM_BUFFER, uniforms.size(), uniforms.data(), GL_STREAM_DRAW);
     size_t offset = 0;
+    auto blend = BlendMode::AlphaBlend;
     for (const auto& b : f.batches) {
+      if (b.blend != blend) {
+        blend = b.blend;
+        if (blend == BlendMode::Opaque)
+          glBlendFunc(GL_ONE, GL_ZERO);
+        else
+          glBlendFuncSeparate(GL_SRC_ALPHA, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_ONE, blend == BlendMode::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+      }
       glBindBufferRange(GL_UNIFORM_BUFFER, 1, buffers[3], offset, sizeof(TextureInfo));
       offset += uniformStride;
       glScissor(b.x, h - b.y - b.h, b.w, b.h);

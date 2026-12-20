@@ -280,7 +280,8 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
     for (const auto& cmd : commands) {
       if (count && !cmd.beginLayer) {
         auto& last = commands[count - 1];
-        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.clipRect == cmd.clipRect && last.indexOffset + last.indexCount == cmd.indexOffset) {
+        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.blendMode == cmd.blendMode && last.clipRect == cmd.clipRect &&
+            last.indexOffset + last.indexCount == cmd.indexOffset) {
           last.indexCount += cmd.indexCount;
           last.endLayerOpacity = cmd.endLayerOpacity;
           continue;
@@ -642,6 +643,29 @@ Image Renderer::rasterizeAtlas(const Image& image, unsigned columns, unsigned ro
   }
   const auto cell = static_cast<unsigned>(pixels);
   return image.rasterized(columns * cell, rows * cell);
+}
+
+bool Renderer::drawImageQuad(const std::array<Vertex2D, 4>& corners, const Image& image, BlendMode blend) {
+  if (image.isScalable())
+    return false;
+  // Negative U is reserved for encoded atlas patches in the UI shader.
+  for (const auto& v : corners)
+    if (!std::isfinite(v.position.x) || !std::isfinite(v.position.y) || !(v.uv.x >= 0 && v.uv.x <= 1 && v.uv.y >= 0 && v.uv.y <= 1))
+      return false;
+  const auto clip = currentClipRect();
+  const auto [left, right] = std::ranges::minmax_element(corners, {}, [](const auto& v) { return v.position.x; });
+  const auto [top, bottom] = std::ranges::minmax_element(corners, {}, [](const auto& v) { return v.position.y; });
+  if (clip.width <= 0 || clip.height <= 0 || left->position.x >= clip.right() || right->position.x <= clip.x || top->position.y >= clip.bottom() || bottom->position.y <= clip.y)
+    return true;
+  auto* texture = image.isNull() ? m_whiteTexture.get() : imageTexture(image);
+  if (!texture)
+    return false;
+  const auto base = static_cast<uint32_t>(m_drawList.vertices.size());
+  const auto offset = static_cast<uint32_t>(m_drawList.indices.size());
+  m_drawList.vertices.insert(m_drawList.vertices.end(), corners.begin(), corners.end());
+  m_drawList.indices.insert(m_drawList.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
+  m_drawList.commands.push_back({.indexOffset = offset, .indexCount = 6, .clipRect = clip, .textureHandle = texture->handle(), .blendMode = blend});
+  return true;
 }
 
 void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect source, float opacity) {

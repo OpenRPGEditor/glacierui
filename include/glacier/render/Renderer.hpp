@@ -87,6 +87,8 @@ public:
   // Four square atlas patches in reading order. Offsets are in patch units
   // relative to a pixel origin. Returns false for unsupported backends.
   [[nodiscard]] bool drawAtlasPatches(Rect bounds, const Image& image, int x, int y, int size, const std::array<std::array<int, 2>, 4>& patches);
+  // Clockwise or counter-clockwise perimeter order. Pass a null image for a solid quad.
+  bool drawImageQuad(const std::array<Vertex2D, 4>& corners, const Image& image, BlendMode blend = BlendMode::AlphaBlend);
   void drawImageRegion(const Rect& bounds, const Image& image, Rect source, float opacity = 1.f);
   void drawImage(const Rect& bounds, const Image& image, float opacity = 1.f);
   void drawCheckmark(const Rect& box, const Color& color, float thickness = 2.0f);
