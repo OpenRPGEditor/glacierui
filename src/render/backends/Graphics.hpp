@@ -15,7 +15,18 @@ struct TextureInfo {
 };
 
 struct Frame {
-  std::vector<unsigned> pixels;
+  // Each window retains the last packed texture buffer. Reuse a range only
+  // if its handle, revision and offset still match, even after reordering.
+  struct Range {
+    uint64_t handle, revision;
+    size_t offset;
+    bool operator==(const Range&) const = default;
+  };
+  std::vector<Range> ranges;
+  std::vector<unsigned> pixels{~0u};
+  size_t used = 1;
+  size_t rangeCount{};
+  uint64_t pixelRevision = 1;
   std::unordered_map<const StagedTexture2D*, TextureInfo> textures;
   Color clear;
   std::vector<Vertex2D> vertices;

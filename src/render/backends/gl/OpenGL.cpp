@@ -11,6 +11,7 @@ class OpenGL final : public Graphics {
   Surface& window;
   GLuint program = 0, vao = 0, buffers[4]{};
   unsigned width = 0, height = 0;
+  uint64_t pixelRevision{};
 
   void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
     auto shader = glCreateShader(type);
@@ -123,7 +124,9 @@ public:
     glBufferData(GL_ARRAY_BUFFER, f.vertices.size() * sizeof(Vertex2D), f.vertices.data(), GL_STREAM_DRAW);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, f.indices.size(), f.indices.data(), GL_STREAM_DRAW);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffers[2]);
-    glBufferData(GL_SHADER_STORAGE_BUFFER, f.pixels.size() * 4, f.pixels.data(), GL_STREAM_DRAW);
+    if (f.pixelRevision != pixelRevision)
+      glBufferData(GL_SHADER_STORAGE_BUFFER, f.pixels.size() * 4, f.pixels.data(), GL_STATIC_DRAW);
+    pixelRevision = f.pixelRevision;
     for (auto& b : f.batches) {
       auto t = f.textures.at(b.texture);
       glBindBufferBase(GL_UNIFORM_BUFFER, 1, buffers[3]);
