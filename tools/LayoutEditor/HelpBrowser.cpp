@@ -41,12 +41,15 @@ struct Section {
   std::string search;
   std::vector<std::string> lines;
   float y{};
+  size_t sourceLine{};
 };
 
 void parsePage(std::vector<Section>& sections, const std::string& id, std::string markdown) {
   std::istringstream input(std::move(markdown));
   bool first = true;
+  size_t lineNumber = 0;
   for (std::string line; std::getline(input, line);) {
+    ++lineNumber;
     if (line.ends_with('\r'))
       line.pop_back();
     if (line.empty())
@@ -56,6 +59,7 @@ void parsePage(std::vector<Section>& sections, const std::string& id, std::strin
     if (heading || first) {
       auto title = heading ? line.substr(level + 1) : id;
       sections.push_back({id, title, first ? "" : anchor(title), fold(title), {}});
+      sections.back().sourceLine = lineNumber - 1;
       first = false;
       if (heading)
         continue;
@@ -246,14 +250,34 @@ struct HelpBrowser::Impl {
     file = found == files.end() ? nullptr : &found->second;
     edit->setVisible(file && file->writable());
   }
+  void syncOutline() {
+    if (draft.empty())
+      return;
+    int active = 0;
+    while (active + 1 < int(draft.size()) && draft[active + 1].sourceLine <= source->cursorLine())
+      ++active;
+    if (contents->selectedRow() != active) {
+      contents->setSelectedRow(active);
+      contents->scrollToRow(active);
+    }
+  }
+  void updateOutline() {
+    if (!editing)
+      return;
+    draft.clear();
+    parsePage(draft, sections[current()].page, std::string(source->text()));
+    contents->clear();
+    contents->setHeaders({tr("Page outline")});
+    for (const auto& section : draft)
+      contents->addRootItem((section.key.empty() ? "" : "    ") + section.title);
+    syncOutline();
+  }
   void showSource(bool value) {
     preview = !value;
     edit->setText(value ? tr("Preview") : tr("Source"));
     source->setVisible(value);
     source->setFocused(value);
-    draft.clear();
-    if (preview)
-      parsePage(draft, sections[current()].page, std::string(source->text()));
+    jump = preview;
     runs.clear();
     links.clear();
     scroll.setValue(0);
@@ -266,6 +290,8 @@ struct HelpBrowser::Impl {
     dialog.setClosable(false);
     dialog.setTitle(trFormat("Editing {}", file->path.filename().string()));
     source->setText(file->source);
+    source->goToLine(sections[current()].sourceLine);
+    syncOutline();
     search->setFocused(false);
     contents->setFocused(false);
     showSource(true);
@@ -313,7 +339,7 @@ struct HelpBrowser::Impl {
     for (auto* b : {forward, back, clear})
       b->setVisible(!editing);
     search->setVisible(!editing);
-    contents->setVisible(!editing);
+
     source->setVisible(editing && !preview);
     save->setVisible(editing);
     cancel->setVisible(editing);
@@ -335,9 +361,7 @@ struct HelpBrowser::Impl {
     const auto below = inner.inset({0, h + 12, 0, 0});
     contents->setGeometry({below.x, below.y, below.width * .29f, below.height});
     body = below.inset({contents->geometry().width + 18, 0, 16, 0});
-    source->setGeometry(below);
-    if (editing)
-      body = below.inset({0, 0, 16, 0});
+    source->setGeometry(body);
     scroll.setGeometry({body.right() + 2, body.y, 14, body.height});
     scroll.setPageStep(body.height);
   }
@@ -374,6 +398,8 @@ struct HelpBrowser::Impl {
 HelpBrowser::HelpBrowser()
 : m(std::make_unique<Impl>()) {
   m->dialog.setOpen(false);
+  m->source->setLanguage({.name = "Markdown", .markdown = true});
+  m->source->textChanged.connect([this](auto) { m->updateOutline(); });
   m->edit->clicked.connect([this] {
     if (m->editing)
       m->showSource(m->preview);
@@ -547,7 +573,7 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
   h.typeset(renderer);
   h.scroll.setRange(0, h.height - h.body.height);
   if (h.jump) {
-    h.scroll.setValue(h.sections[h.current()].y);
+    h.scroll.setValue(h.preview && h.contents->selectedRow() >= 0 ? h.draft[h.contents->selectedRow()].y : h.sections[h.current()].y);
     h.jump = false;
   }
   const auto& palette = theme.palette;
@@ -566,7 +592,8 @@ void HelpBrowser::render(render::Renderer& renderer, const Theme& theme, Rect vi
       break;
     if (run.code)
       renderer.drawRectFilled(box, palette.surfaceActive, 3);
-    auto color = !h.preview && run.heading == 2 && run.bounds.y == h.sections[h.current()].y ? palette.accent : palette.textPrimary;
+    auto color =
+        run.heading == 2 && run.bounds.y == (h.preview && h.contents->selectedRow() >= 0 ? h.draft[h.contents->selectedRow()].y : h.sections[h.current()].y) ? palette.accent : palette.textPrimary;
     if (run.link >= 0) {
       const bool over = run.link == hovered;
       const bool pressed = over && run.link == h.pressedLink;
@@ -618,8 +645,32 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
   FocusChain focus(h.dialog);
   const Vec2 point{event.x, event.y};
   auto buttons = {h.back, h.forward, h.clear, h.edit, h.save, h.cancel};
-  if (h.editing && !h.preview && (type != MouseDown || h.source->geometry().contains(point)) && h.source->handleEvent(event))
+  if (h.editing) {
+    if (type == MouseMove)
+      h.source->setHovered(h.source->geometry().contains(point));
+    if (h.contents->handleScrollBarEvent(event))
+      return;
+    if (type == MouseDown && event.button == 1 && h.contents->geometry().contains(point)) {
+      const int row = h.contents->rowAt(point);
+      if (row >= 0 && row < int(h.draft.size())) {
+        h.contents->setSelectedRow(row);
+        h.source->goToLine(h.draft[row].sourceLine);
+        if (h.preview)
+          h.scroll.setValue(h.draft[row].y);
+        else
+          h.source->setFocused(true);
+      }
+      return;
+    }
+    if (type == MouseWheel && h.contents->geometry().contains(h.pointer)) {
+      h.contents->handleEvent(event);
+      return;
+    }
+  }
+  if (h.editing && !h.preview && (type != MouseDown || h.source->geometry().contains(point)) && h.source->handleEvent(event)) {
+    h.syncOutline();
     return;
+  }
   if (h.editing && type != MouseMove && type != MouseDown && type != MouseUp && type != FocusLost && type != MouseLeave && type != MouseWheel)
     return;
   if (type == MouseMove || type == MouseLeave || type == FocusLost) {
