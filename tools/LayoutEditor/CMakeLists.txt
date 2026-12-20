@@ -1,4 +1,4 @@
-add_executable(glacier_editor main.cpp)
+add_executable(glacier_editor main.cpp ResourceEditor.cpp)
 target_link_libraries(glacier_editor PRIVATE Glacier::UI glacier_layout_compiler)
 if(TARGET glacier_example_assets)
   target_link_libraries(glacier_editor PRIVATE glacier_example_assets)
@@ -7,4 +7,9 @@ set_target_properties(glacier_editor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJ
 if(GLACIER_BUILD_TESTS)
   add_test(NAME layout_editor_smoke COMMAND glacier_editor --smoke)
   set_tests_properties(layout_editor_smoke PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;SDL_RENDER_DRIVER=opengl")
+  add_executable(glacier_resource_editor_tests ../../tests/test_resource_editor.cpp ResourceEditor.cpp)
+  target_link_libraries(glacier_resource_editor_tests PRIVATE Glacier::UI)
+  target_include_directories(glacier_resource_editor_tests PRIVATE .)
+  add_test(NAME glacier_resource_editor COMMAND glacier_resource_editor_tests
+    "${CMAKE_CURRENT_BINARY_DIR}/editor.grc" "${PROJECT_SOURCE_DIR}/assets/icons/apply.png")
 endif()

@@ -158,6 +158,13 @@ excluding it from the binary. The compiler skips the whole group, including
 its dependencies. Omit the flag to embed the entry as usual.
 See the gallery’s [JSON manifest](assets/glacier.grc).
 
+Open a manifest with `glacier_editor assets/glacier.grc` or switch to
+**Resources** in the layout editor. Select a group before adding files.
+Edit its prefix or a file’s alias in the right pane, where you can preview
+PNG images and, with SVG support enabled, vector images. Clearing **Embed
+in application** keeps the entry in the manifest. Children of an unchecked
+group show **Excluded** until you enable the group again.
+
 ## Build a small panel
 
 Create widgets once and keep them in a parent widget. The parent owns them,

@@ -6,6 +6,7 @@
 #include "glacier/widgets/containers/LayoutProperties.hpp"
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 #include "LayoutCompiler.hpp"
+#include "ResourceEditor.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -66,7 +67,7 @@ int main(int argc, char** argv) {
     else if (!arg.starts_with("--") && file.empty())
       file = argv[i];
     else {
-      std::cerr << "Usage: glacier_editor [layout.json] [--widget Name.widget.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
+      std::cerr << "Usage: glacier_editor [layout.json|resources.grc] [--widget Name.widget.json] [--preview] [--connections] [--snapshot preview.ppm] [--smoke] [--profile]\n";
       return 2;
     }
   }
@@ -79,6 +80,23 @@ int main(int argc, char** argv) {
   Application app("GlacierUI Layout Editor");
   render::Renderer renderer({.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = tr("GlacierUI Layout Editor")});
   auto& window = renderer.window();
+  ResourceEditor resources(window);
+  bool resourceMode = file.extension() == ".grc";
+  bool confirmClose = false;
+  if (resourceMode) {
+    if (!resources.open(file)) {
+      std::cerr << resources.message() << '\n';
+      return 1;
+    }
+    file = file.parent_path() / "layout.json";
+    std::error_code ec;
+    for (unsigned n = 1; std::filesystem::exists(file, ec); ++n)
+      file = file.parent_path() / ("layout" + std::to_string(n) + ".json");
+    if (ec) {
+      std::cerr << ec.message() << '\n';
+      return 1;
+    }
+  }
   LayoutEditor editor;
   using namespace glacier::dock;
   LayoutProperties inspector(editor);
@@ -112,8 +130,9 @@ int main(int argc, char** argv) {
   Action designMode(trKey("Design"));
   Action connections(trKey("Connections"));
   Action preview(trKey("Preview"));
+  Action resourceModeAction(trKey("Resources"));
   ActionGroup exclusive;
-  for (auto* mode : {&designMode, &connections, &preview}) {
+  for (auto* mode : {&designMode, &connections, &preview, &resourceModeAction}) {
     exclusive.addAction(mode);
     modes.addAction(mode);
   }
@@ -142,6 +161,9 @@ int main(int argc, char** argv) {
     bar->setMovable(false);
     bar->setButtonSize(28);
   }
+  resourceModeAction.triggered.connect([&](bool) { resourceMode = true; });
+  for (auto* mode : {&designMode, &connections, &preview})
+    mode->triggered.connect([&](bool) { resourceMode = false; });
   designMode.triggered.connect([&](bool) { editor.setDesignMode(true); });
   connections.triggered.connect([&](bool) { editor.setConnectionMode(true); });
   preview.triggered.connect([&](bool) { editor.setDesignMode(false); });
@@ -169,7 +191,7 @@ int main(int argc, char** argv) {
   auto translationChange = translations().changed.connectScoped(retranslate);
   vsync.setCheckable(true);
   std::error_code ec;
-  bool exists = !example && std::filesystem::exists(file, ec);
+  bool exists = !resourceMode && !example && std::filesystem::exists(file, ec);
   if (ec) {
     std::cerr << ec.message() << '\n';
     return 1;
@@ -308,14 +330,17 @@ int main(int argc, char** argv) {
       nextTranslationCheck = start + translationInterval;
     }
     const auto metrics = window.displayMetrics();
-    propertyDock.setVisible(editor.designMode());
-    widgetDock.setVisible(editor.paletteRequested());
-    const auto caption = file.filename().string() + " — " + tr("GlacierUI Layout Editor") + (message.empty() ? "" : " — " + message);
+    propertyDock.setVisible(!resourceMode && editor.designMode());
+    widgetDock.setVisible(!resourceMode && editor.paletteRequested());
+    const auto caption = (resourceMode ? resources.file() : file).filename().string() + (resources.dirty() ? " *" : "") + " — " + tr("GlacierUI Layout Editor") +
+                         (confirmClose                      ? " — " + tr("Close again to discard resource edits")
+                          : resourceMode || message.empty() ? ""
+                                                            : " — " + message);
     if (title != caption) {
       title = caption;
       window.setTitle(title);
     }
-    (editor.connectionMode() ? connections : editor.designMode() ? designMode : preview).setChecked(true);
+    (resourceMode ? resourceModeAction : editor.connectionMode() ? connections : editor.designMode() ? designMode : preview).setChecked(true);
     undo.setEnabled(editor.canUndo());
     redo.setEnabled(editor.canRedo());
     snap.setChecked(editor.snapToGrid());
@@ -337,8 +362,11 @@ int main(int argc, char** argv) {
       bar->setGeometry({x, y, bar == &files ? width - x : size.width, size.height});
       x += size.width;
     }
-    const float top = files.geometry().bottom();
-    docks.layout({0, top, width, util::max(0.f, height - top)});
+    const float top = resourceMode ? modes.geometry().bottom() : files.geometry().bottom();
+    if (resourceMode)
+      resources.layout({0, top, width, util::max(0.f, height - top)});
+    else
+      docks.layout({0, top, width, util::max(0.f, height - top)});
     exportC.setEnabled(editor.isValid());
     exportCpp.setEnabled(editor.isValid());
     reload.setEnabled(exists);
@@ -348,8 +376,20 @@ int main(int argc, char** argv) {
     replaceSource.poll();
     render::InputEvent event{};
     while (window.pollEvent(event)) {
-      if (event.type == render::InputEventType::Quit)
-        return 0;
+      if (event.type == render::InputEventType::Quit) {
+        if (!resources.dirty() || confirmClose)
+          return 0;
+        confirmClose = true;
+        continue;
+      }
+      if (event.type == render::InputEventType::MouseDown || event.type == render::InputEventType::TextInput)
+        confirmClose = false;
+      if (resourceMode && (resources.modal() || event.type != render::InputEventType::MouseDown || event.y >= modes.geometry().bottom())) {
+        if (event.type == render::InputEventType::MouseMove)
+          modes.handleMouseMove({event.x, event.y});
+        resources.handle(event);
+        continue;
+      }
       if (replaceSource.isOpen()) {
         replaceSource.handle(event, {0, 0, width, height});
         continue;
@@ -364,25 +404,31 @@ int main(int argc, char** argv) {
           bar->handleMouseMove(point);
       if (event.type == render::InputEventType::MouseDown && event.button == 1 && point.y < top) {
         for (auto* bar : bars)
-          if (bar->geometry().contains(point))
+          if ((!resourceMode || bar == &modes) && bar->geometry().contains(point))
             bar->handleClick(point);
         continue;
       }
       if (!docks.handleEvent(event))
         route(nullptr, event);
     }
-    if (!exportDialog.isOpen() && !replaceSource.isOpen())
+    if (!resourceMode && !exportDialog.isOpen() && !replaceSource.isOpen())
       docks.pollFloatingWindowEvents(route);
     const auto ready = Clock::now();
     renderer.beginFrame(theme);
-    for (auto* bar : bars)
-      bar->render(renderer, theme);
-    docks.render(renderer, theme);
-    exportDialog.render(renderer, theme);
-    replaceSource.render(renderer, theme);
+    if (resourceMode) {
+      modes.render(renderer, theme);
+      resources.render(renderer, theme);
+    } else {
+      for (auto* bar : bars)
+        bar->render(renderer, theme);
+      docks.render(renderer, theme);
+      exportDialog.render(renderer, theme);
+      replaceSource.render(renderer, theme);
+    }
     const auto drawn = Clock::now();
     renderer.endFrame(capture.empty());
-    docks.renderFloatingWindows(renderer, theme);
+    if (!resourceMode)
+      docks.renderFloatingWindows(renderer, theme);
     if (profile && ++frame > Warmup) {
       const auto end = Clock::now();
       using Microseconds = std::chrono::duration<double, std::micro>;
