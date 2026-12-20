@@ -52,6 +52,15 @@ int main() try {
         }
       }
     }
+    DialogButtonBox::setUserAlignment(DialogAlignment::Right);
+    box.setMetrics({.alignment = DialogAlignment::Center});
+    box.previewAlignment({10, 40, 650, 36}, {&ok, &cancel}, DialogAlignment::Left);
+    CHECK(ok.geometry().x == 10);
+    box.previewAlignment({10, 40, 650, 36}, {&ok, &cancel}, {});
+    CHECK(ok.geometry().x > 10 && cancel.geometry().right() < 660);
+    box.layout({10, 40, 650, 36}, {&ok, &cancel});
+    CHECK(cancel.geometry().right() == 660);
+    DialogButtonBox::setUserAlignment({});
     remember.setVisible(false);
     box.layout({10, 40, 650, 36}, {}, {&remember, &reset});
     CHECK(reset.geometry().x == 10);

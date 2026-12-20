@@ -30,10 +30,13 @@ public:
   void setAlignment(std::optional<DialogAlignment> alignment) { m_alignment = alignment; }
   [[nodiscard]] DialogButtonMetrics metrics() const;
   void layout(Rect bounds, Buttons buttons) const;
+  // Preview a pending user choice without changing any other dialog. nullopt follows the system.
+  void previewAlignment(Rect bounds, Buttons buttons, std::optional<DialogAlignment> alignment) const;
   // The caller owns the optional widgets. Hidden controls reserve no space.
   void layout(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading) const;
 
 private:
+  static void arrange(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading, DialogButtonMetrics style);
   static inline std::optional<DialogAlignment> s_userAlignment;
   DialogButtonMetrics m_metrics;
   std::optional<DialogAlignment> m_alignment;
