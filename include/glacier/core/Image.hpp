@@ -1,6 +1,6 @@
 #pragma once
 
-#include "glacier/core/Types.hpp"
+#include "glacier/render/RenderTypes.hpp"
 
 #include <memory>
 #include <optional>
@@ -29,6 +29,13 @@ public:
 
   [[nodiscard]] unsigned height() const noexcept { return m_height; }
 
+  [[nodiscard]] render::TextureFilter filter() const noexcept { return m_filter; }
+  [[nodiscard]] Image withFilter(render::TextureFilter filter) const noexcept {
+    Image copy = *this;
+    copy.m_filter = filter;
+    return copy;
+  }
+
   [[nodiscard]] Size fittedSize(Size box) const noexcept;
   [[nodiscard]] bool operator==(const Image&) const noexcept = default;
 
@@ -36,6 +43,7 @@ private:
   friend class render::Renderer;
   struct VectorData;
   std::shared_ptr<VectorData> m_svg;
+  render::TextureFilter m_filter = render::TextureFilter::Linear;
   unsigned m_width = 0;
   unsigned m_height = 0;
   std::shared_ptr<const std::vector<std::uint8_t>> m_pixels;

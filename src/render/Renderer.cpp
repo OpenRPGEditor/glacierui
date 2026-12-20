@@ -657,14 +657,14 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
     }
     return;
   }
-  auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) { return item.pixels.lock() == image.m_pixels; });
+  auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) { return item.filter == image.filter() && item.pixels.lock() == image.m_pixels; });
   if (it == m_images.end()) {
-    auto texture = m_device->createTexture({.width = image.width(), .height = image.height(), .filter = TextureFilter::Linear, .debugName = "GlacierUI.Image"});
+    auto texture = m_device->createTexture({.width = image.width(), .height = image.height(), .filter = image.filter(), .debugName = "GlacierUI.Image"});
     if (!texture) {
       return;
     }
     texture->uploadRGBA8(std::as_bytes(std::span(*image.m_pixels)), image.width(), image.height());
-    m_images.push_back({image.m_pixels, std::move(texture)});
+    m_images.push_back({image.m_pixels, std::move(texture), image.filter()});
     it = std::prev(m_images.end());
   }
   appendQuad(bounds, {source.x, source.y}, {source.right(), source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), it->texture->handle());

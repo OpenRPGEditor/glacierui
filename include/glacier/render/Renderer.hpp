@@ -100,6 +100,7 @@ private:
   struct ImageTexture {
     std::weak_ptr<const std::vector<std::uint8_t>> pixels;
     std::unique_ptr<Texture2D> texture;
+    TextureFilter filter;
   };
   struct FontAtlas;
   Texture2D& fontPage() noexcept;
