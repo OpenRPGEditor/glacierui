@@ -30,6 +30,7 @@
 #include <cmath>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <span>
 #include <unordered_set>
 
 namespace glacier {
@@ -238,18 +239,27 @@ public:
     const auto value = proxy && proxy->value ? proxy->value : node.value;
     const auto& action = proxy && !proxy->action.empty() ? proxy->action : node.action;
     Widget* widget = nullptr;
-    if (layout_detail::isContainerType(type)) {
+    if (layout_detail::isContainerType(type) && (type != "HeaderedGroupBox" || !children.empty())) {
       if (tristate || checkState) {
         m_diagnostics.error("{}", trFormat("{} requires a check box for tristate or checkState", path));
         return nullptr;
       }
-      if (type == "GroupBox") {
-        auto* group = parent.emplaceChild<GroupBox>(caption());
+      auto bindGroup = [&](auto* group) {
         controls.emplace(group, WidgetFactory::describe(*group));
         actions.emplace_back(group, action);
         if (translatable && text)
           bindText(*group, String::tr(*text), [group](std::string title) { group->setTitle(std::move(title)); });
         widget = group;
+      };
+      if (type == "GroupBox") {
+        bindGroup(parent.emplaceChild<GroupBox>(caption()));
+      } else if (type == "HeaderedGroupBox") {
+        auto* group = parent.emplaceChild<HeaderedGroupBox>(caption());
+        if (checked) {
+          group->setCheckable(true);
+          group->setChecked(*checked);
+        }
+        bindGroup(group);
       } else {
         widget = parent.emplaceChild<Widget>();
       }
@@ -257,7 +267,7 @@ public:
       GridLayout* grid = nullptr;
       const int columns = node.columns.value_or(1);
       BoxLayout* box = nullptr;
-      if (type == "Canvas" || (type == "GroupBox" && std::ranges::any_of(children, positioned))) {
+      if (type == "Canvas" || ((type == "GroupBox" || type == "HeaderedGroupBox") && std::ranges::any_of(children, positioned))) {
         canvas = widget->setLayout<CanvasLayout>();
       } else if (type == "Grid") {
         grid = widget->setLayout<GridLayout>();
@@ -626,16 +636,25 @@ bool JsonLayout::setCanvasPosition(Widget& item, Vec2 offset) {
 
 bool JsonLayout::isCanvas() const noexcept { return m_root && dynamic_cast<CanvasLayout*>(m_root->layout()); }
 
+namespace {
+// HeaderedGroupBox creates its toggle before the declared layout children.
+// The toggle is clickable, but has no corresponding layout definition.
+auto layoutChildren(const Widget& root) noexcept {
+  const auto children = std::span(root.children());
+  return dynamic_cast<const HeaderedGroupBox*>(&root) ? children.subspan(1) : children;
+}
+} // namespace
+
 int JsonLayout::childCount() const noexcept {
   if (!m_root)
     return 0;
-  return m_root->layout() ? static_cast<int>(m_root->children().size()) : 1;
+  return m_root->layout() ? static_cast<int>(layoutChildren(*m_root).size()) : 1;
 }
 
 Widget* JsonLayout::childAt(int index) const noexcept {
   if (index < 0 || index >= childCount())
     return nullptr;
-  return m_root->layout() ? dynamic_cast<Widget*>(m_root->children()[index].get()) : m_root;
+  return m_root->layout() ? dynamic_cast<Widget*>(layoutChildren(*m_root)[index].get()) : m_root;
 }
 
 int JsonLayout::indexAt(Vec2 point) const noexcept {
@@ -651,6 +670,8 @@ int JsonLayout::indexAt(Vec2 point) const noexcept {
 
 Widget* JsonLayout::widgetAt(Vec2 point) const noexcept {
   auto* hit = childAt(indexAt(point));
+  if (!hit && isVisible() && dynamic_cast<HeaderedGroupBox*>(m_root) && m_root->isVisible() && contentsRect().contains(point))
+    hit = m_root;
   while (hit) {
     const auto& nodes = hit->children();
     auto child = std::find_if(nodes.rbegin(), nodes.rend(), [&](const auto& node) {
