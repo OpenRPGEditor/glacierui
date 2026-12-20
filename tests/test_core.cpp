@@ -869,7 +869,9 @@ int main() try {
   CHECK(addList.handleClick({20, 10}) && requests == 0);
   CHECK(addList.handleClick({20, 10}, 2) && requests == 1 && addList.count() == 0);
   const auto listIcon = Image::fromRGBA8(1, 1, std::array<std::uint8_t, 4>{128, 220, 255, 255});
+  CHECK(!listIcon.isShared() && listIcon.rgba8().size() == 4 && listIcon.rgba8()[1] == 220);
   addList.addItem("One", listIcon);
+  CHECK(listIcon.isShared());
   addList.setCellText(0, 0, "One");
   CHECK(!listIcon.isNull() && addList.cellIcon(0, 0) == listIcon);
   addList.setCellIcon(1, 0, listIcon);
