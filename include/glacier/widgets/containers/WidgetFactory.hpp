@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 #include <charconv>
@@ -49,9 +50,61 @@ public:
   using Creator = std::function<Control(Widget&, const Properties&)>;
 
   WidgetFactory();
+
+  template <class T>
+  static constexpr WidgetCapabilities capabilities() {
+    WidgetCapabilities info;
+    info.text = requires(T& w) {
+      w.setText(std::string{});
+      w.text();
+    };
+    info.placeholder = requires(T& w) { w.setPlaceholderText(std::string{}); };
+    info.readOnly = requires(T& w) { w.setReadOnly(true); };
+    info.clickable = requires(T& w) {
+      w.clicked;
+      w.click();
+    };
+    info.checkable = requires(T& w) {
+      w.setChecked(true);
+      w.isChecked();
+    };
+    info.tristate = requires(T& w) {
+      w.setTristate(true);
+      w.checkState();
+    };
+    info.numeric = requires(T& w) {
+      w.setRange(0, 1);
+      w.setValue(0);
+      w.value();
+    };
+    info.step = requires(T& w) { w.setSingleStep(1); };
+    info.icon = requires(T& w) { w.icon(); };
+    info.selection = requires(T& w) { w.selectedRow(); } || requires(T& w) { w.currentIndex(); } || requires(T& w) { w.selectedItem(); };
+    info.columns = requires(T& w) { w.columnCount(); };
+    info.scrolling = requires(T& w) { w.handleWheel(1, Vec2{}); } || requires(T& w) { w.scrollOffsetY(); } || requires(T& w) { w.scrollOffset(); };
+    info.container = requires(T& w) {
+      w.contentsRect();
+      w.setContentWidget(nullptr);
+    } || requires(T& w) { w.setWidgets(nullptr, nullptr); } || requires(T& w) { w.page(0); };
+    return info;
+  }
+
+  [[nodiscard]] const WidgetDescriptor* descriptor(std::string_view name) const;
+  // Register only trusted classes selected by this host. A callback which
+  // captures a live form can override local construction, but is never copied
+  // into the designer by importNative().
+  template <class... T>
+  size_t registerNative() {
+    return (size_t(registerClass<T>()) + ... + 0u);
+  }
+  size_t importNative(const WidgetFactory& source);
+  [[nodiscard]] static bool isDesignerPreview() noexcept { return s_previewDepth != 0; }
+
   bool registerType(std::string name, Creator creator, std::string category = "Custom", std::string baseClass = {}) {
     if (name.empty() || !creator || name == baseClass || m_layouts.contains(name) || !m_creators.try_emplace(name, std::move(creator), std::move(baseClass)).second)
       return false;
+    auto& entry = m_creators.find(name)->second;
+    entry.info = {name, category, entry.baseClass.empty() ? "Widget" : entry.baseClass, {}, false, true};
     m_types.push_back({std::move(name), std::move(category)});
     return true;
   }
@@ -60,7 +113,7 @@ public:
   // its original type information, including the fallback for custom widgets.
   bool overrideCreator(std::string_view name, Creator creator) {
     const auto it = m_creators.find(std::string(name));
-    if (it == m_creators.end() || !creator)
+    if (it == m_creators.end() || !it->second.create || !creator)
       return false;
     it->second.create = std::move(creator);
     return true;
@@ -100,11 +153,19 @@ public:
 
   [[nodiscard]] const Creator* find(const std::string& name) const {
     const auto it = m_creators.find(name);
-    return it == m_creators.end() ? nullptr : &it->second.create;
+    return it == m_creators.end() || !it->second.create ? nullptr : &it->second.create;
   }
 
   template <typename T>
   bool registerType(std::string name, std::string category = "Custom", std::string baseClass = {}) {
+    if constexpr (requires { T::designerType; }) {
+      if (name == T::designerType.name) {
+        if (category == "Custom")
+          category = T::designerType.category;
+        if (baseClass.empty())
+          baseClass = T::designerType.baseClass;
+      }
+    }
     const bool registered = registerType(
         std::move(name),
         [](Widget& parent, const Properties& p) {
@@ -163,6 +224,16 @@ public:
           return describe(*widget);
         },
         std::move(category), std::move(baseClass));
+    if (registered) {
+      auto& reg = m_creators.find(m_types.back().name)->second;
+      reg.info.capabilities = capabilities<T>();
+      if constexpr (requires { T::designerType; }) {
+        if (reg.info.name == T::designerType.name) {
+          reg.info.customRendering = T::designerType.customRendering;
+          reg.install = [](WidgetFactory& target) { return target.registerClass<T>(); };
+        }
+      }
+    }
     if constexpr (!std::same_as<T, Widget>) {
       if (registered && !m_builtinsComplete)
         m_creators.find(m_types.back().name)->second.matches = [](const Widget& widget) { return dynamic_cast<const T*>(&widget) != nullptr; };
@@ -272,22 +343,52 @@ public:
 
 private:
   friend class JsonLayout;
+  friend class LayoutEditor;
+  // Constructors of composite controls can load nested forms. Suppress
+  // registration as live application windows only during this scoped load.
+  static inline thread_local unsigned s_previewDepth{};
+  struct PreviewScope {
+    PreviewScope() { ++s_previewDepth; }
+    ~PreviewScope() { --s_previewDepth; }
+  };
+  template <class T>
+  bool registerClass() {
+    constexpr auto type = T::designerType;
+    return registerType<T>(std::string(type.name), std::string(type.category), std::string(type.baseClass));
+  }
 
   struct Registration {
     Creator create;
     std::string baseClass;
     bool builtin{};
     bool (*matches)(const Widget&){};
+    WidgetDescriptor info{};
+    bool (*install)(WidgetFactory&){};
   };
   void finishBuiltins() {
-    for (auto& [name, registration] : m_creators)
+    for (auto& [name, registration] : m_creators) {
       registration.builtin = true;
+      auto& info = registration.info;
+      if (name == "Widget")
+        info.baseClass.clear();
+      if (name == "PushButton" || name == "CheckBox" || name == "RadioButton")
+        info.baseClass = "AbstractButton";
+      if (name == "Slider" || name == "Dial" || name == "ScrollBar")
+        info.baseClass = "AbstractSlider";
+      if (name == "ListWidget")
+        info.baseClass = "TableView";
+      if (name == "HeaderedGroupBox")
+        info.baseClass = "GroupBox";
+      if (name == "GroupBox" || name == "HeaderedGroupBox" || name == "Viewport")
+        info.capabilities.container = true;
+    }
     m_builtinsComplete = true;
   }
 
   bool registerLayout(std::string name, const LayoutDefinition& definition, std::string category) {
     if (name.empty() || m_creators.contains(name) || !m_layouts.try_emplace(name, definition).second)
       return false;
+    m_creators[name].info = {name, category, "Widget", {.container = true}, false, true};
     m_types.push_back({std::move(name), std::move(category)});
     return true;
   }
