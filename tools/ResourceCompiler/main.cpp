@@ -22,17 +22,22 @@ bool fail(std::string_view message) {
   return false;
 }
 
+struct Input {
+  fs::path path;
+  std::string prefix;
+};
+
 struct Options {
   fs::path output;
   fs::path depfile;
-  std::string prefix;
-  std::vector<fs::path> inputs;
+  std::vector<Input> inputs;
   std::vector<fs::path> manifests;
   bool help = false;
   bool debug = false;
 };
 
 bool parseOptions(int argc, char** argv, Options& options) {
+  std::string prefix;
   for (int i = 1; i < argc; ++i) {
     const std::string argument = argv[i];
     if (argument == "--help") {
@@ -43,7 +48,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
       if (argument.ends_with(".grc"))
         options.manifests.emplace_back(argument);
       else
-        options.inputs.emplace_back(argument);
+        options.inputs.push_back({argument, prefix});
       continue;
     }
     if (++i == argc)
@@ -53,7 +58,7 @@ bool parseOptions(int argc, char** argv, Options& options) {
     else if (argument == "--depfile")
       options.depfile = argv[i];
     else if (argument == "--prefix")
-      options.prefix = argv[i];
+      prefix = argv[i];
     else if (argument == "--config")
       options.debug = std::string_view(argv[i]) == "Debug";
     else if (argument == "--manifest" || argument == "-m")
@@ -103,7 +108,7 @@ Embed embedMode(const Json& entry) {
 
 // Use the virtual path as the sort key so directory traversal order cannot change the generated file.
 struct Archive {
-  std::map<std::string, fs::path> files;
+  std::multimap<std::string, fs::path> files;
   std::set<fs::path> dependencies;
 
   bool depend(const fs::path& source) {
@@ -122,9 +127,7 @@ struct Archive {
     std::error_code ec;
     if (!fs::is_regular_file(source, ec))
       return fail("Missing input " + source.string());
-    const auto name = ":/" + path;
-    if (!files.emplace(name, source).second)
-      return fail("Duplicate resource " + name);
+    files.emplace(":/" + path, source);
     return depend(source);
   }
 
@@ -238,6 +241,36 @@ void writeBytes(std::ostream& output, const std::string& symbol, const std::vect
 }
 
 bool writeSource(const Archive& archive, const fs::path& path) {
+  // Equal files share a single byte array even when their virtual paths differ.
+  // Validate every alias before opening the output so conflicts leave it intact.
+  std::map<std::vector<unsigned char>, unsigned> payloads;
+  struct Payload {
+    unsigned id;
+    std::size_t size;
+  };
+  std::map<fs::path, Payload> sources;
+  std::ostringstream index;
+  std::map<std::string_view, decltype(sources)::iterator> aliases;
+  for (const auto& [name, file] : archive.files) {
+    auto [source, inserted] = sources.try_emplace(file);
+    if (inserted) {
+      CompressedFile compressed;
+      if (!compressFile(file, compressed))
+        return false;
+      const auto payload = payloads.try_emplace(std::move(compressed.bytes), payloads.size()).first;
+      source->second = {payload->second, compressed.originalSize};
+    }
+    const auto [id, size] = source->second;
+    const auto [alias, unique] = aliases.emplace(name, source);
+    if (!unique) {
+      const auto original = alias->second;
+      if (id != original->second.id)
+        return fail("Conflicting resource " + name + " from " + original->first.string() + " and " + file.string());
+      continue;
+    }
+    index << "  {" << std::quoted(name) << ", resource" << id << ", " << size << "},\n";
+  }
+
   std::ofstream output(path, std::ios::binary);
   if (!output)
     return fail("Cannot open " + path.string());
@@ -248,16 +281,8 @@ bool writeSource(const Archive& archive, const fs::path& path) {
   }
 
   output << "#include \"glacier/core/Resource.hpp\"\n\nnamespace {\n";
-  std::ostringstream index;
-  unsigned number = 0;
-  for (const auto& [name, file] : archive.files) {
-    CompressedFile compressed;
-    if (!compressFile(file, compressed))
-      return false;
-    const auto symbol = "resource" + std::to_string(number++);
-    writeBytes(output, symbol, compressed.bytes);
-    index << "  {" << std::quoted(name) << ", " << symbol << ", " << compressed.originalSize << "},\n";
-  }
+  for (const auto& [bytes, id] : payloads)
+    writeBytes(output, "resource" + std::to_string(id), bytes);
   output << "constexpr glacier::Resource::Entry entries[] = {\n" << index.str() << "};\n\n";
   output << "const bool mounted = glacier::Resource::mount(entries);\n";
   output << "} // namespace\n";
@@ -293,7 +318,7 @@ bool writeDependencies(const Archive& archive, const Options& options) {
 bool compile(const Options& options) {
   Archive archive;
   for (const auto& input : options.inputs)
-    if (!archive.addInput(input, options.prefix))
+    if (!archive.addInput(input.path, input.prefix))
       return false;
   for (const auto& manifest : options.manifests)
     if (!archive.addManifest(manifest, options.debug))
@@ -322,6 +347,7 @@ int main(int argc, char** argv) {
     return 1;
   if (options.help) {
     std::cout << "grc -o output.cpp [--config Debug|Release] [--prefix /path] [--manifest file.grc] [files or directories...]\n"
+                 "Each --prefix applies to following files and directories. Manifests use their own prefixes.\n"
                  "Entries marked dev are embedded only with --config Debug. The default is Release.\n";
     return 0;
   }
