@@ -21,6 +21,8 @@ class ScriptEditor final : public Widget {
 public:
   explicit ScriptEditor(Widget* parent = nullptr);
   [[nodiscard]] std::string_view styleType() const noexcept override { return "ScriptEditor"; }
+  void setLineNumbersVisible(bool visible);
+  [[nodiscard]] bool lineNumbersVisible() const { return m_lineNumbers; }
   void setLanguage(LanguageDefinition language) { m_language = std::move(language); }
   [[nodiscard]] const LanguageDefinition& language() const { return m_language; }
   void setText(std::string text);
@@ -49,5 +51,6 @@ private:
   float m_scroll = 0;
   float m_height = 22;
   float m_gutter = 48;
+  bool m_lineNumbers = true;
 };
 } // namespace glacier

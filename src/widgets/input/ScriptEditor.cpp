@@ -123,6 +123,13 @@ void ScriptEditor::replaceSelection(std::string_view text) {
   indexLines();
   textChanged.emit(m_text);
 }
+void ScriptEditor::setLineNumbersVisible(bool visible) {
+  if (m_lineNumbers == visible)
+    return;
+  m_lineNumbers = visible;
+  m_gutter = visible ? measureDefaultText(std::to_string(m_lines.size())).width + 24 : 8;
+  reveal();
+}
 void ScriptEditor::goToLine(size_t index) {
   m_cursor = m_anchor = m_lines[util::min(index, m_lines.size() - 1)];
   reveal();
@@ -214,13 +221,14 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
     r.requestCursor(Cursor::Shape::Text);
   const auto& p = theme.palette;
   m_height = r.measureText("Mg").height + 4;
-  m_gutter = r.measureText(std::to_string(m_lines.size())).width + 24;
+  m_gutter = m_lineNumbers ? r.measureText(std::to_string(m_lines.size())).width + 24 : 8;
   const auto g = geometry();
   r.drawRect(g, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
   r.pushClipRect(util::rectInset(g, Margins::uniform(3)));
   float y = g.y + 5;
   for (size_t i = m_first; i < m_lines.size() && y < g.bottom(); ++i, y += m_height) {
-    r.drawText({g.x + 8, y}, std::to_string(i + 1), p.textSecondary);
+    if (m_lineNumbers)
+      r.drawText({g.x + 8, y}, std::to_string(i + 1), p.textSecondary);
     r.pushClipRect({g.x + m_gutter, y, util::max(0.f, g.width - m_gutter - 4), m_height});
     float x = g.x + m_gutter - m_scroll;
     const auto content = line(i);

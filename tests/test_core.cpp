@@ -502,6 +502,13 @@ int main() try {
     CHECK(!LanguageDefinition::parse("{"));
     ScriptEditor script;
     script.setGeometry({10, 10, 460, 170});
+    CHECK(script.lineNumbersVisible());
+    script.setLineNumbersVisible(false);
+    CHECK(!script.lineNumbersVisible());
+    script.setText("abcd");
+    CHECK(script.handleEvent({.type = MouseDown, .x = 39, .y = 21, .button = 1}) && script.cursorPosition() > 0);
+    script.setLineNumbersVisible(true);
+    CHECK(script.handleEvent({.type = MouseDown, .x = 39, .y = 21, .button = 1}) && script.cursorPosition() == 0);
     script.setLanguage(*language);
     script.setFocused(true);
     script.setText("void test() {");
