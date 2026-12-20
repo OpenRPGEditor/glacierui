@@ -1,4 +1,5 @@
 #pragma once
+#include "../Shortcut.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include <SDL3/SDL.h>
 
@@ -19,6 +20,8 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
 #else
   out.control = (key.mod & SDL_KMOD_CTRL) != 0;
 #endif
+  if (!key.repeat && !(key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) && decodeCharacterShortcut(out, key.key))
+    return true;
   switch (key.key) {
   case SDLK_N:
   case SDLK_S:
