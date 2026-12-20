@@ -105,7 +105,10 @@ Image Image::rasterized(unsigned width, unsigned height) const {
   size_t index = 0;
   for (unsigned y = 0; y < rows; y += samples) {
     for (unsigned x = 0; x < stride; x += samples) {
-      unsigned red = 0, green = 0, blue = 0, alpha = 0;
+      unsigned red = 0;
+      unsigned green = 0;
+      unsigned blue = 0;
+      unsigned alpha = 0;
       for (unsigned j = 0; j < samples; ++j) {
         for (unsigned i = 0; i < samples; ++i) {
           const auto pixel = argb[(y + j) * stride + x + i];
