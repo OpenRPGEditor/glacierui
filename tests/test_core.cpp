@@ -7,6 +7,19 @@
 int main() try {
   useHeadlessDefaults();
   using namespace glacier;
+  {
+    std::vector<Diagnostic> output;
+    DiagnosticBag bag([&](const Diagnostic& entry) { output.push_back(entry); });
+    bag.warning("No font for {}", "label");
+    CHECK(!bag.hasErrors());
+    bag.error("Missing map {:03}", 5);
+    bag.info("{}", "{literal}");
+    CHECK(bag.hasErrors() && bag.lastError() == "Missing map 005");
+    CHECK(output.size() == 3 && output.back().message == "{literal}");
+    CHECK(bag.entries()[0].severity == Diagnostic::Severity::Warning);
+    bag.clear();
+    CHECK(!bag.hasErrors() && bag.entries().empty() && bag.lastError().empty());
+  }
 
   {
     using namespace std::chrono_literals;

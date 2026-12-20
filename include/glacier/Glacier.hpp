@@ -2,6 +2,7 @@
 
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Application.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Object.hpp"

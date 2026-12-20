@@ -13,6 +13,7 @@ option(GLACIER_BUILD_EXAMPLES "Build GlacierUI examples" ON)
 
 add_library(glacier_ui STATIC
   src/core/Application.cpp
+  src/core/DiagnosticBag.cpp
   src/core/Font.cpp
   src/core/SystemFonts.cpp
   src/core/Image.cpp

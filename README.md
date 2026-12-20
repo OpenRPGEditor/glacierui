@@ -236,3 +236,20 @@ commands without opening a window.
 GlacierUI is available under the [MIT license](LICENSE). See the
 [third-party notices](THIRD_PARTY_NOTICES.md) for font licenses, library
 credits, and design references.
+
+## Diagnostics
+
+A `glacier::DiagnosticBag` keeps messages in order and prints them to stderr
+by default. Pass a callback to route them elsewhere. An empty callback keeps
+the messages without printing them.
+
+```cpp
+glacier::DiagnosticBag diagnostics;
+diagnostics.warning("Missing font {}", family);
+diagnostics.error("Could not open {}", filename);
+```
+
+Use `entries()` to display all messages, or `hasErrors()` and `lastError()`
+for a short status message. Call `clear()` before reusing the bag. To use
+spdlog, include `<glacier/core/SpdlogSink.hpp>` and construct the bag with
+`glacier::spdlogSink(logger)`. Keep the logger alive while the bag is in use.
