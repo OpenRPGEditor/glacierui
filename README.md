@@ -379,7 +379,17 @@ CMake regenerates the header when it changes.
 
 The editor’s **Export C++** and **Export C** buttons write a header and a
 matching source file. Choose a `.hpp` or `.h` path and compile the resulting
-`.cpp` or `.c` with your application. You can also run `guic` directly.
+`.cpp` or `.c` with your application.
+
+The layout remembers the header as a project-relative path, for example
+`"sourceHeader": "src/forms/Mixer.hpp"`. The editor looks for the Git root,
+then the outermost CMake project, then the layout’s own directory. Exports
+outside the project stay unlinked. Save any pending layout edits to keep the
+link. **Update sources** appears when both generated files are present. It
+regenerates both files with their existing symbol. For older layouts, the
+editor also recognizes a single matching pair beside the JSON file.
+
+You can also run `guic` directly.
 
 ```sh
 ./build/guic --pair examples/layouts/Workspace.json Workspace.hpp Workspace

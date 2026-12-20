@@ -25,6 +25,8 @@ public:
 
   // Invalid drafts remain editable. The preview keeps the last working layout.
   bool setSource(std::string source);
+  [[nodiscard]] std::string_view sourceHeader() const noexcept { return m_sourceHeader; }
+  bool setSourceHeader(std::string_view relativePath);
   [[nodiscard]] std::string_view source() const;
   [[nodiscard]] bool isValid() const noexcept { return m_valid; }
   [[nodiscard]] std::string_view error() const noexcept { return m_error; }
@@ -157,6 +159,7 @@ private:
   size_t m_position{};
   std::deque<std::string> m_events;
   std::string m_error;
+  std::string m_sourceHeader;
   ScrollBar* m_horizontal{};
   ScrollBar* m_vertical{};
   Vec2 m_grabOffset{};

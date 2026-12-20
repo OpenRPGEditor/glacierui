@@ -21,6 +21,10 @@ public:
   [[nodiscard]] float buttonSize() const noexcept { return m_buttonSize; }
   void setIconOnly(bool icons) noexcept { m_iconOnly = icons; }
   void addAction(Action* action) { m_items.push_back(action); }
+  void removeAction(Action* action) {
+    if (action && std::erase(m_items, action))
+      clearHover();
+  }
 
   void addSeparator() { m_items.push_back(nullptr); }
 

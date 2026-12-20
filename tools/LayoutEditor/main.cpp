@@ -9,6 +9,7 @@
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "LayoutCompiler.hpp"
 #include "ResourceEditor.hpp"
+#include "SourcePair.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -152,6 +153,7 @@ int main(int argc, char** argv) {
   ToolBar files;
   Action exportC(trKey("Export C"));
   Action exportCpp(trKey("Export C++"));
+  Action updateSources(trKey("Update sources"));
   Action save(trKey("Save"));
   Action reload(trKey("Reload"));
   for (auto* action : {&exportC, &exportCpp, &vsync, &reload, &save})
@@ -194,6 +196,7 @@ int main(int argc, char** argv) {
     json.setToolTip(tr("Show or hide the layout source"));
     exportC.setToolTip(tr("Generate a C header and source file"));
     exportCpp.setToolTip(tr("Generate a C++ header and source file"));
+    updateSources.setText(tr(updateSources.objectName()));
     vsync.setToolTip(tr("Synchronize drawing with the display refresh rate"));
     reload.setToolTip(tr("Reload the layout from disk"));
     save.setToolTip(tr("Save the layout to disk"));
@@ -255,20 +258,66 @@ int main(int argc, char** argv) {
   };
   exportC.triggered.connect([&](bool) { exportLayout(false); });
   exportCpp.triggered.connect([&](bool) { exportLayout(true); });
-  auto sourcePath = [](std::filesystem::path header) {
-    const bool cpp = header.extension() == ".hpp";
-    return header.replace_extension(cpp ? ".cpp" : ".c");
+  const SourcePair pair(file);
+  const auto sourcePath = SourcePair::sourcePath;
+  std::filesystem::path currentHeader;
+  const auto refreshPair = [&] {
+    const auto header = editor.isValid() ? pair.find(editor.sourceHeader()) : std::filesystem::path{};
+    if (currentHeader == header)
+      return;
+    if (!currentHeader.empty())
+      files.removeAction(&updateSources);
+    currentHeader = header;
+    if (!currentHeader.empty()) {
+      updateSources.setToolTip(trFormat("Regenerate {} and {}", pair.relativeHeader(header), sourcePath(header).filename().string()));
+      files.addAction(&updateSources);
+    }
   };
-  auto writePair = [&](const std::filesystem::path& output) {
-    std::string symbol = output.stem().string();
+  refreshPair();
+  auto writePair = [&](const std::filesystem::path& output, std::string symbol = {}) {
+    if (symbol.empty())
+      symbol = output.stem().string();
     for (auto& c : symbol)
       if (!std::isalnum(static_cast<unsigned char>(c)))
         c = '_';
     if (!guic::validSymbol(symbol))
       symbol = "ExportedLayout";
-    if (compileLayoutPair(editor.source(), output, symbol, message))
-      message = trFormat("Exported {} and {}", output.filename().string(), sourcePath(output).filename().string());
+    if (!compileLayoutPair(editor.source(), output, symbol, message))
+      return;
+    const auto destination = pair.relativeHeader(output);
+    if (destination.empty()) {
+      message = tr("Exported outside the project. The layout link was left unchanged.");
+      return;
+    }
+    const bool clean = exists && editor.source() == saved;
+    if (!editor.setSourceHeader(destination)) {
+      message = tr("Exported files, but could not link the layout");
+      return;
+    }
+    if (clean && saved != editor.source()) {
+      if (!editor.save(file)) {
+        message = std::string(editor.error());
+        return;
+      }
+      saved = editor.source();
+    }
+    refreshPair();
+    message =
+        editor.source() != saved ? tr("Exported sources. Save the layout to keep your changes.") : trFormat("Updated {} and {}", output.filename().string(), sourcePath(output).filename().string());
   };
+  updateSources.triggered.connect([&](bool) {
+    const auto output = pair.find(editor.sourceHeader());
+    if (!editor.isValid() || output.empty() || output != currentHeader) {
+      message = tr("Source pair changed. Check the export destination.");
+      return;
+    }
+    const auto symbol = SourcePair::symbol(output);
+    if (symbol.empty()) {
+      message = tr("Could not identify the generated layout declaration");
+      return;
+    }
+    writePair(output, symbol);
+  });
   std::filesystem::path pendingHeader;
   FileDialog replaceSource;
   exportDialog.accepted.connect([&] {
@@ -345,6 +394,7 @@ int main(int argc, char** argv) {
     const auto start = Clock::now();
     if (start >= nextTranslationCheck) {
       (void)translations().poll();
+      refreshPair();
       nextTranslationCheck = start + translationInterval;
     }
     const auto metrics = window.displayMetrics();
