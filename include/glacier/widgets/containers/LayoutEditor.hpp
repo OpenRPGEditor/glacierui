@@ -36,6 +36,9 @@ public:
   [[nodiscard]] bool paletteRequested() const noexcept;
   [[nodiscard]] bool isPaletteVisible() const noexcept;
   [[nodiscard]] Rect paletteItem(std::string_view type) const noexcept;
+  enum class Mode { Design, Connections, Buddies, TabOrder, Preview };
+  void setMode(Mode mode);
+  [[nodiscard]] Mode mode() const noexcept { return m_mode; }
   void setConnectionMode(bool enabled);
   [[nodiscard]] bool connectionMode() const noexcept;
   void setJsonVisible(bool visible);
@@ -109,10 +112,20 @@ private:
   void arrangePalette(Rect area);
   void drawPalette(render::Renderer& renderer, const Theme& theme);
   bool paletteEvent(const render::InputEvent& event);
+  Widget* connectionTarget(Vec2 point) const;
   bool connectionEvent(const render::InputEvent& event);
   void openWireMenu(Vec2 point);
   void toggleConnection(std::string_view signal, std::string_view slot);
   void paintLinks(render::Renderer& renderer, const Theme& theme);
+  bool focusEditEvent(const render::InputEvent& event);
+  void paintFocusEdit(render::Renderer& renderer, const Theme& theme);
+  void assignTab(Widget& target, bool toggle);
+  Mode m_mode{Mode::Preview};
+  Widget* m_focusCursor{};
+  size_t m_nextTab{};
+  PushButton* m_buddies{};
+  PushButton* m_tabOrder{};
+  PushButton* m_spring{};
   PushButton* m_connect{};
   struct Wire {
     Widget* source{};
@@ -126,7 +139,6 @@ private:
     };
     std::vector<Option> options;
     int button{};
-    bool labelSignals{};
     int first{};
     int selected{};
     int visible{};

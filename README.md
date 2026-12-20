@@ -365,9 +365,14 @@ preview in place. Embed the same tool in a host with `glacier::LayoutEditor`,
 standalone executable.
 
 Use **File** to create, open or save a form. **View** switches between
-Design, Connections, Preview and Resources. Switching modes keeps the live
-controls intact. Choose **Reload** to read the layout again. Drag from a
-label to set a buddy, or Shift-drag it to connect a signal.
+Design, Connections, Buddies, Tab order, Preview and Resources. Switching
+modes keeps the live controls intact. Choose **Reload** to read the layout again.
+
+Use **Connections** for signals and slots. In **Buddies**, drag a label to the
+control it should focus. In **Tab order**, click controls in sequence and
+right-click any control to skip it or restore it. Tab and the arrow keys move
+the selection, Enter chooses a control and Escape restarts numbering.
+Launch directly in either mode with `--buddies` or `--tab-order`.
 
 Choose **Help → Search help** to search headings and page text. Add your
 own guide with `build/glacier_editor --help-page docs/mapping.md`. Repeat

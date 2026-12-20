@@ -39,6 +39,8 @@ int main(int argc, char** argv) {
   cli.add({"--widget", "Register a custom widget descriptor (repeatable)", "FILE", true});
   cli.add({"--preview", "Start in preview mode", "", false, "mode"});
   cli.add({"--connections", "Edit signal connections", "", false, "mode"});
+  cli.add({"--buddies", "Edit label buddies", "", false, "mode"});
+  cli.add({"--tab-order", "Edit keyboard focus order", "", false, "mode"});
   cli.add({"--snapshot", "Write a PPM image and exit", "FILE"});
   cli.add({"--smoke", "Run a short headless check"});
   cli.add({"--profile", "Measure rendering performance"});
@@ -97,6 +99,10 @@ int main(int argc, char** argv) {
   }
   editor.setDesignMode(design);
   editor.setConnectionMode(connect);
+  if (cli.has("--buddies"))
+    editor.setMode(LayoutEditor::Mode::Buddies);
+  if (cli.has("--tab-order"))
+    editor.setMode(LayoutEditor::Mode::TabOrder);
   using Clock = std::chrono::steady_clock;
   constexpr int Samples = 1000;
   std::array<std::vector<double>, 3> times;
