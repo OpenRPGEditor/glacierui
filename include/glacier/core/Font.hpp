@@ -54,6 +54,8 @@ struct FontDescriptor {
   bool italic = false;
   int faceIndex = 0;
   bool regularStyle = true;
+  // Rasterize outlines at twice the device resolution before atlas insertion.
+  bool supersample = false;
 };
 
 struct FontMetrics {
