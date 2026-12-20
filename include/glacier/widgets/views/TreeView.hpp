@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/core/Image.hpp"
+#include "glacier/widgets/views/ViewColumns.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
 #include <optional>
@@ -37,10 +38,25 @@ public:
 
   [[nodiscard]] BranchLines branchLines() const noexcept { return m_lines; }
 
-  void setHeaders(std::vector<std::string> headers) { m_headers = std::move(headers); }
-  void setFirstColumnWidth(float width) noexcept { setColumnWidth(0, width); }
-  void setColumnWidth(int column, float width);
-  [[nodiscard]] float columnWidth(int column) const noexcept;
+  void setHeaders(std::vector<std::string> headers) {
+    if (headers.size() != m_headers.size())
+      m_columns.cancel();
+    m_headers = std::move(headers);
+  }
+  void setColumnAlignment(int column, Alignment alignment) {
+    if (column >= 0 && column < columnCount())
+      m_columns.setAlignment(column, alignment);
+  }
+  [[nodiscard]] Alignment columnAlignment(int column) const noexcept { return column < columnCount() ? m_columns.alignment(column) : Alignment::Leading; }
+  void setFirstColumnWidth(float width) { m_columns.setWidth(0, width); }
+  // Zero assigns an equal share of the remaining space.
+  void setColumnWidth(int column, float width) {
+    if (column >= 0 && column < columnCount())
+      m_columns.setWidth(column, width);
+  }
+  [[nodiscard]] float columnWidth(int column) const noexcept { return m_columns.width(column, columnCount(), geometry().width - 4); }
+  void setColumnsResizable(bool on) { m_columns.setResizable(on); }
+  [[nodiscard]] bool columnsResizable() const { return m_columns.resizable(); }
   [[nodiscard]] int columnCount() const noexcept { return m_headers.empty() ? 1 : static_cast<int>(m_headers.size()); }
   [[nodiscard]] std::string_view cellText(int row, int column) const noexcept;
   [[nodiscard]] Rect rowRect(int row) const noexcept;
@@ -84,7 +100,7 @@ protected:
 private:
   float headerHeight() const noexcept { return m_headers.empty() ? 4.f : 24.f; }
   std::vector<std::string> m_headers;
-  std::vector<float> m_widths;
+  detail::ViewColumns m_columns;
   detail::ViewScrollBar m_scroll;
   detail::ViewScrollBar::Track scrollTrack() const { return detail::ViewScrollBar::track(geometry(), headerHeight(), rowCount(), visibleRowCount()); }
   int m_firstRow{};

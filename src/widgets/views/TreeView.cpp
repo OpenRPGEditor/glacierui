@@ -45,28 +45,6 @@ void TreeView::clear() {
   clearHover();
   setSelectedRow(-1);
 }
-void TreeView::setColumnWidth(int column, float width) {
-  if (column < 0 || column >= columnCount() || !std::isfinite(width))
-    return;
-  m_widths.resize(columnCount());
-  m_widths[column] = util::max(0.f, width);
-}
-float TreeView::columnWidth(int column) const noexcept {
-  if (column < 0 || column >= columnCount())
-    return 0;
-  const auto available = util::max(0.f, geometry().width - 4);
-  float fixed = 0;
-  int flexible = columnCount();
-  for (int i = 0; i < columnCount() && i < int(m_widths.size()); ++i) {
-    if (m_widths[i] > 0) {
-      fixed += m_widths[i];
-      --flexible;
-    }
-  }
-  if (column < int(m_widths.size()) && m_widths[column] > 0)
-    return m_widths[column] * util::min(1.f, available / fixed);
-  return util::max(0.f, available - fixed) / util::max(1, flexible);
-}
 int TreeView::rowCount() const noexcept {
   const auto count = [](auto&& self, const std::vector<TreeNode>& nodes) -> int {
     int result = int(nodes.size());
@@ -92,8 +70,12 @@ void TreeView::scrollToRow(int row) {
 bool TreeView::handleScrollBarEvent(const render::InputEvent& event) {
   if (!isEnabled() || !isVisible()) {
     m_scroll = {};
+    m_columns.cancel();
     return false;
   }
+  const auto g = geometry();
+  if (m_columns.handle({g.x + 2, g.y, g.width - 4, headerHeight()}, columnCount(), event))
+    return true;
   int first = firstVisibleRow();
   if (!m_scroll.handle(scrollTrack(), event, first))
     return false;
@@ -276,11 +258,32 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   renderer.pushClipRect(util::rectInset(g, Margins::uniform(style.borderWidth)));
 
+  m_columns.fit([&](int column) {
+    float width = renderer.measureText(m_headers[column]).width;
+    const auto walk = [&](auto&& self, const auto& nodes, int depth) -> void {
+      for (const auto& node : nodes) {
+        if (!column)
+          width = util::max(width, renderer.measureText(node.label).width + 22 + depth * 16 + (!node.icon.isNull() ? kRowHeight : 0.f));
+        else if (column <= int(node.columns.size()))
+          width = util::max(width, renderer.measureText(node.columns[column - 1]).width);
+        if (node.expanded)
+          self(self, node.children, depth + 1);
+      }
+    };
+    walk(walk, m_roots, 0);
+    return width + 14;
+  });
+  const auto aligned = [&](int column, float x, float right, float width) {
+    const float extra = util::max(0.f, right - x - width - 6);
+    const auto alignment = columnAlignment(column);
+    return x + (alignment == Alignment::Trailing ? extra : alignment == Alignment::Center ? extra * .5f : 0.f);
+  };
   const auto drawCell = [&](int column, Rect rect, std::string_view text, Color color) {
     if (rect.width <= 0)
       return;
     renderer.pushClipRect(rect);
-    renderer.drawText({rect.x + 6.f, util::centerTextInRect(rect, renderer.measureText(text)).y}, text, color);
+    const auto size = renderer.measureText(text);
+    renderer.drawText({aligned(column, rect.x + 6, rect.right(), size.width), util::centerTextInRect(rect, size).y}, text, color);
     renderer.popClipRect();
     if (column)
       renderer.drawRectFilled({rect.x, rect.y, renderer.pixelSize(), rect.height}, style.border);
@@ -291,6 +294,8 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       const float width = columnWidth(col);
       drawCell(col, {x, g.y, width, headerHeight()}, m_headers[col], style.foreground);
       x += width;
+      if (m_columns.highlighted(col))
+        renderer.drawRectFilled({x - 1, g.y + 3, 3, headerHeight() - 6}, theme.palette.accent);
     }
     renderer.drawRectFilled({g.x, g.y + headerHeight() - renderer.pixelSize(), g.width, renderer.pixelSize()}, style.border);
   }
@@ -374,7 +379,8 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
         renderer.drawImage({labelX + (side - size.width) * .5f, cursorY + (kRowHeight - size.height) * .5f, size.width, size.height}, node.icon, isEnabled() ? 1.f : .4f);
         labelX += side + 4.f;
       }
-      renderer.drawText({labelX, util::centerTextInRect(bounds, renderer.measureText(node.label)).y}, node.label, fg);
+      const auto labelSize = renderer.measureText(node.label);
+      renderer.drawText({aligned(0, labelX, bounds.x + width, labelSize.width), util::centerTextInRect(bounds, labelSize).y}, node.label, fg);
       renderer.popClipRect();
       float cellX = bounds.x + width;
       for (int col = 1; col < columnCount(); ++col) {
