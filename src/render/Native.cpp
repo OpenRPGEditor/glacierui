@@ -26,6 +26,7 @@ struct Window final : RenderWindow {
       break;
     case BackendType::Vulkan:
       gpu = createVulkan(*surface);
+      gpu->setVSync(d.vsync);
       break;
 #endif
 #ifdef _WIN32
@@ -152,6 +153,8 @@ struct Window final : RenderWindow {
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
     active = nullptr;
   }
+
+  bool setVSync(bool enabled) override { return gpu->setVSync(enabled); }
 
   void present() override { gpu->present(); }
 

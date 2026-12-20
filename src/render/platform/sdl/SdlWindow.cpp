@@ -73,6 +73,11 @@ struct SdlWindow final : Surface {
 
   void current() override { SDL_GL_MakeCurrent(win, ctx); }
 
+  bool setSwapInterval(bool enabled) override {
+    current();
+    return SDL_GL_SetSwapInterval(enabled ? 1 : 0);
+  }
+
   void swap() override { SDL_GL_SwapWindow(win); }
 
   void show(bool v) override {

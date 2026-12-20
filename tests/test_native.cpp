@@ -22,6 +22,8 @@ int main(int argc, char** argv) try {
   std::array<unsigned, 6> indices = {0, 1, 2, 2, 3, 0};
   i->upload(std::as_bytes(std::span(indices)));
   for (int frame = 0; frame < 12; frame++) {
+    if (frame == 2 || frame == 7)
+      window->setVSync(frame == 2);
     if (frame == 5) {
       std::swap(colors[0], colors[3]);
       texture->uploadRGBA8(std::as_bytes(std::span(colors)), 2, 2);

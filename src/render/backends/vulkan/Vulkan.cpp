@@ -1,6 +1,7 @@
 #include "../Graphics.hpp"
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
+#include <algorithm>
 #include <vulkan/vulkan.hpp>
 
 namespace glacier::render {
@@ -28,6 +29,8 @@ class Vulkan final : public Graphics {
   vk::UniquePipelineLayout pipelineLayout;
   vk::UniquePipeline pipeline;
   vk::UniqueSwapchainKHR chain;
+  vk::PresentModeKHR presentation = vk::PresentModeKHR::eFifo;
+  bool presentationChanged{};
   std::vector<vk::Image> images;
   std::vector<vk::UniqueImageView> views;
   vk::Extent2D extent;
@@ -86,7 +89,8 @@ class Vulkan final : public Graphics {
     }
     views.clear();
     chain = device->createSwapchainKHRUnique(
-        {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, vk::PresentModeKHR::eFifo, true, chain.get()});
+        {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, presentation, true, chain.get()});
+    presentationChanged = false;
     images = device->getSwapchainImagesKHR(*chain);
     for (auto image : images) {
       views.push_back(device->createImageViewUnique({{}, image, vk::ImageViewType::e2D, format.format, {}, {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}}));
@@ -190,11 +194,29 @@ public:
     }
   }
 
+  bool setVSync(bool enabled) override {
+    auto next = vk::PresentModeKHR::eFifo;
+    if (!enabled) {
+      const auto modes = physical.getSurfacePresentModesKHR(*surface);
+      if (std::ranges::find(modes, vk::PresentModeKHR::eImmediate) != modes.end())
+        next = vk::PresentModeKHR::eImmediate;
+      else if (std::ranges::find(modes, vk::PresentModeKHR::eMailbox) != modes.end())
+        next = vk::PresentModeKHR::eMailbox;
+      else
+        return false;
+    }
+    if (next != presentation) {
+      presentation = next;
+      presentationChanged = true;
+    }
+    return true;
+  }
+
   void render(const Frame& f, unsigned w, unsigned h) override {
     if (pending) {
       present();
     }
-    if (!chain || extent.width != w || extent.height != h) {
+    if (presentationChanged || !chain || extent.width != w || extent.height != h) {
       resize(w, h);
     }
     if (!extent.width || !extent.height) {

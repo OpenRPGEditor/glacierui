@@ -84,13 +84,14 @@ int main(int argc, char** argv) {
     file = "layout.json";
 
   Application app("GlacierUI Layout Editor");
-  render::Renderer renderer({.vsync = !profile, .initialWidth = 1100, .initialHeight = 660, .windowTitle = "GlacierUI Layout Editor"});
+  render::Renderer renderer({.vsync = false, .initialWidth = 1100, .initialHeight = 660, .windowTitle = "GlacierUI Layout Editor"});
   auto& window = renderer.window();
   const auto theme = Theme::glacier();
   LayoutEditor editor;
   editor.setDesignMode(design);
   editor.setConnectionMode(connect);
-  PushButton save("Save"), reload("Reload");
+  PushButton save("Save"), reload("Reload"), vsync("VSync");
+  vsync.setCheckable(true);
   std::error_code ec;
   bool exists = !example && std::filesystem::exists(file, ec);
   if (ec) {
@@ -112,6 +113,12 @@ int main(int argc, char** argv) {
   editor.sourceChanged.connect([&](std::string_view text) {
     message = text == saved ? "" : "Unsaved changes";
     confirmReload = false;
+  });
+  vsync.clicked.connect([&] {
+    if (!window.setVSync(vsync.isChecked())) {
+      vsync.setChecked(!vsync.isChecked());
+      message = "VSync setting unavailable";
+    }
   });
   save.clicked.connect([&] {
     if (editor.save(file)) {
@@ -146,6 +153,7 @@ int main(int argc, char** argv) {
     const auto width = metrics.logicalViewportWidth();
     const auto height = metrics.logicalViewportHeight();
     editor.setGeometry({8, 52, util::max(0.f, width - 16), util::max(0.f, height - 60)});
+    vsync.setGeometry({width - 288, 10, 84, 30});
     reload.setGeometry({width - 194, 10, 84, 30});
     save.setGeometry({width - 100, 10, 84, 30});
     reload.setEnabled(exists);
@@ -155,7 +163,7 @@ int main(int argc, char** argv) {
     while (window.pollEvent(event)) {
       if (event.type == render::InputEventType::Quit)
         return 0;
-      if (handleButton(save, event) || handleButton(reload, event))
+      if (handleButton(vsync, event) || handleButton(save, event) || handleButton(reload, event))
         continue;
       editor.handleEvent(event);
     }
@@ -163,11 +171,12 @@ int main(int argc, char** argv) {
     renderer.beginFrame(theme);
     const auto& p = theme.palette;
     renderer.drawRectFilled({0, 0, width, 50}, p.surface);
-    renderer.pushClipRect({0, 0, util::max(0.f, width - 204), 50});
+    renderer.pushClipRect({0, 0, util::max(0.f, width - 298), 50});
     const auto name = file.filename().string();
     renderer.drawText({16, 14}, name, p.textPrimary);
     renderer.drawText({32 + renderer.measureText(name).width, 14}, message, p.textSecondary);
     renderer.popClipRect();
+    vsync.render(renderer, theme);
     reload.render(renderer, theme);
     save.render(renderer, theme);
     editor.render(renderer, theme);
