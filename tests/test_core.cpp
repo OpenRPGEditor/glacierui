@@ -532,7 +532,27 @@ int main() {
 
   // 11. Default application font
   FontManager fonts;
+  CHECK(fonts.isValid());
   CHECK(fonts.defaultFont().family == FontManager::FLAGSHIP_FAMILY);
+  {
+    auto invalid = fonts.defaultFont();
+    invalid.family = "Glacier UI Nonexistent";
+    CHECK(fonts.metrics(invalid).lineHeight == 0 && fonts.shape("missing", invalid).glyphs.empty());
+    CHECK(fonts.diagnostics().hasErrors());
+    const auto size = fonts.diagnostics().entries().size();
+    CHECK(fonts.shape("missing", invalid).glyphs.empty() && fonts.diagnostics().entries().size() == size);
+    const auto glyph = fonts.shape("A").glyphs.front();
+    invalid = fonts.defaultFont();
+    for (float pixels : {0.f, -1.f, 257.f, std::numeric_limits<float>::quiet_NaN()}) {
+      invalid.pointSize = pixels;
+      CHECK(fonts.shape("size", invalid).glyphs.empty());
+      CHECK(fonts.rasterize(glyph, invalid).width == 0);
+    }
+    ShapingOptions bad;
+    bad.features = {"? invalid feature !"};
+    CHECK(fonts.shape("feature", fonts.defaultFont(), bad).glyphs.empty());
+    CHECK(fonts.isValid() && !fonts.shape("A").glyphs.empty());
+  }
   CHECK(fonts.defaultFont().assetPath == FontManager::FLAGSHIP_PATH);
   CHECK(fonts.defaultHinting() == FontHinting::Full);
   CHECK(fontHintingName(fonts.defaultHinting()) == "Full");

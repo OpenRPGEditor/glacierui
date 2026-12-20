@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/TextShaper.hpp"
 #include "glacier/core/Types.hpp"
 
@@ -88,6 +89,8 @@ public:
   ~FontManager();
   [[nodiscard]] static FontManager& current();
 
+  [[nodiscard]] bool isValid() const noexcept;
+  [[nodiscard]] const DiagnosticBag& diagnostics() const noexcept;
   [[nodiscard]] std::uint64_t metricsRevision() const noexcept { return m_metricsRevision; }
   [[nodiscard]] const FontDescriptor& defaultFont() const noexcept { return m_defaultFont; }
 
@@ -109,6 +112,8 @@ public:
 
   [[nodiscard]] const std::vector<std::string>& fallbackFamilies() const noexcept { return m_fallbacks; }
 
+  // Invalid descriptors yield empty metrics, runs or bitmaps. Inspect diagnostics()
+  // for the reason. An unsuccessful lookup leaves the current font usable.
   [[nodiscard]] FontMetrics metrics(const FontDescriptor& font) const;
   [[nodiscard]] ShapedRun shape(std::string_view text, const FontDescriptor& font, const ShapingOptions& options = {}) const;
   [[nodiscard]] ShapedRun shape(std::string_view text) const;

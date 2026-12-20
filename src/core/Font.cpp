@@ -10,7 +10,6 @@
 #include <fribidi.h>
 #include <fstream>
 #include <hb-ft.h>
-#include <stdexcept>
 #include <unordered_map>
 
 namespace glacier {
@@ -56,28 +55,39 @@ struct Face {
     }
   }
 
-  void configure(const FontDescriptor& font) {
+  [[nodiscard]] bool configure(const FontDescriptor& font, bool twice = false) {
     if (!std::isfinite(font.pointSize) || font.pointSize < 1 || font.pointSize > 256) {
-      throw std::invalid_argument("Font size must be between 1 and 256 pixels");
+      return false;
     }
-    const int size26_6 = static_cast<int>(std::round(font.pointSize * 64.f));
+    const int size26_6 = static_cast<int>(std::round(font.pointSize * (twice ? 128.f : 64.f)));
     const int mode = loadFlags(font.hinting);
     if (size26_6 == size && mode == flags) {
-      return;
+      return true;
     }
     if (FT_Set_Char_Size(ft, 0, size26_6, 72, 72)) {
-      throw std::runtime_error("Unsupported font size");
+      return false;
     }
     flags = mode;
     size = size26_6;
     hb_ft_font_changed(hb);
     hb_ft_font_set_load_flags(hb, flags);
+    return true;
   }
 };
 } // namespace
 
 struct FontManager::Impl {
+  DiagnosticBag diagnostics;
   FT_Library library = nullptr;
+
+  void fail(std::string message) {
+    // A failed descriptor can be requested by every label on every frame.
+    if (diagnostics.lastError() == message)
+      return;
+    if (diagnostics.entries().size() >= 64)
+      diagnostics.clear();
+    diagnostics.error("{}", message);
+  }
   std::vector<std::unique_ptr<Face>> faces;
   std::unordered_map<std::string, ShapedRun> cache;
 
@@ -89,14 +99,16 @@ struct FontManager::Impl {
 
   Impl() {
     if (FT_Init_FreeType(&library)) {
-      throw std::runtime_error("Cannot initialize FreeType");
+      library = nullptr;
+      fail("Cannot initialize FreeType");
     }
   }
 
   ~Impl() {
     systemFaces.clear();
     faces.clear();
-    FT_Done_FreeType(library);
+    if (library)
+      FT_Done_FreeType(library);
   }
 };
 
@@ -110,10 +122,14 @@ FontManager& FontManager::current() {
 
 FontManager::FontManager()
 : m_impl(std::make_unique<Impl>()) {
+  if (!m_impl->library)
+    return;
   const auto add = [this](std::string family, std::string file, FontWeight weight = FontWeight::Regular, bool italic = false) {
     FontDescriptor font{.family = std::move(family), .assetPath = "assets/fonts/" + file + ".ttf", .weight = weight, .italic = italic};
     if (!registerFont(font)) {
-      throw std::runtime_error("Cannot load " + font.assetPath);
+      m_impl->diagnostics.warning("Cannot open font asset {}", font.assetPath);
+      if (weight == FontWeight::Regular && !italic)
+        registerSystemFont(font.family);
     }
   };
   add("Noto Sans", "NotoSans-Regular");
@@ -125,7 +141,9 @@ FontManager::FontManager()
   if (!registerSystemFont("Noto Sans Sinhala")) {
     add("Noto Sans Sinhala", "NotoSansSinhala-Regular");
   }
-  m_fallbacks = {"Noto Sans", "Noto Sans Arabic", "Noto Sans Sinhala"};
+  for (auto name : {"Noto Sans", "Noto Sans Arabic", "Noto Sans Sinhala"})
+    if (findFont(name))
+      m_fallbacks.emplace_back(name);
   m_impl->installed = systemFonts();
   for (const auto& font : m_impl->installed) {
     if (font.italic || !font.regularStyle)
@@ -136,12 +154,25 @@ FontManager::FontManager()
       break;
     }
   }
+  if (!findFont(FLAGSHIP_FAMILY)) {
+    for (const auto& font : m_impl->installed) {
+      if (font.regularStyle && !font.italic && registerFont(font)) {
+        setDefaultFont(font);
+        break;
+      }
+    }
+    if (!isValid())
+      m_impl->fail("No usable default font");
+  } else
+    setDefaultFont(m_defaultFont);
 }
 
 FontManager::~FontManager() = default;
+bool FontManager::isValid() const noexcept { return m_impl->library && findFont(m_defaultFont.family); }
+const DiagnosticBag& FontManager::diagnostics() const noexcept { return m_impl->diagnostics; }
 
 static std::unique_ptr<Face> openFace(FT_Library library, const FontDescriptor& font) {
-  if (font.family.empty() || font.faceIndex < 0 || !std::isfinite(font.pointSize) || font.pointSize < 1 || font.pointSize > 256) {
+  if (!library || font.family.empty() || font.faceIndex < 0 || !std::isfinite(font.pointSize) || font.pointSize < 1 || font.pointSize > 256) {
     return {};
   }
   auto face = std::make_unique<Face>();
@@ -180,7 +211,8 @@ static std::unique_ptr<Face> openFace(FT_Library library, const FontDescriptor& 
   static std::atomic_uint32_t nextId{1};
   face->id = nextId++;
   face->hb = hb_ft_font_create_referenced(face->ft);
-  face->configure(font);
+  if (!face->hb || face->hb == hb_font_get_empty() || !face->configure(font))
+    return {};
   return face;
 }
 
@@ -309,10 +341,14 @@ bool FontManager::setFallbackFamilies(std::vector<std::string> families) {
 FontMetrics FontManager::metrics(const FontDescriptor& font) const {
   const auto* match = findFont(font.family, font.weight, font.italic);
   if (!match) {
-    throw std::invalid_argument("Unregistered font family");
+    m_impl->fail(std::format("Unregistered font family: {}", font.family));
+    return {};
   }
   auto& face = *m_impl->faces[match - m_fonts.data()];
-  face.configure(font);
+  if (!face.configure(font)) {
+    m_impl->fail(std::format("Unsupported size for {}: {} px", font.family, font.pointSize));
+    return {};
+  }
   const auto& m = face.ft->size->metrics;
   const float ascent = static_cast<float>(m.ascender) / 64.f;
   const float descent = -static_cast<float>(m.descender) / 64.f;
@@ -325,15 +361,20 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
     return result;
   }
   if (text.size() > INT_MAX) {
-    throw std::length_error("Text run too long");
+    m_impl->fail("Text run too long");
+    return {};
   }
   const auto fm = metrics(font);
+  if (fm.lineHeight <= 0)
+    return {};
   result.ascent = fm.ascent;
   result.height = fm.lineHeight;
   result.script = TextShaper::detectScript(text);
   std::vector<Face*> faces;
   const auto add = [&](std::string_view family) {
     auto* descriptor = findFont(family, font.weight, font.italic);
+    if (!descriptor)
+      return;
     auto* face = m_impl->faces[descriptor - m_fonts.data()].get();
     if (std::ranges::find(faces, face) == faces.end()) {
       faces.push_back(face);
@@ -347,7 +388,8 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   for (const auto& feature : options.features) {
     hb_feature_t value{};
     if (!hb_feature_from_string(feature.c_str(), -1, &value)) {
-      throw std::invalid_argument("Invalid OpenType feature");
+      m_impl->fail(std::format("Invalid OpenType feature: {}", feature));
+      return {};
     }
     features.push_back(value);
   }
@@ -358,6 +400,10 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   hb_buffer_add_utf8(buf, text.data(), length, 0, length);
   unsigned count = 0;
   const auto* input = hb_buffer_get_glyph_infos(buf, &count);
+  if (!input || !count || !hb_buffer_allocation_successful(buf)) {
+    m_impl->fail("Cannot initialize text shaping buffer");
+    return {};
+  }
   std::vector<FriBidiChar> chars(count);
   for (unsigned i = 0; i < count; ++i) {
     chars[i] = input[i].codepoint;
@@ -366,7 +412,8 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   std::vector<FriBidiStrIndex> visual(count);
   std::vector<FriBidiLevel> levels(count);
   if (!fribidi_log2vis(chars.data(), static_cast<int>(count), &base, nullptr, visual.data(), nullptr, levels.data())) {
-    throw std::runtime_error("Bidi resolution failed");
+    m_impl->fail("Bidi resolution failed");
+    return {};
   }
   result.direction = FRIBIDI_IS_RTL(base) ? TextDirection::RightToLeft : TextDirection::LeftToRight;
 
@@ -407,7 +454,10 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
   }
   std::ranges::sort(spans, {}, &Span::position);
   for (const auto& span : spans) {
-    span.face->configure(font);
+    if (!span.face->configure(font)) {
+      m_impl->fail("Cannot configure a fallback font");
+      return {};
+    }
     hb_buffer_reset(buf);
     hb_buffer_add_utf8(buf, text.data(), length, span.start, static_cast<int>(span.end - span.start));
     hb_buffer_set_direction(buf, (span.level & 1) ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
@@ -460,12 +510,10 @@ GlyphBitmap FontManager::rasterize(const ShapedGlyph& glyph, const FontDescripto
         face = candidate.get();
   if (face) {
     const bool twice = font.supersample && font.pointSize <= 128.f;
-    if (twice) {
-      auto physical = font;
-      physical.pointSize = 2.f * font.pointSize;
-      face->configure(physical);
-    } else
-      face->configure(font);
+    if (!face->configure(font, twice)) {
+      m_impl->fail("Unsupported font size for rasterization");
+      return {};
+    }
     if (FT_Load_Glyph(face->ft, glyph.glyphId, face->flags | FT_LOAD_NO_BITMAP))
       return {};
     if (font.weight == FontWeight::Bold && !(face->ft->style_flags & FT_STYLE_FLAG_BOLD))
