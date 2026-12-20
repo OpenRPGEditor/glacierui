@@ -60,6 +60,7 @@ enum class InputEventType : std::uint8_t {
   KeyCopy,
   KeyCut,
   KeyPaste,
+  KeyOpen,
 };
 
 struct InputEvent {

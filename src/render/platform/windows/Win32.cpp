@@ -84,6 +84,11 @@ struct Win32 final : Surface {
       e.shift = GetKeyState(VK_SHIFT) < 0;
       e.control = GetKeyState(VK_CONTROL) < 0;
       switch (wp) {
+      case 'O':
+        if (!e.control || e.shift || GetKeyState(VK_MENU) < 0 || (lp & (1L << 30)))
+          return DefWindowProcW(h, msg, wp, lp);
+        e.type = KeyOpen;
+        break;
       case 'C':
       case 'X':
       case 'V':

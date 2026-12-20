@@ -35,7 +35,7 @@ int main() {
   };
   assert(!decode(SDLK_Z, SDL_KMOD_NONE) && !decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
-  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}}) {
+  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}}) {
     const auto shortcut = decode(key, command);
     assert(shortcut && shortcut->type == type && shortcut->control);
     assert(!decode(key, SDL_KMOD_NONE));
