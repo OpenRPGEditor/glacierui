@@ -18,10 +18,10 @@ bool TableView::setFont(const FontDescriptor& font) {
 }
 int TableView::visibleRowCount() const noexcept { return util::max(1, int((geometry().height - headerHeight()) / m_rowHeight)); }
 
-int TableView::firstVisibleRow() const noexcept { return util::clamp(m_firstRow, 0, util::max(0, rowCount() - visibleRowCount())); }
+int TableView::firstVisibleRow() const noexcept { return util::clamp(m_firstRow, 0, util::max(0, displayRowCount() - visibleRowCount())); }
 
 void TableView::scrollToRow(int row) {
-  if (row < 0 || row >= rowCount()) {
+  if (row < 0 || row >= displayRowCount()) {
     return;
   }
   m_firstRow = util::clamp(firstVisibleRow(), row - visibleRowCount() + 1, row);
@@ -47,7 +47,7 @@ bool TableView::handleWheel(float delta, Vec2 position) {
   }
   const int old = firstVisibleRow();
   int steps = int(util::clamp(delta, -100.f, 100.f) * 3);
-  m_firstRow = util::clamp(old - (steps ? steps : (delta > 0 ? 1 : -1)), 0, util::max(0, rowCount() - visibleRowCount()));
+  m_firstRow = util::clamp(old - (steps ? steps : (delta > 0 ? 1 : -1)), 0, util::max(0, displayRowCount() - visibleRowCount()));
   setHoveredRow(rowAt(position));
   return old != m_firstRow;
 }
@@ -72,7 +72,7 @@ void TableView::setSelectedRow(int row) {
 }
 
 void TableView::setHoveredRow(int row) noexcept {
-  if ((row == -1 || isRowEnabled(row))) {
+  if (row == -1 || isRowEnabled(row) || isDummyRow(row)) {
     m_hoveredRow = row;
   } else {
     m_hoveredRow = -1;
@@ -90,14 +90,28 @@ int TableView::rowAt(const Vec2& p) const noexcept {
     return -1;
   }
   const int row = firstVisibleRow() + static_cast<int>(util::floor(localY / m_rowHeight));
-  if (row >= 0 && row < rowCount()) {
+  if (row >= 0 && row < displayRowCount()) {
     return row;
   }
   return -1;
 }
 
-bool TableView::handleClick(const Vec2& p) {
+void TableView::setDummyRow(DummyRowMode mode, std::string caption) {
+  if (isDummyRow(m_hoveredRow))
+    m_hoveredRow = -1;
+  m_dummyMode = mode;
+  m_dummyCaption = std::move(caption);
+  m_firstRow = firstVisibleRow();
+  updateGeometry();
+}
+
+bool TableView::handleClick(const Vec2& p, int clicks) {
   const int row = rowAt(p);
+  if (isDummyRow(row)) {
+    if ((m_dummyMode == DummyRowMode::Click && clicks <= 1) || (m_dummyMode == DummyRowMode::DoubleClick && clicks == 2))
+      dummyRowActivated.emit();
+    return true;
+  }
   if (isRowEnabled(row)) {
     setSelectedRow(row);
     return true;
@@ -174,7 +188,7 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     }
   }
   const int start = firstVisibleRow();
-  const int end = util::min(rowCount(), start + visibleRowCount() + 1);
+  const int end = util::min(displayRowCount(), start + visibleRowCount() + 1);
   for (int r = start; r < end; ++r) {
     const float rowY = headerRect.bottom() + m_rowHeight * static_cast<float>(r - start);
     const Rect rowRect{g.x + 1.0f, rowY, util::max(0.0f, g.width - 2.0f), m_rowHeight};
@@ -187,6 +201,11 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
       textCol = theme.palette.viewText.value_or(theme.palette.textPrimary);
     } else if (r % 2 == 1) {
       renderer.drawRectFilled(util::rectInset(rowRect, Margins::uniform(1)), theme.palette.alternateBase.value_or(theme.palette.surface), theme.metrics.cornerRadius * .65f);
+    }
+    if (isDummyRow(r)) {
+      const auto size = measure(m_dummyCaption);
+      draw({rowRect.x + 6, util::centerTextInRect(rowRect, size).y}, m_dummyCaption, isEnabled() ? theme.palette.textSecondary : theme.palette.textDisabled);
+      continue;
     }
     if (!isRowEnabled(r))
       textCol = theme.palette.textDisabled;
