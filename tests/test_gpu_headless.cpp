@@ -276,6 +276,7 @@ int main() try {
     auto& parent = tree.addRootItem("Root", icon);
     auto& child = parent.children.emplace_back();
     child.label = "Leaf";
+    child.labelColor = Color::fromHex(0x00ff00);
     child.icon = icon;
     child.columns = {"42"};
     tree.addRootItem("Standalone", icon);
@@ -297,6 +298,14 @@ int main() try {
       CHECK(magenta(32, 0, 10) && !magenta(32, 0, 2));
       CHECK(magenta(48, 1, 10) && !magenta(48, 1, 2));
       CHECK(magenta(32, 2, 10));
+      bool tinted = false;
+      for (unsigned y = unsigned(tree.rowRect(1).y); y < unsigned(tree.rowRect(1).bottom()); ++y) {
+        for (unsigned x = 58; x < 100; ++x) {
+          const auto offset = 4 * (y * width + x);
+          tinted |= output[offset + 1] > 170 && output[offset] < 80 && output[offset + 2] < 80;
+        }
+      }
+      CHECK(tinted);
       CHECK(tree.handleClick({32, tree.rowRect(0).y + 10}) && tree.selectedRow() == 0 && tree.rowCount() == 3);
       CHECK(tree.handleClick({48, tree.rowRect(1).y + 10}) && tree.selectedRow() == 1);
       CHECK(tree.cellText(1, 0) == "Leaf");
