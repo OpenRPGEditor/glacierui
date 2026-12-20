@@ -12,6 +12,7 @@ struct LanguageDefinition {
   std::string quotes = "\"'";
   std::set<std::string, std::less<>> keywords;
   unsigned indentation = 2;
+  bool markdown = false;
   static std::optional<LanguageDefinition> parse(std::string_view json);
   static std::optional<LanguageDefinition> load(const std::filesystem::path& path);
 };
@@ -25,6 +26,8 @@ public:
   void setText(std::string text);
   [[nodiscard]] std::string_view text() const { return m_text; }
   [[nodiscard]] size_t cursorPosition() const { return m_cursor; }
+  [[nodiscard]] size_t cursorLine() const { return row(); }
+  void goToLine(size_t index);
   bool handleEvent(const render::InputEvent& event);
   Signal<std::string_view> textChanged;
 

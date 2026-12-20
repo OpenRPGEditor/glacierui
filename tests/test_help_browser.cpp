@@ -99,6 +99,10 @@ int main() {
     help.handle({.type = TextInput, .text = " revised"}, viewport);
   };
   edit();
+  click(190, 216);
+  key(KeyEnd);
+  help.handle({.type = TextInput, .text = " with updates"}, viewport);
+  draw();
   click(840, 130);
   draw();
   key(KeySave);
@@ -107,6 +111,10 @@ int main() {
   std::string title;
   std::getline(std::ifstream(file), title);
   assert(title == "# Example guide revised");
+  std::ifstream savedPage(file);
+  std::getline(savedPage, title);
+  std::getline(savedPage, title);
+  assert(title == "## Topic with updates");
   search("guide revised");
   assert(help.currentPage() == "local");
   edit();

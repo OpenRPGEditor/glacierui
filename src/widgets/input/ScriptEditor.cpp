@@ -20,6 +20,11 @@ std::optional<LanguageDefinition> LanguageDefinition::parse(std::string_view jso
       return {};
     *value = root[key].get<std::string>();
   }
+  if (root.contains("markdown")) {
+    if (!root["markdown"].is_boolean())
+      return {};
+    definition.markdown = root["markdown"].get<bool>();
+  }
   if (root.contains("keywords")) {
     if (!root["keywords"].is_array())
       return {};
@@ -48,6 +53,35 @@ std::optional<LanguageDefinition> LanguageDefinition::load(const std::filesystem
 }
 
 namespace {
+// Return the end and ink of one inline span. Delimiters remain visible in source.
+std::pair<size_t, Color> markdownSpan(std::string_view line, size_t start, const Palette& p) {
+  const auto token = line.substr(start);
+  if (!start) {
+    const auto level = line.find_first_not_of('#');
+    if (level >= 1 && level <= 6 && level < line.size() && line[level] == ' ')
+      return {line.size(), p.accent};
+    if (line.starts_with("- ") || line.starts_with("* ") || line.starts_with("> ") || line.starts_with("+ "))
+      return {2, p.warning};
+  }
+  if (token.starts_with("](")) {
+    const auto stop = line.find(')', start + 2);
+    if (stop != line.npos)
+      return {stop + 1, p.success};
+  }
+  if (token.front() == '[') {
+    const auto stop = line.find("](", start + 1);
+    if (stop != line.npos)
+      return {stop, p.accent};
+  }
+  if (token.front() == '`' || token.front() == '*' || token.front() == '_') {
+    const auto count = token.starts_with("**") || token.starts_with("__") ? 2u : 1u;
+    const auto stop = line.find(token.substr(0, count), start + count);
+    if (stop != line.npos)
+      return {stop + count, token.front() == '`' ? p.success : p.warning};
+  }
+  const auto next = line.find_first_of("[]`*_", start + 1);
+  return {next == line.npos ? line.size() : next, p.textPrimary};
+}
 size_t advance(std::string_view text, size_t pos, int direction) {
   do {
     if (direction < 0 && pos > 0)
@@ -88,6 +122,10 @@ void ScriptEditor::replaceSelection(std::string_view text) {
   m_anchor = m_cursor = start + text.size();
   indexLines();
   textChanged.emit(m_text);
+}
+void ScriptEditor::goToLine(size_t index) {
+  m_cursor = m_anchor = m_lines[util::min(index, m_lines.size() - 1)];
+  reveal();
 }
 void ScriptEditor::reveal() {
   const auto current = row();
@@ -201,7 +239,11 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
       size_t end = start + 1;
       const auto ch = static_cast<unsigned char>(content[start]);
       auto color = p.textPrimary;
-      if (!m_language.lineComment.empty() && content.substr(start).starts_with(m_language.lineComment)) {
+      if (m_language.markdown) {
+        const auto span = markdownSpan(content, start, p);
+        end = span.first;
+        color = span.second;
+      } else if (!m_language.lineComment.empty() && content.substr(start).starts_with(m_language.lineComment)) {
         end = content.size();
         color = p.textSecondary;
       } else if (m_language.quotes.contains(char(ch))) {
