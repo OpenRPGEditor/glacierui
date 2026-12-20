@@ -55,6 +55,20 @@ int main() {
   click(210, 191);
   assert(help.currentPage() == "start");
   draw();
+  help.addPage("spacing", "# Wide spacing\n[A                    B](start)");
+  help.open();
+  search("wide spacing");
+  auto pointer = [&](render::InputEventType type, float x) {
+    help.handle({.type = type, .x = x, .y = 207, .button = 1}, viewport);
+    draw();
+  };
+  pointer(MouseMove, 470);
+  assert(renderer.window().cursor().shape() == Cursor::Shape::Pointer);
+  pointer(MouseDown, 470);
+  pointer(MouseUp, 800);
+  assert(help.currentPage() == "spacing");
+  click(470, 207);
+  assert(help.currentPage() == "start");
   click(1018, 130);
   assert(!help.isOpen());
   help.open();
