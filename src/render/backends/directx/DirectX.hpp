@@ -65,6 +65,11 @@ struct DirectX : Graphics {
     height = h;
   }
 
+  bool setVSync(bool enabled) override {
+    vsync = enabled;
+    return true;
+  }
+
   void present() override { check(chain->Present(vsync, 0)); }
 };
 

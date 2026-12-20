@@ -145,6 +145,13 @@ struct GlfwWindow final : Surface {
 
   void current() override { glfwMakeContextCurrent(win); }
 
+  bool setSwapInterval(bool enabled) override {
+    current();
+    glfwGetError(nullptr);
+    glfwSwapInterval(enabled ? 1 : 0);
+    return glfwGetError(nullptr) == GLFW_NO_ERROR;
+  }
+
   void swap() override { glfwSwapBuffers(win); }
 
   void pump() override { glfwPollEvents(); }

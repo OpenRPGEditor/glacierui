@@ -246,6 +246,8 @@ public:
     }
   }
 
+  bool setVSync(bool enabled) override { return m_renderer && SDL_SetRenderVSync(m_renderer, enabled ? 1 : 0); }
+
   void present() override {
     if (m_renderer) {
       if (m_offscreenTarget) {

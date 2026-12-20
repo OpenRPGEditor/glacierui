@@ -94,7 +94,7 @@ enum class WindowProvider { SDL3, GLFW, Win32 };
 struct RendererConfig {
   BackendType backend = BackendType::SDL3;
   std::string customBackendName{};
-  bool vsync = true;
+  bool vsync = false;
   std::uint32_t initialWidth = 1280;
   std::uint32_t initialHeight = 720;
   std::string windowTitle = "GlacierUI";

@@ -17,6 +17,7 @@ struct Surface {
 
   virtual void current() {}
 
+  virtual bool setSwapInterval(bool) { return false; }
   virtual void swap() {}
 
   virtual std::vector<const char*> extensions() { return {}; }

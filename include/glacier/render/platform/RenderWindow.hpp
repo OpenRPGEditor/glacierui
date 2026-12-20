@@ -21,7 +21,7 @@ struct RenderWindowDesc {
   bool hasPosition = false;
   int x = 0;
   int y = 0;
-  bool vsync = true;
+  bool vsync = false;
   bool highDpi = true;
   HiDpiMode hiDpiMode = HiDpiMode::Auto;
   float userScale = 1.0f;
@@ -143,6 +143,8 @@ public:
   virtual void endLayer(float) {}
 
   virtual void endPass() = 0;
+  // Returns false when the driver cannot honor the request.
+  virtual bool setVSync(bool) { return false; }
   virtual void present() = 0;
   virtual void close() = 0;
 

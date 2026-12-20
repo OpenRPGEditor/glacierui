@@ -37,6 +37,7 @@ struct Frame {
 struct Graphics {
   virtual ~Graphics() = default;
   virtual void render(const Frame&, unsigned, unsigned) = 0;
+  virtual bool setVSync(bool) { return false; }
   virtual void present() = 0;
 
   virtual bool read(std::vector<uint8_t>&) { return false; }

@@ -154,6 +154,8 @@ public:
     }
   }
 
+  bool setVSync(bool enabled) override { return window.setSwapInterval(enabled); }
+
   void present() override {
     window.current();
     window.swap();
