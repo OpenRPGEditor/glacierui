@@ -11,15 +11,15 @@ int main(int argc, char** argv) {
 
   Widget panel;
   auto* layout = panel.setLayout<VBoxLayout>();
-  auto* greeting = panel.emplaceChild<Label>("Hello, Glacier!");
-  auto* button = panel.emplaceChild<PushButton>("Say hello");
+  auto* greeting = panel.emplaceChild<Label>(tr("Hello, Glacier!"));
+  auto* button = panel.emplaceChild<PushButton>(tr("Say hello"));
   layout->addStretch(1);
   layout->addWidget(greeting, 0, Alignment::Center);
   layout->addWidget(button, 0, Alignment::Center);
   layout->addStretch(1);
 
   int clicks = 0;
-  auto connection = button->clicked.connectScoped([&] { greeting->setText("Hello " + std::to_string(++clicks)); });
+  auto connection = button->clicked.connectScoped([&] { greeting->setText(trFormat("Hello {}", ++clicks)); });
 
   FocusChain focus(panel);
   const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";

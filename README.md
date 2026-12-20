@@ -287,8 +287,13 @@ the previous form alive and adds the error to the diagnostic bag.
 Mark the `text` of a label, button or group title for translation with
 `{"type":"Label","text":"Project","translatable":true}`. JSON and compiled
 forms refresh marked captions when the language changes. A marked `LineEdit`
-keeps its translated default until the first edit. Unmarked text, IDs and
-action names stay literal.
+keeps its translated default until the first edit. Its placeholder follows
+the current language even after you type. Unmarked text, IDs and action
+names stay literal.
+
+Run `i18n/extract.sh` with GNU gettext and jq installed to update the catalogs.
+Use `trKey("Save")` when you need to keep the original key for a later
+`tr()` call, such as when the editor refreshes its toolbar.
 
 Button `width` and `height` fix each dimension independently. For example,
 `{"type":"PushButton","text":"Next\nPage","width":96,"height":56,"horizontalTextAlignment":"left","verticalTextAlignment":"top"}`

@@ -50,15 +50,15 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
       fallback = entry->is_string() ? entry->get<std::string>() : entry->dump();
     rows.push_back({name, kind, std::move(fallback), specified});
   };
-  const auto flag = [&](const char* name, bool enabled = false) { add(name, Kind::Boolean, enabled ? "true" : "false"); };
+  const auto flag = [&](const char* name, bool enabled = false) { add(name, Kind::Boolean, enabled ? trKey("true") : trKey("false")); };
   if (type == "CheckBox") {
     group(type);
-    flag("tristate", node.value("checkState", "") == "partial");
-    add("checkState", Kind::CheckState, node.value("checked", false) ? "checked" : "unchecked");
+    flag(trKey("tristate"), node.value("checkState", "") == "partial");
+    add(trKey("checkState"), Kind::CheckState, node.value("checked", false) ? trKey("checked") : trKey("unchecked"));
   }
   const auto caption = [&] {
-    add("text", Kind::Text);
-    flag("translatable");
+    add(trKey("text"), Kind::Text);
+    flag(trKey("translatable"));
   };
   const bool button = type == "PushButton" || type == "RadioButton" || type == "CheckBox";
   const bool range = type == "Slider" || type == "Dial" || type == "ProgressBar" || type == "SpinBox";
@@ -66,48 +66,48 @@ std::vector<Property> describe(const Json& node, const std::string& type) {
   if (button) {
     group("AbstractButton");
     caption();
-    add("horizontalTextAlignment", Kind::Horizontal, type == "PushButton" ? "center" : "left");
-    add("verticalTextAlignment", Kind::Vertical, "center");
-    flag("checked", node.value("checkState", "unchecked") != "unchecked");
-    add("action", Kind::Text);
+    add(trKey("horizontalTextAlignment"), Kind::Horizontal, type == "PushButton" ? "center" : "left");
+    add(trKey("verticalTextAlignment"), Kind::Vertical, "center");
+    flag(trKey("checked"), node.value("checkState", "unchecked") != "unchecked");
+    add(trKey("action"), Kind::Text);
   } else if (range) {
     group(type == "Slider" || type == "Dial" ? "AbstractSlider" : type);
-    add("min", Kind::Number, "0");
-    add("max", Kind::Number, "100");
-    add("value", Kind::Number, node.contains("min") ? node.at("min").dump() : "0");
+    add(trKey("min"), Kind::Number, "0");
+    add(trKey("max"), Kind::Number, "100");
+    add(trKey("value"), Kind::Number, node.contains("min") ? node.at("min").dump() : "0");
     if (type != "ProgressBar")
-      add("step", Kind::Number, "1");
-    add("action", Kind::Text);
+      add(trKey("step"), Kind::Number, "1");
+    add(trKey("action"), Kind::Text);
   } else if (box) {
     group(type);
     if (type == "GroupBox")
       caption();
     if (type == "Grid")
-      add("columns", Kind::Number, "1");
-    add("spacing", Kind::Number, "6");
-    add("padding", Kind::Number, "8");
+      add(trKey("columns"), Kind::Number, "1");
+    add(trKey("spacing"), Kind::Number, "6");
+    add(trKey("padding"), Kind::Number, "8");
   } else if (type != "Canvas" && type != "Spring" && type != "Spacer") {
     group(type);
     caption();
     if (type == "Label")
-      add("buddy", Kind::Text);
+      add(trKey("buddy"), Kind::Text);
     if (type == "LineEdit") {
-      add("placeholder", Kind::Text);
-      flag("readOnly");
+      add(trKey("placeholder"), Kind::Text);
+      flag(trKey("readOnly"));
     }
     if (type != "Label")
-      add("action", Kind::Text);
+      add(trKey("action"), Kind::Text);
   }
   group("Widget");
-  add("id", Kind::Text);
-  flag("enabled", true);
-  flag("visible", true);
-  for (auto name : {"x", "y", "width", "height"})
+  add(trKey("id"), Kind::Text);
+  flag(trKey("enabled"), true);
+  flag(trKey("visible"), true);
+  for (auto name : {trKey("x"), trKey("y"), trKey("width"), trKey("height")})
     add(name, Kind::Number);
-  flag("tabStop", button || type == "LineEdit" || type == "Slider" || type == "Dial" || type == "SpinBox" || node.contains("tabIndex"));
-  add("tabIndex", Kind::Number);
-  add("stretch", Kind::Number, type == "Spring" ? "1" : "0");
-  add("styleSheet", Kind::Text);
+  flag(trKey("tabStop"), button || type == "LineEdit" || type == "Slider" || type == "Dial" || type == "SpinBox" || node.contains("tabIndex"));
+  add(trKey("tabIndex"), Kind::Number);
+  add(trKey("stretch"), Kind::Number, type == "Spring" ? "1" : "0");
+  add(trKey("styleSheet"), Kind::Text);
   return rows;
 }
 
@@ -228,15 +228,15 @@ struct LayoutProperties::Model {
         (*node)[key] = enabled;
     } else if (property.kind == Kind::Horizontal || property.kind == Kind::Vertical) {
       const bool horizontal = property.kind == Kind::Horizontal;
-      const auto* start = horizontal ? "left" : "top";
-      const auto* end = horizontal ? "right" : "bottom";
-      (*node)[key] = property.value == start ? "center" : property.value == "center" ? end : start;
+      const auto* start = horizontal ? trKey("left") : trKey("top");
+      const auto* end = horizontal ? trKey("right") : trKey("bottom");
+      (*node)[key] = property.value == start ? trKey("center") : property.value == "center" ? end : start;
     } else if (property.kind == Kind::CheckState) {
       node->erase("checked");
       const bool partial = property.value == "unchecked";
       if (partial)
         (*node)["tristate"] = true;
-      (*node)[key] = partial ? "partial" : property.value == "partial" ? "checked" : "unchecked";
+      (*node)[key] = partial ? trKey("partial") : property.value == "partial" ? trKey("checked") : trKey("unchecked");
     } else {
       (*node)[key] = draft;
     }
@@ -389,7 +389,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
   renderer.pushClipRect(bounds);
   renderer.drawRectFilled(bounds, p.base);
   if (m.rows.empty()) {
-    renderer.drawText({bounds.x + 10, bounds.y + 10}, tr(m.editor.isValid() ? "Select a widget in Design mode" : "Fix the layout JSON to edit properties"), p.textSecondary);
+    renderer.drawText({bounds.x + 10, bounds.y + 10}, m.editor.isValid() ? tr("Select a widget in Design mode") : tr("Fix the layout JSON to edit properties"), p.textSecondary);
     renderer.popClipRect();
     return;
   }
@@ -420,7 +420,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRectFilled(rect, p.surfaceHover);
     renderer.drawLine({split, rect.y}, {split, rect.bottom()}, p.border, 1);
     renderer.pushClipRect({rect.x, rect.y, split - rect.x, RowHeight});
-    const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : property.key;
+    const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : tr(property.key);
     renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
     const Rect field{split, rect.y, std::max(0.f, rect.right() - split - ResetWidth), RowHeight};
@@ -446,7 +446,9 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     }
     const auto color = editing || property.specified ? p.textPrimary : p.textSecondary;
     if (value.empty() && !editing)
-      renderer.drawText({x, rect.y + 3}, tr(property.kind == Kind::Number ? "Auto" : "Empty"), color);
+      renderer.drawText({x, rect.y + 3}, property.kind == Kind::Number ? tr("Auto") : tr("Empty"), color);
+    else if (property.kind == Kind::Boolean || property.kind == Kind::CheckState || property.kind == Kind::Horizontal || property.kind == Kind::Vertical)
+      renderer.drawText({x, rect.y + 3}, tr(value), color);
     else
       renderer.drawText({x, rect.y + 3}, value, color);
     renderer.popClipRect();
@@ -462,8 +464,8 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
   }
   renderer.popClipRect();
   m.scroll.render(renderer, theme);
-  const auto hint = m.error ? "Invalid value" : m.editing >= 0 ? "Enter to apply · Esc to cancel" : "Click a value · Arrow to reset";
-  renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, tr(hint), m.error ? p.danger : p.textSecondary);
+  const auto hint = m.error ? tr("Invalid value") : m.editing >= 0 ? tr("Enter to apply · Esc to cancel") : tr("Click a value · Arrow to reset");
+  renderer.drawText({bounds.x + 8, bounds.bottom() - 22}, hint, m.error ? p.danger : p.textSecondary);
   renderer.popClipRect();
 }
 } // namespace glacier

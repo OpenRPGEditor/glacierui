@@ -34,10 +34,10 @@ bool matches(std::string_view name, std::string_view extensions) {
 
 std::string fileSize(std::uintmax_t bytes) {
   if (bytes < 1024)
-    return std::format("{} B", bytes);
+    return trFormat("{} B", bytes);
   if (bytes < 1024 * 1024)
-    return std::format("{:.1f} KB", bytes / 1024.);
-  return std::format("{:.1f} MB", bytes / 1048576.);
+    return trFormat("{:.1f} KB", bytes / 1024.);
+  return trFormat("{:.1f} MB", bytes / 1048576.);
 }
 } // namespace
 

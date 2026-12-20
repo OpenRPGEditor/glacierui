@@ -1,11 +1,13 @@
 {
   "children": [
     {
+      "translatable": true,
       "text": "Project settings",
       "x": 56,
       "y": 24
     },
     {
+      "translatable": true,
       "text": "Workspace name",
       "buddy": "name",
       "x": 56,
@@ -30,6 +32,7 @@
     {
       "type": "CheckBox",
       "id": "auto",
+      "translatable": true,
       "text": "Enable autosave",
       "x": 56,
       "y": 200,
@@ -54,6 +57,7 @@
         {
           "type": "PushButton",
           "id": "more",
+          "translatable": true,
           "text": "Show details",
           "width": 168
         },
@@ -62,6 +66,7 @@
         },
         {
           "type": "PushButton",
+          "translatable": true,
           "text": "Save workspace",
           "width": 172
         }

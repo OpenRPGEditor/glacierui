@@ -78,19 +78,23 @@ void checkTranslatedText() {
       {"id":"caption","text":"Title","translatable":true},
       {"type":"Choice","id":"save","text":"Save","translatable":true},
       {"type":"Choice","id":"name","text":"Title"},
-      {"type":"LineEdit","id":"field","text":"Title","translatable":true}
+      {"type":"LineEdit","id":"field","text":"Title","placeholder":"Enter text","translatable":true}
     ]
   })",
                     diagnostics));
   auto* group = dynamic_cast<GroupBox*>(form.rootWidget());
   require(group && group->title() == tr("Options") && form.value("caption") == tr("Title"));
   require(form.value("save") == tr("Save") && form.value("name") == "Title" && form.value("field") == tr("Title"));
+  auto* field = dynamic_cast<LineEdit*>(form.widget("field"));
+  require(field && field->placeholderText() == tr("Enter text"));
   require(!form.load(R"({"text":"Bad","translatable":"true"})", diagnostics));
   require(!form.load(R"([{"text":"Discard","translatable":true},{"type":"Unknown"}])", diagnostics));
   service.setPseudoTranslationEnabled(false);
   require(group->title() == "Options" && form.value("caption") == "Title" && form.value("save") == "Save" && form.value("field") == "Title");
+  require(field->placeholderText() == "Enter text");
   require(form.setValue("field", "Edited"));
   service.setPseudoTranslationEnabled(true);
+  require(field->placeholderText() == tr("Enter text"));
   require(form.value("field") == "Edited" && form.value("save") == tr("Save"));
   require(form.load(R"(["Next"])", diagnostics));
   require(service.changed.slotCount() == subscriptions);

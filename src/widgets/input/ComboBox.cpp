@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "../core/ControlArrows.hpp"
 #include "../core/Indicators.hpp"
+#include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 
 namespace glacier {
@@ -80,7 +81,7 @@ void ComboBox::showPopup(render::Renderer& renderer) {
     const auto scale = dm.effectiveRenderScale();
     const auto fb = dm.framebufferScale();
     render::RenderWindowDesc desc;
-    desc.title = "Choices";
+    desc.title = tr("Choices");
     desc.x = static_cast<int>(util::round(m_popupRect.x * scale.x / fb.x));
     desc.y = static_cast<int>(util::round(m_popupRect.y * scale.y / fb.y));
     desc.width = static_cast<unsigned>(std::ceil(w * scale.x / fb.x));

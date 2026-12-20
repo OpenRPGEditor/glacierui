@@ -111,9 +111,19 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
   return true;
 }
 
-inline bool readNode(const Json& source, LayoutNode& node, std::string_view path, unsigned depth, std::size_t& count, std::string& error) {
+// Keep the standalone compiler independent of the runtime catalog.
+using Translator = std::string (*)(std::string_view);
+
+template <typename... Args>
+std::string layoutMessage(Translator translate, std::string_view message, Args&&... args) {
+  if (translate)
+    return std::vformat(translate(message), std::make_format_args(args...));
+  return std::vformat(message, std::make_format_args(args...));
+}
+
+inline bool readNode(const Json& source, LayoutNode& node, std::string_view path, unsigned depth, std::size_t& count, std::string& error, Translator translate) {
   if (depth > MaxDepth || ++count > MaxWidgets) {
-    error = std::format("{} exceeds the layout depth or widget limit", path);
+    error = layout_detail::layoutMessage(translate, "{} exceeds the layout depth or widget limit", path);
     return false;
   }
   if (source.is_string()) {
@@ -132,27 +142,27 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
         continue;
       }
       if (!readProperty(node, key, value) || !validProperties(node)) {
-        error = std::format("Unknown or invalid property {}.{}", path, key);
+        error = layout_detail::layoutMessage(translate, "Unknown or invalid property {}.{}", path, key);
         return false;
       }
     }
   } else {
-    error = std::format("{} must be a widget, a layout or a label", path);
+    error = layout_detail::layoutMessage(translate, "{} must be a widget, a layout or a label", path);
     return false;
   }
   if (node.columns && node.type != "Grid") {
-    error = std::format("{}.columns requires a Grid", path);
+    error = layout_detail::layoutMessage(translate, "{}.columns requires a Grid", path);
     return false;
   }
   if (!children)
     return true;
   if (!isContainer(node)) {
-    error = std::format("{} cannot contain children", path);
+    error = layout_detail::layoutMessage(translate, "{} cannot contain children", path);
     return false;
   }
   for (std::size_t i = 0; i < children->size(); ++i) {
     const auto childPath = std::format("{}{}[{}]", path, source.is_array() ? "" : ".children", i);
-    if (!readNode((*children)[i], node.children.emplace_back(), childPath, depth + 1, count, error))
+    if (!readNode((*children)[i], node.children.emplace_back(), childPath, depth + 1, count, error, translate))
       return false;
   }
   return true;
@@ -161,22 +171,22 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
 
 // Shared by the runtime loader and guic. Widget types are resolved by the
 // destination factory so generated forms can use plugin controls.
-inline bool decodeLayout(const nlohmann::json& document, LayoutDefinition& definition, std::string& error) {
+inline bool decodeLayout(const nlohmann::json& document, LayoutDefinition& definition, std::string& error, layout_detail::Translator translate = nullptr) {
   LayoutDefinition result;
   std::size_t count = 0;
-  if (!layout_detail::readNode(document, result.root, "$", 0, count, error))
+  if (!layout_detail::readNode(document, result.root, "$", 0, count, error, translate))
     return false;
   if (document.contains("connections")) {
     for (const auto& [index, link] : document["connections"].items()) {
       if (!link.is_array() || link.size() < 4 || link.size() > 5 || !link[0].is_string() || !link[1].is_string() || !link[2].is_string() || !link[3].is_string()) {
-        error = std::format("Expected [sender, signal, receiver, slot] at connections[{}]", index);
+        error = layout_detail::layoutMessage(translate, "Expected [sender, signal, receiver, slot] at connections[{}]", index);
         return false;
       }
       LayoutConnection connection{link[0].get<std::string>(), link[1].get<std::string>(), link[2].get<std::string>(), link[3].get<std::string>()};
       if (link.size() == 5) {
         const auto& value = link[4];
         if (!value.is_string() && !value.is_boolean() && !value.is_number()) {
-          error = std::format("Expected a string, number or boolean argument at connections[{}]", index);
+          error = layout_detail::layoutMessage(translate, "Expected a string, number or boolean argument at connections[{}]", index);
           return false;
         }
         connection.value = value.is_string() ? value.get<std::string>() : value.dump();
