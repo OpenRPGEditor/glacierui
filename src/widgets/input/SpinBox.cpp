@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "../core/ControlArrows.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "SpinWheel.hpp"
 
 #include <string>
 
@@ -31,6 +32,8 @@ void SpinBox::setRange(int minVal, int maxVal) {
 Rect SpinBox::minusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Down); }
 
 Rect SpinBox::plusButtonRect() const noexcept { return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up); }
+
+bool SpinBox::handleWheel(float delta, Vec2 pointer) { return detail::spinWheel(*this, m_wheelRemainder, delta, pointer); }
 
 bool SpinBox::handleMouseMove(const Vec2& p) {
   if (!isVisible() || !isEnabled() || !util::rectContainsPoint(geometry(), p)) {

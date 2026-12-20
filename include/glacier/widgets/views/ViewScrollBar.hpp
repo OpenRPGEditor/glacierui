@@ -45,6 +45,8 @@ public:
     }
     if (event.type == MouseUp && (event.button != 1 || !m_grab))
       return false;
+    if (event.type == MouseMove && event.leftButtonHeld == false)
+      m_grab.reset();
     if (m_grab) {
       const float ratio = util::clamp((event.y - t.top - *m_grab) / travel, 0.f, 1.f);
       first = int(ratio * t.maximum + .5f);

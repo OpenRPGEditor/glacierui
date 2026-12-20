@@ -395,7 +395,7 @@ int ToolBar::itemAt(Vec2 pos) const {
 
 bool ToolBar::handleMouseMove(const Vec2& pos) {
   m_hoveredIndex = itemAt(pos);
-  setHovered(isVisible() && geometry().contains(pos));
+  setHovered(isEnabled() && isVisible() && geometry().contains(pos));
   return isHovered();
 }
 

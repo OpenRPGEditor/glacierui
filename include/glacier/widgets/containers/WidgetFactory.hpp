@@ -1,4 +1,6 @@
 #pragma once
+#include <concepts>
+#include <limits>
 
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/core/Widget.hpp"
@@ -113,6 +115,13 @@ public:
                         }) {
             if (p.minimum > p.maximum || !std::isfinite(p.maximum - p.minimum) || p.value < p.minimum || p.value > p.maximum || p.step <= 0)
               return Control{};
+            if constexpr (requires {
+                            { widget->value() } -> std::same_as<int>;
+                          }) {
+              const auto integer = [](double value) { return value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max() && std::trunc(value) == value; };
+              if (!integer(p.minimum) || !integer(p.maximum) || !integer(p.value) || !integer(p.step))
+                return Control{};
+            }
             widget->setRange(p.minimum, p.maximum);
             widget->setValue(p.value);
             if constexpr (requires { widget->setSingleStep(p.step); })
@@ -202,7 +211,7 @@ public:
       result.write = [&widget](std::string_view value) {
         if (value.empty())
           return false;
-        float number{};
+        decltype(widget.value()) number{};
         const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
         if (error != std::errc{} || end != value.data() + value.size() || !std::isfinite(number))
           return false;
