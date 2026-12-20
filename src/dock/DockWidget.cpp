@@ -13,6 +13,8 @@ void DockWidget::setArea(DockArea area) {
   }
   const bool wasFloating = isFloating();
   m_area = area;
+  m_minimized = false;
+  m_hoverMinimize = false;
   dockLocationChanged.emit(m_area);
   if (wasFloating != isFloating()) {
     floatingChanged.emit(isFloating());
@@ -25,6 +27,13 @@ Rect DockWidget::headerRect(const Rect& bounds) const noexcept {
   return header;
 }
 
+Rect DockWidget::minimizeButtonRect(const Rect& bounds) const noexcept {
+  const auto header = headerRect(bounds);
+  if (!isFloating() || header.width < 72.f)
+    return {};
+  return {header.right() - 48.f, header.y, 24.f, header.height};
+}
+
 Rect DockWidget::contentRectFor(const Rect& bounds) const noexcept {
   const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
   (void)header;
@@ -32,7 +41,7 @@ Rect DockWidget::contentRectFor(const Rect& bounds) const noexcept {
 }
 
 void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, const Rect& bounds, bool drawWindowFrame) {
-  if (!isVisible()) {
+  if (!isVisible() || isMinimized()) {
     return;
   }
   if (drawWindowFrame) {
@@ -48,7 +57,8 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
   renderer.drawTitleBar(header, drawWindowFrame ? theme.metrics.cornerRadius : 0.f);
   const Size titleSize = renderer.measureText(m_title);
   const bool canToggle = header.width >= 72.f && (isFloating() || areaAllowed(m_allowedAreas, DockArea::Floating));
-  const float reserved = canToggle ? 24.f : 0.f;
+  const auto minimize = minimizeButtonRect(bounds);
+  const float reserved = canToggle ? 24.f + minimize.width : 0.f;
   renderer.pushClipRect({header.x, header.y, header.width - reserved, header.height});
   const Vec2 titlePos{
       header.x + 8.0f,
@@ -56,6 +66,13 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
   };
   renderer.drawText(titlePos, m_title, theme.palette.titleText.value_or(theme.palette.textPrimary));
   renderer.popClipRect();
+
+  if (minimize.width > 0) {
+    if (m_hoverMinimize)
+      renderer.drawRectFilled(minimize.inset(Margins::uniform(2)), theme.palette.surfaceHover, 3.f);
+    const auto center = util::rectCenter(minimize);
+    renderer.drawLine(center + Vec2{-5, 3}, center + Vec2{5, 3}, m_hoverMinimize ? theme.palette.accent : theme.palette.titleText.value_or(theme.palette.textPrimary), 1.5f);
+  }
 
   if (canToggle) {
     const Rect icon{header.right() - 18.f, header.y + 7.f, 11.f, 10.f};
@@ -78,7 +95,7 @@ void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, 
 }
 
 void DockWidget::render(render::Renderer& renderer, const Theme& theme) {
-  if (!isVisible()) {
+  if (!isVisible() || isMinimized()) {
     return;
   }
   const Rect bounds = isFloating() ? m_floatingBounds : geometry();

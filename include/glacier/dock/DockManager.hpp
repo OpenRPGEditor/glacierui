@@ -44,6 +44,9 @@ public:
   bool splitDockWidget(DockWidget* target, DockWidget* dock, DockArea side, float fraction = .5f);
   bool tabifyDockWidget(DockWidget* target, DockWidget* dock);
   bool activateDockWidget(DockWidget* dock);
+  bool setDockMinimized(DockWidget* dock, bool minimized);
+  [[nodiscard]] Rect restoreStripRect() const noexcept { return m_restoreStrip; }
+  [[nodiscard]] Rect restoreButtonRect(const DockWidget* dock) const noexcept;
   [[nodiscard]] bool isDockActive(const DockWidget* dock) const;
   // Events use the source window's logical rendering coordinates.
   bool handleEvent(const render::InputEvent& event, DockWidget* source = nullptr);
@@ -129,6 +132,8 @@ private:
 
   using Tree = std::map<DockArea, Node>;
   static void insert(Tree& tree, DockWidget* dock, Drop drop);
+  void arrangeRestoreStrip();
+  void renderRestoreStrip(render::Renderer& renderer, const Theme& theme);
   Rect arrange(Tree& tree, DockWidget* inserting = nullptr);
   void track(DockWidget* dock);
   void forget(DockWidget* dock);
@@ -169,6 +174,9 @@ private:
   std::vector<DockWidget*> m_docks;
   std::unordered_map<DockWidget*, render::RenderWindow*> m_floatingWindows;
   std::unordered_map<DockWidget*, DockArea> m_lastDockedAreas;
+  Rect m_workspace{};
+  Rect m_restoreStrip{};
+  std::vector<std::pair<DockWidget*, Rect>> m_restoreButtons;
   Rect m_lastWorkspaceBounds{};
   float m_leftRatio = 0.22f;
   float m_rightRatio = 0.24f;

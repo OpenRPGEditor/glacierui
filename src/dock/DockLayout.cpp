@@ -150,6 +150,8 @@ void DockManager::insert(Tree& tree, DockWidget* dock, Drop drop) {
 }
 
 Rect DockManager::arrange(Tree& tree, DockWidget* inserting) {
+  if (!inserting)
+    arrangeRestoreStrip();
   Rect available = m_lastWorkspaceBounds;
   Rect preview{};
   for (auto area : {DockArea::Top, DockArea::Bottom, DockArea::Left, DockArea::Right, DockArea::Center}) {
@@ -184,8 +186,53 @@ Rect DockManager::arrange(Tree& tree, DockWidget* inserting) {
 }
 
 void DockManager::layout(const Rect& bounds) {
-  m_lastWorkspaceBounds = bounds;
+  m_workspace = bounds;
   arrange(m_tree);
+}
+
+Rect DockManager::restoreButtonRect(const DockWidget* dock) const noexcept {
+  for (const auto& [panel, rect] : m_restoreButtons)
+    if (panel == dock)
+      return rect;
+  return {};
+}
+
+void DockManager::arrangeRestoreStrip() {
+  m_lastWorkspaceBounds = m_workspace;
+  m_restoreStrip = {};
+  m_restoreButtons.clear();
+  for (auto* dock : m_docks) {
+    if (dock->isMinimized() && dock->isVisible())
+      m_restoreButtons.emplace_back(dock, Rect{});
+  }
+  if (m_restoreButtons.empty() || m_workspace.width <= 0 || m_workspace.height <= 0)
+    return;
+  const int count = static_cast<int>(m_restoreButtons.size());
+  const int across = util::max(1, int(m_workspace.width / 128));
+  const int rows = util::min((count + across - 1) / across, util::max(1, int(m_workspace.height / 60)));
+  const int columns = (count + rows - 1) / rows;
+  const float width = util::min(202.f, m_workspace.width / columns);
+  const float height = util::min(30.f, m_workspace.height / rows);
+  m_lastWorkspaceBounds.height -= rows * height;
+  m_restoreStrip = {m_workspace.x, m_lastWorkspaceBounds.bottom(), m_workspace.width, rows * height};
+  for (int i = 0; i < count; ++i) {
+    const Rect cell{m_restoreStrip.x + (i % columns) * width, m_restoreStrip.y + (i / columns) * height, width, height};
+    m_restoreButtons[i].second = cell.inset(Margins::uniform(util::min(2.f, util::min(width, height) * .1f)));
+  }
+}
+
+bool DockManager::setDockMinimized(DockWidget* dock, bool minimized) {
+  if (!m_lifetimes.contains(dock) || !dock->isFloating())
+    return false;
+  if (dock->isMinimized() == minimized)
+    return true;
+  cancelDrag();
+  dock->m_minimized = minimized;
+  dock->m_hoverMinimize = false;
+  if (auto* window = floatingWindowFor(dock))
+    window->setVisible(!minimized && dock->isVisible());
+  arrange(m_tree);
+  return true;
 }
 
 void DockManager::setCentralWidget(Widget* central) {
@@ -215,6 +262,8 @@ void DockManager::forget(DockWidget* dock) {
   std::erase(m_docks, dock);
   m_lastDockedAreas.erase(dock);
   m_lifetimes.erase(dock);
+  if (!m_restoreButtons.empty())
+    arrange(m_tree);
   detachNativeWindow(dock, false);
 }
 
@@ -255,6 +304,10 @@ bool DockManager::splitDockWidget(DockWidget* target, DockWidget* dock, DockArea
 bool DockManager::tabifyDockWidget(DockWidget* target, DockWidget* dock) { return splitDockWidget(target, dock, DockArea::Center); }
 
 bool DockManager::activateDockWidget(DockWidget* dock) {
+  if (dock && dock->isMinimized()) {
+    dock->setVisible(true);
+    return setDockMinimized(dock, false);
+  }
   if (!dock || dock->isFloating()) {
     return false;
   }
@@ -268,7 +321,7 @@ bool DockManager::activateDockWidget(DockWidget* dock) {
 }
 
 bool DockManager::isDockActive(const DockWidget* dock) const {
-  if (!dock || !dock->isVisible() || !m_lifetimes.contains(const_cast<DockWidget*>(dock))) {
+  if (!dock || !dock->isVisible() || dock->isMinimized() || !m_lifetimes.contains(const_cast<DockWidget*>(dock))) {
     return false;
   }
   if (dock->isFloating()) {
@@ -433,7 +486,12 @@ void DockManager::resizeTo(Vec2 point) {
 
 bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* source) {
   using enum render::InputEventType;
+  if (source && source->isMinimized())
+    return true;
   if (event.type == MouseLeave) {
+    for (auto* dock : m_docks)
+      if (source ? source == dock : !hasNativeFloatingWindow(dock))
+        dock->m_hoverMinimize = false;
     if (!source) {
       m_hoverPoint.reset();
       if (m_waitingForTarget) {
@@ -458,6 +516,23 @@ bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* sourc
     cancelDrag();
   }
   const Vec2 local{event.x, event.y};
+  if (event.type == MouseMove) {
+    for (auto* dock : m_docks) {
+      if (source ? source == dock : !hasNativeFloatingWindow(dock)) {
+        const auto bounds = source ? dock->geometry() : dock->floatingBounds();
+        dock->m_hoverMinimize = dock->isVisible() && !dock->isMinimized() && contains(dock->minimizeButtonRect(bounds), local);
+      }
+    }
+  }
+  if (!source && !m_pressed && !m_resizing && m_edge == DockArea::None && contains(m_restoreStrip, local)) {
+    m_hoverPoint = local;
+    if (event.type == MouseDown && event.button == 1) {
+      for (const auto& [panel, rect] : m_restoreButtons)
+        if (panel->isVisible() && contains(rect, local))
+          return setDockMinimized(panel, false);
+    }
+    return true;
+  }
   Vec2 p = local;
   if (source) {
     auto* win = floatingWindowFor(source);
@@ -526,6 +601,8 @@ bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* sourc
       if (!contains(dock->headerRect(bounds), local)) {
         continue;
       }
+      if (contains(dock->minimizeButtonRect(bounds), local))
+        return setDockMinimized(dock, true);
       bool toggle = bounds.width >= 72.f && local.x >= bounds.right() - 24.f;
       if (!dock->isFloating()) {
         auto* leaf = m_tree[dock->area()].find(dock);
@@ -661,6 +738,32 @@ void DockManager::renderIndicators(render::Renderer& renderer, const Theme& them
   }
 }
 
+void DockManager::renderRestoreStrip(render::Renderer& renderer, const Theme& theme) {
+  if (m_restoreButtons.empty() || m_restoreStrip.height <= 0)
+    return;
+  const auto& p = theme.palette;
+  renderer.drawRectFilled(m_restoreStrip, p.base, 0);
+  for (const auto& [dock, rect] : m_restoreButtons) {
+    if (!dock->isVisible())
+      continue;
+    const bool hot = m_hoverPoint && contains(rect, *m_hoverPoint);
+    if (hot)
+      renderer.requestCursor(Cursor::Shape::Pointer);
+    renderer.pushClipRect(rect);
+    renderer.drawRect(rect, hot ? p.surfaceHover : p.surface, hot ? p.accent : p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
+    const auto center = util::rectCenter(rect);
+    if (rect.width >= 34) {
+      renderer.drawRectBorder({rect.x + 9, center.y - 6, 10, 9}, p.accent, 1.f, 1.f);
+      renderer.drawRect({rect.x + 6, center.y - 3, 10, 9}, p.surface, p.accent, 1.f, 1.f);
+      const auto pos = util::centerTextInRect(rect, renderer.measureText(dock->title()));
+      renderer.drawText({rect.x + 26, pos.y}, dock->title(), p.textPrimary);
+    } else {
+      renderer.drawRectBorder({center.x - 5, center.y - 4, 10, 8}, p.accent, 1.f, 1.f);
+    }
+    renderer.popClipRect();
+  }
+}
+
 void DockManager::render(render::Renderer& renderer, const Theme& theme) {
   auto& win = renderer.window();
   m_windowOrigin = win.position();
@@ -738,6 +841,7 @@ void DockManager::render(render::Renderer& renderer, const Theme& theme) {
       dock->render(renderer, theme);
     }
   }
+  renderRestoreStrip(renderer, theme);
   renderIndicators(renderer, theme);
 }
 
