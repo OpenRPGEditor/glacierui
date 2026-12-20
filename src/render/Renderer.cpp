@@ -198,7 +198,6 @@ void Renderer::initializePrimitives(const RendererConfig& config) {
       .height = config.initialHeight,
       .vsync = config.vsync,
   });
-  m_activeWindow = m_window.get();
 
   m_vertexBuffer = m_device->createBuffer(BufferDesc{
       .type = BufferType::Vertex,
@@ -353,11 +352,12 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
     }
   }
   targetWindow.endPass();
+  m_activeWindow = nullptr;
   if (presentFrame) {
     targetWindow.present();
     targetWindow.runJobs(*this, RenderStage::AfterPresent);
   }
-  m_activeWindow = m_window.get();
+  targetWindow.runJobs(*this, RenderStage::AfterFrame);
 }
 
 void Renderer::beginLayer() {

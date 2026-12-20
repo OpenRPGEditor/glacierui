@@ -45,7 +45,7 @@ protected:
 private:
   void drawItems(render::Renderer& renderer, const Theme& theme, Rect bounds);
   bool popupInput(const render::InputEvent& event, bool native);
-  std::unique_ptr<render::RenderWindow> m_popup;
+  std::shared_ptr<render::RenderWindow> m_popup;
   Rect m_popupRect{};
   int m_highlight = -1;
   int m_first = 0;

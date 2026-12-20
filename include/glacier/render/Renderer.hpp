@@ -30,7 +30,7 @@ public:
 
   [[nodiscard]] const RenderDevice& device() const noexcept { return *m_device; }
 
-  void requestCursor(Cursor::Shape shape) { m_activeWindow->cursor().request(shape); }
+  void requestCursor(Cursor::Shape shape) { (m_activeWindow ? m_activeWindow : m_window.get())->cursor().request(shape); }
   [[nodiscard]] RenderWindow& window() noexcept { return *m_window; }
 
   [[nodiscard]] const RenderWindow& window() const noexcept { return *m_window; }
@@ -48,6 +48,9 @@ public:
   [[nodiscard]] Texture2D& whiteTexture() noexcept { return *m_whiteTexture; }
 
   [[nodiscard]] Texture2D& fontTexture() noexcept { return fontPage(); }
+
+  // Non-null while a window owns the renderer's draw list and graphics pass.
+  [[nodiscard]] RenderWindow* recordingWindow() const noexcept { return m_activeWindow; }
 
   void beginFrame(const Theme& theme);
   void endFrame(bool presentFrame = true);
