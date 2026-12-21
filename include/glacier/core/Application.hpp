@@ -3,6 +3,7 @@
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Object.hpp"
 
+#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -12,7 +13,9 @@ namespace glacier {
 // so render devices, window titles, and configuration paths reflect the running app.
 class Application : public Object {
 public:
-  explicit Application(std::string applicationName = "GlacierUI", std::string organizationName = {}, std::string applicationVersion = "1.0.0");
+  // Optional module catalogs load after Glacier's common strings and before
+  // application translations. A catalog name such as "designer" adds designer.<locale>.mo.
+  explicit Application(std::string applicationName = "GlacierUI", std::string organizationName = {}, std::string applicationVersion = "1.0.0", std::initializer_list<std::string_view> catalogs = {});
   ~Application() override;
 
   Application(const Application&) = delete;

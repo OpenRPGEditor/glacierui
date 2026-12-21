@@ -3,7 +3,7 @@
 int main(int argc, char** argv) {
   using enum glacier::render::InputEventType;
 
-  glacier::Application app("Hello Glacier");
+  glacier::Application app("Hello Glacier", {}, "1.0.0", {"glacier-examples"});
   const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
   glacier::render::RendererConfig config{.initialWidth = 420, .initialHeight = 240};
 #if !GLACIER_WITH_SDL3

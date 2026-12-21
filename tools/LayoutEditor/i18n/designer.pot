@@ -1,0 +1,1025 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR GlacierUI contributors
+# This file is distributed under the same license as the GlacierUI package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-20 12:17-0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Properties"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Widgets"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit mode toolbar"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit tools toolbar"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit file toolbar"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live designer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Could not open the live designer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live toolbar — edit positions, sizes, labels and tooltips"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Keep all original toolbar buttons and IDs"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live toolbar"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Design"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Connections"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buddies"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Tab order"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/HelpBrowser.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Preview"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Resources"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "JSON"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Snap"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "VSync"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Spring"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export C"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export C++"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Update sources"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Reload"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "New layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Open layout..."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save as..."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Close designer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Search help..."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "About GlacierUI Designer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Unsaved changes"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a filename ending in .json"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "GlacierUI Designer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Build forms with GlacierUI widgets, connect their properties and try them in "
+"Preview. Save a JSON layout or export a C or C++ source pair."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "VSync setting unavailable"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Source pair changed. Check the export destination."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Could not identify the generated layout declaration"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a .hpp or .h header for the source pair"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a different file from the source layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Confirm replacement of {}"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export cancelled. Both files must share a name."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Place, move and resize widgets"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Drag from a widget to its target to connect them.\n"
+"Repeat a connection to remove it."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Link a label to the control it describes."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose the order in which Tab visits controls."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Try the form with live controls.\n"
+"The event log shows which signals fire."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Manage files and groups in a resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Undo the last layout change"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Restore the last undone change"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Align widgets to the grid while moving or resizing"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Insert flexible space between widgets"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Remove the selected widget"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Show or hide the widget palette"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Show or hide the layout source"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Generate a C header and source file"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Generate a C++ header and source file"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Synchronize drawing with the display refresh rate"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Reload the layout from disk"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save the layout to disk"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export layout source pair"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "C++ source pair"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "C source pair"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Regenerate {} and {}"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Source export failed"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported outside the project. The layout link was left unchanged."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported files, but could not link the layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported sources. Save the layout to keep your changes."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Updated {} and {}"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save layout as"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Open layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Glacier layouts"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "The selected file is unavailable."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Saved"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save resources"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Unsaved layout"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Untitled"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Save changes to {}?"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"This layout contains errors. Cancel to correct them or discard the changes."
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Unsaved resources"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "&Developer"
+msgstr ""
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/main.cpp
+msgid "GlacierUI Layout Editor"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Contents"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "No matches"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Search results"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Page outline"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Source"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+#, c++-format
+msgid "Editing {}"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Could not save. Check file permissions and external changes."
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Designer Help"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Hide outline"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Show outline"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Search the manual"
+msgstr ""
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Unsaved changes. Choose Save or Cancel."
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Drop"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Dev"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Embed"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add file"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add group"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a new manifest name"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Resource"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose New or Open again to discard your edits"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add resource"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "New resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Open resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Glacier resources"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a .grc manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not read the resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Manifest exceeds 16 MiB"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Invalid resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "New manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Check for duplicate or invalid resource names"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not stage the resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not save the resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a file on the manifest drive"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "(unnamed)"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+#, c++-format
+msgid "{} (parent)"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Prefix"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Alias"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Open or create a .grc manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add a file or group here"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "No image preview"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Create a resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Open an existing resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Save the resource manifest"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Add a file to the selected group"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Create a group under the current prefix"
+msgstr ""
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Remove the selected entry from the manifest"
+msgstr ""
+
+#: tools/LayoutEditor/main.cpp
+msgid "Cannot open help page or duplicate page ID"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Display"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buttons"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Input"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Custom"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Label"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Slider"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Dial"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Spacer"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Text field"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Progress"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Radio"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Button"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Check"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Check box"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Filter widgets"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Connect"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Caption"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Option"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Enter text"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "No matching widgets"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buddy"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "Remove {}"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Cannot open layout or file exceeds 1 MiB"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not read the layout"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout exceeds 1 MiB"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not create a temporary directory beside the layout"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not save the layout"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Insert"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout JSON"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Last valid preview"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Design surface"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Live preview"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Drag a control here or select one to move it."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Arrows move by 1 px. Shift moves by 8 px."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Drag between widgets to connect a signal and a slot."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Repeat a connection to remove it. Escape cancels."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid ""
+"Drag from a label to its buddy, or click each in turn. Repeat to unlink."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Use Tab or arrows to navigate, Enter to choose and Escape to cancel."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "Click controls in focus order. Next position is {}."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid ""
+"Tab or arrows navigate. Enter assigns. Right-click or Space toggles a stop. "
+"Escape restarts."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Events"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Interact with the preview to see events."
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout valid"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "left"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "center"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "right"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "top"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "bottom"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "unchecked"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "partial"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "checked"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "true"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "false"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tristate"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "checkState"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "text"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "translatable"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "horizontalTextAlignment"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "verticalTextAlignment"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "action"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "dialStyle"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "min"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "max"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "value"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "step"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "columns"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "spacing"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "padding"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "buddy"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "placeholder"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "readOnly"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "id"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "enabled"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "visible"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "x"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "y"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "width"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "height"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tabStop"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tabIndex"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "stretch"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "styleSheet"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "toolTip"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Capabilities"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Base class"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Custom rendering"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Text"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Placeholder"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Read-only mode"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Click"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Checkable"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Three states"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Numeric range"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Single step"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Icon"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Selection"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Columns"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Scrolling"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Container"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Select a widget in Design mode"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Fix the layout JSON to edit properties"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Value"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Horizontal"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Vertical"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Auto"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Empty"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "No text to translate"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Invalid value"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Enter to apply · Esc to cancel"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Click a value · Arrow to reset"
+msgstr ""
+
+#: tools/LayoutEditor/main.cpp
+msgid "Workspace"
+msgstr ""
+
+#: tools/LayoutEditor/main.cpp
+msgid "Project name"
+msgstr ""
+
+#: tools/LayoutEditor/main.cpp
+msgid "Save automatically"
+msgstr ""
+
+#: tools/LayoutEditor/main.cpp
+msgid "Create workspace"
+msgstr ""

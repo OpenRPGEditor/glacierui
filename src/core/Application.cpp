@@ -37,7 +37,7 @@ std::string preferredLocale() {
   return "en";
 }
 
-void loadTranslations(const std::string& name, const std::string& organization) {
+void loadTranslations(const std::string& name, const std::string& organization, std::initializer_list<std::string_view> catalogs) {
   SettingsManager settings(name, organization, "interface.json");
   settings.load();
   translations().setPseudoTranslationEnabled(settings.value("pseudo_translation") == "1");
@@ -68,27 +68,37 @@ void loadTranslations(const std::string& name, const std::string& organization) 
       append(requested);
     }
   };
+
+  const auto addDirectory = [&](const std::filesystem::path& directory) {
+    add(directory, "glacier.");
+    for (const auto catalog : catalogs) {
+      if (catalog.empty() || catalog == "glacier" || catalog.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string_view::npos) {
+        continue;
+      }
+
+      add(directory, std::string(catalog) + ".");
+    }
+
+    add(directory, "");
+  };
 #if GLACIER_WITH_SDL3
   if (const char* base = SDL_GetBasePath()) {
-    auto dir = std::filesystem::path(base) / "locales";
-    add(dir, "glacier.");
-    add(dir, "");
+    addDirectory(std::filesystem::path(base) / "locales");
   }
 #endif
-  add(settings.configDirectory() / "locales", "glacier.");
-  add(settings.configDirectory() / "locales", "");
+  addDirectory(settings.configDirectory() / "locales");
   (void)translations().load(std::move(files));
 }
 } // namespace
 
-Application::Application(std::string applicationName, std::string organizationName, std::string applicationVersion)
+Application::Application(std::string applicationName, std::string organizationName, std::string applicationVersion, std::initializer_list<std::string_view> catalogs)
 : Object(nullptr, applicationName)
 , m_applicationName(std::move(applicationName))
 , m_organizationName(std::move(organizationName))
 , m_applicationVersion(std::move(applicationVersion)) {
   if (!s_instance) {
     s_instance = this;
-    loadTranslations(m_applicationName, m_organizationName);
+    loadTranslations(m_applicationName, m_organizationName, catalogs);
   }
 }
 
