@@ -1,9 +1,15 @@
 #pragma once
 
+#include "glacier/core/Types.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace glacier {
 struct LanguageDefinition {
@@ -16,6 +22,26 @@ struct LanguageDefinition {
   static std::optional<LanguageDefinition> parse(std::string_view json);
   static std::optional<LanguageDefinition> load(const std::filesystem::path& path);
 };
+
+// Identifiers and declarations are language data. The editor only handles
+// their display, navigation and replacement in the current UTF-8 document.
+struct ScriptCompletion {
+  std::string name;
+  std::string type;
+  std::string declaration;
+};
+
+struct ScriptResolution {
+  // Byte offsets of the entire identifier, including any suffix after the caret.
+  std::size_t begin{};
+  std::size_t end{};
+  std::string type;
+  std::vector<ScriptCompletion> suggestions;
+  // Member access can usefully offer suggestions before the user types a prefix.
+  bool member{};
+};
+
+using ScriptTypeResolver = std::function<ScriptResolution(std::string_view source, std::size_t cursor)>;
 
 class ScriptEditor final : public Widget {
 public:
@@ -31,9 +57,18 @@ public:
     return m_lineNumbers;
   }
 
-  void setLanguage(LanguageDefinition language) {
-    m_language = std::move(language);
+  void setLanguage(LanguageDefinition language);
+  // A resolver is specific to a language. Set it after selecting the language.
+  void setTypeResolver(ScriptTypeResolver resolver);
+  [[nodiscard]] ScriptResolution resolveAt(std::size_t position) const;
+  bool requestCompletion();
+  [[nodiscard]] bool completionVisible() const;
+
+  [[nodiscard]] const ScriptResolution& completion() const {
+    return m_popup.result;
   }
+
+  void hideCompletion() noexcept;
 
   [[nodiscard]] const LanguageDefinition& language() const {
     return m_language;
@@ -48,6 +83,7 @@ public:
   void selectAll();
 
   void deselect() noexcept {
+    hideCompletion();
     m_anchor = m_cursor;
   }
 
@@ -57,15 +93,15 @@ public:
 
   [[nodiscard]] std::string_view selectedText() const noexcept;
 
-  [[nodiscard]] size_t cursorPosition() const {
+  [[nodiscard]] std::size_t cursorPosition() const {
     return m_cursor;
   }
 
-  [[nodiscard]] size_t cursorLine() const {
+  [[nodiscard]] std::size_t cursorLine() const {
     return row();
   }
 
-  void goToLine(size_t index);
+  void goToLine(std::size_t index);
   bool handleEvent(const render::InputEvent& event);
   Signal<std::string_view> textChanged;
 
@@ -73,17 +109,34 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  struct Popup {
+    ScriptResolution result;
+    Rect bounds;
+    float rowHeight{};
+    int rows{};
+    int first{};
+    int current{};
+    int hovered{-1};
+    int pressed{-1};
+  };
+
+  bool showCompletion(bool automatic);
+  bool completionEvent(const render::InputEvent& event);
+  void acceptCompletion(int index);
+  void paintCompletion(render::Renderer& renderer, const Theme& theme);
   void indexLines();
-  size_t row() const;
-  std::string_view line(size_t index) const;
+  [[nodiscard]] std::size_t row() const;
+  [[nodiscard]] std::string_view line(std::size_t index) const;
   void replaceSelection(std::string_view text);
   void reveal();
+  ScriptTypeResolver m_resolver;
+  Popup m_popup;
   LanguageDefinition m_language;
   std::string m_text;
-  std::vector<size_t> m_lines{0};
-  size_t m_cursor = 0;
-  size_t m_anchor = 0;
-  size_t m_first = 0;
+  std::vector<std::size_t> m_lines{0};
+  std::size_t m_cursor = 0;
+  std::size_t m_anchor = 0;
+  std::size_t m_first = 0;
   float m_scroll = 0;
   float m_height = 22;
   float m_gutter = 48;

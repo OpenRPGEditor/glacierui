@@ -1,11 +1,18 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/core/Resource.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
-#include "TextSelection.hpp"
+#include "widgets/input/TextSelection.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace glacier {
 std::optional<LanguageDefinition> LanguageDefinition::parse(std::string_view json) {
@@ -120,6 +127,178 @@ std::pair<size_t, Color> markdownSpan(std::string_view line, size_t start, const
 ScriptEditor::ScriptEditor(Widget* parent)
 : Widget(parent, "ScriptEditor") {}
 
+void ScriptEditor::setLanguage(LanguageDefinition language) {
+  setTypeResolver({});
+  m_language = std::move(language);
+}
+
+void ScriptEditor::setTypeResolver(ScriptTypeResolver resolver) {
+  hideCompletion();
+  m_resolver = std::move(resolver);
+}
+
+ScriptResolution ScriptEditor::resolveAt(size_t position) const {
+  const auto boundary = [this](size_t offset) {
+    return offset == m_text.size() || (offset < m_text.size() && (static_cast<unsigned char>(m_text.at(offset)) & 0xc0U) != 0x80U);
+  };
+
+  if (!m_resolver || !boundary(position)) {
+    return {};
+  }
+
+  auto result = m_resolver(m_text, position);
+  if (result.begin > position || result.end < position || !boundary(result.begin) || !boundary(result.end) || std::string_view(m_text).substr(result.begin, result.end - result.begin).contains('\n')) {
+    return {};
+  }
+
+  std::erase_if(result.suggestions, [](const auto& entry) {
+    return entry.name.empty() || entry.name.find_first_of("\r\n") != std::string::npos;
+  });
+
+  return result;
+}
+
+bool ScriptEditor::completionVisible() const {
+  return isVisible() && isEnabled() && isFocused() && !m_popup.result.suggestions.empty();
+}
+
+void ScriptEditor::hideCompletion() noexcept {
+  m_popup = {};
+}
+
+bool ScriptEditor::requestCompletion() {
+  return showCompletion(false);
+}
+
+bool ScriptEditor::showCompletion(bool automatic) {
+  hideCompletion();
+  if (!m_resolver || !isVisible() || !isEnabled() || !isFocused() || hasSelectedText()) {
+    return false;
+  }
+
+  auto result = resolveAt(m_cursor);
+  if (result.suggestions.empty()) {
+    return false;
+  }
+
+  if (automatic) {
+    const auto prefix = std::string_view(m_text).substr(result.begin, m_cursor - result.begin);
+    if ((prefix.size() < 2 && !result.member) || (result.suggestions.size() == 1 && result.suggestions.front().name == prefix && m_cursor == result.end)) {
+      return false;
+    }
+  }
+
+  reveal();
+  m_popup.result = std::move(result);
+  return true;
+}
+
+void ScriptEditor::acceptCompletion(int index) {
+  auto result = std::move(m_popup.result);
+  hideCompletion();
+  if (index < 0 || static_cast<std::size_t>(index) >= result.suggestions.size()) {
+    return;
+  }
+
+  m_anchor = result.begin;
+  m_cursor = result.end;
+  replaceSelection(result.suggestions.at(static_cast<std::size_t>(index)).name);
+  reveal();
+}
+
+bool ScriptEditor::completionEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (!completionVisible()) {
+    hideCompletion();
+    return false;
+  }
+
+  const auto count = static_cast<int>(m_popup.result.suggestions.size());
+  const auto hit = [&] {
+    if (!m_popup.bounds.contains({.x = event.x, .y = event.y}) || m_popup.rowHeight <= 0) {
+      return -1;
+    }
+
+    const int row = static_cast<int>((event.y - m_popup.bounds.y) / m_popup.rowHeight);
+    return row < m_popup.rows ? row + m_popup.first : -1;
+  };
+
+  switch (event.type) {
+  case KeyEscape:
+    hideCompletion();
+    return true;
+  case KeyUp:
+  case KeyDown:
+    if (event.alt || event.control || event.shift) {
+      hideCompletion();
+      return false;
+    }
+
+    m_popup.current = (m_popup.current + (event.type == KeyDown ? 1 : count - 1)) % count;
+    m_popup.hovered = -1;
+    return true;
+  case KeyEnter:
+  case KeyTab:
+    if (!event.alt && !event.control && !event.shift) {
+      acceptCompletion(m_popup.current);
+      return true;
+    }
+
+    hideCompletion();
+    return false;
+  case MouseMove:
+    m_popup.hovered = hit();
+    if (event.leftButtonHeld == false) {
+      m_popup.pressed = -1;
+    }
+
+    return m_popup.hovered >= 0 || m_popup.pressed >= 0;
+  case MouseDown:
+    m_popup.pressed = event.button == 1 ? hit() : -1;
+    if (m_popup.pressed >= 0) {
+      return true;
+    }
+
+    hideCompletion();
+    return false;
+  case MouseUp:
+    if (event.button == 1 && m_popup.pressed >= 0) {
+      const auto pressed = std::exchange(m_popup.pressed, -1);
+      if (pressed == hit()) {
+        acceptCompletion(pressed);
+      }
+
+      return true;
+    }
+
+    return false;
+  case MouseLeave:
+    m_popup.hovered = -1;
+    m_popup.pressed = -1;
+    return false;
+  case MouseWheel:
+    if (m_popup.hovered >= 0) {
+      m_popup.current = util::clamp(m_popup.current - static_cast<int>(event.y), 0, count - 1);
+      return true;
+    }
+
+    hideCompletion();
+    return false;
+  case KeySelectAll:
+  case KeyHome:
+  case KeyEnd:
+  case KeyLeft:
+  case KeyRight:
+  case KeyCut:
+  case KeyPaste:
+  case FocusLost:
+    hideCompletion();
+    return false;
+  default:
+    return false;
+  }
+}
+
 void ScriptEditor::indexLines() {
   m_lines.assign(1, 0);
   for (size_t i = 0; i < m_text.size(); ++i) {
@@ -139,6 +318,7 @@ std::string_view ScriptEditor::line(size_t i) const {
 }
 
 void ScriptEditor::setText(std::string text) {
+  hideCompletion();
   m_text = std::move(text);
   indexLines();
   m_first = m_cursor = m_anchor = 0;
@@ -147,6 +327,7 @@ void ScriptEditor::setText(std::string text) {
 }
 
 void ScriptEditor::selectAll() {
+  hideCompletion();
   m_anchor = 0;
   m_cursor = m_text.size();
   reveal();
@@ -157,6 +338,7 @@ std::string_view ScriptEditor::selectedText() const noexcept {
 }
 
 void ScriptEditor::replaceSelection(std::string_view text) {
+  hideCompletion();
   auto start = util::min(m_anchor, m_cursor);
   if (selectedText() == text) {
     m_anchor = m_cursor = start + text.size();
@@ -180,6 +362,7 @@ void ScriptEditor::setLineNumbersVisible(bool visible) {
 }
 
 void ScriptEditor::goToLine(size_t index) {
+  hideCompletion();
   m_cursor = m_anchor = m_lines[util::min(index, m_lines.size() - 1)];
   reveal();
 }
@@ -200,11 +383,22 @@ void ScriptEditor::reveal() {
 bool ScriptEditor::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled()) {
+    hideCompletion();
     return false;
   }
 
   if (event.type == FocusLost) {
+    hideCompletion();
     setFocused(false);
+  }
+
+  if (m_resolver && isFocused() && event.type == KeySpace && event.control && !event.shift && !event.alt) {
+    requestCompletion();
+    return true;
+  }
+
+  if (!m_popup.result.suggestions.empty() && completionEvent(event)) {
+    return true;
   }
 
   if (event.type == MouseDown && event.button == 1) {
@@ -230,10 +424,15 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
   } else if (!isFocused()) {
     return false;
   } else {
+    const bool refresh = completionVisible() && (event.type == KeyBackspace || event.type == KeyDelete);
     if (detail::editText(event, m_text, m_cursor, m_anchor, false, [&](std::string_view text) {
           replaceSelection(text);
         })) {
       reveal();
+      if (m_resolver && (refresh || (event.type == TextInput && !event.text.empty()))) {
+        showCompletion(true);
+      }
+
       return true;
     }
 
@@ -265,6 +464,7 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
       m_cursor = m_lines[index] + pos;
       break;
     }
+
     default:
       return false;
     }
@@ -279,7 +479,7 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
 }
 
 void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
-  if (isHovered() && isEnabled()) {
+  if (isHovered() && isEnabled() && m_popup.hovered == -1) {
     r.requestCursor(Cursor::Shape::Text);
   }
 
@@ -377,5 +577,72 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
   }
 
   r.popClipRect();
+  if (completionVisible()) {
+    paintCompletion(r, theme);
+  } else {
+    hideCompletion();
+  }
+}
+
+void ScriptEditor::paintCompletion(render::Renderer& renderer, const Theme& theme) {
+  const auto bounds = geometry().inset(Margins::uniform(3));
+  const auto& entries = m_popup.result.suggestions;
+  const int count = static_cast<int>(entries.size());
+  const auto& colors = theme.palette;
+  const auto lineHeight = renderer.measureText("Mg").height;
+  const float rowHeight = util::max(24.F, lineHeight + 8);
+  const float caretTop = bounds.y + 2 + (static_cast<float>(row() - m_first) * m_height);
+  const float caretBottom = caretTop + m_height;
+  const auto below = bounds.bottom() - caretBottom;
+  const auto above = caretTop - bounds.y;
+  const bool flip = above > below && below < rowHeight * static_cast<float>(util::min(6, count) + 1);
+  const auto available = util::max(above, below);
+  const int capacity = util::max(1, static_cast<int>(available / rowHeight));
+  const int hint = capacity > 1 ? 1 : 0;
+  m_popup.rows = util::min(util::min(capacity - hint, 6), count);
+  m_popup.rowHeight = rowHeight;
+  m_popup.first = util::clamp(m_popup.first, util::max(0, m_popup.current - m_popup.rows + 1), util::min(m_popup.current, count - m_popup.rows));
+
+  const float width = util::min(bounds.width, 460.F);
+  const float height = rowHeight * static_cast<float>(m_popup.rows + hint);
+  const float anchor = bounds.x + m_gutter - m_scroll + renderer.measureText(line(row()).substr(0, m_popup.result.begin - m_lines.at(row()))).width;
+  const float left = util::clamp(anchor, bounds.x, bounds.right() - width);
+  const float top = util::clamp(flip ? caretTop - height : caretBottom, bounds.y, util::max(bounds.y, bounds.bottom() - height));
+  m_popup.bounds = {.x = left, .y = top, .width = width, .height = height};
+  renderer.pushClipRect(bounds);
+  renderer.drawRect(m_popup.bounds, colors.surface, colors.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
+  for (int index = 0; index < m_popup.rows; ++index) {
+    const auto item = m_popup.first + index;
+    const auto& entry = entries.at(static_cast<std::size_t>(item));
+    const Rect rowBounds{.x = left + 1, .y = top + (static_cast<float>(index) * rowHeight) + 1, .width = util::max(0.F, width - 2), .height = rowHeight - 2};
+    const bool hover = item == m_popup.hovered;
+    const bool selected = item == m_popup.current;
+    if (hover && item == m_popup.pressed) {
+      renderer.drawRectFilled(rowBounds, colors.accentHover);
+    } else if (selected || hover) {
+      renderer.drawRectFilled(rowBounds, selected ? colors.accent : colors.surfaceHover);
+    }
+
+    const auto selectedInk = selected || (hover && item == m_popup.pressed);
+    const auto textTop = rowBounds.y + ((rowBounds.height - lineHeight) / 2);
+    const auto split = util::max(rowBounds.x + (rowBounds.width * .6F), rowBounds.right() - 10 - renderer.measureText(entry.type).width);
+    renderer.pushClipRect({.x = rowBounds.x, .y = rowBounds.y, .width = util::max(0.F, split - rowBounds.x - 4), .height = rowBounds.height});
+    renderer.drawText({.x = rowBounds.x + 8, .y = textTop}, entry.name, selectedInk ? colors.accentText : colors.textPrimary);
+    renderer.popClipRect();
+    renderer.pushClipRect(rowBounds);
+    renderer.drawText({.x = split, .y = textTop}, entry.type, selectedInk ? colors.accentText : colors.textSecondary);
+    renderer.popClipRect();
+  }
+
+  if (hint != 0) {
+    const auto& selected = entries.at(static_cast<std::size_t>(m_popup.current));
+    const auto& description = selected.declaration.empty() ? m_popup.result.type : selected.declaration;
+    const float textTop = top + (static_cast<float>(m_popup.rows) * rowHeight) + ((rowHeight - lineHeight) / 2);
+    renderer.pushClipRect(m_popup.bounds);
+    renderer.drawText({.x = left + 8, .y = textTop}, description, colors.textSecondary);
+    renderer.popClipRect();
+  }
+
+  renderer.popClipRect();
 }
 } // namespace glacier
