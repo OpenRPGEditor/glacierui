@@ -238,6 +238,10 @@ private:
   std::vector<RenderJob> m_jobs;
   void runJobs(Renderer& renderer, RenderStage stage);
   Vec2 m_previousScale{};
+
+public:
+  // Explicit focus requests remain subject to the desktop focus policy.
+  virtual void requestFocus() {}
 };
 
 } // namespace glacier::render

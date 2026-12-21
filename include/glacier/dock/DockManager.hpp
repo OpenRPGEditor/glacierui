@@ -2,6 +2,7 @@
 
 #include "glacier/core/Object.hpp"
 #include "glacier/core/Settings.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/dock/DockWidget.hpp"
 #include "glacier/dock/WindowManager.hpp"
 #include "glacier/render/Renderer.hpp"
@@ -49,6 +50,11 @@ public:
   void removeDockWidget(DockWidget* dock);
   bool splitDockWidget(DockWidget* target, DockWidget* dock, DockArea side, float fraction = .5f);
   bool tabifyDockWidget(DockWidget* target, DockWidget* dock);
+  // Select a tab without transferring keyboard focus or detaching a panel.
+  bool selectDockTab(DockWidget* dock);
+
+  // Reveal the panel and focus its content. Native focus is a request to the
+  // window manager and may be declined independently of logical activation.
   bool activateDockWidget(DockWidget* dock);
   bool setDockMinimized(DockWidget* dock, bool minimized);
 
@@ -173,7 +179,7 @@ private:
   void saveTree(Settings& settings) const;
   void restoreTree(const Settings& settings);
   Tree m_tree;
-  std::unordered_map<DockWidget*, ScopedConnection> m_lifetimes;
+  std::unordered_map<const DockWidget*, ScopedConnection> m_lifetimes;
   ScopedConnection m_centralLifetime;
   Rect m_center{};
   Vec2 m_windowOrigin{};

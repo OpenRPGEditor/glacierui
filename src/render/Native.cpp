@@ -155,6 +155,12 @@ struct Window final : RenderWindow {
     surface->show(v);
   }
 
+  void requestFocus() override {
+    if (isOpen()) {
+      surface->requestFocus();
+    }
+  }
+
   void setNativeMoveRegion(Rect region) override {
     surface->setMoveRegion(region);
   }
