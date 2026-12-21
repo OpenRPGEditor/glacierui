@@ -1,0 +1,10 @@
+[
+  "OK", "Cancel", "Close", "Apply", "Reset", "Restore Defaults",
+  "Yes", "No", "Yes to All", "No to All", "Retry", "Ignore", "Abort",
+  "New", "Open", "Open…", "Save", "Save As…", "Save All", "Discard", "Exit",
+  "Add", "Remove", "Delete", "Rename", "Edit", "Clear", "Select All",
+  "Cut", "Copy", "Paste", "Undo", "Redo", "Find", "Replace", "Refresh",
+  "Back", "Forward", "Up", "Next", "Previous", "Finish", "Help",
+  "&File", "&Edit", "&View", "&Tools", "&Help",
+  "Error", "Warning", "Information", "Question"
+]

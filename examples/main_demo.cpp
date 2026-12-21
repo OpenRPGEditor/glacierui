@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  glacier::Application app("GlacierUI Gallery", "GlacierUI", "0.5.0");
+  glacier::Application app("GlacierUI Gallery", "GlacierUI", "0.5.0", {"glacier-examples"});
   glacier::SettingsManager settingsManager("demo.json");
   settingsManager.load();
 

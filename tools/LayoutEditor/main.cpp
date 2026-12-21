@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
     return 2;
   }
 
-  glacier::Application app("GlacierUI Layout Editor");
+  glacier::Application app("GlacierUI Layout Editor", {}, "1.0.0", {"glacier-designer"});
   glacier::render::RendererConfig config{.vsync = false, .initialWidth = 1320, .initialHeight = 800, .windowTitle = glacier::tr("GlacierUI Layout Editor")};
 #if !GLACIER_WITH_SDL3
 #ifdef _WIN32

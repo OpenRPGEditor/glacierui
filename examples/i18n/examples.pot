@@ -1,0 +1,410 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR GlacierUI contributors
+# This file is distributed under the same license as the GlacierUI package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-20 12:17-0800\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: examples/main_demo.cpp
+msgid "GlacierUI — Standard Widget Gallery"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "GlacierUI Standard Widget Gallery"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "&Apply"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "&Reset"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Use &System Colors"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Glacier"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Snowfield"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Dark"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Light"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Toggle &Theme"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Drop &Shadows"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "&Float Dock"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "&About"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "UI Animations"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Ready"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "System Dock Borders"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Hierarchy"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Scene"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Inspector"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Device: {}"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Font: Noto Sans"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Detach / Redock"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Console"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Entity Inspector"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Name:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Enter entity name..."
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "State:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Active & Visible"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Scale:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Physics:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Static"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Dynamic"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Kinematic"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Instances:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Mass (kg):"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Build Progress:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Farsi (RTL):"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Farsi / Persian RTL text..."
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Japanese:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Japanese text..."
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Sinhala:"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "ON"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Fallback"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Ready | Farsi={}/{}g | JP={}/{}g | HB={}"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Toggle Theme"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "About"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Property"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Value"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Framework"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Renderer"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Flagship Font"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Corners"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Rounded (4px)"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Borders"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Thin Gradient (1px)"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Render Layer {}"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Active Theme: System colors"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Active Theme: Snowfield Light (Frosted Slate & Cerulean)"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows: Enabled"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows: Disabled"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Switch Theme"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Toggle Drop Shadows"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Float / Redock Inspector"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Stereo"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Mono"
+msgstr ""
+
+#: examples/main_demo.cpp examples/layouts/Dials.json
+msgid "Volume"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Volume   {}%"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Output channels"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Controls"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Data & Views"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Theme & Docks"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Audio"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "About GlacierUI"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "GlacierUI — C++23 Qt-Style UI Framework"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "On"
+msgstr ""
+
+#: examples/main_demo.cpp
+msgid "Off"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Entity={} | Active={} | Scale={:.2f} | Mode={} | N={} | Shadows={}"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "DataView row {}: {} = {}"
+msgstr ""
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Shaped: dir={} script={} glyphs={}"
+msgstr ""
+
+#: examples/minimal.cpp
+msgid "Hello, Glacier!"
+msgstr ""
+
+#: examples/minimal.cpp
+msgid "Say hello"
+msgstr ""
+
+#: examples/minimal.cpp
+#, c++-format
+msgid "Hello {}"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Classic"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Ring"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Segmented"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Needle"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Balance"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Orbit"
+msgstr ""
+
+#: examples/layouts/Dials.json
+msgid "Adjust the top row"
+msgstr ""
+
+#: examples/layouts/Workspace.json
+msgid "Project settings"
+msgstr ""
+
+#: examples/layouts/Workspace.json
+msgid "Workspace name"
+msgstr ""
+
+#: examples/layouts/Workspace.json
+msgid "Enable autosave"
+msgstr ""
+
+#: examples/layouts/Workspace.json
+msgid "Show details"
+msgstr ""
+
+#: examples/layouts/Workspace.json
+msgid "Save workspace"
+msgstr ""
