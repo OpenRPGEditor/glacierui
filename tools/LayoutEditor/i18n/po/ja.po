@@ -1,0 +1,1017 @@
+# Japanese translations for GlacierUI Layout Editor.
+# Distributed under the same license as GlacierUI.
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI Layout Editor\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Properties"
+msgstr "プロパティ"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Widgets"
+msgstr "ウィジェット"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit mode toolbar"
+msgstr "モード切り替えツールバーを編集"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit tools toolbar"
+msgstr "ツールバーを編集"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Edit file toolbar"
+msgstr "ファイル操作ツールバーを編集"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live designer"
+msgstr "ライブ編集"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Could not open the live designer"
+msgstr "ライブ編集を開始できませんでした"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live toolbar — edit positions, sizes, labels and tooltips"
+msgstr "ツールバーのライブ編集 — 位置、サイズ、ラベル、ツールチップを変更できます"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Keep all original toolbar buttons and IDs"
+msgstr "元のツールバーボタンと ID はすべて残してください"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Live toolbar"
+msgstr "ツールバーのライブ編集"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Design"
+msgstr "デザイン"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Connections"
+msgstr "接続"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buddies"
+msgstr "ラベルの関連付け"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Tab order"
+msgstr "タブ順"
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/HelpBrowser.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Preview"
+msgstr "プレビュー"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Resources"
+msgstr "リソース"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "JSON"
+msgstr "JSON"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Snap"
+msgstr "グリッドに合わせる"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "VSync"
+msgstr "垂直同期"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Spring"
+msgstr "伸縮スペーサー"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export C"
+msgstr "C で出力"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export C++"
+msgstr "C++ で出力"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Update sources"
+msgstr "ソースを更新"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Reload"
+msgstr "再読み込み"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "New layout"
+msgstr "新規レイアウト"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Open layout..."
+msgstr "レイアウトを開く…"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save as..."
+msgstr "名前を付けて保存…"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Close designer"
+msgstr "デザイナーを閉じる"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Search help..."
+msgstr "ヘルプを検索…"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "About GlacierUI Designer"
+msgstr "GlacierUI デザイナーについて"
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Unsaved changes"
+msgstr "未保存の変更"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save layout"
+msgstr "レイアウトを保存"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a filename ending in .json"
+msgstr "拡張子が .json のファイル名を指定してください"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "GlacierUI Designer"
+msgstr "GlacierUI デザイナー"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Build forms with GlacierUI widgets, connect their properties and try them in "
+"Preview. Save a JSON layout or export a C or C++ source pair."
+msgstr "ウィジェットを配置してプロパティ同士を接続し、プレビューで動作を確認できます。レイアウトは JSON で保存でき、C または C++ のヘッダーとソースにも出力できます。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "VSync setting unavailable"
+msgstr "垂直同期を設定できません"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Source pair changed. Check the export destination."
+msgstr "ヘッダーまたはソースに変更があります。出力先を確認してください。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Could not identify the generated layout declaration"
+msgstr "生成されたレイアウトの宣言を特定できませんでした"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a .hpp or .h header for the source pair"
+msgstr "出力するヘッダーに .hpp または .h ファイルを指定してください"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose a different file from the source layout"
+msgstr "元のレイアウトとは別のファイルを選択してください"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Confirm replacement of {}"
+msgstr "{} を上書きしますか？"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export cancelled. Both files must share a name."
+msgstr "出力をキャンセルしました。ヘッダーとソースの拡張子を除くファイル名を揃えてください。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Place, move and resize widgets"
+msgstr "ウィジェットを配置、移動、サイズ変更します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Drag from a widget to its target to connect them.\n"
+"Repeat a connection to remove it."
+msgstr "ウィジェットから接続先までドラッグします。\n同じ操作を繰り返すと接続を解除できます。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Link a label to the control it describes."
+msgstr "ラベルと対応するコントロールを関連付けます。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Choose the order in which Tab visits controls."
+msgstr "Tab キーでフォーカスが移動する順番を指定します。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"Try the form with live controls.\n"
+"The event log shows which signals fire."
+msgstr "フォームを実際に操作できます。\n発生したシグナルはイベントログに表示されます。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Manage files and groups in a resource manifest"
+msgstr "リソースマニフェスト内のファイルとグループを管理します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Undo the last layout change"
+msgstr "レイアウトの直前の変更を元に戻します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Restore the last undone change"
+msgstr "元に戻した変更をやり直します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Align widgets to the grid while moving or resizing"
+msgstr "移動やサイズ変更の際にウィジェットをグリッドに合わせます"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Insert flexible space between widgets"
+msgstr "ウィジェットの間に伸縮する余白を挿入します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Remove the selected widget"
+msgstr "選択したウィジェットを削除します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Show or hide the widget palette"
+msgstr "ウィジェットパレットの表示を切り替えます"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Show or hide the layout source"
+msgstr "レイアウトのソースの表示を切り替えます"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Generate a C header and source file"
+msgstr "C のヘッダーとソースファイルを生成します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Generate a C++ header and source file"
+msgstr "C++ のヘッダーとソースファイルを生成します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Synchronize drawing with the display refresh rate"
+msgstr "描画をディスプレイのリフレッシュレートに同期します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Reload the layout from disk"
+msgstr "ファイルからレイアウトを再読み込みします"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save the layout to disk"
+msgstr "レイアウトをファイルに保存します"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Export layout source pair"
+msgstr "ヘッダーとソースを出力"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "C++ source pair"
+msgstr "C++ のヘッダーとソース"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "C source pair"
+msgstr "C のヘッダーとソース"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Regenerate {} and {}"
+msgstr "{} と {} を再生成しますか？"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Source export failed"
+msgstr "ソースの出力に失敗しました"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported outside the project. The layout link was left unchanged."
+msgstr "プロジェクト外に出力しました。レイアウトのリンク先は変更していません。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported files, but could not link the layout"
+msgstr "ファイルは出力しましたが、レイアウトに関連付けられませんでした"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Exported sources. Save the layout to keep your changes."
+msgstr "ソースを出力しました。変更を残すにはレイアウトを保存してください。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Updated {} and {}"
+msgstr "{} と {} を更新しました"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save layout as"
+msgstr "名前を付けてレイアウトを保存"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Open layout"
+msgstr "レイアウトを開く"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Glacier layouts"
+msgstr "Glacier レイアウト"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "The selected file is unavailable."
+msgstr "選択したファイルは利用できません。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Saved"
+msgstr "保存しました"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Save resources"
+msgstr "リソースを保存"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Unsaved layout"
+msgstr "未保存のレイアウト"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Untitled"
+msgstr "無題"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+#, c++-format
+msgid "Save changes to {}?"
+msgstr "{} の変更を保存しますか？"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid ""
+"This layout contains errors. Cancel to correct them or discard the changes."
+msgstr "レイアウトにエラーがあります。キャンセルして修正するか、変更を破棄してください。"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "Unsaved resources"
+msgstr "未保存のリソース"
+
+#: tools/LayoutEditor/DesignerWindow.cpp
+msgid "&Developer"
+msgstr "開発(&D)"
+
+#: tools/LayoutEditor/DesignerWindow.cpp tools/LayoutEditor/main.cpp
+msgid "GlacierUI Layout Editor"
+msgstr "GlacierUI レイアウトエディター"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Contents"
+msgstr "目次"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "No matches"
+msgstr "該当なし"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Search results"
+msgstr "検索結果"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Page outline"
+msgstr "ページの見出し"
+
+#: tools/LayoutEditor/HelpBrowser.cpp tools/LayoutEditor/ResourceEditor.cpp
+msgid "Source"
+msgstr "ソース"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+#, c++-format
+msgid "Editing {}"
+msgstr "{} を編集中"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Could not save. Check file permissions and external changes."
+msgstr "保存できませんでした。書き込み権限と外部での変更を確認してください。"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Designer Help"
+msgstr "デザイナーのヘルプ"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Hide outline"
+msgstr "見出しを隠す"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Show outline"
+msgstr "見出しを表示"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Search the manual"
+msgstr "マニュアルを検索"
+
+#: tools/LayoutEditor/HelpBrowser.cpp
+msgid "Unsaved changes. Choose Save or Cancel."
+msgstr "未保存の変更があります。保存またはキャンセルを選択してください。"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Drop"
+msgstr "除外"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Dev"
+msgstr "開発時のみ"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Embed"
+msgstr "埋め込む"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add file"
+msgstr "ファイルを追加"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add group"
+msgstr "グループを追加"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a new manifest name"
+msgstr "新しいマニフェストの名前を指定してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Resource"
+msgstr "リソース"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose New or Open again to discard your edits"
+msgstr "編集内容を破棄するには、もう一度「新規作成」または「開く」を選択してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add resource"
+msgstr "リソースを追加"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "New resource manifest"
+msgstr "リソースマニフェストを新規作成"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Open resource manifest"
+msgstr "リソースマニフェストを開く"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Glacier resources"
+msgstr "Glacier リソース"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a .grc manifest"
+msgstr "拡張子が .grc のマニフェストを選択してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not read the resource manifest"
+msgstr "リソースマニフェストを読み込めませんでした"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Manifest exceeds 16 MiB"
+msgstr "マニフェストのサイズが 16 MiB を超えています"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Invalid resource manifest"
+msgstr "リソースマニフェストが正しくありません"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "New manifest"
+msgstr "新規マニフェスト"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Check for duplicate or invalid resource names"
+msgstr "リソース名が重複していないか、無効な名前がないか確認してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not stage the resource manifest"
+msgstr "保存用の一時ファイルを作成できませんでした"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Could not save the resource manifest"
+msgstr "リソースマニフェストを保存できませんでした"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Choose a file on the manifest drive"
+msgstr "マニフェストと同じドライブにあるファイルを選択してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "(unnamed)"
+msgstr "（名前なし）"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+#, c++-format
+msgid "{} (parent)"
+msgstr "{}（親）"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Prefix"
+msgstr "接頭辞"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Alias"
+msgstr "別名"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Open or create a .grc manifest"
+msgstr ".grc マニフェストを開くか新規作成してください"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "Add a file or group here"
+msgstr "ここにファイルまたはグループを追加します"
+
+#: tools/LayoutEditor/ResourceEditor.cpp
+msgid "No image preview"
+msgstr "画像プレビューなし"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Create a resource manifest"
+msgstr "リソースマニフェストを作成します"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Open an existing resource manifest"
+msgstr "既存のリソースマニフェストを開きます"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Save the resource manifest"
+msgstr "リソースマニフェストを保存します"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Add a file to the selected group"
+msgstr "選択したグループにファイルを追加します"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Create a group under the current prefix"
+msgstr "現在の接頭辞の下にグループを作成します"
+
+#: tools/LayoutEditor/ResourceEditor.hpp
+msgid "Remove the selected entry from the manifest"
+msgstr "マニフェストから選択した項目を取り除きます"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Cannot open help page or duplicate page ID"
+msgstr "ヘルプのページを開けないか、ページ ID が重複しています"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Display"
+msgstr "表示"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buttons"
+msgstr "ボタン"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Input"
+msgstr "入力"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout"
+msgstr "レイアウト"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Custom"
+msgstr "カスタム"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Label"
+msgstr "ラベル"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Slider"
+msgstr "スライダー"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Dial"
+msgstr "ダイヤル"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Spacer"
+msgstr "スペーサー"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Text field"
+msgstr "テキスト入力欄"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Progress"
+msgstr "進捗バー"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Radio"
+msgstr "ラジオボタン"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Button"
+msgstr "ボタン"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Check"
+msgstr "チェック"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Check box"
+msgstr "チェックボックス"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Filter widgets"
+msgstr "ウィジェットを絞り込む"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Connect"
+msgstr "接続"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Caption"
+msgstr "見出し"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Option"
+msgstr "選択肢"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Enter text"
+msgstr "テキストを入力"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "No matching widgets"
+msgstr "該当するウィジェットはありません"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Buddy"
+msgstr "ラベルの関連付け"
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "Remove {}"
+msgstr "{} を削除"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Cannot open layout or file exceeds 1 MiB"
+msgstr "レイアウトを開けないか、ファイルのサイズが 1 MiB を超えています"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not read the layout"
+msgstr "レイアウトを読み込めませんでした"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout exceeds 1 MiB"
+msgstr "レイアウトのサイズが 1 MiB を超えています"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not create a temporary directory beside the layout"
+msgstr "レイアウトと同じ場所に一時フォルダーを作成できませんでした"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Could not save the layout"
+msgstr "レイアウトを保存できませんでした"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Insert"
+msgstr "挿入"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout JSON"
+msgstr "レイアウトの JSON"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Last valid preview"
+msgstr "直前の有効なプレビュー"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Design surface"
+msgstr "デザイン画面"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Live preview"
+msgstr "ライブプレビュー"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Drag a control here or select one to move it."
+msgstr "ここにコントロールをドラッグするか、移動するものを選択してください。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Arrows move by 1 px. Shift moves by 8 px."
+msgstr "矢印キーで 1 px、Shift キーを押しながらで 8 px 移動します。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Drag between widgets to connect a signal and a slot."
+msgstr "ウィジェット間をドラッグしてシグナルとスロットを接続します。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Repeat a connection to remove it. Escape cancels."
+msgstr "同じ操作で接続を解除します。Esc キーでキャンセルします。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid ""
+"Drag from a label to its buddy, or click each in turn. Repeat to unlink."
+msgstr "ラベルから対象までドラッグするか、順番にクリックします。同じ操作で関連付けを解除します。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Use Tab or arrows to navigate, Enter to choose and Escape to cancel."
+msgstr "Tab または矢印キーで移動し、Enter で選択、Esc でキャンセルします。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "Click controls in focus order. Next position is {}."
+msgstr "フォーカスを移す順にクリックしてください。次は {} 番目です。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid ""
+"Tab or arrows navigate. Enter assigns. Right-click or Space toggles a stop. "
+"Escape restarts."
+msgstr "Tab または矢印キーで移動し、Enter で順番を指定します。右クリックまたはスペースで停止の有無を切り替え、Esc で最初からやり直します。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+#, c++-format
+msgid "{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}"
+msgstr "{}     X {:.0f}    Y {:.0f}     {:.0f} × {:.0f}"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Events"
+msgstr "イベント"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Interact with the preview to see events."
+msgstr "プレビューを操作するとイベントがここに表示されます。"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Layout valid"
+msgstr "レイアウトに問題はありません"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "left"
+msgstr "左揃え"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "center"
+msgstr "中央揃え"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "right"
+msgstr "右揃え"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "top"
+msgstr "上揃え"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "bottom"
+msgstr "下揃え"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "unchecked"
+msgstr "未チェック"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "partial"
+msgstr "一部チェック"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "checked"
+msgstr "チェック済み"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "true"
+msgstr "はい"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "false"
+msgstr "いいえ"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tristate"
+msgstr "3 状態を許可"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "checkState"
+msgstr "チェック状態"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "text"
+msgstr "テキスト"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "translatable"
+msgstr "翻訳対象"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "horizontalTextAlignment"
+msgstr "文字の横位置"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "verticalTextAlignment"
+msgstr "文字の縦位置"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "action"
+msgstr "アクション"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "dialStyle"
+msgstr "ダイヤルのスタイル"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "min"
+msgstr "最小値"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "max"
+msgstr "最大値"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "value"
+msgstr "値"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "step"
+msgstr "増減量"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "columns"
+msgstr "列数"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "spacing"
+msgstr "間隔"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "padding"
+msgstr "内側の余白"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "buddy"
+msgstr "フォーカス移動先"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "placeholder"
+msgstr "入力例"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "readOnly"
+msgstr "読み取り専用"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "id"
+msgstr "ID"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "enabled"
+msgstr "有効"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "visible"
+msgstr "表示"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "x"
+msgstr "X 座標"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "y"
+msgstr "Y 座標"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "width"
+msgstr "幅"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "height"
+msgstr "高さ"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tabStop"
+msgstr "タブ移動の対象"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "tabIndex"
+msgstr "タブ順"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "stretch"
+msgstr "伸縮率"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "styleSheet"
+msgstr "スタイルシート"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "toolTip"
+msgstr "ツールチップ"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Capabilities"
+msgstr "対応機能"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Base class"
+msgstr "基底クラス"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Custom rendering"
+msgstr "独自描画"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Text"
+msgstr "テキスト"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Placeholder"
+msgstr "入力例"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Read-only mode"
+msgstr "読み取り専用モード"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Click"
+msgstr "クリック"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Checkable"
+msgstr "チェック可能"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Three states"
+msgstr "3 状態"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Numeric range"
+msgstr "数値の範囲"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Single step"
+msgstr "1 回の増減量"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Icon"
+msgstr "アイコン"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Selection"
+msgstr "選択"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Columns"
+msgstr "列"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Scrolling"
+msgstr "スクロール"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Container"
+msgstr "コンテナー"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Select a widget in Design mode"
+msgstr "デザインモードでウィジェットを選択してください"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Fix the layout JSON to edit properties"
+msgstr "プロパティを編集するにはレイアウトの JSON を修正してください"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Value"
+msgstr "値"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Horizontal"
+msgstr "横方向"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Vertical"
+msgstr "縦方向"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Auto"
+msgstr "自動"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Empty"
+msgstr "空"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "No text to translate"
+msgstr "翻訳するテキストがありません"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Invalid value"
+msgstr "値が正しくありません"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Enter to apply · Esc to cancel"
+msgstr "Enter で適用 · Esc でキャンセル"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "Click a value · Arrow to reset"
+msgstr "値をクリックして編集 · 矢印でリセット"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Workspace"
+msgstr "ワークスペース"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Project name"
+msgstr "プロジェクト名"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Save automatically"
+msgstr "自動保存"
+
+#: tools/LayoutEditor/main.cpp
+msgid "Create workspace"
+msgstr "ワークスペースを作成"

@@ -1,0 +1,402 @@
+# Japanese translations for GlacierUI Examples.
+# Distributed under the same license as GlacierUI.
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI Examples\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: examples/main_demo.cpp
+msgid "GlacierUI — Standard Widget Gallery"
+msgstr "GlacierUI — 標準ウィジェット集"
+
+#: examples/main_demo.cpp
+msgid "GlacierUI Standard Widget Gallery"
+msgstr "GlacierUI 標準ウィジェット集"
+
+#: examples/main_demo.cpp
+msgid "&Apply"
+msgstr "適用(&A)"
+
+#: examples/main_demo.cpp
+msgid "&Reset"
+msgstr "リセット(&R)"
+
+#: examples/main_demo.cpp
+msgid "Use &System Colors"
+msgstr "システムの配色を使用(&S)"
+
+#: examples/main_demo.cpp
+msgid "Glacier"
+msgstr "Glacier"
+
+#: examples/main_demo.cpp
+msgid "Snowfield"
+msgstr "Snowfield"
+
+#: examples/main_demo.cpp
+msgid "Dark"
+msgstr "ダーク"
+
+#: examples/main_demo.cpp
+msgid "Light"
+msgstr "ライト"
+
+#: examples/main_demo.cpp
+msgid "Toggle &Theme"
+msgstr "テーマを切り替え(&T)"
+
+#: examples/main_demo.cpp
+msgid "Drop &Shadows"
+msgstr "ドロップシャドウ(&S)"
+
+#: examples/main_demo.cpp
+msgid "&Float Dock"
+msgstr "ドックを切り離す(&F)"
+
+#: examples/main_demo.cpp
+msgid "&About"
+msgstr "バージョン情報(&A)"
+
+#: examples/main_demo.cpp
+msgid "UI Animations"
+msgstr "UI アニメーション"
+
+#: examples/main_demo.cpp
+msgid "Ready"
+msgstr "準備完了"
+
+#: examples/main_demo.cpp
+msgid "System Dock Borders"
+msgstr "ドックにシステムのウィンドウ枠を使用"
+
+#: examples/main_demo.cpp
+msgid "Hierarchy"
+msgstr "階層"
+
+#: examples/main_demo.cpp
+msgid "Scene"
+msgstr "シーン"
+
+#: examples/main_demo.cpp
+msgid "Inspector"
+msgstr "インスペクター"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Device: {}"
+msgstr "デバイス　{}"
+
+#: examples/main_demo.cpp
+msgid "Font: Noto Sans"
+msgstr "フォント　Noto Sans"
+
+#: examples/main_demo.cpp
+msgid "Detach / Redock"
+msgstr "切り離す／ドックに戻す"
+
+#: examples/main_demo.cpp
+msgid "Console"
+msgstr "コンソール"
+
+#: examples/main_demo.cpp
+msgid "Entity Inspector"
+msgstr "エンティティのプロパティ"
+
+#: examples/main_demo.cpp
+msgid "Name:"
+msgstr "名前"
+
+#: examples/main_demo.cpp
+msgid "Enter entity name..."
+msgstr "エンティティ名を入力…"
+
+#: examples/main_demo.cpp
+msgid "State:"
+msgstr "状態"
+
+#: examples/main_demo.cpp
+msgid "Active & Visible"
+msgstr "有効 & 表示"
+
+#: examples/main_demo.cpp
+msgid "Scale:"
+msgstr "表示倍率"
+
+#: examples/main_demo.cpp
+msgid "Physics:"
+msgstr "物理挙動"
+
+#: examples/main_demo.cpp
+msgid "Static"
+msgstr "静的"
+
+#: examples/main_demo.cpp
+msgid "Dynamic"
+msgstr "動的"
+
+#: examples/main_demo.cpp
+msgid "Kinematic"
+msgstr "キネマティック"
+
+#: examples/main_demo.cpp
+msgid "Instances:"
+msgstr "インスタンス数"
+
+#: examples/main_demo.cpp
+msgid "Mass (kg):"
+msgstr "質量（kg）"
+
+#: examples/main_demo.cpp
+msgid "Build Progress:"
+msgstr "ビルドの進捗"
+
+#: examples/main_demo.cpp
+msgid "Farsi (RTL):"
+msgstr "ペルシア語（右から左）"
+
+#: examples/main_demo.cpp
+msgid "Farsi / Persian RTL text..."
+msgstr "ペルシア語の右横書きテキスト…"
+
+#: examples/main_demo.cpp
+msgid "Japanese:"
+msgstr "日本語"
+
+#: examples/main_demo.cpp
+msgid "Japanese text..."
+msgstr "日本語のテキスト…"
+
+#: examples/main_demo.cpp
+msgid "Sinhala:"
+msgstr "シンハラ語"
+
+#: examples/main_demo.cpp
+msgid "ON"
+msgstr "オン"
+
+#: examples/main_demo.cpp
+msgid "Fallback"
+msgstr "代替"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Ready | Farsi={}/{}g | JP={}/{}g | HB={}"
+msgstr "準備完了 | ペルシア語={}/{} グリフ | 日本語={}/{} グリフ | HB={}"
+
+#: examples/main_demo.cpp
+msgid "Toggle Theme"
+msgstr "テーマを切り替え"
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows"
+msgstr "ドロップシャドウ"
+
+#: examples/main_demo.cpp
+msgid "About"
+msgstr "バージョン情報"
+
+#: examples/main_demo.cpp
+msgid "Property"
+msgstr "プロパティ"
+
+#: examples/main_demo.cpp
+msgid "Value"
+msgstr "値"
+
+#: examples/main_demo.cpp
+msgid "Framework"
+msgstr "フレームワーク"
+
+#: examples/main_demo.cpp
+msgid "Renderer"
+msgstr "レンダラー"
+
+#: examples/main_demo.cpp
+msgid "Flagship Font"
+msgstr "標準フォント"
+
+#: examples/main_demo.cpp
+msgid "Corners"
+msgstr "角"
+
+#: examples/main_demo.cpp
+msgid "Rounded (4px)"
+msgstr "丸み（4 px）"
+
+#: examples/main_demo.cpp
+msgid "Borders"
+msgstr "枠線"
+
+#: examples/main_demo.cpp
+msgid "Thin Gradient (1px)"
+msgstr "細いグラデーション（1 px）"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Render Layer {}"
+msgstr "描画レイヤー {}"
+
+#: examples/main_demo.cpp
+msgid "Active Theme: System colors"
+msgstr "現在のテーマ　システムの配色"
+
+#: examples/main_demo.cpp
+msgid "Active Theme: Glacier Dark (Arctic Slate & Ice Cyan)"
+msgstr "現在のテーマ　Glacier ダーク（アークティックスレート & アイスシアン）"
+
+#: examples/main_demo.cpp
+msgid "Active Theme: Snowfield Light (Frosted Slate & Cerulean)"
+msgstr "現在のテーマ　Snowfield ライト（フロステッドスレート & セルリアン）"
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows: Enabled"
+msgstr "ドロップシャドウ　有効"
+
+#: examples/main_demo.cpp
+msgid "Drop Shadows: Disabled"
+msgstr "ドロップシャドウ　無効"
+
+#: examples/main_demo.cpp
+msgid "Switch Theme"
+msgstr "テーマを切り替え"
+
+#: examples/main_demo.cpp
+msgid "Toggle Drop Shadows"
+msgstr "ドロップシャドウを切り替え"
+
+#: examples/main_demo.cpp
+msgid "Float / Redock Inspector"
+msgstr "インスペクターを切り離す／ドックに戻す"
+
+#: examples/main_demo.cpp
+msgid "Stereo"
+msgstr "ステレオ"
+
+#: examples/main_demo.cpp
+msgid "Mono"
+msgstr "モノラル"
+
+#: examples/main_demo.cpp examples/layouts/Dials.json
+msgid "Volume"
+msgstr "音量"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Volume   {}%"
+msgstr "音量　{}%"
+
+#: examples/main_demo.cpp
+msgid "Output channels"
+msgstr "出力チャンネル"
+
+#: examples/main_demo.cpp
+msgid "Controls"
+msgstr "コントロール"
+
+#: examples/main_demo.cpp
+msgid "Data & Views"
+msgstr "データ & ビュー"
+
+#: examples/main_demo.cpp
+msgid "Theme & Docks"
+msgstr "テーマ & ドック"
+
+#: examples/main_demo.cpp
+msgid "Audio"
+msgstr "オーディオ"
+
+#: examples/main_demo.cpp
+msgid "About GlacierUI"
+msgstr "GlacierUI について"
+
+#: examples/main_demo.cpp
+msgid "GlacierUI — C++23 Qt-Style UI Framework"
+msgstr "GlacierUI — C++23 対応の Qt 風 UI フレームワーク"
+
+#: examples/main_demo.cpp
+msgid "On"
+msgstr "オン"
+
+#: examples/main_demo.cpp
+msgid "Off"
+msgstr "オフ"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Entity={} | Active={} | Scale={:.2f} | Mode={} | N={} | Shadows={}"
+msgstr "エンティティ={} | 有効={} | 倍率={:.2f} | モード={} | 個数={} | 影={}"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "DataView row {}: {} = {}"
+msgstr "データビューの {} 行目　{} = {}"
+
+#: examples/main_demo.cpp
+#, c++-format
+msgid "Shaped: dir={} script={} glyphs={}"
+msgstr "字形処理　方向={} 文字体系={} グリフ数={}"
+
+#: examples/minimal.cpp
+msgid "Hello, Glacier!"
+msgstr "こんにちは、Glacier！"
+
+#: examples/minimal.cpp
+msgid "Say hello"
+msgstr "あいさつする"
+
+#: examples/minimal.cpp
+#, c++-format
+msgid "Hello {}"
+msgstr "こんにちは、{}さん！"
+
+#: examples/layouts/Dials.json
+msgid "Classic"
+msgstr "標準"
+
+#: examples/layouts/Dials.json
+msgid "Ring"
+msgstr "リング"
+
+#: examples/layouts/Dials.json
+msgid "Segmented"
+msgstr "目盛り"
+
+#: examples/layouts/Dials.json
+msgid "Needle"
+msgstr "針"
+
+#: examples/layouts/Dials.json
+msgid "Balance"
+msgstr "バランス"
+
+#: examples/layouts/Dials.json
+msgid "Orbit"
+msgstr "軌道"
+
+#: examples/layouts/Dials.json
+msgid "Adjust the top row"
+msgstr "上段のダイヤルを調整してください"
+
+#: examples/layouts/Workspace.json
+msgid "Project settings"
+msgstr "プロジェクト設定"
+
+#: examples/layouts/Workspace.json
+msgid "Workspace name"
+msgstr "ワークスペース名"
+
+#: examples/layouts/Workspace.json
+msgid "Enable autosave"
+msgstr "自動保存を有効にする"
+
+#: examples/layouts/Workspace.json
+msgid "Show details"
+msgstr "詳細を表示"
+
+#: examples/layouts/Workspace.json
+msgid "Save workspace"
+msgstr "ワークスペースを保存"

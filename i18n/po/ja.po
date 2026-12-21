@@ -1,0 +1,496 @@
+# Japanese translations for GlacierUI.
+# Distributed under the same license as GlacierUI.
+msgid ""
+msgstr ""
+"Project-Id-Version: GlacierUI\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/widgets/containers/JsonLayout.cpp
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{} exceeds the layout depth or widget limit"
+msgstr "{} はレイアウトの階層数またはウィジェット数の上限を超えています"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} has invalid properties"
+msgstr "{} のプロパティが正しくありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} reuses widget id '{}'"
+msgstr "{} でウィジェット ID「{}」が重複しています"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} requires a check box for tristate or checkState"
+msgstr "{} で tristate または checkState を指定するにはチェックボックスが必要です"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} cannot contain children of type {}"
+msgstr "{} の子要素に {} は指定できません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} recursively instantiates '{}'"
+msgstr "{} で「{}」が再帰的に生成されています"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} has no control for text alignment"
+msgstr "{} に文字揃えを設定できるコントロールがありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} must designate a control with widget properties"
+msgstr "{} にはウィジェットのプロパティを持つコントロールを指定してください"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} has invalid properties for {}"
+msgstr "{} の {} 用プロパティが正しくありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} has unknown widget type '{}'"
+msgstr "{} のウィジェット型「{}」が見つかりません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} requires a button for text alignment"
+msgstr "{} で文字揃えを指定するにはボタンが必要です"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "{} has an invalid style sheet"
+msgstr "{} のスタイルシートが正しくありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+msgid "Invalid layout JSON"
+msgstr "レイアウトの JSON が正しくありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "Invalid or duplicate widget type '{}'"
+msgstr "ウィジェット型「{}」が無効か、すでに登録されています"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "Invalid label buddy '{}'"
+msgstr "ラベルのフォーカス移動先「{}」が正しくありません"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "Invalid sender or signal '{}.{}' at connections[{}]"
+msgstr "送信元またはシグナル「{}.{}」が正しくありません（connections[{}]）"
+
+#: src/widgets/containers/JsonLayout.cpp
+#, c++-format
+msgid "Invalid receiver or slot '{}.{}' at connections[{}]"
+msgstr "受信先またはスロット「{}.{}」が正しくありません（connections[{}]）"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "Unknown or invalid property {}.{}"
+msgstr "プロパティ {}.{} が不明か、値が正しくありません"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{} must be a widget, a layout or a label"
+msgstr "{} にはウィジェット、レイアウト、ラベルのいずれかを指定してください"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{}.baseClass requires a widget type"
+msgstr "{}.baseClass にはウィジェット型を指定してください"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{}.dialStyle requires a Dial"
+msgstr "{}.dialStyle は Dial でのみ使用できます"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{}.columns requires a Grid"
+msgstr "{}.columns は Grid でのみ使用できます"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "{} cannot contain children"
+msgstr "{} に子要素は追加できません"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "Expected [sender, signal, receiver, slot] at connections[{}]"
+msgstr "connections[{}] は [送信元, シグナル, 受信先, スロット] の形式で指定してください"
+
+#: src/widgets/containers/LayoutDecoder.hpp
+#, c++-format
+msgid "Expected a string, number or boolean argument at connections[{}]"
+msgstr "connections[{}] の引数には文字列、数値、真偽値のいずれかを指定してください"
+
+#: src/widgets/dialogs/FileDialog.cpp src/widgets/dialogs/file/FileBrowser.cpp
+#: i18n/common.json
+msgid "Open"
+msgstr "開く"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Select Folder"
+msgstr "フォルダーの選択"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Save As"
+msgstr "名前を付けて保存"
+
+#: src/widgets/dialogs/FileDialog.cpp
+msgid "Open File"
+msgstr "ファイルを開く"
+
+#: src/widgets/dialogs/Wizard.cpp src/widgets/dialogs/file/FileBrowser.cpp
+#: i18n/common.json
+msgid "Back"
+msgstr "戻る"
+
+#: src/widgets/dialogs/Wizard.cpp i18n/common.json
+msgid "Finish"
+msgstr "完了"
+
+#: src/widgets/dialogs/Wizard.cpp i18n/common.json
+msgid "Next"
+msgstr "次へ"
+
+#: src/widgets/dialogs/Wizard.cpp src/widgets/dialogs/file/FileBrowser.cpp
+#: i18n/common.json
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: src/widgets/dialogs/Wizard.cpp
+#, c++-format
+msgid "{} / {}"
+msgstr "{} / {}"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+#, c++-format
+msgid "{} B"
+msgstr "{} バイト"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+#, c++-format
+msgid "{:.1f} KB"
+msgstr "{:.1f} KB"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+#, c++-format
+msgid "{:.1f} MB"
+msgstr "{:.1f} MB"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp i18n/common.json
+msgid "Forward"
+msgstr "進む"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp i18n/common.json
+msgid "Up"
+msgstr "上の階層へ"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Hidden"
+msgstr "隠しファイルを表示"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Name"
+msgstr "名前"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Type"
+msgstr "種類"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Size"
+msgstr "サイズ"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Folder"
+msgstr "フォルダー"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File name"
+msgstr "ファイル名"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "All files"
+msgstr "すべてのファイル"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Home"
+msgstr "ホーム"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Desktop"
+msgstr "デスクトップ"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Documents"
+msgstr "ドキュメント"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Downloads"
+msgstr "ダウンロード"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Starting folder"
+msgstr "最初のフォルダー"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File system"
+msgstr "ファイルシステム"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp i18n/common.json
+msgid "Save"
+msgstr "保存"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Select"
+msgstr "選択"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "1 item"
+msgstr "1 項目"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+#, c++-format
+msgid "{} items"
+msgstr "{} 項目"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Folder unavailable"
+msgstr "フォルダーを開けません"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "File"
+msgstr "ファイル"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Enter a file name"
+msgstr "ファイル名を入力してください"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "The selected item is unavailable"
+msgstr "選択した項目は利用できません"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Choose an existing folder"
+msgstr "既存のフォルダーを選択してください"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "Choose a regular file"
+msgstr "通常のファイルを選択してください"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp
+msgid "This file already exists. Replace it?"
+msgstr "同じ名前のファイルがすでにあります。上書きしますか？"
+
+#: src/widgets/dialogs/file/FileBrowser.cpp i18n/common.json
+msgid "Replace"
+msgstr "置換"
+
+#: src/widgets/display/Toasts.cpp
+msgid "Success"
+msgstr "成功"
+
+#: src/widgets/display/Toasts.cpp i18n/common.json
+msgid "Warning"
+msgstr "警告"
+
+#: src/widgets/display/Toasts.cpp i18n/common.json
+msgid "Error"
+msgstr "エラー"
+
+#: src/widgets/display/Toasts.cpp i18n/common.json
+msgid "Information"
+msgstr "情報"
+
+#: src/widgets/input/ComboBox.cpp
+msgid "Choices"
+msgstr "選択肢"
+
+#: src/widgets/views/DiffMerge.cpp
+msgid "Result"
+msgstr "マージ結果"
+
+#: src/widgets/views/DiffMerge.cpp
+#, c++-format
+msgid "{} of {}"
+msgstr "{} / {}"
+
+#: src/widgets/views/DiffView.cpp
+msgid "Original"
+msgstr "変更前"
+
+#: src/widgets/views/DiffView.cpp
+msgid "Modified"
+msgstr "変更後"
+
+#: i18n/common.json
+msgid "OK"
+msgstr "OK"
+
+#: i18n/common.json
+msgid "Close"
+msgstr "閉じる"
+
+#: i18n/common.json
+msgid "Apply"
+msgstr "適用"
+
+#: i18n/common.json
+msgid "Reset"
+msgstr "リセット"
+
+#: i18n/common.json
+msgid "Restore Defaults"
+msgstr "既定値に戻す"
+
+#: i18n/common.json
+msgid "Yes"
+msgstr "はい"
+
+#: i18n/common.json
+msgid "No"
+msgstr "いいえ"
+
+#: i18n/common.json
+msgid "Yes to All"
+msgstr "すべてはい"
+
+#: i18n/common.json
+msgid "No to All"
+msgstr "すべていいえ"
+
+#: i18n/common.json
+msgid "Retry"
+msgstr "再試行"
+
+#: i18n/common.json
+msgid "Ignore"
+msgstr "無視"
+
+#: i18n/common.json
+msgid "Abort"
+msgstr "中止"
+
+#: i18n/common.json
+msgid "New"
+msgstr "新規作成"
+
+#: i18n/common.json
+msgid "Open…"
+msgstr "開く…"
+
+#: i18n/common.json
+msgid "Save As…"
+msgstr "名前を付けて保存…"
+
+#: i18n/common.json
+msgid "Save All"
+msgstr "すべて保存"
+
+#: i18n/common.json
+msgid "Discard"
+msgstr "破棄"
+
+#: i18n/common.json
+msgid "Exit"
+msgstr "終了"
+
+#: i18n/common.json
+msgid "Add"
+msgstr "追加"
+
+#: i18n/common.json
+msgid "Remove"
+msgstr "取り除く"
+
+#: i18n/common.json
+msgid "Delete"
+msgstr "削除"
+
+#: i18n/common.json
+msgid "Rename"
+msgstr "名前の変更"
+
+#: i18n/common.json
+msgid "Edit"
+msgstr "編集"
+
+#: i18n/common.json
+msgid "Clear"
+msgstr "クリア"
+
+#: i18n/common.json
+msgid "Select All"
+msgstr "すべて選択"
+
+#: i18n/common.json
+msgid "Cut"
+msgstr "切り取り"
+
+#: i18n/common.json
+msgid "Copy"
+msgstr "コピー"
+
+#: i18n/common.json
+msgid "Paste"
+msgstr "貼り付け"
+
+#: i18n/common.json
+msgid "Undo"
+msgstr "元に戻す"
+
+#: i18n/common.json
+msgid "Redo"
+msgstr "やり直す"
+
+#: i18n/common.json
+msgid "Find"
+msgstr "検索"
+
+#: i18n/common.json
+msgid "Refresh"
+msgstr "更新"
+
+#: i18n/common.json
+msgid "Previous"
+msgstr "前へ"
+
+#: i18n/common.json
+msgid "Help"
+msgstr "ヘルプ"
+
+#: i18n/common.json
+msgid "&File"
+msgstr "ファイル(&F)"
+
+#: i18n/common.json
+msgid "&Edit"
+msgstr "編集(&E)"
+
+#: i18n/common.json
+msgid "&View"
+msgstr "表示(&V)"
+
+#: i18n/common.json
+msgid "&Tools"
+msgstr "ツール(&T)"
+
+#: i18n/common.json
+msgid "&Help"
+msgstr "ヘルプ(&H)"
+
+#: i18n/common.json
+msgid "Question"
+msgstr "確認"
