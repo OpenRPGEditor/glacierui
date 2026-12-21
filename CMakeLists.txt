@@ -24,6 +24,7 @@ add_library(glacier_ui STATIC
   src/core/SystemFonts.cpp
   src/core/Image.cpp
   src/core/Object.cpp
+  src/core/Process.cpp
   src/core/Resource.cpp
   src/core/Settings.cpp
   src/core/SettingsManager.cpp
@@ -87,6 +88,7 @@ add_library(glacier_ui STATIC
 add_library(Glacier::UI ALIAS glacier_ui)
 
 target_include_directories(glacier_ui
+  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
@@ -103,6 +105,13 @@ endif()
 find_package(PkgConfig REQUIRED)
 include(vendor/Dependencies.cmake)
 include(src/render/Renderers.cmake)
+
+if(WIN32)
+  target_sources(glacier_ui PRIVATE src/platform/windows/Process.cpp)
+else()
+  target_sources(glacier_ui PRIVATE src/platform/posix/Process.cpp)
+endif()
+
 if(WIN32)
   target_sources(glacier_ui PRIVATE src/platform/windows/Clipboard.cpp)
 elseif(GLACIER_WITH_SDL3)
@@ -154,6 +163,12 @@ endif()
 
 if(GLACIER_BUILD_TESTS)
   enable_testing()
+
+  add_executable(glacier_process_tests tests/test_process.cpp)
+  target_link_libraries(glacier_process_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_process COMMAND glacier_process_tests)
+  set_tests_properties(glacier_process PROPERTIES TIMEOUT 20 ENVIRONMENT "GLACIER_PROCESS_REMOVE_ME=parent")
+
   # The existing test executables use assertions for both setup and checks.
   if(MSVC)
     set(GLACIER_ASSERTIONS /UNDEBUG)
