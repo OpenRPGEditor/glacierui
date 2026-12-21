@@ -110,7 +110,7 @@ bool TreeView::handleScrollBarEvent(const render::InputEvent& event) {
   }
 
   const auto g = geometry();
-  if (m_columns.handle({g.x + 2, g.y, g.width - 4, headerHeight()}, columnCount(), event)) {
+  if (m_columns.handle({g.x + 2, g.y, g.width - 4, g.height}, m_headers.empty() ? 0.f : headerHeight(), columnCount(), event)) {
     return true;
   }
 

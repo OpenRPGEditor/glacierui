@@ -96,6 +96,15 @@ public:
     return m_columns.resizable();
   }
 
+  // Pass std::nullopt to follow changes to the application preference.
+  void setColumnResizeArea(std::optional<ColumnResizeArea> area) {
+    m_columns.setResizeArea(area);
+  }
+
+  [[nodiscard]] ColumnResizeArea columnResizeArea() const {
+    return m_columns.resizeArea();
+  }
+
   [[nodiscard]] int columnCount() const noexcept {
     return m_headers.empty() ? 1 : static_cast<int>(m_headers.size());
   }

@@ -1,12 +1,27 @@
 #pragma once
 
-#include "glacier/util/Utilities.hpp"
+#include "glacier/core/Transition.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/core/GripStyle.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include <cmath>
+#include <cstdint>
+#include <optional>
 #include <vector>
 
-namespace glacier::detail {
+namespace glacier {
+enum class ColumnResizeArea : std::uint8_t {
+  FullHeight,
+  HeaderOnly,
+};
+
+namespace detail {
+inline ColumnResizeArea& columnResizeDefault() noexcept {
+  static auto area = ColumnResizeArea::FullHeight;
+  return area;
+}
+
 class ViewColumns {
 public:
   void setWidth(int column, float value) {
@@ -21,11 +36,11 @@ public:
     ensure(column).alignment = alignment == Alignment::Stretch ? Alignment::Leading : alignment;
   }
 
-  Alignment alignment(int column) const noexcept {
+  [[nodiscard]] Alignment alignment(int column) const noexcept {
     return column >= 0 && column < int(m_columns.size()) ? m_columns[column].alignment : Alignment::Leading;
   }
 
-  float width(int column, int count, float available) const noexcept {
+  [[nodiscard]] float width(int column, int count, float available) const noexcept {
     if (column < 0 || column >= count || available <= 0) {
       return 0;
     }
@@ -40,12 +55,12 @@ public:
     }
 
     // Preserve a usable strip for stretch columns even in a narrow dock.
-    const float limit = available - flexible * util::min(24.f, available / count);
+    const float limit = available - static_cast<float>(flexible) * util::min(24.f, available / static_cast<float>(count));
     if (column < int(m_columns.size()) && m_columns[column].width > 0) {
       return m_columns[column].width * util::min(1.f, limit / fixed);
     }
 
-    return (available - util::min(limit, fixed)) / util::max(1, flexible);
+    return (available - util::min(limit, fixed)) / static_cast<float>(util::max(1, flexible));
   }
 
   void setResizable(bool on) {
@@ -53,8 +68,19 @@ public:
     cancel();
   }
 
-  bool resizable() const {
+  [[nodiscard]] bool resizable() const {
     return m_enabled;
+  }
+
+  void setResizeArea(std::optional<ColumnResizeArea> area) {
+    if (m_area != area) {
+      m_area = area;
+      cancel();
+    }
+  }
+
+  [[nodiscard]] ColumnResizeArea resizeArea() const {
+    return m_area.value_or(columnResizeDefault());
   }
 
   void paintDivider(render::Renderer& renderer, const Theme& theme, int column, float x, Rect bounds, Color border) {
@@ -81,9 +107,13 @@ public:
     resize(column, measure(column));
   }
 
-  bool handle(Rect header, int count, const render::InputEvent& event) {
+  bool handle(Rect bounds, float headerHeight, int count, const render::InputEvent& event) {
     using enum render::InputEventType;
-    if (!m_enabled || header.height <= 0 || count < 2 || event.type == FocusLost || event.type == KeyEscape) {
+    if (resizeArea() == ColumnResizeArea::HeaderOnly) {
+      bounds.height = util::min(bounds.height, headerHeight);
+    }
+
+    if (!m_enabled || bounds.height <= 0 || bounds.width <= 0 || count < 2 || event.type == FocusLost || event.type == KeyEscape) {
       cancel();
       return false;
     }
@@ -92,10 +122,16 @@ public:
       m_hover = -1;
     }
 
-    if (m_drag >= 0 && (event.type == MouseMove || event.type == MouseUp)) {
+    if (m_drag >= count - 1 || (event.type == MouseMove && event.leftButtonHeld == false)) {
+      m_drag = -1;
+    }
+
+    const Vec2 point{event.x, event.y};
+    if (m_drag >= 0 && (event.type == MouseMove || (event.type == MouseUp && event.button == 1))) {
       resize(m_drag, m_startWidth + event.x - m_press);
       if (event.type == MouseUp) {
         m_drag = -1;
+        m_hover = dividerAt(bounds, count, point);
       }
 
       return true;
@@ -105,51 +141,58 @@ public:
       return false;
     }
 
-    m_hover = -1;
-    if (!header.contains({event.x, event.y})) {
+    m_hover = dividerAt(bounds, count, point);
+    if (m_hover < 0 || event.type != MouseDown || event.button != 1) {
       return false;
     }
 
-    float x = header.x;
-    for (int i = 0; i + 1 < count; ++i) {
-      const float left = width(i, count, header.width);
-      x += left;
-      if (std::abs(event.x - x) > 4) {
-        continue;
+    const int column = m_hover;
+    m_startWidth = width(column, count, bounds.width);
+    m_pair = m_startWidth + width(column + 1, count, bounds.width);
+    // Keep one stretch column when the last flexible pair is resized.
+    int flexible = 0;
+    for (int i = 0; i < count; ++i) {
+      if (i >= int(m_columns.size()) || m_columns[i].width == 0.f) {
+        ++flexible;
       }
-
-      m_hover = i;
-      if (event.type == MouseDown && event.button == 1) {
-        m_pair = left + width(i + 1, count, header.width);
-        // Keep one stretch column when the last flexible pair is resized.
-        int flexible = 0;
-        for (int j = 0; j < count; ++j) {
-          if (j >= int(m_columns.size()) || !m_columns[j].width) {
-            ++flexible;
-          }
-        }
-
-        const bool flexLeft = !ensure(i).width;
-        const bool flexRight = !ensure(i + 1).width;
-        m_stretch = flexible && flexible == int(flexLeft) + int(flexRight) ? (flexRight ? i + 1 : i) : -1;
-        m_press = event.x;
-        m_startWidth = left;
-        if (event.clicks >= 2) {
-          m_fit = i;
-        } else {
-          m_drag = i;
-        }
-
-        return true;
-      }
-
-      break;
     }
 
-    return false;
+    const bool flexLeft = ensure(column).width == 0.f;
+    const bool flexRight = ensure(column + 1).width == 0.f;
+    m_stretch = -1;
+    if (flexible > 0 && flexible == static_cast<int>(flexLeft) + static_cast<int>(flexRight)) {
+      m_stretch = flexRight ? column + 1 : column;
+    }
+
+    m_press = point.x;
+    if (event.clicks >= 2) {
+      m_fit = column;
+    } else {
+      m_drag = column;
+    }
+
+    return true;
   }
 
 private:
+  [[nodiscard]] int dividerAt(Rect bounds, int count, Vec2 point) const {
+    if (!bounds.contains(point)) {
+      return -1;
+    }
+
+    float x = bounds.x;
+    for (int i = 0; i + 1 < count; ++i) {
+      x += width(i, count, bounds.width);
+      if (std::abs(point.x - x) <= 4) {
+        return i;
+      }
+    }
+
+    return -1;
+  }
+
+  std::optional<ColumnResizeArea> m_area;
+
   struct Column {
     Transition<float> fade;
     float width{};
@@ -181,4 +224,13 @@ private:
   int m_stretch{-1};
   float m_pair{}, m_press{}, m_startWidth{};
 };
-} // namespace glacier::detail
+} // namespace detail
+
+inline void setDefaultColumnResizeArea(ColumnResizeArea area) noexcept {
+  detail::columnResizeDefault() = area;
+}
+
+[[nodiscard]] inline ColumnResizeArea defaultColumnResizeArea() noexcept {
+  return detail::columnResizeDefault();
+}
+} // namespace glacier
