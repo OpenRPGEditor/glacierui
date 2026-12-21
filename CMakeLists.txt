@@ -164,6 +164,10 @@ endif()
 if(GLACIER_BUILD_TESTS)
   enable_testing()
 
+  add_executable(glacier_disclosure_tests tests/test_disclosure.cpp)
+  target_link_libraries(glacier_disclosure_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_disclosure COMMAND glacier_disclosure_tests)
+
   add_executable(glacier_process_tests tests/test_process.cpp)
   target_link_libraries(glacier_process_tests PRIVATE glacier_ui)
   add_test(NAME glacier_process COMMAND glacier_process_tests)
