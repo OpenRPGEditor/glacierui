@@ -44,7 +44,7 @@ bool TableView::handleScrollBarEvent(const render::InputEvent& event) {
   }
 
   const auto g = geometry();
-  if (m_columns.handle({g.x, g.y, g.width, headerHeight()}, columnCount(), event)) {
+  if (m_columns.handle(g, headerHeight(), columnCount(), event)) {
     return true;
   }
 
