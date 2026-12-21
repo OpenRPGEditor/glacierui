@@ -136,8 +136,42 @@ void TableView::setCellRuns(int row, int column, std::vector<TextRun> runs) {
   item.runs[column] = std::move(runs);
 }
 
+bool TableView::selectAll() {
+  if (!m_multiSelection || !isEnabled() || !isVisible()) {
+    return false;
+  }
+
+  int row = m_selectedRow;
+  if (!isRowEnabled(row)) {
+    row = 0;
+    while (row < rowCount() && !isRowEnabled(row)) {
+      ++row;
+    }
+
+    if (row == rowCount()) {
+      return false;
+    }
+  }
+
+  setSelectionRange(0, rowCount() - 1);
+  setActiveRow(row);
+  return true;
+}
+
 void TableView::setSelectedRow(int row) {
-  if ((row == -1 || isRowEnabled(row)) && m_selectedRow != row) {
+  if (row != -1 && !isRowEnabled(row)) {
+    return;
+  }
+
+  if (m_multiSelection) {
+    setSelectionRange(-1, -1);
+  }
+
+  setActiveRow(row);
+}
+
+void TableView::setActiveRow(int row) {
+  if (m_selectedRow != row) {
     scrollToRow(row);
     m_selectedRow = row;
     rowSelected.emit(m_selectedRow);

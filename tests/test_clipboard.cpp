@@ -1,4 +1,6 @@
 #include "glacier/core/ClipboardManager.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
 #include <cassert>
 #include <cstring>
 #include <SDL3/SDL.h>
@@ -52,5 +54,19 @@ int main() {
   assert(!clipboard.set({""}, "bad"));
   assert(!clipboard.setText(std::string("a\0b", 3)));
   assert(clipboard.text() == "Clipboard • සිංහල");
+  using enum glacier::render::InputEventType;
+  glacier::LineEdit line("Résumé");
+  line.setFocused(true);
+  assert(line.handleEvent({.type = KeySelectAll}) && line.handleEvent({.type = KeyCut}));
+  assert(line.text().empty() && clipboard.text() == "Résumé");
+  glacier::ScriptEditor script;
+  script.setText("First\r\nSecond");
+  script.setFocused(true);
+  assert(script.handleEvent({.type = KeySelectAll}) && script.handleEvent({.type = KeyCopy}));
+  assert(line.handleEvent({.type = KeyPaste}) && line.text() == "First Second");
+  assert(script.handleEvent({.type = KeyPaste}) && script.text() == "First\r\nSecond");
+  line.setReadOnly(true);
+  assert(line.handleEvent({.type = KeySelectAll}) && line.handleEvent({.type = KeyCopy}));
+  assert(line.handleEvent({.type = KeyCut}) && line.text() == "First Second" && clipboard.text() == "First Second");
   SDL_Quit();
 }

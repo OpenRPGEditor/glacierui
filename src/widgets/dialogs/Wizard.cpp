@@ -3,7 +3,6 @@
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
-#include "glacier/widgets/input/LineEdit.hpp"
 
 #include <algorithm>
 
@@ -241,27 +240,7 @@ bool Wizard::dispatchPage(const render::InputEvent& event) {
     }
   }
 
-  auto* edit = dynamic_cast<LineEdit*>(focus.current());
-  if (!edit || edit->isReadOnly()) {
-    return false;
-  }
-
-  auto value = std::string(edit->text());
-  if (event.type == TextInput) {
-    value += event.text;
-  } else if (event.type == KeyBackspace && !value.empty()) {
-    auto pos = value.size() - 1;
-    while (pos && (static_cast<unsigned char>(value[pos]) & 0xc0) == 0x80) {
-      --pos;
-    }
-
-    value.resize(pos);
-  } else {
-    return false;
-  }
-
-  edit->setText(std::move(value));
-  return true;
+  return false;
 }
 
 void Wizard::handle(const render::InputEvent& event, Rect viewport) {

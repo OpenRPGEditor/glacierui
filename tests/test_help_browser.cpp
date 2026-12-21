@@ -33,6 +33,13 @@ int main() {
   help.open();
   draw();
   assert(help.currentPage() == "start");
+  help.handle({.type = TextInput, .text = "discard"}, viewport);
+  key(KeySelectAll);
+  help.handle({.type = TextInput, .text = "BUDDIES"}, viewport);
+  key(KeyEnter);
+  draw();
+  assert(help.currentPage() == "connections" && help.currentSection() == "buddies");
+  key(KeyLeft);
   search("BUDDIES");
   assert(help.currentPage() == "connections" && help.currentSection() == "buddies");
   search("another developer");

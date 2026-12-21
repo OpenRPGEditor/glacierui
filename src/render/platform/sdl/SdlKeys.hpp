@@ -40,13 +40,14 @@ inline bool decodeKeyDown(const SDL_KeyboardEvent& key, InputEvent& out) {
 
     out.type = InputEventType::KeyFindNext;
     break;
+  case SDLK_A:
   case SDLK_F:
   case SDLK_O:
     if (!out.control || out.shift || (key.mod & SDL_KMOD_ALT) || key.repeat) {
       return false;
     }
 
-    out.type = key.key == SDLK_F ? InputEventType::KeyFind : InputEventType::KeyOpen;
+    out.type = key.key == SDLK_A ? InputEventType::KeySelectAll : key.key == SDLK_F ? InputEventType::KeyFind : InputEventType::KeyOpen;
     break;
   case SDLK_C:
   case SDLK_X:

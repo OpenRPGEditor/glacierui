@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "TextSelection.hpp"
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -114,19 +115,6 @@ std::pair<size_t, Color> markdownSpan(std::string_view line, size_t start, const
   const auto next = line.find_first_of("[]`*_", start + 1);
   return {next == line.npos ? line.size() : next, p.textPrimary};
 }
-
-size_t advance(std::string_view text, size_t pos, int direction) {
-  do {
-    if (direction < 0 && pos > 0) {
-      --pos;
-    } else if (direction > 0 && pos < text.size()) {
-      ++pos;
-    } else {
-      break;
-    }
-  } while (pos < text.size() && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80);
-  return pos;
-}
 } // namespace
 
 ScriptEditor::ScriptEditor(Widget* parent)
@@ -158,8 +146,23 @@ void ScriptEditor::setText(std::string text) {
   textChanged.emit(m_text);
 }
 
+void ScriptEditor::selectAll() {
+  m_anchor = 0;
+  m_cursor = m_text.size();
+  reveal();
+}
+
+std::string_view ScriptEditor::selectedText() const noexcept {
+  return detail::selectedText(m_text, m_cursor, m_anchor);
+}
+
 void ScriptEditor::replaceSelection(std::string_view text) {
   auto start = util::min(m_anchor, m_cursor);
+  if (selectedText() == text) {
+    m_anchor = m_cursor = start + text.size();
+    return;
+  }
+
   m_text.replace(start, util::max(m_anchor, m_cursor) - start, text);
   m_anchor = m_cursor = start + text.size();
   indexLines();
@@ -215,7 +218,7 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
     const float target = event.x - geometry().x - m_gutter + m_scroll;
     size_t pos = 0;
     while (pos < content.size()) {
-      const auto next = advance(content, pos, 1);
+      const auto next = detail::advanceText(content, pos, true);
       if (measureDefaultText(content.substr(0, next)).width > target) {
         break;
       }
@@ -227,30 +230,23 @@ bool ScriptEditor::handleEvent(const render::InputEvent& event) {
   } else if (!isFocused()) {
     return false;
   } else {
+    if (detail::editText(event, m_text, m_cursor, m_anchor, false, [&](std::string_view text) {
+          replaceSelection(text);
+        })) {
+      reveal();
+      return true;
+    }
+
     const auto current = row();
     switch (event.type) {
     case MouseWheel:
       m_first = static_cast<size_t>(util::clamp(int(m_first) - int(event.y * 3), 0, int(m_lines.size() - 1)));
       return true;
-    case TextInput:
-      replaceSelection(event.text);
-      break;
     case KeyEnter:
       replaceSelection("\n");
       break;
     case KeyTab:
       replaceSelection(std::string(m_language.indentation, ' '));
-      break;
-    case KeyBackspace:
-      if (m_anchor == m_cursor) {
-        m_anchor = advance(m_text, m_cursor, -1);
-      }
-
-      replaceSelection("");
-      break;
-    case KeyLeft:
-    case KeyRight:
-      m_cursor = advance(m_text, m_cursor, event.type == KeyLeft ? -1 : 1);
       break;
     case KeyHome:
       m_cursor = m_lines[current];
@@ -310,10 +306,12 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
       return x + r.measureText(content.substr(0, pos - m_lines[i])).width;
     };
 
-    const auto left = offset(util::min(m_cursor, m_anchor));
-    const auto right = offset(util::max(m_cursor, m_anchor));
+    const auto [first, last] = std::minmax(m_cursor, m_anchor);
+    const auto left = offset(first);
+    const bool newline = i + 1 < m_lines.size() && first < m_lines[i + 1] && last >= m_lines[i + 1];
+    const auto right = offset(last) + (newline ? r.measureText(" ").width : 0.f);
     if (right > left) {
-      r.drawRectFilled({left, y, right - left, m_height}, p.surfaceActive);
+      r.drawRectFilled({left, y, right - left, m_height}, p.systemColors ? p.accent : p.surfaceActive);
     }
 
     if (isFocused() && i == row()) {
@@ -359,7 +357,18 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
       }
 
       const auto token = content.substr(start, end - start);
+      const bool selected = p.systemColors && first != last && m_lines[i] + start < last && m_lines[i] + end > first;
+      if (selected && m_lines[i] + start >= first && m_lines[i] + end <= last) {
+        color = p.accentText;
+      }
+
       r.drawText({x, y}, token, color);
+      if (selected && (m_lines[i] + start < first || m_lines[i] + end > last)) {
+        r.pushClipRect({left, y, right - left, m_height});
+        r.drawText({x, y}, token, p.accentText);
+        r.popClipRect();
+      }
+
       x += r.measureText(token).width;
       start = end;
     }

@@ -118,13 +118,14 @@ struct Win32 final : Surface {
 
         e.type = KeyFindNext;
         break;
+      case 'A':
       case 'F':
       case 'O':
         if (!e.control || e.shift || GetKeyState(VK_MENU) < 0 || (lp & (1L << 30))) {
           return DefWindowProcW(h, msg, wp, lp);
         }
 
-        e.type = wp == 'F' ? KeyFind : KeyOpen;
+        e.type = wp == 'A' ? KeySelectAll : wp == 'F' ? KeyFind : KeyOpen;
         break;
       case 'C':
       case 'X':

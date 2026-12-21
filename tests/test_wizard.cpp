@@ -104,6 +104,10 @@ int main() {
   wizard.handle({.type = TextInput, .text = "A界"}, viewport);
   key(KeyBackspace);
   check(edit->text() == "A");
+  key(KeySelectAll);
+  check(edit->selectedText() == "A");
+  wizard.handle({.type = TextInput, .text = "B"}, viewport);
+  check(edit->text() == "B");
   key(KeyTab);
   check(wizard.backButton().isFocused());
   check(!wizard.next() && accepted == 0);

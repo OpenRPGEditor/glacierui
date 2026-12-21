@@ -48,7 +48,6 @@ private:
   int m_index = -1;
   int m_filter = 0;
   Focus m_focus = Focus::Name;
-  bool m_replace = false;
   Vec2 m_pointer{};
   DialogButtonBox m_footer;
   LineEdit* m_path;

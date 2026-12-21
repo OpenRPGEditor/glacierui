@@ -208,6 +208,11 @@ LayoutEditor::LayoutEditor(Widget* parent)
   });
 
   m_filter.setPlaceholderText(tr("Filter widgets"));
+  m_filter.textChanged.connect([this](std::string_view) {
+    m_scroll = 0;
+    arrangePalette(m_paletteArea);
+  });
+
   m_paletteButton = button(trKey("Widgets"), [this] {
     setGeometry(geometry());
   });
@@ -543,6 +548,7 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
   if (event.type == MouseDown) {
     m_filter.setFocused(m_filter.geometry().contains(point));
     if (m_filter.isFocused()) {
+      m_filter.deselect();
       m_source->setFocused(false);
       for (auto* button : m_buttons) {
         button->setFocused(false);
@@ -558,22 +564,11 @@ bool LayoutEditor::paletteEvent(const render::InputEvent& event) {
       return true;
     }
 
-    std::string text(m_filter.text());
-    if (event.type == TextInput && text.size() < 128) {
-      text += event.text;
-    } else if (event.type == KeyBackspace && !text.empty()) {
-      size_t start = text.size() - 1;
-      while (start && (static_cast<unsigned char>(text[start]) & 0xc0) == 0x80) {
-        --start;
-      }
-
-      text.erase(start);
+    if ((event.type == TextInput || event.type == KeyPaste) && m_filter.text().size() - m_filter.selectedText().size() >= 128) {
+      return true;
     }
 
-    if (text != m_filter.text()) {
-      m_filter.setText(std::move(text));
-      m_scroll = 0;
-      arrangePalette(m_paletteArea);
+    if (m_filter.handleEvent(event)) {
       return true;
     }
   }
