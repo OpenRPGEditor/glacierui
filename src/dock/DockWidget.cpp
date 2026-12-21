@@ -1,5 +1,10 @@
 #include "glacier/dock/DockWidget.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 
 namespace glacier::dock {
 
@@ -37,10 +42,14 @@ Rect DockWidget::minimizeButtonRect(const Rect& bounds) const noexcept {
   return {header.right() - 48.f, header.y, 24.f, header.height};
 }
 
+void DockWidget::setContentMargins(Margins margins) noexcept {
+  m_contentMargins = {.left = util::max(0.0F, margins.left), .top = util::max(0.0F, margins.top), .right = util::max(0.0F, margins.right), .bottom = util::max(0.0F, margins.bottom)};
+}
+
 Rect DockWidget::contentRectFor(const Rect& bounds) const noexcept {
   const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
   (void)header;
-  return util::rectInset(body, Margins::uniform(StyleMetrics{}.framePaddingY));
+  return util::rectInset(body, m_contentMargins);
 }
 
 void DockWidget::renderInBounds(render::Renderer& renderer, const Theme& theme, const Rect& bounds, bool drawWindowFrame) {

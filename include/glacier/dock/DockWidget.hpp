@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 #include <cstdint>
@@ -47,6 +49,13 @@ public:
 
   [[nodiscard]] Widget* contentWidget() const noexcept {
     return m_content;
+  }
+
+  // Insets are physical edges of the dock body below the header.
+  void setContentMargins(Margins margins) noexcept;
+
+  [[nodiscard]] Margins contentMargins() const noexcept {
+    return m_contentMargins;
   }
 
   [[nodiscard]] DockArea area() const noexcept {
@@ -98,6 +107,7 @@ private:
   Widget* m_content = nullptr;
   DockArea m_area = DockArea::Left;
   DockArea m_allowedAreas = DockArea::AllAreas;
+  Margins m_contentMargins{Margins::uniform(StyleMetrics{}.framePaddingY)};
   Rect m_floatingBounds{120.0f, 120.0f, 340.0f, 280.0f};
 };
 
