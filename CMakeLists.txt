@@ -19,6 +19,7 @@ add_library(glacier_ui STATIC
   src/core/LineDiff.cpp
   src/core/ClipboardManager.cpp
   src/core/Cursor.cpp
+  src/core/Keyboard.cpp
   src/core/DiagnosticBag.cpp
   src/core/Font.cpp
   src/core/SystemFonts.cpp
@@ -341,6 +342,14 @@ if(GLACIER_BUILD_TESTS AND (GLACIER_HAVE_OPENGL OR GLACIER_HAVE_VULKAN OR WIN32 
 endif()
 
 if(GLACIER_BUILD_TESTS)
+  add_executable(glacier_function_key_tests tests/test_function_keys.cpp)
+  target_include_directories(glacier_function_key_tests PRIVATE src)
+  target_link_libraries(glacier_function_key_tests PRIVATE glacier_ui)
+  if(GLACIER_WITH_SDL3)
+    target_link_libraries(glacier_function_key_tests PRIVATE SDL3::SDL3)
+  endif()
+  add_test(NAME glacier_function_keys COMMAND glacier_function_key_tests)
+
   add_executable(glacier_script_completion_tests tests/test_script_completion.cpp)
   target_link_libraries(glacier_script_completion_tests PRIVATE glacier_ui)
   add_test(NAME glacier_script_completion COMMAND glacier_script_completion_tests)
@@ -373,6 +382,7 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_layout_properties_tests PRIVATE glacier_ui)
   add_test(NAME glacier_layout_properties COMMAND glacier_layout_properties_tests)
   add_executable(glacier_layout_editor_tests tests/test_layout_editor.cpp)
+  target_include_directories(glacier_layout_editor_tests PRIVATE src)
   target_link_libraries(glacier_layout_editor_tests PRIVATE glacier_ui)
   target_compile_options(glacier_layout_editor_tests PRIVATE ${GLACIER_ASSERTIONS})
   add_test(NAME glacier_layout_editor COMMAND glacier_layout_editor_tests)

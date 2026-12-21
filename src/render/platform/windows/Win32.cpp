@@ -1,10 +1,13 @@
-#include "../Shortcut.hpp"
-#include "../Surface.hpp"
 #include "glacier/core/Image.hpp"
-#include "Win32Cursor.hpp"
-#include <minwindef.h>
+#include "glacier/core/Keyboard.hpp"
+#include "render/platform/ShortcutPriv.hpp"
+#include "render/platform/Surface.hpp"
+#include "render/platform/windows/Win32Cursor.hpp"
 #include <windows.h>
 #include <windowsx.h>
+
+#include <basetsd.h>
+#include <minwindef.h>
 #include <winuser.h>
 
 namespace glacier::render {
@@ -14,6 +17,156 @@ std::wstring wide(const char* text) {
   std::wstring result(n, L'\0');
   MultiByteToWideChar(CP_UTF8, 0, text, -1, result.data(), n);
   return result;
+}
+
+Key keyCode(WPARAM code) {
+  if (code >= VK_F1 && code <= VK_F24) {
+    return functionKey(static_cast<unsigned>(1 + code - VK_F1));
+  }
+
+  switch (code) {
+  case VK_BACK:
+    return Key::Backspace;
+  case VK_ESCAPE:
+    return Key::Escape;
+  case VK_RETURN:
+    return Key::Enter;
+  case VK_TAB:
+    return Key::Tab;
+  case VK_LEFT:
+    return Key::Left;
+  case VK_RIGHT:
+    return Key::Right;
+  case VK_UP:
+    return Key::Up;
+  case VK_DOWN:
+    return Key::Down;
+  case VK_HOME:
+    return Key::Home;
+  case VK_END:
+    return Key::End;
+  case VK_DELETE:
+    return Key::Delete;
+  case VK_APPS:
+    return Key::Menu;
+  case VK_PRIOR:
+    return Key::PageUp;
+  case VK_NEXT:
+    return Key::PageDown;
+  case VK_INSERT:
+    return Key::Insert;
+  default: {
+    const UINT symbol = MapVirtualKeyExW(static_cast<UINT>(code), MAPVK_VK_TO_CHAR, GetKeyboardLayout(0));
+    // The high bit marks a dead key. Leave its composition to WM_CHAR.
+    return (symbol & 0x80000000U) != 0 ? Key::Unknown : characterKey(symbol);
+  }
+  }
+}
+
+Key keyPosition(ULONG_PTR flags, Key logical) {
+  if ((flags & (ULONG_PTR{1} << 24U)) != 0) {
+    return logical;
+  }
+
+  // Scan code set 1 assigns the same positions across keyboard layouts.
+  switch ((flags >> 16U) & 0xffU) {
+  case 0x02:
+    return Key::Digit1;
+  case 0x03:
+    return Key::Digit2;
+  case 0x04:
+    return Key::Digit3;
+  case 0x05:
+    return Key::Digit4;
+  case 0x06:
+    return Key::Digit5;
+  case 0x07:
+    return Key::Digit6;
+  case 0x08:
+    return Key::Digit7;
+  case 0x09:
+    return Key::Digit8;
+  case 0x0a:
+    return Key::Digit9;
+  case 0x0b:
+    return Key::Digit0;
+  case 0x0c:
+    return Key::Minus;
+  case 0x0d:
+    return Key::Equal;
+  case 0x10:
+    return Key::Q;
+  case 0x11:
+    return Key::W;
+  case 0x12:
+    return Key::E;
+  case 0x13:
+    return Key::R;
+  case 0x14:
+    return Key::T;
+  case 0x15:
+    return Key::Y;
+  case 0x16:
+    return Key::U;
+  case 0x17:
+    return Key::I;
+  case 0x18:
+    return Key::O;
+  case 0x19:
+    return Key::P;
+  case 0x1a:
+    return Key::LeftBracket;
+  case 0x1b:
+    return Key::RightBracket;
+  case 0x1e:
+    return Key::A;
+  case 0x1f:
+    return Key::S;
+  case 0x20:
+    return Key::D;
+  case 0x21:
+    return Key::F;
+  case 0x22:
+    return Key::G;
+  case 0x23:
+    return Key::H;
+  case 0x24:
+    return Key::J;
+  case 0x25:
+    return Key::K;
+  case 0x26:
+    return Key::L;
+  case 0x27:
+    return Key::Semicolon;
+  case 0x28:
+    return Key::Apostrophe;
+  case 0x29:
+    return Key::Grave;
+  case 0x2b:
+    return Key::Backslash;
+  case 0x2c:
+    return Key::Z;
+  case 0x2d:
+    return Key::X;
+  case 0x2e:
+    return Key::C;
+  case 0x2f:
+    return Key::V;
+  case 0x30:
+    return Key::B;
+  case 0x31:
+    return Key::N;
+  case 0x32:
+    return Key::M;
+  case 0x33:
+    return Key::Comma;
+  case 0x34:
+    return Key::Period;
+  case 0x35:
+    return Key::Slash;
+  default:
+    return logical;
+  }
 }
 
 struct Win32 final : Surface {
@@ -96,101 +249,26 @@ struct Win32 final : Surface {
       e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
       break;
-    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+      if (wp != VK_F10 || (static_cast<ULONG_PTR>(lp) & (ULONG_PTR{1} << 29U)) != 0) {
+        return DefWindowProcW(h, msg, wp, lp);
+      }
+
+      [[fallthrough]];
+    case WM_KEYDOWN: {
       e.alt = GetKeyState(VK_MENU) < 0;
       e.shift = GetKeyState(VK_SHIFT) < 0;
       e.control = GetKeyState(VK_CONTROL) < 0;
-      if (!(lp & (1L << 30)) && !(GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) && decodeCharacterShortcut(e, static_cast<unsigned>(wp))) {
-        break;
-      }
-
-      switch (wp) {
-      case 'N':
-      case 'S':
-        if (!e.control || (wp == 'N' && e.shift) || GetKeyState(VK_MENU) < 0 || (lp & (1L << 30))) {
-          return DefWindowProcW(h, msg, wp, lp);
-        }
-
-        e.type = wp == 'N' ? KeyNew : KeySave;
-        break;
-      case VK_F3:
-        if (e.control || GetKeyState(VK_MENU) < 0) {
-          return DefWindowProcW(h, msg, wp, lp);
-        }
-
-        e.type = KeyFindNext;
-        break;
-      case 'A':
-      case 'F':
-      case 'O':
-        if (!e.control || e.shift || GetKeyState(VK_MENU) < 0 || (lp & (1L << 30))) {
-          return DefWindowProcW(h, msg, wp, lp);
-        }
-
-        e.type = wp == 'A' ? KeySelectAll : wp == 'F' ? KeyFind : KeyOpen;
-        break;
-      case 'C':
-      case 'X':
-      case 'V':
-        if (!e.control || e.shift || (GetKeyState(VK_MENU) < 0)) {
-          return DefWindowProcW(h, msg, wp, lp);
-        }
-
-        e.type = wp == 'C' ? KeyCopy : wp == 'X' ? KeyCut : KeyPaste;
-        break;
-      case 'Z':
-      case 'Y':
-        if (!e.control || GetKeyState(VK_MENU) < 0 || (wp == 'Y' && e.shift)) {
-          return DefWindowProcW(h, msg, wp, lp);
-        }
-
-        e.type = wp == 'Y' || e.shift ? KeyRedo : KeyUndo;
-        break;
-      case VK_APPS:
-      case VK_F10:
-        e.type = KeyMenu;
-        break;
-      case VK_HOME:
-        e.type = KeyHome;
-        break;
-      case VK_END:
-        e.type = KeyEnd;
-        break;
-      case VK_UP:
-        e.type = KeyUp;
-        break;
-      case VK_DOWN:
-        e.type = KeyDown;
-        break;
-      case VK_LEFT:
-        e.type = KeyLeft;
-        break;
-      case VK_RIGHT:
-        e.type = KeyRight;
-        break;
-      case VK_TAB:
-        e.type = KeyTab;
-        break;
-      case VK_SPACE:
-        e.type = KeySpace;
-        break;
-      case VK_RETURN:
-        e.type = KeyEnter;
-        break;
-      case VK_DELETE:
-        e.type = KeyDelete;
-        break;
-      case VK_BACK:
-        e.type = KeyBackspace;
-        break;
-      case VK_ESCAPE:
-        e.type = KeyEscape;
-        break;
-      default:
+      e.meta = GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0;
+      e.altGr = e.control && GetKeyState(VK_RMENU) < 0;
+      const auto flags = static_cast<ULONG_PTR>(lp);
+      const auto key = keyCode(wp);
+      if (!decodeKeyPress(e, key, keyPosition(flags, key), (flags & (ULONG_PTR{1} << 30U)) != 0)) {
         return DefWindowProcW(h, msg, wp, lp);
       }
 
       break;
+    }
     case WM_CHAR: {
       if (wp < 32) {
         return 0;

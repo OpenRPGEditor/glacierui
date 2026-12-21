@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Object.hpp"
 #include "glacier/core/Signal.hpp"
 
@@ -72,6 +73,10 @@ public:
 
   void setShortcut(std::string shortcut) {
     m_shortcut = std::move(shortcut);
+  }
+
+  void setShortcut(Key key, KeyModifier modifiers = KeyModifier::NoModifier) {
+    setShortcut(shortcutName(key, modifiers));
   }
 
   [[nodiscard]] bool isEnabled() const noexcept {

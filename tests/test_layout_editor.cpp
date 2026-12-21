@@ -1,4 +1,3 @@
-#include "../src/widgets/containers/ConnectionPath.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
@@ -8,9 +7,10 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
+#include "widgets/containers/ConnectionPath.hpp"
 
 #if GLACIER_WITH_SDL3
-#include "../src/render/platform/sdl/SdlKeys.hpp"
+#include "render/platform/sdl/SdlKeysPriv.hpp"
 #endif
 
 #include <cassert>
