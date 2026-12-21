@@ -45,6 +45,18 @@ public:
     return m_text;
   }
 
+  void selectAll();
+
+  void deselect() noexcept {
+    m_anchor = m_cursor;
+  }
+
+  [[nodiscard]] bool hasSelectedText() const noexcept {
+    return m_anchor != m_cursor;
+  }
+
+  [[nodiscard]] std::string_view selectedText() const noexcept;
+
   [[nodiscard]] size_t cursorPosition() const {
     return m_cursor;
   }

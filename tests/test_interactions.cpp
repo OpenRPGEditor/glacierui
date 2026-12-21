@@ -64,6 +64,64 @@ void wizardInput() {
   check(spin->value() == .5);
 }
 
+void selectAllInput() {
+  const glacier::render::InputEvent select{.type = KeySelectAll, .control = true};
+  glacier::LineEdit line("Aé界");
+  int changes = 0;
+  line.textChanged.connect([&](std::string_view) {
+    ++changes;
+  });
+
+  glacier::FocusChain focus(line);
+  check(!focus.handleEvent(select) && !line.handleEvent(select));
+  check(focus.handleEvent({.type = KeyTab}) && focus.handleEvent(select));
+  check(line.selectedText() == "Aé界" && changes == 0);
+  check(focus.handleEvent({.type = TextInput, .text = "new界"}) && line.text() == "new界" && changes == 1 && !line.hasSelectedText());
+  check(focus.handleEvent({.type = KeyLeft, .shift = true}) && line.selectedText() == "界");
+  check(focus.handleEvent({.type = KeyBackspace}) && line.text() == "new" && changes == 2);
+  check(focus.handleEvent(select) && focus.handleEvent({.type = KeyLeft}) && line.cursorPosition() == 0 && !line.hasSelectedText());
+  check(focus.handleEvent({.type = KeyDelete}) && line.text() == "ew");
+  check(focus.handleEvent(select) && focus.handleEvent({.type = KeyDelete}) && line.text().empty() && changes == 4);
+  check(focus.handleEvent(select) && !line.hasSelectedText() && changes == 4);
+  line.setText("Read only");
+  line.setReadOnly(true);
+  check(focus.handleEvent(select) && line.selectedText() == line.text());
+  focus.handleEvent({.type = TextInput, .text = "discarded"});
+  focus.handleEvent({.type = KeyBackspace});
+  check(line.text() == "Read only" && changes == 5);
+  focus.handleEvent({.type = FocusLost});
+  check(!line.isFocused() && !line.hasSelectedText() && !focus.handleEvent(select));
+  line.setFocused(true);
+  line.setEnabled(false);
+  check(!focus.handleEvent(select) && !line.handleEvent(select));
+
+  glacier::ScriptEditor script;
+  script.setGeometry({0, 0, 200, 80});
+  script.setText("A\n\n世界\n");
+  script.setFocused(true);
+  check(glacier::FocusChain(script).handleEvent(select) && script.selectedText() == script.text() && script.cursorLine() == 3);
+  check(script.handleEvent({.type = TextInput, .text = "α\nβ"}) && script.text() == "α\nβ" && !script.hasSelectedText());
+  check(script.handleEvent(select) && script.handleEvent({.type = KeyBackspace}) && script.text().empty());
+  script.setText("abc");
+  script.selectAll();
+  check(script.handleEvent({.type = KeyDelete}) && script.text().empty() && script.cursorPosition() == 0);
+  script.setFocused(false);
+  check(!script.handleEvent(select));
+
+  glacier::ListWidget list;
+  list.addItem("First");
+  list.addItem("Second");
+  list.setDummyRow(glacier::TableView::DummyRowMode::Click);
+  list.setFocused(true);
+  check(!glacier::FocusChain(list).handleEvent(select) && list.currentRow() == -1);
+  list.setMultiSelectionEnabled(true);
+  check(glacier::FocusChain(list).handleEvent(select) && list.currentRow() == 0 && list.isRowSelected(0) && list.isRowSelected(1) && !list.isRowSelected(2));
+  list.setCurrentRow(0);
+  check(list.isRowSelected(0) && !list.isRowSelected(1));
+  list.setMultiSelectionEnabled(false);
+  check(!list.selectAll());
+}
+
 void viewInput() {
   glacier::TableView table;
   table.setGeometry({0, 0, 220, 140});
@@ -77,7 +135,14 @@ void viewInput() {
   check(focus.handleEvent({.type = KeyDown}) && table.selectedRow() == 2);
   check(focus.handleEvent({.type = KeyUp}) && table.selectedRow() == 0);
   check(focus.handleEvent({.type = KeyEnd}) && table.selectedRow() == 48);
+  table.setMultiSelectionEnabled(true);
+  check(focus.handleEvent({.type = KeySelectAll}) && table.selectedRow() == 48);
+  for (int row = 0; row < table.rowCount(); ++row) {
+    check(table.isRowSelected(row) == table.isRowEnabled(row));
+  }
+
   check(focus.handleEvent({.type = KeyHome}));
+  check(table.isRowSelected(0) && !table.isRowSelected(48));
   check(table.handleWheel(-1, {42, 60}) && table.firstVisibleRow() > 0);
   check(table.handleScrollBarEvent({.type = MouseDown, .x = 216, .y = 36, .button = 1}));
   check(table.handleScrollBarEvent({.type = MouseMove, .x = 216, .y = 110, .leftButtonHeld = true}));
@@ -600,6 +665,7 @@ int main(int argc, char** argv) {
   spinInput(quantity);
   spinInput(ratio);
   wizardInput();
+  selectAllInput();
   viewInput();
   barInput();
   choiceInput();

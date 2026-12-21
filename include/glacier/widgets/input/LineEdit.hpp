@@ -21,6 +21,27 @@ public:
 
   void setText(std::string text);
 
+  void selectAll() noexcept {
+    m_anchor = 0;
+    m_cursor = m_text.size();
+  }
+
+  void deselect() noexcept {
+    m_anchor = m_cursor;
+  }
+
+  [[nodiscard]] bool hasSelectedText() const noexcept {
+    return m_anchor != m_cursor;
+  }
+
+  [[nodiscard]] std::string_view selectedText() const noexcept;
+
+  [[nodiscard]] size_t cursorPosition() const noexcept {
+    return m_cursor;
+  }
+
+  bool handleEvent(const render::InputEvent& event);
+
   [[nodiscard]] std::string_view placeholderText() const noexcept {
     return m_placeholder;
   }
@@ -45,8 +66,11 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  void replaceSelection(std::string_view text);
   std::string m_text;
   std::string m_placeholder;
+  size_t m_cursor = 0;
+  size_t m_anchor = 0;
   bool m_readOnly = false;
 };
 

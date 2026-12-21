@@ -105,13 +105,27 @@ public:
   [[nodiscard]] static Color readableRunColor(Color ink, Color background) noexcept;
   void setCellRuns(int row, int column, std::vector<TextRun> runs);
 
+  // Single-choice views remain single-choice unless the owner opts in.
+  void setMultiSelectionEnabled(bool enabled) noexcept {
+    m_multiSelection = enabled;
+    if (!enabled) {
+      setSelectionRange(-1, -1);
+    }
+  }
+
+  [[nodiscard]] bool isMultiSelectionEnabled() const noexcept {
+    return m_multiSelection;
+  }
+
+  bool selectAll();
+
   void setSelectionRange(int first, int last) noexcept {
     m_selectionFirst = first;
     m_selectionLast = last;
   }
 
   [[nodiscard]] bool isRowSelected(int row) const noexcept {
-    return row >= 0 && row < rowCount() && (row == m_selectedRow || (m_selectionFirst >= 0 && row >= m_selectionFirst && row <= m_selectionLast));
+    return row >= 0 && row < rowCount() && (!m_multiSelection || isRowEnabled(row)) && (row == m_selectedRow || (m_selectionFirst >= 0 && row >= m_selectionFirst && row <= m_selectionLast));
   }
 
   void addRow(std::vector<std::string> row, bool enabled = true) {
@@ -207,6 +221,8 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  void setActiveRow(int row);
+  bool m_multiSelection = false;
   DummyRowMode m_dummyMode = DummyRowMode::Disabled;
   std::string m_dummyCaption;
   bool m_headerVisible = true;

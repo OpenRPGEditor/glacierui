@@ -103,7 +103,11 @@ int main() {
     require(properties.handleEvent({.type = KeyEnter}));
   };
 
-  edit("width", "180");
+  click("width");
+  require(properties.handleEvent({.type = TextInput, .text = "7"}));
+  require(properties.handleEvent({.type = KeySelectAll}));
+  require(properties.handleEvent({.type = TextInput, .text = "180"}));
+  require(properties.handleEvent({.type = KeyEnter}));
   require(editor.preview().widget("box")->geometry().width == 180);
   const auto before = std::string(editor.source());
   edit("width", "-1");

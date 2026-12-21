@@ -149,6 +149,8 @@ int main() {
 
   // Filters control the listing. An explicitly typed existing file is still valid.
   open(OpenFile, {}, "json");
+  send(TextInput, "discard");
+  send(KeySelectAll);
   send(TextInput, "notes.txt");
   accept(root / "notes.txt");
 

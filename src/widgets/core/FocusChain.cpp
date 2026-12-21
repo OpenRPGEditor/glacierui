@@ -67,6 +67,12 @@ Widget* FocusChain::current() const {
 
 void FocusChain::select(Widget* next) {
   auto visit = [&](auto&& self, Widget* w) -> void {
+    if (w != next && w->isFocused()) {
+      if (auto* line = dynamic_cast<LineEdit*>(w)) {
+        line->deselect();
+      }
+    }
+
     w->setFocused(w == next);
     for (auto& child : w->children()) {
       if (auto* widget = dynamic_cast<Widget*>(child.get())) {
@@ -96,6 +102,14 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost) {
     auto items = controls();
     for (auto* item : items | std::views::reverse) {
+      if (key == FocusLost && item->isFocused()) {
+        if (auto* field = dynamic_cast<LineEdit*>(item)) {
+          field->handleEvent(event);
+        } else if (auto* script = dynamic_cast<ScriptEditor*>(item)) {
+          script->handleEvent(event);
+        }
+      }
+
       const auto route = [&](auto* spin) {
         if (!spin) {
           return false;
@@ -123,7 +137,8 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return false;
   }
 
-  if (key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
+  const bool editing = key == KeySelectAll || key == TextInput || key == KeyBackspace || key == KeyDelete || key == KeyCopy || key == KeyCut || key == KeyPaste;
+  if (!editing && key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
     return false;
   }
 
@@ -182,6 +197,12 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     }
 
     select(hit);
+    if (auto* line = dynamic_cast<LineEdit*>(hit)) {
+      line->handleEvent(event);
+    } else if (auto* script = dynamic_cast<ScriptEditor*>(hit)) {
+      script->handleEvent(event);
+    }
+
     return false;
   }
 
@@ -201,6 +222,19 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   }
 
   auto* w = *it;
+  if (auto* field = dynamic_cast<LineEdit*>(w)) {
+    return field->handleEvent(event);
+  }
+
+  if (auto* script = dynamic_cast<ScriptEditor*>(w)) {
+    return script->handleEvent(event);
+  }
+
+  if (editing) {
+    auto* table = dynamic_cast<TableView*>(w);
+    return key == KeySelectAll && table && table->selectAll();
+  }
+
   if (auto* tree = dynamic_cast<TreeView*>(w)) {
     return tree->handleEvent(event);
   }

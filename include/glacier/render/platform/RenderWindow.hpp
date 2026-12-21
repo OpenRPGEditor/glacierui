@@ -73,6 +73,7 @@ enum class InputEventType : std::uint8_t {
   // One unmodified physical press, with A-Z or 0-9 in text. Editable
   // widgets still consume TextInput for the actual composed character.
   KeyCharacter,
+  KeySelectAll,
 };
 
 struct InputEvent {

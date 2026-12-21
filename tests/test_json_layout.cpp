@@ -580,6 +580,11 @@ int main() {
   require(form.handleEvent({.type = TextInput, .text = "é"}));
   require(actions.back().id == "name" && actions.back().action == "textChanged" && actions.back().value == "Anaé");
   require(send(KeyBackspace) && form.value("name") == "Ana");
+  const auto edits = actions.size();
+  require(send(KeySelectAll) && name->selectedText() == "Ana" && actions.size() == edits);
+  require(form.handleEvent({.type = TextInput, .text = "Ana"}) && !name->hasSelectedText() && actions.size() == edits);
+  require(send(KeySelectAll) && send(KeyDelete) && form.value("name").empty() && actions.size() == edits + 1);
+  require(form.handleEvent({.type = TextInput, .text = "Ana"}) && actions.back().value == "Ana" && actions.size() == edits + 2);
   require(send(KeyTab) && send(KeySpace));
   require(actions.back().id == "enabled" && actions.back().action == "toggled" && actions.back().value == "false");
   require(send(KeyTab) && send(KeyEnter));

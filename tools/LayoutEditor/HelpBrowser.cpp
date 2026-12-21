@@ -999,26 +999,12 @@ void HelpBrowser::handle(const render::InputEvent& event, Rect viewport) {
     return;
   }
 
-  if (type == TextInput || type == KeyBackspace || type == KeyDelete) {
-    if (!h.search->isFocused()) {
-      return;
+  if (h.search->isFocused() && (type == KeySelectAll || type == TextInput || type == KeyBackspace || type == KeyDelete || type == KeyCopy || type == KeyCut || type == KeyPaste)) {
+    if (type == KeyDelete) {
+      h.search->selectAll();
     }
 
-    std::string query(h.search->text());
-    if (type == TextInput) {
-      query += event.text;
-    } else if (type == KeyDelete) {
-      query.clear();
-    } else if (!query.empty()) {
-      auto pos = query.size() - 1;
-      while (pos && (static_cast<unsigned char>(query[pos]) & 0xc0) == 0x80) {
-        --pos;
-      }
-
-      query.resize(pos);
-    }
-
-    h.search->setText(std::move(query));
+    h.search->handleEvent(event);
     return;
   }
 

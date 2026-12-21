@@ -89,7 +89,8 @@ int main() {
 
   assert(!decode(SDLK_Y, SDL_KMOD_LSHIFT));
   assert(!decode(SDLK_Z, command | SDL_KMOD_RALT));
-  for (auto [key, type] : {std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew}, std::pair{SDLK_F, KeyFind}}) {
+  for (auto [key, type] : {std::pair{SDLK_A, KeySelectAll}, std::pair{SDLK_C, KeyCopy}, std::pair{SDLK_X, KeyCut}, std::pair{SDLK_V, KeyPaste}, std::pair{SDLK_O, KeyOpen}, std::pair{SDLK_N, KeyNew},
+                           std::pair{SDLK_F, KeyFind}}) {
     const auto shortcut = decode(key, command);
     assert(shortcut && shortcut->type == type && shortcut->control);
     assert(decode(key, SDL_KMOD_NONE)->type == KeyCharacter);
@@ -97,6 +98,12 @@ int main() {
     assert(!decode(key, command | SDL_KMOD_LSHIFT));
   }
 
+  assert(!decode(SDLK_A, command, true));
+#ifdef __APPLE__
+  assert(!decode(SDLK_A, SDL_KMOD_LCTRL));
+#else
+  assert(!decode(SDLK_A, SDL_KMOD_LGUI));
+#endif
   assert(decode(SDLK_S, SDL_KMOD_NONE)->type == KeyCharacter && !decode(SDLK_S, command | SDL_KMOD_LALT));
   assert(decode(SDLK_S, command)->type == KeySave);
   const auto saveAs = decode(SDLK_S, command | SDL_KMOD_LSHIFT);
@@ -561,6 +568,8 @@ int main() {
   assert(editor->paletteItem("Label").width > 0);
   const auto filter = labelItem.pos() + glacier::Vec2{20, -42};
   assert(editor->handleEvent({.type = MouseDown, .x = filter.x, .y = filter.y, .button = 1}));
+  assert(editor->handleEvent({.type = TextInput, .text = "Slider"}));
+  assert(editor->handleEvent({.type = KeySelectAll}));
   assert(editor->handleEvent({.type = TextInput, .text = "dIaL"}));
   assert(editor->paletteItem("Dial").width > 0 && editor->paletteItem("Label").width == 0);
   for (int i = 0; i < 4; ++i) {

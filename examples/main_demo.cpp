@@ -25,20 +25,6 @@
 #include <string>
 #include <vector>
 
-namespace {
-
-void popBackUtf8(std::string& s) {
-  while (!s.empty()) {
-    const unsigned char c = static_cast<unsigned char>(s.back());
-    s.pop_back();
-    if ((c & 0xC0u) != 0x80u) {
-      break;
-    }
-  }
-}
-
-} // namespace
-
 int main(int argc, char** argv) {
 
   glacier::CommandLineParser cli("glacier_demo [options]");
@@ -612,6 +598,18 @@ int main(int argc, char** argv) {
     updateStatus();
   });
 
+  auto nameConnection = nameEdit->textChanged.connectScoped([&](std::string_view) {
+    updateStatus();
+  });
+
+  std::vector<glacier::ScopedConnection> scriptConnections;
+  for (auto* field : {farsiEdit, jpEdit, sinhalaEdit}) {
+    scriptConnections.push_back(field->textChanged.connectScoped([&](std::string_view text) {
+      const glacier::ShapedRun run = shaper.shape(text, theme.metrics.fontSize);
+      consoleLog->setText(glacier::trFormat("Shaped: dir={} script={} glyphs={}", glacier::textDirectionName(run.direction), glacier::textScriptName(run.script), run.glyphs.size()));
+    }));
+  }
+
   std::vector<glacier::ScopedConnection> layerConnections;
   layerConnections.reserve(layerCheckBoxes.size());
   for (auto* cb : layerCheckBoxes) {
@@ -841,31 +839,6 @@ int main(int argc, char** argv) {
 
     if (!aboutDialog.isOpen() && menuBar->openMenuIndex() < 0 && focus.handleEvent(renderer, ev)) {
       setFocusedEdit(dynamic_cast<glacier::LineEdit*>(focus.current()));
-      return;
-    }
-
-    if (ev.type == glacier::render::InputEventType::TextInput && focusedEdit && menuBar->openMenuIndex() < 0 && !aboutDialog.isOpen()) {
-      focusedEdit->setText(std::string(focusedEdit->text()) + ev.text);
-      if (focusedEdit == nameEdit) {
-        updateStatus();
-      } else {
-        const glacier::ShapedRun r = shaper.shape(focusedEdit->text(), theme.metrics.fontSize);
-        consoleLog->setText(glacier::trFormat("Shaped: dir={} script={} glyphs={}", glacier::textDirectionName(r.direction), glacier::textScriptName(r.script), r.glyphs.size()));
-      }
-
-      return;
-    }
-
-    if (ev.type == glacier::render::InputEventType::KeyBackspace && focusedEdit) {
-      std::string cur(focusedEdit->text());
-      if (!cur.empty()) {
-        popBackUtf8(cur);
-        focusedEdit->setText(std::move(cur));
-        if (focusedEdit == nameEdit) {
-          updateStatus();
-        }
-      }
-
       return;
     }
 

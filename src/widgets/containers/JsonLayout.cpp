@@ -1217,31 +1217,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     return true;
   }
 
-  if (focus.handleEvent(event)) {
-    return true;
-  }
-
-  auto* field = dynamic_cast<LineEdit*>(focus.current());
-  if (!field || field->isReadOnly()) {
-    return false;
-  }
-
-  auto text = std::string(field->text());
-  if (key == TextInput) {
-    text += event.text;
-  } else if (key == KeyBackspace && !text.empty()) {
-    auto pos = text.size() - 1;
-    while (pos && (static_cast<unsigned char>(text[pos]) & 0xc0) == 0x80) {
-      --pos;
-    }
-
-    text.resize(pos);
-  } else {
-    return false;
-  }
-
-  field->setText(std::move(text));
-  return true;
+  return focus.handleEvent(event);
 }
 
 } // namespace glacier

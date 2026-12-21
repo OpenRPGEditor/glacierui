@@ -144,10 +144,16 @@ void FileBrowser::open(const FileDialog::Options& options) {
 
 void FileBrowser::focus(Focus target) {
   m_focus = target;
-  m_replace = true;
   m_path->setFocused(target == Focus::Path);
   m_name->setFocused(target == Focus::Name);
   m_files->setFocused(target == Focus::List);
+  for (auto* field : {m_path, m_name}) {
+    if (field->isFocused()) {
+      field->selectAll();
+    } else {
+      field->deselect();
+    }
+  }
 }
 
 void FileBrowser::resetConfirmation() {
@@ -453,29 +459,17 @@ void FileBrowser::handle(const render::InputEvent& e, Rect viewport) {
     return;
   }
 
-  if (e.type != TextInput && e.type != KeyBackspace && e.type != KeyDelete) {
-    return;
-  }
-
   if (m_focus == Focus::List) {
+    if (e.type != TextInput && e.type != KeyPaste && e.type != KeyDelete) {
+      return;
+    }
+
     focus(Focus::Name);
   }
 
   auto* field = m_focus == Focus::Path ? m_path : m_name;
-  std::string value = m_replace ? std::string{} : std::string(field->text());
-  m_replace = false;
-  if (e.type == TextInput) {
-    value += e.text;
-  } else if (!value.empty()) {
-    size_t end = value.size() - 1;
-    while (end && (value[end] & 0xc0) == 0x80) {
-      --end;
-    }
-
-    value.resize(end);
+  if (e.type != FocusLost && field->handleEvent(e) && (e.type == TextInput || e.type == KeyCut || e.type == KeyPaste || e.type == KeyBackspace || e.type == KeyDelete)) {
+    resetConfirmation();
   }
-
-  resetConfirmation();
-  field->setText(std::move(value));
 }
 } // namespace glacier::detail

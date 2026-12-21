@@ -654,6 +654,12 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
 
   auto& text = m.draft;
   auto& cursor = m.cursor;
+  if (event.type == KeySelectAll) {
+    m.selected = true;
+    cursor = text.size();
+    return true;
+  }
+
   if (event.type == TextInput || event.type == KeyBackspace || event.type == KeyDelete) {
     if (m.selected) {
       text.clear();
