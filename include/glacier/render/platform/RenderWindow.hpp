@@ -1,5 +1,6 @@
 #pragma once
 #include "glacier/core/Cursor.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/render/RenderJob.hpp"
 #include "glacier/render/RenderStatus.hpp"
 #include <mutex>
@@ -74,6 +75,8 @@ enum class InputEventType : std::uint8_t {
   // widgets still consume TextInput for the actual composed character.
   KeyCharacter,
   KeySelectAll,
+  KeyFunction,
+  KeyInput,
 };
 
 struct InputEvent {
@@ -93,6 +96,53 @@ struct InputEvent {
   bool shift = false;
   bool control = false;
   bool alt = false;
+  bool meta = false;
+  bool altGr = false;
+  // Key follows the active layout. Physical key names refer to positions
+  // on the US layout. Composed text is delivered separately via TextInput.
+  Key key{Key::Unknown};
+  Key physicalKey{Key::Unknown};
+
+  [[nodiscard]] constexpr KeyModifier modifiers() const noexcept {
+    KeyModifier flags{};
+    if (shift) {
+      flags |= KeyModifier::Shift;
+    }
+
+    if (control) {
+      flags |= KeyModifier::Control;
+    }
+
+    if (alt) {
+      flags |= KeyModifier::Alt;
+    }
+
+    if (meta) {
+      flags |= KeyModifier::Meta;
+    }
+
+    if (altGr) {
+      flags |= KeyModifier::AltGr;
+    }
+
+    return flags;
+  }
+
+  constexpr void setModifiers(KeyModifier flags) noexcept {
+    shift = hasModifier(flags, KeyModifier::Shift);
+    control = hasModifier(flags, KeyModifier::Control);
+    alt = hasModifier(flags, KeyModifier::Alt);
+    meta = hasModifier(flags, KeyModifier::Meta);
+    altGr = hasModifier(flags, KeyModifier::AltGr);
+  }
+
+  [[nodiscard]] constexpr bool matches(Key shortcut, KeyModifier flags = KeyModifier::NoModifier) const noexcept {
+    return shortcut != Key::Unknown && key == shortcut && modifiers() == flags;
+  }
+
+  [[nodiscard]] constexpr bool matchesPhysical(Key shortcut, KeyModifier flags = KeyModifier::NoModifier) const noexcept {
+    return shortcut != Key::Unknown && physicalKey == shortcut && modifiers() == flags;
+  }
 };
 
 // Separate GPU/OS primitive representing a presentable window surface & event source.

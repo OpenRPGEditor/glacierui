@@ -1,11 +1,14 @@
-#include "../Surface.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "render/platform/sdl/SdlKeysPriv.hpp"
+#include "render/platform/Surface.hpp"
 #include "SdlCursor.hpp"
 #include "SdlIcon.hpp"
-#include "SdlKeys.hpp"
 #include "SdlMoveRegion.hpp"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_video.h>
 #include <string_view>
 #ifdef GLACIER_HAVE_VULKAN
@@ -275,7 +278,7 @@ struct SdlWindow final : Surface {
         e.text = v.text.text;
         break;
       case SDL_EVENT_KEY_DOWN:
-        if (!sdl::decodeKeyDown(v.key, e)) {
+        if (!sdl::decodeKeyDown(v.key, e, SDL_GetKeyFromScancode(v.key.scancode, SDL_KMOD_NONE, false))) {
           continue;
         }
 

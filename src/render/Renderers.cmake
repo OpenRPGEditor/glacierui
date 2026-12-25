@@ -67,6 +67,35 @@ if(GLACIER_NATIVE_GRAPHICS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GLACIER_WI
       target_sources(glacier_ui PRIVATE src/render/platform/glfw/GlfwWindow.cpp src/render/platform/glfw/GlfwCursor.cpp)
       target_compile_definitions(glacier_ui PRIVATE GLACIER_HAVE_GLFW GLFW_INCLUDE_NONE)
       target_link_libraries(glacier_ui PRIVATE PkgConfig::GLFW)
+
+      # GLFW can be built for Wayland alone. Check for native X11 support
+      # in both its headers and its library before using XKB for dead keys.
+      find_package(X11 QUIET)
+      if(TARGET X11::X11)
+        include(CheckCXXSourceCompiles)
+        include(CMakePushCheckState)
+        cmake_push_check_state(RESET)
+        set(CMAKE_REQUIRED_LIBRARIES PkgConfig::GLFW X11::X11)
+        check_cxx_source_compiles([=[
+          #define GLFW_INCLUDE_NONE
+          #include <GLFW/glfw3.h>
+          #define GLFW_EXPOSE_NATIVE_X11
+          #include <GLFW/glfw3native.h>
+          #include <X11/XKBlib.h>
+          #include <X11/keysym.h>
+          int main() {
+            auto* display = glfwGetX11Display();
+            XkbStateRec state{};
+            return XkbGetState(display, XkbUseCoreKbd, &state) == Success &&
+                   XkbKeycodeToKeysym(display, 8, state.group, 0) == XK_dead_longsolidusoverlay;
+          }
+        ]=] GLACIER_GLFW_X11_KEYS)
+        cmake_pop_check_state()
+        if(GLACIER_GLFW_X11_KEYS)
+          target_compile_definitions(glacier_ui PRIVATE GLACIER_GLFW_X11_KEYS)
+          target_link_libraries(glacier_ui PRIVATE X11::X11)
+        endif()
+      endif()
     else()
       message(STATUS "GlacierUI: GLFW 3.4 unavailable. Using SDL3 windows for native renderers.")
     endif()

@@ -1,19 +1,116 @@
-#include "../Shortcut.hpp"
-#include "../Surface.hpp"
 #include "glacier/core/Image.hpp"
-#include "GlfwCursor.hpp"
+#include "glacier/core/Keyboard.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "render/platform/glfw/GlfwCursor.hpp"
+#include "render/platform/ShortcutPriv.hpp"
+#include "render/platform/Surface.hpp"
 
 #ifdef GLACIER_HAVE_VULKAN
 #define GLFW_INCLUDE_VULKAN
 #endif
 #include <GLFW/glfw3.h>
+#include <utility>
+
+#ifdef GLACIER_GLFW_X11_KEYS
+#include "render/platform/glfw/GlfwKeysPriv.hpp"
+#include "render/platform/glfw/X11KeysPriv.hpp"
+#endif
 
 namespace glacier::render {
 namespace {
 using enum InputEventType;
 
+Key keyPosition(int code) {
+  if (code >= GLFW_KEY_F1 && code <= GLFW_KEY_F24) {
+    return functionKey(static_cast<unsigned>(1 + code - GLFW_KEY_F1));
+  }
+
+  switch (code) {
+  case GLFW_KEY_BACKSPACE:
+    return Key::Backspace;
+  case GLFW_KEY_ESCAPE:
+    return Key::Escape;
+  case GLFW_KEY_ENTER:
+  case GLFW_KEY_KP_ENTER:
+    return Key::Enter;
+  case GLFW_KEY_TAB:
+    return Key::Tab;
+  case GLFW_KEY_LEFT:
+    return Key::Left;
+  case GLFW_KEY_RIGHT:
+    return Key::Right;
+  case GLFW_KEY_UP:
+    return Key::Up;
+  case GLFW_KEY_DOWN:
+    return Key::Down;
+  case GLFW_KEY_HOME:
+    return Key::Home;
+  case GLFW_KEY_END:
+    return Key::End;
+  case GLFW_KEY_DELETE:
+    return Key::Delete;
+  case GLFW_KEY_MENU:
+    return Key::Menu;
+  case GLFW_KEY_PAGE_UP:
+    return Key::PageUp;
+  case GLFW_KEY_PAGE_DOWN:
+    return Key::PageDown;
+  case GLFW_KEY_INSERT:
+    return Key::Insert;
+  default:
+    return code >= 0 ? characterKey(static_cast<unsigned>(code)) : Key::Unknown;
+  }
+}
+
+Key keySymbol(int scan, Key position) {
+  if (position != Key::Unknown && (position < Key::Apostrophe || position > Key::Grave)) {
+    return position;
+  }
+
+  // Multiple scancodes can share one GLFW key token (e.g. JIS backslash).
+  // Query the actual position. A missing label can be an IME mode key.
+  const char* label = glfwGetKeyName(GLFW_KEY_UNKNOWN, scan);
+  return label == nullptr ? Key::Unknown : characterKey(static_cast<unsigned char>(*label));
+}
+
+KeyModifier keyboardModifiers(GLFWwindow* window, int modifiers) {
+  const auto mask = static_cast<unsigned>(modifiers);
+  KeyModifier flags{};
+  if ((mask & GLFW_MOD_SHIFT) != 0) {
+    flags |= KeyModifier::Shift;
+  }
+
+  if ((mask & GLFW_MOD_ALT) != 0) {
+    flags |= KeyModifier::Alt;
+  } else if (glfwGetKey(window, GLFW_KEY_RIGHT_ALT) == GLFW_PRESS) {
+    // XKB level-three shifts have no GLFW modifier bit. A normal right
+    // Alt press sets GLFW_MOD_ALT and remains a conventional shortcut.
+    flags |= KeyModifier::AltGr;
+  }
+
+#ifdef __APPLE__
+  constexpr unsigned primary = GLFW_MOD_SUPER;
+  constexpr unsigned secondary = GLFW_MOD_CONTROL;
+#else
+  constexpr unsigned primary = GLFW_MOD_CONTROL;
+  constexpr unsigned secondary = GLFW_MOD_SUPER;
+#endif
+  if ((mask & primary) != 0) {
+    flags |= KeyModifier::Control;
+  }
+
+  if ((mask & secondary) != 0) {
+    flags |= KeyModifier::Meta;
+  }
+
+  return flags;
+}
+
 struct GlfwWindow final : Surface {
   GLFWwindow* win{};
+#ifdef GLACIER_GLFW_X11_KEYS
+  glfw::Composition composition;
+#endif
 
   void report(const char* operation) {
     const char* description{};
@@ -93,6 +190,9 @@ struct GlfwWindow final : Surface {
 
     glfwSetWindowFocusCallback(win, [](auto* w, int f) {
       if (!f) {
+#ifdef GLACIER_GLFW_X11_KEYS
+        self(w).composition.reset();
+#endif
         self(w).events.push_back({.type = FocusLost});
       }
     });
@@ -151,101 +251,24 @@ struct GlfwWindow final : Surface {
       self(w).events.push_back({.type = TextInput, .text = t});
     });
 
-    glfwSetKeyCallback(win, [](auto* w, int k, int, int a, int mods) {
-      if (a == GLFW_RELEASE) {
+    glfwSetKeyCallback(win, [](auto* window, int code, int scan, int action, int modifiers) {
+      if (action == GLFW_RELEASE) {
         return;
       }
 
-      InputEvent e;
-      e.shift = mods & GLFW_MOD_SHIFT;
-      e.alt = (mods & GLFW_MOD_ALT) != 0;
-#ifdef __APPLE__
-      e.control = (mods & GLFW_MOD_SUPER) != 0;
-#else
-      e.control = (mods & GLFW_MOD_CONTROL) != 0;
+      InputEvent event;
+      event.setModifiers(keyboardModifiers(window, modifiers));
+      const auto position = keyPosition(code);
+#ifdef GLACIER_GLFW_X11_KEYS
+      const bool dead = position >= Key::Apostrophe && position <= Key::Grave && x11::deadKey(scan, event.shift, event.altGr);
+      if (self(window).composition.consume(position, event.modifiers(), dead)) {
+        return;
+      }
 #endif
-      if (a == GLFW_PRESS && !(mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER)) && decodeCharacterShortcut(e, k)) {
-        self(w).events.push_back(std::move(e));
-        return;
-      }
 
-      switch (k) {
-      case GLFW_KEY_N:
-      case GLFW_KEY_S:
-        if (a != GLFW_PRESS || !e.control || (k == GLFW_KEY_N && e.shift) || (mods & GLFW_MOD_ALT))
-          return;
-        e.type = k == GLFW_KEY_N ? KeyNew : KeySave;
-        break;
-      case GLFW_KEY_F3:
-        if (e.control || (mods & GLFW_MOD_ALT))
-          return;
-        e.type = KeyFindNext;
-        break;
-      case GLFW_KEY_A:
-      case GLFW_KEY_F:
-      case GLFW_KEY_O:
-        if (a != GLFW_PRESS || !e.control || e.shift || (mods & GLFW_MOD_ALT))
-          return;
-        e.type = k == GLFW_KEY_A ? KeySelectAll : k == GLFW_KEY_F ? KeyFind : KeyOpen;
-        break;
-      case GLFW_KEY_C:
-      case GLFW_KEY_X:
-      case GLFW_KEY_V:
-        if (!e.control || e.shift || (mods & GLFW_MOD_ALT))
-          return;
-        e.type = k == GLFW_KEY_C ? KeyCopy : k == GLFW_KEY_X ? KeyCut : KeyPaste;
-        break;
-      case GLFW_KEY_Z:
-      case GLFW_KEY_Y:
-        if (!e.control || (mods & GLFW_MOD_ALT) || (k == GLFW_KEY_Y && e.shift))
-          return;
-        e.type = k == GLFW_KEY_Y || e.shift ? KeyRedo : KeyUndo;
-        break;
-      case GLFW_KEY_MENU:
-      case GLFW_KEY_F10:
-        e.type = KeyMenu;
-        break;
-      case GLFW_KEY_HOME:
-        e.type = KeyHome;
-        break;
-      case GLFW_KEY_END:
-        e.type = KeyEnd;
-        break;
-      case GLFW_KEY_UP:
-        e.type = KeyUp;
-        break;
-      case GLFW_KEY_DOWN:
-        e.type = KeyDown;
-        break;
-      case GLFW_KEY_LEFT:
-        e.type = KeyLeft;
-        break;
-      case GLFW_KEY_RIGHT:
-        e.type = KeyRight;
-        break;
-      case GLFW_KEY_TAB:
-        e.type = KeyTab;
-        break;
-      case GLFW_KEY_SPACE:
-        e.type = KeySpace;
-        break;
-      case GLFW_KEY_ENTER:
-        e.type = KeyEnter;
-        break;
-      case GLFW_KEY_DELETE:
-        e.type = KeyDelete;
-        break;
-      case GLFW_KEY_BACKSPACE:
-        e.type = KeyBackspace;
-        break;
-      case GLFW_KEY_ESCAPE:
-        e.type = KeyEscape;
-        break;
-      default:
-        return;
+      if (decodeKeyPress(event, keySymbol(scan, position), position, action == GLFW_REPEAT)) {
+        self(window).events.push_back(std::move(event));
       }
-
-      self(w).events.push_back(e);
     });
   }
 

@@ -8,6 +8,7 @@
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Object.hpp"
 #include "glacier/core/Process.hpp"
 #include "glacier/core/Property.hpp"

@@ -1,6 +1,8 @@
 #if GLACIER_WITH_SDL3
+#include "render/platform/sdl/SdlKeysPriv.hpp"
 #include "SDL3RenderWindow.hpp"
-#include "SdlKeys.hpp"
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
 
 namespace glacier::render::sdl {
 PlatformKind detectSDLPlatform() noexcept {
@@ -194,7 +196,7 @@ void SDL3SharedState::pumpEvents() {
     }
     case SDL_EVENT_KEY_DOWN: {
       targetId = ev.key.windowID;
-      if (!decodeKeyDown(ev.key, out)) {
+      if (!decodeKeyDown(ev.key, out, SDL_GetKeyFromScancode(ev.key.scancode, SDL_KMOD_NONE, false))) {
         continue;
       }
 
