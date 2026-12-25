@@ -171,6 +171,10 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_dock_margins_tests PRIVATE glacier_ui)
   add_test(NAME glacier_dock_margins COMMAND glacier_dock_margins_tests)
 
+  add_executable(glacier_dock_focus_tests tests/test_dock_focus.cpp)
+  target_link_libraries(glacier_dock_focus_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_dock_focus COMMAND glacier_dock_focus_tests)
+
   add_executable(glacier_process_tests tests/test_process.cpp)
   target_link_libraries(glacier_process_tests PRIVATE glacier_ui)
   add_test(NAME glacier_process COMMAND glacier_process_tests)

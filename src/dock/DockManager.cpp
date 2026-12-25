@@ -232,7 +232,7 @@ void DockManager::redockWidget(DockWidget* dock, DockArea area) {
     detachNativeWindow(dock, true);
     m_lastDockedAreas[dock] = area;
     dock->setArea(area);
-    activateDockWidget(dock);
+    selectDockTab(dock);
     dockRedocked.emit(dock, area);
   } else {
     place(dock, {area});

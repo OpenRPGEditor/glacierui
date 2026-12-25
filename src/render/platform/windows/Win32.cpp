@@ -2,8 +2,10 @@
 #include "../Surface.hpp"
 #include "glacier/core/Image.hpp"
 #include "Win32Cursor.hpp"
+#include <minwindef.h>
 #include <windows.h>
 #include <windowsx.h>
+#include <winuser.h>
 
 namespace glacier::render {
 namespace {
@@ -318,8 +320,20 @@ struct Win32 final : Surface {
     }
   }
 
-  void show(bool v) override {
-    ShowWindow(hwnd, v ? SW_SHOW : SW_HIDE);
+  void requestFocus() override {
+    if (IsIconic(hwnd) != FALSE) {
+      ShowWindow(hwnd, SW_RESTORE);
+    }
+
+    if (GetForegroundWindow() != hwnd) {
+      SetForegroundWindow(hwnd);
+    }
+  }
+
+  void show(bool visible) override {
+    if ((IsWindowVisible(hwnd) != FALSE) != visible) {
+      ShowWindow(hwnd, visible ? SW_SHOW : SW_HIDE);
+    }
   }
 
   void title(const char* s) override {

@@ -1,4 +1,5 @@
 #include "glacier/dock/DockManager.hpp"
+#include "glacier/dock/DockWidget.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <algorithm>
@@ -21,6 +22,13 @@ bool horizontal(DockArea area) {
 
 bool leading(DockArea area) {
   return area == DockArea::Left || area == DockArea::Top;
+}
+
+void focusPanel(DockWidget& dock, bool focused) {
+  dock.setFocused(focused);
+  if (auto* content = dock.contentWidget()) {
+    content->setFocused(focused && content->isVisible() && content->isEnabled());
+  }
 }
 
 bool allowed(DockWidget* dock, DockArea area) {
@@ -278,6 +286,10 @@ bool DockManager::setDockMinimized(DockWidget* dock, bool minimized) {
   cancelDrag();
   dock->m_minimized = minimized;
   dock->m_hoverMinimize = false;
+  if (minimized) {
+    focusPanel(*dock, false);
+  }
+
   if (auto* window = floatingWindowFor(dock)) {
     window->setVisible(!minimized && dock->isVisible());
   }
@@ -329,6 +341,7 @@ void DockManager::removeDockWidget(DockWidget* dock) {
     return;
   }
 
+  focusPanel(*dock, false);
   forget(dock);
   dock->setArea(DockArea::None);
   arrange(m_tree);
@@ -366,28 +379,66 @@ bool DockManager::tabifyDockWidget(DockWidget* target, DockWidget* dock) {
   return splitDockWidget(target, dock, DockArea::Center);
 }
 
-bool DockManager::activateDockWidget(DockWidget* dock) {
-  if (dock && dock->isMinimized()) {
-    dock->setVisible(true);
-    return setDockMinimized(dock, false);
-  }
-
-  if (!dock || dock->isFloating()) {
+bool DockManager::selectDockTab(DockWidget* dock) {
+  if (!m_lifetimes.contains(dock) || dock->isFloating()) {
     return false;
   }
 
-  if (auto* leaf = m_tree[dock->area()].find(dock)) {
-    dock->setVisible(true);
-    leaf->active = dock;
-    arrange(m_tree);
-    return true;
+  // Visibility callbacks may remove or move the dock. Fetch the leaf afterwards.
+  dock->setVisible(true);
+  if (!m_lifetimes.contains(dock) || !dock->isVisible() || dock->isFloating()) {
+    return false;
   }
 
-  return false;
+  const auto root = m_tree.find(dock->area());
+  auto* leaf = root == m_tree.end() ? nullptr : root->second.find(dock);
+  if (leaf == nullptr) {
+    return false;
+  }
+
+  if (auto* previous = leaf->selected(); previous != nullptr && previous != dock) {
+    focusPanel(*previous, false);
+  }
+
+  leaf->active = dock;
+  arrange(m_tree);
+  return true;
+}
+
+bool DockManager::activateDockWidget(DockWidget* dock) {
+  if (!m_lifetimes.contains(dock)) {
+    return false;
+  }
+
+  if (dock->isFloating()) {
+    dock->setVisible(true);
+    if (!m_lifetimes.contains(dock) || !dock->isVisible() || !setDockMinimized(dock, false)) {
+      return false;
+    }
+
+    if (auto* window = floatingWindowFor(dock); window != nullptr && window->isOpen()) {
+      window->setVisible(true);
+      window->requestFocus();
+    }
+  } else if (!selectDockTab(dock)) {
+    return false;
+  }
+
+  if (!isDockActive(dock)) {
+    return false;
+  }
+
+  for (auto* panel : m_docks) {
+    if (panel == dock || panel->isFocused()) {
+      focusPanel(*panel, panel == dock);
+    }
+  }
+
+  return true;
 }
 
 bool DockManager::isDockActive(const DockWidget* dock) const {
-  if (!dock || !dock->isVisible() || dock->isMinimized() || !m_lifetimes.contains(const_cast<DockWidget*>(dock))) {
+  if (!m_lifetimes.contains(dock) || !dock->isVisible() || dock->isMinimized()) {
     return false;
   }
 
@@ -624,7 +675,7 @@ bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* sourc
     if (event.type == MouseDown && event.button == 1) {
       for (const auto& [panel, rect] : m_restoreButtons) {
         if (panel->isVisible() && contains(rect, local)) {
-          return setDockMinimized(panel, false);
+          return activateDockWidget(panel);
         }
       }
     }
@@ -733,7 +784,10 @@ bool DockManager::handleEvent(const render::InputEvent& event, DockWidget* sourc
         for (unsigned i = 0; i < tabs.size(); ++i) {
           if (contains(tabRect(bounds, i, static_cast<unsigned>(tabs.size())), local)) {
             dock = tabs[i];
-            leaf->active = dock;
+            if (!activateDockWidget(dock)) {
+              return false;
+            }
+
             break;
           }
         }

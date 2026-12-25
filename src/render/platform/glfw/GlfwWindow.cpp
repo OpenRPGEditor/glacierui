@@ -296,6 +296,20 @@ struct GlfwWindow final : Surface {
     glfwPollEvents();
   }
 
+  void requestFocus() override {
+    if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) {
+      return;
+    }
+
+    if (glfwGetWindowAttrib(win, GLFW_ICONIFIED) == GLFW_TRUE) {
+      glfwRestoreWindow(win);
+    }
+
+    if (glfwGetWindowAttrib(win, GLFW_FOCUSED) == GLFW_FALSE) {
+      glfwFocusWindow(win);
+    }
+  }
+
   void show(bool v) override {
     if (v) {
       glfwShowWindow(win);

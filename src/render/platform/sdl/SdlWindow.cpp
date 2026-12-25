@@ -5,6 +5,9 @@
 #include "SdlMoveRegion.hpp"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_video.h>
+#include <string_view>
 #ifdef GLACIER_HAVE_VULKAN
 #include <SDL3/SDL_vulkan.h>
 #include <vulkan/vulkan.h>
@@ -109,6 +112,21 @@ struct SdlWindow final : Surface {
     }
   }
 #endif
+
+  void requestFocus() override {
+    const auto* driver = SDL_GetCurrentVideoDriver();
+    if (driver != nullptr && std::string_view(driver) == "wayland") {
+      return;
+    }
+
+    if ((SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) != 0) {
+      SDL_RestoreWindow(win);
+    }
+
+    if (SDL_GetKeyboardFocus() != win) {
+      SDL_RaiseWindow(win);
+    }
+  }
 
   void show(bool v) override {
     if (v) {
