@@ -13,6 +13,7 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
@@ -368,7 +369,9 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   };
 
   if (auto* slider = dynamic_cast<AbstractSlider*>(w)) {
-    if (dynamic_cast<ScrollBar*>(w) && (key == KeyDown || key == KeyUp)) {
+    const bool mirrored = dynamic_cast<Slider*>(w) != nullptr && w->isRightToLeft() && (key == KeyLeft || key == KeyRight);
+    const bool verticalScroll = dynamic_cast<ScrollBar*>(w) != nullptr && (key == KeyDown || key == KeyUp);
+    if (mirrored || verticalScroll) {
       step = -step;
     }
 

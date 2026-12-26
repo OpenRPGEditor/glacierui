@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/Slider.hpp"
-#include "../core/Indicators.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "widgets/core/Indicators.hpp"
 
 namespace glacier {
 
@@ -10,10 +11,10 @@ Slider::Slider(float minVal, float maxVal, float value, Widget* parent)
 }
 
 Rect Slider::trackRect() const noexcept {
-  const Rect& g = geometry();
-  constexpr float kTrackH = 6.0f;
-  const float y = util::floor(util::rectCenter(g).y - kTrackH * 0.5f);
-  return {g.x, y, g.width, kTrackH};
+  const Rect& bounds = geometry();
+  constexpr float trackHeight = 6.0F;
+  const float top = util::floor(util::rectCenter(bounds).y - (trackHeight * 0.5F));
+  return {.x = bounds.x, .y = top, .width = bounds.width, .height = trackHeight};
 }
 
 Rect Slider::knobRect() const noexcept {
@@ -21,7 +22,7 @@ Rect Slider::knobRect() const noexcept {
   const Rect track = trackRect();
   const float diameter = util::max(0.f, util::min(KNOB_WIDTH, util::min(g.width, g.height)));
   const float center = util::rectCenter(g).y;
-  return {track.x + (track.width - diameter) * normalizedValue(), center - diameter / 2, diameter, diameter};
+  return visualRect({.x = track.x + ((track.width - diameter) * normalizedValue()), .y = center - (diameter / 2), .width = diameter, .height = diameter});
 }
 
 Rect Slider::hitRect() const noexcept {
@@ -35,8 +36,8 @@ void Slider::setValueFromPosition(float x) {
     return;
   }
 
-  const float t = util::invLerp(track.x + halfKnob, track.right() - halfKnob, x);
-  setValue(util::lerp(m_min, m_max, t));
+  const float fraction = util::invLerp(track.x + halfKnob, track.right() - halfKnob, visualPoint({.x = x, .y = track.y}).x);
+  setValue(util::lerp(m_min, m_max, fraction));
 }
 
 Size Slider::sizeHint() const {
@@ -51,7 +52,9 @@ void Slider::paint(render::Renderer& renderer, const Theme& theme) {
   const auto knob = knobRect();
   renderer.drawRect(track, style.background, style.border, style.radius, style.borderWidth);
   const auto center = util::rectCenter(knob);
-  renderer.drawRectFilled({track.x, track.y, center.x - track.x, track.height}, style.foreground, style.radius);
+  const Rect fill = isRightToLeft() ? Rect{.x = center.x, .y = track.y, .width = track.right() - center.x, .height = track.height}
+                                    : Rect{.x = track.x, .y = track.y, .width = center.x - track.x, .height = track.height};
+  renderer.drawRectFilled(fill, style.foreground, style.radius);
   detail::valueMarker(renderer, center, knob.width * .5f, style.foreground, style.background);
   renderer.drawRectBorderGradient(knob, util::colorLerp(style.foreground, p.textPrimary, .5f), style.border, renderer.pixelSize(), knob.width * .5f);
   if (isEnabled() && isPressed()) {
