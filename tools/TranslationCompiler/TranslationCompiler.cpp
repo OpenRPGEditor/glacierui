@@ -6,16 +6,19 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <map>
 #include <optional>
+#include <utility>
 
 namespace glacier::translation {
 namespace {
 namespace fs = std::filesystem;
-constexpr size_t maxBytes = 64 * 1024 * 1024;
+constexpr std::size_t MAX_BYTES = 64UZ * 1024 * 1024;
 
 std::string_view trim(std::string_view s) {
   const auto start = s.find_first_not_of(" \t\r");
@@ -379,7 +382,7 @@ bool Catalog::encode(std::string& output) {
     size += key.size() + value.size() + 2;
   }
 
-  if (size > maxBytes) {
+  if (size > MAX_BYTES) {
     return fail(1, "compiled catalog exceeds 64 MiB");
   }
 
@@ -422,7 +425,7 @@ bool Catalog::encode(std::string& output) {
 
 bool compile(std::string_view text, std::string_view filename, std::string& bytes, std::string& error) {
   error.clear();
-  if (text.size() > maxBytes) {
+  if (text.size() > MAX_BYTES) {
     error = std::format("{}:1: catalog exceeds 64 MiB", filename);
     return false;
   }
@@ -437,8 +440,9 @@ bool compile(std::string_view text, std::string_view filename, std::string& byte
 
 bool compileFile(const fs::path& source, const fs::path& destination, std::string& error) {
   std::ifstream input(source, std::ios::binary | std::ios::ate);
-  const auto length = input.tellg();
-  if (length < 0 || length > static_cast<std::streamoff>(maxBytes)) {
+  const std::streamoff length = input.tellg();
+
+  if (length < 0 || std::cmp_greater(length, MAX_BYTES)) {
     error = source.string() + ": cannot open catalog or size exceeds 64 MiB";
     return false;
   }

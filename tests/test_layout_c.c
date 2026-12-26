@@ -1,17 +1,24 @@
-#include "WorkspaceC.h"
+#include "WORKSPACE_C.h"
 #include <string.h>
 
 int main(void) {
-  if (WorkspaceC.nodeCount < 8 || WorkspaceC.nodes[0].parent != -1 || WorkspaceC.connectionCount != 2)
+  if (WORKSPACE_C.nodeCount < 8 || WORKSPACE_C.nodes[0].parent != -1 || WORKSPACE_C.connectionCount != 2) {
     return 1;
-  if (strcmp(WorkspaceC.connections[0].sender, "name") || strcmp(WorkspaceC.connections[0].receiver, "heading"))
+  }
+
+  if (strcmp(WORKSPACE_C.connections[0].sender, "name") != 0 || strcmp(WORKSPACE_C.connections[0].receiver, "heading") != 0) {
     return 2;
-  for (size_t i = 1; i < WorkspaceC.nodeCount; ++i) {
-    const GlacierLayoutNode *node = &WorkspaceC.nodes[i];
-    if (node->parent < 0 || (size_t)node->parent >= i)
+  }
+
+  for (size_t index = 1; index < WORKSPACE_C.nodeCount; ++index) {
+    const GlacierLayoutNode *node = &WORKSPACE_C.nodes[index];
+    if (node->parent < 0 || (size_t)node->parent >= index) {
       return 3;
-    if (node->id && !strcmp(node->id, "name"))
+    }
+
+    if (node->id && !strcmp(node->id, "name")) {
       return strcmp(node->type, "LineEdit") || strcmp(node->text, "Winter garden");
+    }
   }
 
   return 4;

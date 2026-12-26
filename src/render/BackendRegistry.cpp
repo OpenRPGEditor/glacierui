@@ -1,14 +1,16 @@
 #include "glacier/render/BackendRegistry.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
 #include "glacier/render/backends/sdl/SDL3Backend.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "Native.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace glacier::render {
 #ifdef GLACIER_NATIVE
 namespace {
-constexpr BackendType NativeBackends[] = {
+constexpr std::array NATIVE_BACKENDS{
 #ifdef GLACIER_HAVE_OPENGL
     BackendType::OpenGL,
 #endif
@@ -56,7 +58,7 @@ std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig
 
 std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config, DiagnosticBag& diagnostics) const {
 #ifdef GLACIER_NATIVE
-  if (std::ranges::find(NativeBackends, config.backend) != std::end(NativeBackends)) {
+  if (std::ranges::find(NATIVE_BACKENDS, config.backend) != NATIVE_BACKENDS.end()) {
     return createNativeDevice(config);
   }
 #endif
@@ -84,7 +86,7 @@ std::vector<std::string> BackendRegistry::registeredBackends() const {
     names.push_back(entry.name);
   }
 #ifdef GLACIER_NATIVE
-  for (const auto type : NativeBackends) {
+  for (const auto type : NATIVE_BACKENDS) {
     names.emplace_back(backendTypeName(type));
   }
 #endif

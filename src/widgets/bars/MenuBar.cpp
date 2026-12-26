@@ -8,8 +8,8 @@ namespace glacier {
 
 namespace {
 
-constexpr float kItemHeight = 26.0f;
-constexpr float kMenuPadX = 12.0f;
+constexpr float ITEM_HEIGHT = 26.0F;
+constexpr float MENU_PAD_X = 12.0F;
 
 float leadingWidth(const Menu& menu) {
   bool checks = false;
@@ -120,7 +120,7 @@ Rect MenuBar::dropdownRect(int menuIndex) const noexcept {
     }
 
     const ParsedAccelerator accel = parseAccelerator(act->text());
-    float rowW = measureDefaultText(accel.displayText).width + kMenuPadX * 2.0f;
+    float rowW = measureDefaultText(accel.displayText).width + (MENU_PAD_X * 2.0F);
     if (!act->shortcut().empty()) {
       rowW += measureDefaultText(act->shortcut()).width + 24.0f;
     }
@@ -137,8 +137,8 @@ Rect MenuBar::dropdownRect(int menuIndex) const noexcept {
   }
 
   const Rect hdr = menuHeaderRect(menuIndex);
-  const float h = static_cast<float>(menu->actions().size()) * kItemHeight + 6.0f;
-  return {hdr.x, geometry().bottom(), maxW, h};
+  const float height = (static_cast<float>(menu->actions().size()) * ITEM_HEIGHT) + 6.0F;
+  return {.x = hdr.x, .y = geometry().bottom(), .width = maxW, .height = height};
 }
 
 Rect MenuBar::actionRect(int menuIndex, int actionIndex) const noexcept {
@@ -148,7 +148,7 @@ Rect MenuBar::actionRect(int menuIndex, int actionIndex) const noexcept {
   }
 
   const Rect inner = util::rectInset(dd, Margins{2.0f, 3.0f, 2.0f, 3.0f});
-  return {inner.x, inner.y + static_cast<float>(actionIndex) * kItemHeight, inner.width, kItemHeight};
+  return {.x = inner.x, .y = inner.y + (static_cast<float>(actionIndex) * ITEM_HEIGHT), .width = inner.width, .height = ITEM_HEIGHT};
 }
 
 bool MenuBar::canInteract() {
@@ -411,7 +411,7 @@ void MenuBar::renderOpenPopup(render::Renderer& renderer, const Theme& theme) {
       }
     }
 
-    const float tx = row.x + kMenuPadX - 2.f + leading;
+    const float tx = row.x + MENU_PAD_X - 2.F + leading;
     if (!act->icon().isNull()) {
       drawIcon(renderer, act->icon(), {tx - 14, cy}, act->isEnabled());
     }
