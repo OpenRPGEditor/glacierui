@@ -29,7 +29,7 @@ public:
     return m_open;
   }
 
-  void setOpen(bool open) noexcept {
+  virtual void setOpen(bool open) noexcept {
     m_open = open;
     m_hotClose = m_pressClose = false;
   }

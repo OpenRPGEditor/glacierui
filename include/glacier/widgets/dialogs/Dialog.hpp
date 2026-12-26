@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/widgets/windows/Window.hpp"
+#include <memory>
 
 namespace glacier {
 
@@ -32,8 +33,12 @@ public:
   void layoutIn(Rect area, Size desired);
   bool handleMove(const render::InputEvent& event, Rect area);
 
-  void setOpen(bool open) noexcept {
+  void setOpen(bool open) noexcept override {
     m_dragging = false;
+    if (!open) {
+      m_session.reset();
+    }
+
     Window::setOpen(open);
   }
 
@@ -60,6 +65,13 @@ public:
   Signal<DialogCode> finished;
 
 private:
+  friend class ModalStack;
+
+  // Reopening the same dialog must not reactivate its previous handler.
+  struct Session {};
+
+  std::shared_ptr<Session> m_session;
+
   void closeFromTitleBar() override {
     reject();
   }
