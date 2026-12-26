@@ -202,11 +202,18 @@ std::string nodeType(const glacier::LayoutNode& node) {
 }
 
 void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& layout, const std::string& symbol, bool standalone) {
+  auto prefix = symbol;
+  for (auto& letter : prefix) {
+    if (letter >= 'a' && letter <= 'z') {
+      letter = static_cast<char>(letter - 'a' + 'A');
+    }
+  }
+
   std::ostringstream nodes;
   int count = 0;
   const auto visit = [&](const auto& self, const glacier::LayoutNode& node, int parent) -> void {
     const int index = count++;
-    const auto attributes = std::format("{}_attributes_{}", symbol, index);
+    const auto attributes = std::format("{}_ATTRIBUTES_{}", prefix, index);
     size_t fields = 0;
     glacier::layout_detail::visitFields(node, [&](std::string_view key, const auto& value) {
       if (key == "type" || key == "id" || key == "text") {
@@ -233,9 +240,9 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
   };
 
   visit(visit, layout.root, -1);
-  output << "static const GlacierLayoutNode " << symbol << "_nodes[] = {\n" << nodes.view() << "};\n\n";
+  output << "static const GlacierLayoutNode " << prefix << "_NODES[] = {\n" << nodes.view() << "};\n\n";
   if (!layout.connections.empty()) {
-    output << "static const GlacierLayoutConnection " << symbol << "_connections[] = {\n";
+    output << "static const GlacierLayoutConnection " << prefix << "_CONNECTIONS[] = {\n";
     for (const auto& link : layout.connections) {
       output << "  {" << literal(link.sender) << ", " << literal(link.signal) << ", " << literal(link.receiver) << ", " << literal(link.slot) << ", " << (link.value ? literal(*link.value) : "NULL")
              << "},\n";
@@ -248,7 +255,7 @@ void writeCDefinition(std::ostream& output, const glacier::LayoutDefinition& lay
     output << "static ";
   }
 
-  output << "const GlacierLayoutDefinition " << symbol << " = {\n  " << symbol << "_nodes, " << count << ", " << (layout.connections.empty() ? "NULL" : symbol + "_connections") << ", "
+  output << "const GlacierLayoutDefinition " << symbol << " = {\n  " << prefix << "_NODES, " << count << ", " << (layout.connections.empty() ? "NULL" : prefix + "_CONNECTIONS") << ", "
          << layout.connections.size() << "\n};\n";
 }
 

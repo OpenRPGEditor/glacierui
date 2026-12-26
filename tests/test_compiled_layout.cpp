@@ -1,15 +1,18 @@
-#include "Badge.hpp"
-#include "Bindings.hpp"
-#include "Dials.hpp"
+#include "BADGE.hpp"
+#include "DIALS.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/DialStyle.hpp"
 #include "GlacierWidgets.hpp"
-#include "Tristate.hpp"
-#include "Volume.hpp"
-#include "Workspace.hpp"
+#include "TRISTATE.hpp"
+#include "WORKSPACE.hpp"
+
+#if GLACIER_DEV_LAYOUTS
+#include "BINDINGS.hpp"
+#include "VOLUME.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -136,22 +139,22 @@ void exerciseWidgets(glacier::JsonLayout& form, glacier::DiagnosticBag& diagnost
 
 void checkCustomWidgets(std::string_view badge) {
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
-  const auto& caption = glacier::generated::Badge.root.children.front();
+  const auto& caption = glacier::generated::BADGE.root.children.front();
   require(caption.type == "CustomLabel" && caption.baseClass == "Label");
   glacier::JsonLayout preview;
-  require(preview.load(glacier::generated::Badge, diagnostics));
+  require(preview.load(glacier::generated::BADGE, diagnostics));
   require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
   require(preview.load(badge, diagnostics));
   require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
   require(glacier::generated::registerWidgets(preview.factory()));
   require(preview.load(badge, diagnostics));
   require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
-  require(preview.load(glacier::generated::Badge, diagnostics));
+  require(preview.load(glacier::generated::BADGE, diagnostics));
   require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
   glacier::JsonLayout runtime;
   require(runtime.registerLayout("Badge", badge, diagnostics));
   glacier::JsonLayout compiled;
-  require(compiled.registerLayout("Badge", glacier::generated::Badge, diagnostics));
+  require(compiled.registerLayout("Badge", glacier::generated::BADGE, diagnostics));
   exerciseWidgets(runtime, diagnostics);
   exerciseWidgets(compiled, diagnostics);
   compareTrees(runtime.rootWidget(), compiled.rootWidget());
@@ -179,7 +182,7 @@ static_assert(HasLayoutJson<glacier::LayoutDefinition> == bool(GLACIER_DEV_LAYOU
 void reconstruct() {
   // No JSON input or resource mount. All inputs are C++ definitions in this image.
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  for (const auto* definition : {&generated::Workspace, &generated::Tristate, &generated::Dials, &generated::Bindings, &generated::Volume}) {
+  for (const auto* definition : {&generated::WORKSPACE, &generated::TRISTATE, &generated::DIALS, &generated::BINDINGS, &generated::VOLUME}) {
     JsonLayout restored;
     JsonLayout compiled;
     restored.setGeometry({20, 40, 960, 520});
@@ -190,7 +193,7 @@ void reconstruct() {
     require(std::ranges::equal(restored.connections(), compiled.connections(), [](const auto& a, const auto& b) {
       return a.sender == b.sender && a.signal == b.signal && a.receiver == b.receiver && a.slot == b.slot && a.value == b.value;
     }));
-    if (definition == &generated::Workspace) {
+    if (definition == &generated::WORKSPACE) {
       const auto expected = exercise(compiled);
       const auto actual = exercise(restored);
       require(std::ranges::equal(expected, actual, [](const auto& a, const auto& b) {
@@ -199,7 +202,7 @@ void reconstruct() {
     }
   }
 
-  checkCustomWidgets(generated::Badge.toJson());
+  checkCustomWidgets(generated::BADGE.toJson());
   const LayoutDefinition overrides{
       .root = {.type = "Grid",
                .columns = 2,
@@ -276,13 +279,13 @@ int main(int argc, char** argv) {
   glacier::JsonLayout compiled;
   compiled.setGeometry({0, 0, 320, 140});
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
-  require(compiled.load(glacier::generated::Dials, diagnostics));
+  require(compiled.load(glacier::generated::DIALS, diagnostics));
   for (const auto name : glacier::DIAL_STYLE_NAMES) {
     const auto* dial = dynamic_cast<glacier::Dial*>(compiled.widget(name));
     require(dial && dial->dialStyle() == glacier::dialStyleFromName(name) && dial->value() == 73);
   }
 
-  require(compiled.load(glacier::generated::Tristate, diagnostics));
+  require(compiled.load(glacier::generated::TRISTATE, diagnostics));
   require(compiled.value("source") == "partial" && compiled.value("target") == "false");
   require(compiled.setValue("source", "false"));
   require(compiled.handleEvent({.type = glacier::render::InputEventType::KeyTab}));
@@ -295,7 +298,7 @@ int main(int argc, char** argv) {
   };
 
   auto reloadCompiled = [&] {
-    require(compiled.load(glacier::generated::Workspace, diagnostics));
+    require(compiled.load(glacier::generated::WORKSPACE, diagnostics));
   };
 
   for (int pass = 0; pass < 2; ++pass) {
