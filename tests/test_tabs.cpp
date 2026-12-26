@@ -1,5 +1,7 @@
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
@@ -41,9 +43,68 @@ void checkFocusedTabs() {
   check(focus.handleEvent({.type = KeyEnd}) && tabs.currentIndex() == 2);
   check(focus.handleEvent({.type = KeyHome}) && tabs.currentIndex() == 0);
 }
+
+void checkDirection() {
+  using enum glacier::render::InputEventType;
+  using glacier::util::rectCenter;
+  glacier::TabWidget tabs;
+  tabs.setGeometry({.x = 31, .y = 40, .width = 530, .height = 165});
+  tabs.addTab("General");
+  tabs.addTab("Window");
+  tabs.addTab("Runtime");
+  tabs.addTab("JSON");
+  tabs.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  check(tabs.tabRect(0).x > tabs.tabRect(1).x);
+  check(tabs.tabAt(rectCenter(tabs.tabRect(0))) == 0);
+  tabs.setLayoutDirection(glacier::LayoutDirection::LeftToRight);
+  check(tabs.tabRect(0).x < tabs.tabRect(1).x);
+
+  tabs.setMovable(true);
+  tabs.setTabsClosable(true);
+  tabs.setAddButtonVisible(true);
+  tabs.setScrollButtonsVisible(true);
+  const auto add = tabs.addButtonRect();
+  const auto forward = tabs.scrollButtonRect(true);
+  tabs.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  check(tabs.addButtonRect() == glacier::visualRect(add, tabs.geometry(), true));
+  check(tabs.scrollButtonRect(false) == glacier::visualRect(forward, tabs.geometry(), true));
+  check(tabs.tabAt(rectCenter(tabs.addButtonRect())) == -1);
+  check(tabs.tabCloseRect(0).right() < rectCenter(tabs.tabRect(0)).x);
+  int additions{};
+  int closed = -1;
+  tabs.tabAddRequested.connect([&] {
+    ++additions;
+  });
+  tabs.tabCloseRequested.connect([&](int index) {
+    closed = index;
+  });
+
+  const auto mouse = [&](glacier::render::InputEventType type, glacier::Rect rect) {
+    const auto point = rectCenter(rect);
+    return tabs.handleEvent({.type = type, .x = point.x, .y = point.y, .button = 1});
+  };
+
+  check(mouse(MouseDown, tabs.addButtonRect()));
+  check(mouse(MouseUp, tabs.addButtonRect()) && additions == 1);
+  check(mouse(MouseDown, tabs.tabCloseRect(0)));
+  check(mouse(MouseUp, tabs.tabCloseRect(0)) && closed == 0);
+  check(tabs.handleEvent({.type = KeyLeft}) && tabs.currentIndex() == 1);
+  check(tabs.handleEvent({.type = KeyRight, .control = true}) && tabs.currentIndex() == 0 && tabs.tabText(0) == "Window");
+  check(mouse(MouseDown, tabs.tabRect(0)));
+  check(mouse(MouseMove, tabs.tabRect(2)));
+  check(mouse(MouseUp, tabs.tabRect(2)) && tabs.tabText(2) == "Window");
+
+  tabs.setGeometry({.x = 31, .y = 40, .width = 240, .height = 165});
+  check(tabs.handleEvent({.type = KeyHome}) && tabs.currentIndex() == 0);
+  check(mouse(MouseDown, tabs.scrollButtonRect(false)) && tabs.tabRect(0).right() > tabs.geometry().right());
+  check(mouse(MouseDown, tabs.scrollButtonRect(true)) && tabs.tabRect(0).right() == tabs.geometry().right());
+  check(tabs.handleEvent({.type = KeyEnd}) && tabs.currentIndex() == 3);
+  check(tabs.tabAt(rectCenter(tabs.tabRect(3))) == 3);
+}
 } // namespace
 
 int main() {
+  checkDirection();
   checkFocusedTabs();
   using enum glacier::render::InputEventType;
   glacier::Widget actors;

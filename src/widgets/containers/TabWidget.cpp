@@ -1,4 +1,5 @@
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -216,7 +217,7 @@ Rect TabWidget::addButtonRect() const noexcept {
 
   const auto g = geometry();
   const float width = util::min(ADD_WIDTH, g.width * .4F);
-  return {g.right() - width, g.y, width, TAB_BAR_HEIGHT};
+  return visualRect({.x = g.right() - width, .y = g.y, .width = width, .height = TAB_BAR_HEIGHT});
 }
 
 Rect TabWidget::scrollButtonRect(bool right) const noexcept {
@@ -227,13 +228,14 @@ Rect TabWidget::scrollButtonRect(bool right) const noexcept {
   const auto g = geometry();
   const float available = g.width - addButtonRect().width;
   const float width = util::min(ARROW_WIDTH, available * .25F);
-  return {g.x + available - (right ? width : 2 * width), g.y, width, TAB_BAR_HEIGHT};
+  const bool forward = right != isRightToLeft();
+  return visualRect({.x = g.x + available - (forward ? width : 2 * width), .y = g.y, .width = width, .height = TAB_BAR_HEIGHT});
 }
 
 Rect TabWidget::strip() const noexcept {
   const auto g = geometry();
   const float controls = addButtonRect().width + 2 * scrollButtonRect(false).width;
-  return {g.x, g.y, util::max(0.f, g.width - controls), TAB_BAR_HEIGHT};
+  return visualRect({.x = g.x, .y = g.y, .width = util::max(0.F, g.width - controls), .height = TAB_BAR_HEIGHT});
 }
 
 void TabWidget::revealCurrent() {
@@ -256,7 +258,7 @@ Rect TabWidget::tabRect(int index) const noexcept {
   const auto g = geometry();
   const float scale = m_overflow ? 1.f : util::min(1.f, util::max(1.f, strip().width) / m_totalWidth);
   const auto& tab = m_tabs[index];
-  return {g.x + tab.offset * scale - m_scroll, g.y, tab.width * scale, TAB_BAR_HEIGHT};
+  return visualRect({.x = g.x + (tab.offset * scale) - m_scroll, .y = g.y, .width = tab.width * scale, .height = TAB_BAR_HEIGHT});
 }
 
 Rect TabWidget::tabCloseRect(int index) const noexcept {
@@ -265,7 +267,7 @@ Rect TabWidget::tabCloseRect(int index) const noexcept {
   }
 
   const auto r = tabRect(index);
-  return {.x = r.right() - CLOSE_SIZE - 5, .y = r.y + ((r.height - CLOSE_SIZE) * .5F), .width = CLOSE_SIZE, .height = CLOSE_SIZE};
+  return glacier::visualRect({.x = r.right() - CLOSE_SIZE - 5, .y = r.y + ((r.height - CLOSE_SIZE) * .5F), .width = CLOSE_SIZE, .height = CLOSE_SIZE}, r, isRightToLeft());
 }
 
 int TabWidget::tabAt(const Vec2& pos) const noexcept {
@@ -331,9 +333,10 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
       return true;
     }
 
-    if (m_scrollButtons && pos.x >= bounds.right()) {
+    if (m_scrollButtons && !bounds.contains(pos)) {
       if (overflow) {
-        scroll(scrollButtonRect(true).contains(pos) ? 72.f : -72.f);
+        const bool forward = scrollButtonRect(!isRightToLeft()).contains(pos);
+        scroll(forward ? 72.F : -72.F);
       }
 
       return true;
@@ -368,7 +371,8 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
       }
 
       if (overflow && bar.contains(pos) && (pos.x < bounds.x + 10 || pos.x >= bounds.right() - 10)) {
-        scroll(pos.x < bounds.x + 10 ? -12.f : 12.f);
+        const bool left = pos.x < bounds.x + 10;
+        scroll(left == isRightToLeft() ? 12.F : -12.F);
       }
 
       m_target = tabAt(pos);
@@ -414,7 +418,14 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
     return false;
   }
 
-  const int next = kind == KeyHome ? 0 : kind == KeyEnd ? count() - 1 : m_currentIndex + (kind == KeyLeft ? -1 : 1);
+  const int step = (kind == KeyLeft) == isRightToLeft() ? 1 : -1;
+  int next = m_currentIndex + step;
+  if (kind == KeyHome) {
+    next = 0;
+  } else if (kind == KeyEnd) {
+    next = count() - 1;
+  }
+
   if (event.control && m_movable) {
     moveTab(m_currentIndex, next);
   } else {
@@ -447,14 +458,14 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, TAB_BAR_HEIGHT, 0.0f);
   const float paneY = tabBarRect.bottom();
 
-  // Keep the pane's left edge straight when it continues the selected tab.
+  // Keep the pane's leading edge straight when it continues the selected tab.
   const float overlap = theme.metrics.borderWidth + renderer.pixelSize();
   const float join = util::min(theme.metrics.cornerRadius + overlap, g.width * .5f);
   if (m_currentIndex == 0 && !m_tabs.empty()) {
-    renderer.pushClipRect({g.x - overlap, paneY, join + overlap, paneRect.height + overlap});
+    renderer.pushClipRect(visualRect({.x = g.x - overlap, .y = paneY, .width = join + overlap, .height = paneRect.height + overlap}));
     renderer.drawRect({g.x, paneY - join, g.width, paneRect.height + join}, theme.palette.windowBg, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
     renderer.popClipRect();
-    renderer.pushClipRect({g.x + join, paneY, g.width - join + overlap, paneRect.height + overlap});
+    renderer.pushClipRect(visualRect({.x = g.x + join, .y = paneY, .width = g.width - join + overlap, .height = paneRect.height + overlap}));
   }
 
   renderer.drawRect(paneRect, theme.palette.windowBg, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
@@ -463,12 +474,14 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   }
 
   const auto& palette = theme.palette;
-  renderer.pushClipRect(strip());
+  const auto bar = strip();
+  const bool rtl = isRightToLeft();
+  renderer.pushClipRect(bar);
   const float radius = theme.metrics.cornerRadius;
   const float stroke = theme.metrics.borderWidth;
   for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
     const Rect r = tabRect(i);
-    if (r.right() < g.x || r.x >= strip().right()) {
+    if (r.right() <= bar.x || r.x >= bar.right()) {
       continue;
     }
 
@@ -488,8 +501,9 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     Rect caption = r;
     if (isTabClosable(i)) {
       const auto close = tabCloseRect(i);
-      caption.width = close.x - r.x;
-      const bool hover = close.contains(m_pointer) && strip().contains(m_pointer);
+      caption.x = rtl ? close.right() : r.x;
+      caption.width = (rtl ? r.right() : close.x) - caption.x;
+      const bool hover = close.contains(m_pointer) && bar.contains(m_pointer);
       if (hover) {
         renderer.drawRectFilled(close, m_pressedClose == i ? palette.surfaceActive : palette.surfaceHover, 4);
       }
@@ -501,14 +515,17 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     }
 
     renderer.pushClipRect(caption);
-    const auto pos = util::centerTextInRect(caption, renderer.measureText(title), 6.f, 2.f);
-    renderer.drawText(pos, title, selected ? palette.textPrimary : palette.textSecondary);
+    const auto size = renderer.measureText(title);
+    const auto origin = util::centerTextInRect(caption, size, 6.F, 2.F);
+    const auto text = glacier::visualRect({.x = origin.x, .y = origin.y, .width = size.width, .height = size.height}, caption, rtl);
+    renderer.drawText(text.pos(), title, selected ? palette.textPrimary : palette.textSecondary);
     renderer.popClipRect();
   }
 
   if (m_target >= 0 && m_target != m_drag) {
     const auto target = tabRect(m_target);
-    renderer.drawRectFilled({m_target > m_drag ? target.right() - 3 : target.x, target.y + 2, 3, target.height - 4}, palette.accent, 1);
+    const bool right = (m_target > m_drag) != rtl;
+    renderer.drawRectFilled({.x = right ? target.right() - 3 : target.x, .y = target.y + 2, .width = 3, .height = target.height - 4}, palette.accent, 1);
   }
 
   renderer.popClipRect();
@@ -523,11 +540,11 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.drawLine(center - Vec2{0, length}, center + Vec2{0, length}, color, 2);
   }
 
-  const auto bar = strip();
   if (m_scrollButtons) {
     for (int direction : {-1, 1}) {
       const Rect button = scrollButtonRect(direction > 0);
-      const bool enabled = direction < 0 ? m_scroll > 0 : m_scroll < m_totalWidth - bar.width;
+      const bool forward = (direction > 0) != rtl;
+      const bool enabled = forward ? m_scroll < m_totalWidth - bar.width : m_scroll > 0;
       renderer.drawRectFilled(button, enabled && button.contains(m_pointer) ? palette.surfaceHover : palette.surface, radius);
       const Vec2 middle{button.x + button.width * .5f, button.y + button.height * .5f};
       for (float dy : {-5.f, 5.f}) {
@@ -547,9 +564,10 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
     const float duration = m_previousWidth == g.width ? renderer.transitionMs() : 0.f;
     m_previousWidth = g.width;
-    const auto indicator = m_indicator.sample({r.x - g.x, r.width}, renderer.frameTime(), duration, util::lerpVec2);
-    renderer.pushClipRect(strip());
-    renderer.drawRectFilled({.x = g.x + indicator.x + radius, .y = r.y + 1.F, .width = util::max(0.F, indicator.y - (2 * radius)), .height = ACCENT_BAR_HEIGHT}, theme.palette.accent, 1.F);
+    // Keep the animation in layout coordinates across direction changes.
+    const auto indicator = m_indicator.sample({.x = visualRect(r).x - g.x, .y = r.width}, renderer.frameTime(), duration, util::lerpVec2);
+    renderer.pushClipRect(bar);
+    renderer.drawRectFilled(visualRect({.x = g.x + indicator.x + radius, .y = r.y + 1.F, .width = util::max(0.F, indicator.y - (2 * radius)), .height = ACCENT_BAR_HEIGHT}), theme.palette.accent, 1.F);
     renderer.popClipRect();
 
     Widget* active = m_tabs[static_cast<std::size_t>(m_currentIndex)].page;
