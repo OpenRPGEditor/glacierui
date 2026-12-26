@@ -220,8 +220,11 @@ struct SdlWindow final : Surface {
       queued.observe(v);
 
       if (v.type == SDL_EVENT_QUIT) {
-        for (auto& [key, w] : windows) {
-          w->events.push_back({.type = Quit});
+        // Owned windows must survive if the application cancels shutdown.
+        for (const auto& [windowId, window] : windows) {
+          if (SDL_GetWindowParent(window->win) == nullptr) {
+            window->events.push_back({.type = Quit});
+          }
         }
 
         continue;
