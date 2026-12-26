@@ -4,6 +4,7 @@
 #include "glacier/core/TextShaper.hpp"
 #include "glacier/render/BackendRegistry.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <algorithm>
@@ -86,11 +87,36 @@ struct Renderer::FontAtlas {
     size_t end{};
   };
 
+  struct InkLimits {
+    float scale{};
+    float minBearing{};
+    float maxBearing{};
+    float maxWidth{};
+
+    void include(const Rect& bounds) {
+      minBearing = util::min(minBearing, bounds.x);
+      maxBearing = util::max(maxBearing, bounds.x);
+      maxWidth = util::max(maxWidth, bounds.width);
+    }
+
+    [[nodiscard]] bool outside(float penX, const Rect& clip) const {
+      // Match device rounding in drawRun. Bearings can extend past either advance.
+      const auto left = std::round((penX + (minBearing / scale)) * scale) / scale;
+      if (left >= clip.right()) {
+        return true;
+      }
+
+      const auto right = std::round((penX + (maxBearing / scale)) * scale) / scale;
+      return right + (maxWidth / scale) <= clip.x;
+    }
+  };
+
   struct LongText {
     std::string text;
     ShapedRun run;
     // The same value can appear in a property cell and its editor.
     std::array<VisibleRange, 2> ranges{};
+    InkLimits limits{};
 
     [[nodiscard]] size_t bytes() const {
       return text.capacity() + (run.glyphs.capacity() * sizeof(ShapedGlyph));
@@ -1058,6 +1084,8 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
 
   auto glyphs = std::span(run.glyphs);
   FontAtlas::VisibleRange* range = nullptr;
+  FontAtlas::InkLimits* measure = nullptr;
+  const FontAtlas::InkLimits* limits = nullptr;
   const auto clip = currentClipRect();
   if (!m_atlas->lines.empty() && &m_atlas->lines.front().run == &run) {
     auto& line = m_atlas->lines.front();
@@ -1072,15 +1100,32 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
       std::swap(line.ranges.front(), line.ranges.back());
       range = &line.ranges.front();
       *range = {.origin = pen, .clip = clip, .scale = scale};
+      if (line.limits.scale == scale) {
+        limits = &line.limits;
+      } else {
+        line.limits = {.scale = scale};
+        measure = &line.limits;
+      }
     }
   }
 
   for (const auto& glyph : glyphs) {
+    const auto origin = pen;
+    pen.x += glyph.xAdvance;
+    pen.y -= glyph.yAdvance;
+    if (limits != nullptr && limits->outside(origin.x + glyph.xOffset, clip)) {
+      continue;
+    }
+
     const auto& entry = m_atlas->lookup(glyph, physical);
     if (entry.handle != 0) {
+      if (measure != nullptr) {
+        measure->include(entry.bounds);
+      }
+
       Rect quad = entry.bounds;
-      quad.x = std::round((pen.x + glyph.xOffset + quad.x / rasterScale) * scale) / scale;
-      quad.y = std::round((pen.y - glyph.yOffset + quad.y / rasterScale) * scale) / scale;
+      quad.x = std::round((origin.x + glyph.xOffset + quad.x / rasterScale) * scale) / scale;
+      quad.y = std::round((origin.y - glyph.yOffset + quad.y / rasterScale) * scale) / scale;
       quad.width /= rasterScale;
       quad.height /= rasterScale;
       // Record actual ink bounds, including overhangs and non-monotone advances.
@@ -1089,7 +1134,7 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
           const auto index = static_cast<size_t>(&glyph - glyphs.data());
           if (range->end == 0) {
             range->first = index;
-            range->start = pen;
+            range->start = origin;
           }
 
           range->end = index + 1;
@@ -1098,9 +1143,6 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
         appendQuad(quad, entry.uv0, entry.uv1, ink, entry.handle);
       }
     }
-
-    pen.x += glyph.xAdvance;
-    pen.y -= glyph.yAdvance;
   }
 }
 
