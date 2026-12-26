@@ -103,6 +103,12 @@ int main() {
       compare(renderer, text, resized, {-512.F - change, 14.25F});
     }
 
+    // Shrink then grow the clip on one cached run. A combining mark can
+    // overlap the right edge even when its pen has already advanced past it.
+    for (const float width : {200.F, 1.F, 12.25F, 32.F, 180.F, 300.F}) {
+      compare(renderer, text, {.x = 5, .y = 10, .width = width, .height = 32}, origin);
+    }
+
     compare(renderer, text, {0, 90, 128, 40}, origin);
     CHECK(renderer.drawList().vertices.empty());
   }
