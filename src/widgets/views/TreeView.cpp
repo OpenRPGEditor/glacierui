@@ -349,6 +349,12 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   renderer.pushClipRect(util::rectInset(g, Margins::uniform(style.borderWidth)));
 
+  const auto clip = renderer.currentClipRect();
+  if (clip.width <= 0 || clip.height <= 0) {
+    renderer.popClipRect();
+    return;
+  }
+
   m_columns.fit([&](int column) {
     float width = renderer.measureText(m_headers[column]).width;
     const auto walk = [&](auto&& self, const auto& nodes, int depth) -> void {
@@ -376,11 +382,12 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
   };
 
   const auto drawCell = [&](int column, Rect rect, std::string_view text, Color color) {
-    if (rect.width <= 0) {
+    const auto cell = rect;
+    if (cell.width <= 0 || !util::rectOverlaps(cell, clip)) {
       return;
     }
 
-    renderer.pushClipRect(rect);
+    renderer.pushClipRect(cell);
     const auto size = renderer.measureText(text);
     renderer.drawText({aligned(column, rect.x + 6, rect.right(), size.width), util::centerTextInRect(rect, size).y}, text, color);
     renderer.popClipRect();
@@ -420,12 +427,16 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     const float indent = 16.f;
     const float axis = origin + static_cast<float>(continues.size()) * indent;
     for (const auto& node : nodes) {
-      if (cursorY >= g.bottom()) {
+      if (cursorY >= clip.bottom()) {
         return;
       }
 
       const bool more = &node != &nodes.back();
-      if (row < first) {
+      if (row < first || cursorY + kRowHeight <= clip.y) {
+        if (row >= first) {
+          cursorY += kRowHeight;
+        }
+
         ++row;
         if (node.expanded && !node.children.empty()) {
           continues.push_back(more);
