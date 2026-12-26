@@ -64,6 +64,7 @@ add_library(glacier_ui STATIC
   src/widgets/core/FocusChain.cpp
   src/widgets/core/Widget.cpp
   src/widgets/dialogs/Dialog.cpp
+  src/widgets/dialogs/ModalStack.cpp
   src/widgets/dialogs/FileDialog.cpp
   src/widgets/dialogs/Wizard.cpp
   src/widgets/dialogs/file/FileBrowser.cpp
@@ -170,6 +171,10 @@ if(GLACIER_BUILD_TESTS)
   target_include_directories(glacier_row_selection_tests PRIVATE include)
   add_test(NAME glacier_row_selection COMMAND glacier_row_selection_tests)
 
+
+  add_executable(glacier_modal_stack_tests tests/test_modal_stack.cpp)
+  target_link_libraries(glacier_modal_stack_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_modal_stack COMMAND glacier_modal_stack_tests)
 
   add_executable(glacier_disclosure_tests tests/test_disclosure.cpp)
   target_link_libraries(glacier_disclosure_tests PRIVATE glacier_ui)
