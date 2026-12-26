@@ -1,7 +1,12 @@
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
+#include <string>
 
 namespace {
 void check(bool ok, std::source_location line = std::source_location::current()) {
@@ -10,63 +15,90 @@ void check(bool ok, std::source_location line = std::source_location::current())
     std::exit(EXIT_FAILURE);
   }
 }
+
+void checkFocusedTabs() {
+  using enum glacier::render::InputEventType;
+  glacier::TabWidget tabs;
+  tabs.addTab("Actors");
+  tabs.addTab("Classes");
+  tabs.addTab("Skills");
+  glacier::FocusChain focus(tabs);
+  check(focus.handleEvent({.type = KeyTab}) && tabs.isFocused());
+  check(focus.handleEvent({.type = KeyRight}) && tabs.currentIndex() == 1);
+  check(!focus.handleEvent({.type = KeyDown}) && tabs.currentIndex() == 1);
+  check(!focus.handleEvent({.type = KeyUp}) && tabs.currentIndex() == 1);
+  check(focus.handleEvent({.type = KeyLeft}) && tabs.currentIndex() == 0);
+  tabs.setMovable(true);
+  check(focus.handleEvent({.type = KeyRight, .control = true}) && tabs.tabText(1) == "Actors");
+  check(!focus.handleEvent({.type = KeyDelete, .control = true}));
+  tabs.setTabsClosable(true);
+  int requested = -1;
+  tabs.tabCloseRequested.connect([&](int index) {
+    requested = index;
+  });
+
+  check(focus.handleEvent({.type = KeyDelete, .control = true}) && requested == 1);
+  check(focus.handleEvent({.type = KeyEnd}) && tabs.currentIndex() == 2);
+  check(focus.handleEvent({.type = KeyHome}) && tabs.currentIndex() == 0);
+}
 } // namespace
 
 int main() {
+  checkFocusedTabs();
   using enum glacier::render::InputEventType;
-  glacier::Widget a;
-  glacier::Widget b;
-  glacier::Widget c;
+  glacier::Widget actors;
+  glacier::Widget classes;
+  glacier::Widget skills;
   glacier::TabWidget tabs;
-  tabs.setGeometry({10, 20, 500, 220});
-  check(tabs.addTab(&a, "A") == 0 && tabs.addTab(&b, "B") == 1 && tabs.addTab(&c, "C") == 2);
-  check(!tabs.isMovable() && !tabs.isTabClosable(0) && a.isVisible() && !b.isVisible());
+  tabs.setGeometry({.x = 10, .y = 20, .width = 500, .height = 220});
+  check(tabs.addTab(&actors, "A") == 0 && tabs.addTab(&classes, "B") == 1 && tabs.addTab(&skills, "C") == 2);
+  check(!tabs.isMovable() && !tabs.isTabClosable(0) && actors.isVisible() && !classes.isVisible());
   tabs.setTabsClosable(true);
   tabs.setTabClosable(1, false);
   tabs.setMovable(true);
   std::string events;
   tabs.tabMoved.connect([&](int, int) {
-    events += "m";
+    events += 'm';
   });
 
   tabs.currentChanged.connect([&](int) {
-    events += "c";
+    events += 'c';
   });
 
   tabs.moveTab(0, 2);
-  check(events == "mc" && tabs.currentIndex() == 2 && tabs.page(2) == &a && a.isVisible() && !tabs.isTabClosable(0));
-  auto mouse = [&](glacier::render::InputEventType kind, glacier::Rect r) {
-    return tabs.handleEvent({.type = kind, .x = r.x + r.width * .5f, .y = r.y + r.height * .5f, .button = 1});
+  check(events == "mc" && tabs.currentIndex() == 2 && tabs.page(2) == &actors && actors.isVisible() && !tabs.isTabClosable(0));
+  const auto mouse = [&](glacier::render::InputEventType kind, glacier::Rect rect) {
+    return tabs.handleEvent({.type = kind, .x = rect.x + (rect.width * .5f), .y = rect.y + (rect.height * .5f), .button = 1});
   };
 
   check(mouse(MouseDown, tabs.tabRect(2)));
   check(mouse(MouseMove, tabs.tabRect(0)));
   check(mouse(MouseUp, tabs.tabRect(0)));
-  check(tabs.page(0) == &a && tabs.currentIndex() == 0 && tabs.tabText(1) == "B");
+  check(tabs.page(0) == &actors && tabs.currentIndex() == 0 && tabs.tabText(1) == "B");
   check(mouse(MouseDown, tabs.tabRect(0)));
   check(mouse(MouseMove, tabs.tabRect(2)));
   check(tabs.handleEvent({.type = KeyEscape}));
-  check(!mouse(MouseUp, tabs.tabRect(2)) && tabs.page(0) == &a);
+  check(!mouse(MouseUp, tabs.tabRect(2)) && tabs.page(0) == &actors);
   int request = -1;
-  tabs.tabCloseRequested.connect([&](int i) {
-    request = i;
+  tabs.tabCloseRequested.connect([&](int index) {
+    request = index;
   });
 
   check(mouse(MouseDown, tabs.tabCloseRect(2)));
   check(mouse(MouseUp, tabs.tabRect(0)) && request == -1);
   check(mouse(MouseDown, tabs.tabCloseRect(2)));
   check(mouse(MouseUp, tabs.tabCloseRect(2)) && request == 2 && tabs.count() == 3);
-  check(tabs.handleEvent({.type = KeyRight, .control = true}) && tabs.page(1) == &a && tabs.currentIndex() == 1);
+  check(tabs.handleEvent({.type = KeyRight, .control = true}) && tabs.page(1) == &actors && tabs.currentIndex() == 1);
   check(tabs.handleEvent({.type = KeyDelete, .control = true}) && request == 1);
   tabs.removeTab(0);
-  check(tabs.currentIndex() == 0 && tabs.page(0) == &a);
+  check(tabs.currentIndex() == 0 && tabs.page(0) == &actors);
   tabs.removeTab(0);
-  check(!a.isVisible() && c.isVisible() && tabs.currentIndex() == 0);
+  check(!actors.isVisible() && skills.isVisible() && tabs.currentIndex() == 0);
   tabs.removeTab(0);
-  check(!c.isVisible() && tabs.currentIndex() == -1);
-  tabs.setGeometry({5, 10, 240, 32});
+  check(!skills.isVisible() && tabs.currentIndex() == -1);
+  tabs.setGeometry({.x = 5, .y = 10, .width = 240, .height = 32});
   check(!tabs.scrollButtonsVisible() && !tabs.addButtonVisible());
-  check(!tabs.addButtonRect().width && !tabs.scrollButtonRect(false).width);
+  check(tabs.addButtonRect().width == 0.F && tabs.scrollButtonRect(false).width == 0.F);
   tabs.setAddButtonVisible(true);
   int additions = 0;
   tabs.tabAddRequested.connect([&] {
@@ -74,11 +106,11 @@ int main() {
   });
 
   check(mouse(MouseDown, tabs.addButtonRect()));
-  check(mouse(MouseUp, {10, 12, 10, 10}) && additions == 0);
+  check(mouse(MouseUp, {.x = 10, .y = 12, .width = 10, .height = 10}) && additions == 0);
   check(mouse(MouseDown, tabs.addButtonRect()));
   check(mouse(MouseUp, tabs.addButtonRect()) && additions == 1 && tabs.count() == 0);
-  for (int i = 0; i < 12; ++i) {
-    check(tabs.addTab("Page") == i);
+  for (int index = 0; index < 12; ++index) {
+    check(tabs.addTab("Page") == index);
   }
 
   tabs.setScrollButtonsVisible(true);
@@ -86,10 +118,10 @@ int main() {
   check(mouse(MouseDown, tabs.scrollButtonRect(true)) && tabs.tabRect(0).x < tabs.geometry().x && tabs.currentIndex() == 0);
   check(mouse(MouseDown, tabs.scrollButtonRect(false)) && tabs.tabRect(0).x == tabs.geometry().x);
   tabs.setAddButtonVisible(false);
-  check(tabs.scrollButtonsVisible() && !tabs.addButtonRect().width);
+  check(tabs.scrollButtonsVisible() && tabs.addButtonRect().width == 0.F);
   tabs.setCurrentIndex(11);
-  check(tabs.tabAt(tabs.tabRect(11).pos() + glacier::Vec2{10, 10}) == 11);
-  check(tabs.handleEvent({.type = KeyHome}) && tabs.tabAt({10, 15}) == 0);
+  check(tabs.tabAt(tabs.tabRect(11).pos() + glacier::Vec2{.x = 10, .y = 10}) == 11);
+  check(tabs.handleEvent({.type = KeyHome}) && tabs.tabAt({.x = 10, .y = 15}) == 0);
   tabs.tabCloseRequested.connect([&](int index) {
     tabs.removeTab(index);
   });
