@@ -75,6 +75,7 @@
 #include "glacier/widgets/dialogs/ModalStack.hpp" // IWYU pragma: export
 #include "glacier/widgets/dialogs/Wizard.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp" // IWYU pragma: export
 #include "glacier/widgets/display/ProgressBar.hpp"
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
@@ -86,6 +87,7 @@
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp" // IWYU pragma: export
 #include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"

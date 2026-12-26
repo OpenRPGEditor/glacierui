@@ -6,3 +6,9 @@ set_tests_properties(glacier_fields PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=off
 add_executable(glacier_side_tab_tests "${CMAKE_CURRENT_LIST_DIR}/test_side_tabs.cpp")
 target_link_libraries(glacier_side_tab_tests PRIVATE glacier_ui)
 add_test(NAME glacier_side_tabs COMMAND glacier_side_tab_tests)
+
+add_executable(glacier_plain_text_tests "${CMAKE_CURRENT_LIST_DIR}/test_plain_text.cpp")
+target_include_directories(glacier_plain_text_tests PRIVATE src)
+target_link_libraries(glacier_plain_text_tests PRIVATE glacier_ui)
+add_test(NAME glacier_plain_text COMMAND glacier_plain_text_tests)
+set_tests_properties(glacier_plain_text PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")

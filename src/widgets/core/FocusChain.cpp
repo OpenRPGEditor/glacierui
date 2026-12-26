@@ -1,10 +1,12 @@
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/AbstractSlider.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
@@ -12,6 +14,7 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include <algorithm>
@@ -27,7 +30,8 @@ std::vector<Widget*> FocusChain::controls() const {
     }
 
     if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) ||
-        dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) || dynamic_cast<TabWidget*>(w)) {
+        dynamic_cast<TextEdit*>(w) || dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) ||
+        dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
 
@@ -66,6 +70,18 @@ Widget* FocusChain::current() const {
 }
 
 namespace {
+bool routeMultiline(Widget* widget, const render::InputEvent& event) {
+  if (auto* edit = dynamic_cast<TextEdit*>(widget)) {
+    return edit->handleEvent(event);
+  }
+
+  if (auto* label = dynamic_cast<MultiLineLabel*>(widget)) {
+    return label->handleEvent(event);
+  }
+
+  return false;
+}
+
 bool routeFieldEdit(Widget* widget, const render::InputEvent& event) {
   if (auto* spin = dynamic_cast<SpinBox*>(widget)) {
     return spin->handleEvent(event);
@@ -86,6 +102,7 @@ bool routeFieldEdit(Widget* widget, const render::InputEvent& event) {
 void FocusChain::select(Widget* next) {
   auto visit = [&](auto&& self, Widget* w) -> void {
     if (w != next && w->isFocused()) {
+      routeMultiline(w, {.type = render::InputEventType::FocusLost});
       routeFieldEdit(w, {.type = render::InputEventType::FocusLost});
       if (auto* line = dynamic_cast<LineEdit*>(w)) {
         line->deselect();
@@ -122,9 +139,19 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return true;
   }
 
-  if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost) {
+  if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost || key == MouseUp) {
+    bool handled = false;
     auto items = controls();
     for (auto* item : items | std::views::reverse) {
+      handled |= routeMultiline(item, event);
+      if (handled && key == MouseWheel) {
+        return true;
+      }
+
+      if (key == MouseUp) {
+        continue;
+      }
+
       if (key == FocusLost && item->isFocused()) {
         if (auto* field = dynamic_cast<LineEdit*>(item)) {
           field->handleEvent(event);
@@ -157,7 +184,11 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
       }
     }
 
-    return false;
+    return handled;
+  }
+
+  if (key != MouseDown && key != KeyTab && routeMultiline(current(), event)) {
+    return true;
   }
 
   const bool editing = key == KeySelectAll || key == TextInput || key == KeyBackspace || key == KeyDelete || key == KeyCopy || key == KeyCut || key == KeyPaste;
@@ -220,7 +251,7 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     }
 
     select(hit);
-    if (routeFieldEdit(hit, event)) {
+    if (routeMultiline(hit, event) || routeFieldEdit(hit, event)) {
       return true;
     }
 
