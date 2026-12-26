@@ -1,23 +1,23 @@
 #include "glacier/widgets/display/Toasts.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <string_view>
 #include <vector>
 
 namespace glacier {
 namespace {
-using std::chrono_literals::operator""ms;
-using std::chrono_literals::operator""s;
 using Kind = Toasts::Kind;
 // Match the cadence and stacking limit of the original editor's ImGuiNotify
 // by TyomaVader, based on patrickcjk's imgui-notify.
-constexpr auto fade = 150ms;
-constexpr auto hold = 3s;
-constexpr auto lifetime = hold + 2 * fade;
-constexpr size_t limit = 5;
+constexpr std::chrono::milliseconds FADE_DURATION{150};
+constexpr std::chrono::seconds HOLD_DURATION{3};
+constexpr auto LIFETIME = HOLD_DURATION + (2 * FADE_DURATION);
+constexpr std::size_t TOAST_LIMIT = 5;
 
 struct Badge {
   std::string caption;
@@ -92,12 +92,12 @@ void Toasts::post(Kind kind, std::string text, Clock::time_point now) {
 
   if (!m_messages.empty() && m_messages.back().kind == kind && m_messages.back().text == text) {
     auto& current = m_messages.back();
-    current.start = now - util::min(now - current.start, Clock::duration(fade));
+    current.start = now - util::min(now - current.start, Clock::duration(FADE_DURATION));
     current.last = now;
     return;
   }
 
-  if (m_messages.size() == limit) {
+  if (m_messages.size() == TOAST_LIMIT) {
     m_messages.pop_front();
   }
 
@@ -154,7 +154,7 @@ bool Toasts::handle(const render::InputEvent& e) {
 void Toasts::render(render::Renderer& renderer, const Theme& theme, Rect area) {
   const auto now = renderer.frameTime();
   for (auto& item : m_messages) {
-    if (item.bounds.contains(m_pointer) && now > item.last && item.last - item.start >= fade) {
+    if (item.bounds.contains(m_pointer) && now > item.last && item.last - item.start >= FADE_DURATION) {
       item.start += now - item.last;
     }
 
@@ -164,7 +164,7 @@ void Toasts::render(render::Renderer& renderer, const Theme& theme, Rect area) {
   }
 
   std::erase_if(m_messages, [now](const Message& item) {
-    return now - item.start >= lifetime;
+    return now - item.start >= LIFETIME;
   });
 
   if (m_messages.empty() || area.width < 160 || area.height < 90) {
@@ -183,7 +183,8 @@ void Toasts::render(render::Renderer& renderer, const Theme& theme, Rect area) {
     }
 
     const auto age = now - item.start;
-    const float opacity = theme.metrics.transitionMs > 0 ? util::saturate(std::chrono::duration<float>(util::min(age, lifetime - age)).count() / std::chrono::duration<float>(fade).count()) : 1.f;
+    const float opacity =
+        theme.metrics.transitionMs > 0 ? util::saturate(std::chrono::duration<float>(util::min(age, LIFETIME - age)).count() / std::chrono::duration<float>(FADE_DURATION).count()) : 1.F;
     const Rect box{area.right() - width - 20, bottom - height, width, height};
     item.bounds = box;
     const auto label = badge(item.kind, p);
@@ -226,7 +227,7 @@ void Toasts::render(render::Renderer& renderer, const Theme& theme, Rect area) {
     }
 
     renderer.popClipRect();
-    const float remaining = util::saturate(std::chrono::duration<float>(lifetime - age).count() / std::chrono::duration<float>(lifetime).count());
+    const float remaining = util::saturate(std::chrono::duration<float>(LIFETIME - age).count() / std::chrono::duration<float>(LIFETIME).count());
     renderer.drawRectFilled({box.x + 12, box.bottom() - 7, (width - 24) * remaining, 3}, label.ink, 1.5f);
     if (opacity < 1) {
       renderer.endLayer(opacity);

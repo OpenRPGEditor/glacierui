@@ -1,4 +1,6 @@
 #include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <cmath>
@@ -7,12 +9,12 @@ namespace glacier {
 
 namespace {
 
-constexpr float kTabPaddingX = 28.0f;
-constexpr float kTabSpacing = 3.0f;
-constexpr float kArrowWidth = 24.f;
-constexpr float kAddWidth = 30.f;
-constexpr float kClose = 20.f;
-constexpr float kAccentBarH = 2.0f;
+constexpr float TAB_PADDING_X = 28.0F;
+constexpr float TAB_SPACING = 3.0F;
+constexpr float ARROW_WIDTH = 24.F;
+constexpr float ADD_WIDTH = 30.F;
+constexpr float CLOSE_SIZE = 20.F;
+constexpr float ACCENT_BAR_HEIGHT = 2.0F;
 
 } // namespace
 
@@ -195,11 +197,11 @@ void TabWidget::updateTabs() {
     const bool close = isTabClosable(i);
     m_overflow |= close;
     if (i) {
-      m_totalWidth += kTabSpacing;
+      m_totalWidth += TAB_SPACING;
     }
 
     tab.offset = m_totalWidth;
-    tab.width = util::max(72.f, measureDefaultText(tab.title).width + kTabPaddingX + (close ? kClose : 0.f));
+    tab.width = util::max(72.F, measureDefaultText(tab.title).width + TAB_PADDING_X + (close ? CLOSE_SIZE : 0.F));
     m_totalWidth += tab.width;
   }
 
@@ -213,7 +215,7 @@ Rect TabWidget::addButtonRect() const noexcept {
   }
 
   const auto g = geometry();
-  const float width = util::min(kAddWidth, g.width * .4f);
+  const float width = util::min(ADD_WIDTH, g.width * .4F);
   return {g.right() - width, g.y, width, kTabBarHeight};
 }
 
@@ -224,7 +226,7 @@ Rect TabWidget::scrollButtonRect(bool right) const noexcept {
 
   const auto g = geometry();
   const float available = g.width - addButtonRect().width;
-  const float width = util::min(kArrowWidth, available * .25f);
+  const float width = util::min(ARROW_WIDTH, available * .25F);
   return {g.x + available - (right ? width : 2 * width), g.y, width, kTabBarHeight};
 }
 
@@ -263,7 +265,7 @@ Rect TabWidget::tabCloseRect(int index) const noexcept {
   }
 
   const auto r = tabRect(index);
-  return {r.right() - kClose - 5, r.y + (r.height - kClose) * .5f, kClose, kClose};
+  return {.x = r.right() - CLOSE_SIZE - 5, .y = r.y + ((r.height - CLOSE_SIZE) * .5F), .width = CLOSE_SIZE, .height = CLOSE_SIZE};
 }
 
 int TabWidget::tabAt(const Vec2& pos) const noexcept {
@@ -430,7 +432,7 @@ Size TabWidget::sizeHint() const {
     }
   }
 
-  const float buttons = (m_addButton ? kAddWidth : 0.f) + (m_scrollButtons ? 2 * kArrowWidth : 0.f);
+  const float buttons = (m_addButton ? ADD_WIDTH : 0.F) + (m_scrollButtons ? 2 * ARROW_WIDTH : 0.F);
   return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + kTabBarHeight + 2 * StyleMetrics{}.framePaddingY}
       .expandedTo(minimumSize())
       .boundedTo(maximumSize());
@@ -547,7 +549,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     m_previousWidth = g.width;
     const auto indicator = m_indicator.sample({r.x - g.x, r.width}, renderer.frameTime(), duration, util::lerpVec2);
     renderer.pushClipRect(strip());
-    renderer.drawRectFilled({g.x + indicator.x + radius, r.y + 1.f, util::max(0.f, indicator.y - 2 * radius), kAccentBarH}, theme.palette.accent, 1.f);
+    renderer.drawRectFilled({.x = g.x + indicator.x + radius, .y = r.y + 1.F, .width = util::max(0.F, indicator.y - (2 * radius)), .height = ACCENT_BAR_HEIGHT}, theme.palette.accent, 1.F);
     renderer.popClipRect();
 
     Widget* active = m_tabs[static_cast<std::size_t>(m_currentIndex)].page;

@@ -1,4 +1,6 @@
 #include "glacier/widgets/containers/LayoutProperties.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -17,8 +19,8 @@ namespace glacier {
 namespace {
 using Json = nlohmann::ordered_json;
 using Path = std::vector<size_t>;
-constexpr float RowHeight = 25;
-constexpr float ResetWidth = 23;
+constexpr float ROW_HEIGHT = 25;
+constexpr float RESET_WIDTH = 23;
 
 Json* selectedNode(Json& document, const Path& path) {
   Json* node = &document;
@@ -65,7 +67,7 @@ std::span<const std::string_view> choices(Kind kind) {
   case Kind::CheckState:
     return states;
   case Kind::DialStyle:
-    return dialStyleNames;
+    return DIAL_STYLE_NAMES;
   default:
     return {};
   }
@@ -333,10 +335,10 @@ struct LayoutProperties::Model {
 
   void arrange(Rect bounds) {
     area = bounds;
-    area.y += RowHeight;
-    area.height = util::max(0.f, area.height - 2 * RowHeight);
+    area.y += ROW_HEIGHT;
+    area.height = util::max(0.F, area.height - (2 * ROW_HEIGHT));
     scroll.setPageStep(area.height);
-    scroll.setRange(0, rows.size() * RowHeight - area.height);
+    scroll.setRange(0, (static_cast<float>(rows.size()) * ROW_HEIGHT) - area.height);
     scroll.setGeometry({area.right() - 14, area.y, 14, area.height});
     if (scroll.isVisible()) {
       area.width = util::max(0.f, area.width - 14);
@@ -344,7 +346,7 @@ struct LayoutProperties::Model {
   }
 
   Rect row(int index) const {
-    return {area.x, area.y + RowHeight * index - scroll.value(), area.width, RowHeight};
+    return {.x = area.x, .y = area.y + (ROW_HEIGHT * static_cast<float>(index)) - scroll.value(), .width = area.width, .height = ROW_HEIGHT};
   }
 
   void sync(Rect bounds, bool force = false) {
@@ -577,7 +579,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
   }
 
   if (event.type == MouseWheel && bounds.contains(m.pointer)) {
-    m.scroll.setValue(m.scroll.value() - event.y * RowHeight * 2);
+    m.scroll.setValue(m.scroll.value() - (event.y * ROW_HEIGHT * 2));
     return true;
   }
 
@@ -597,7 +599,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       return true;
     }
 
-    const int index = int((point.y - m.area.y + m.scroll.value()) / RowHeight);
+    const int index = static_cast<int>((point.y - m.area.y + m.scroll.value()) / ROW_HEIGHT);
     if (m.editing >= 0 && m.editing != index && !commit(m.editing)) {
       return true;
     }
@@ -619,7 +621,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       }
 
       m.sync(bounds, true);
-    } else if (point.x >= m.area.right() - ResetWidth && (property.specified || property.combo)) {
+    } else if (point.x >= m.area.right() - RESET_WIDTH && (property.specified || property.combo)) {
       if (property.specified) {
         commit(index, true);
       }
@@ -713,8 +715,8 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
 
   const auto area = m.area;
   const float split = area.x + area.width * .46f;
-  renderer.drawRectFilled({bounds.x, bounds.y, bounds.width, RowHeight}, p.surface);
-  renderer.pushClipRect({bounds.x, bounds.y, split - bounds.x, RowHeight});
+  renderer.drawRectFilled({.x = bounds.x, .y = bounds.y, .width = bounds.width, .height = ROW_HEIGHT}, p.surface);
+  renderer.pushClipRect({.x = bounds.x, .y = bounds.y, .width = split - bounds.x, .height = ROW_HEIGHT});
   renderer.drawText({bounds.x + 8, bounds.y + 3}, m.type, p.textPrimary);
   renderer.popClipRect();
   renderer.drawText({split + 6, bounds.y + 3}, tr("Value"), p.textSecondary);
@@ -744,11 +746,11 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     }
 
     renderer.drawLine({split, rect.y}, {split, rect.bottom()}, p.border, 1);
-    renderer.pushClipRect({rect.x, rect.y, split - rect.x, RowHeight});
+    renderer.pushClipRect({.x = rect.x, .y = rect.y, .width = split - rect.x, .height = ROW_HEIGHT});
     const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : tr(property.key);
     renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
-    const Rect field{split, rect.y, util::max(0.f, rect.right() - split - ResetWidth), RowHeight};
+    const Rect field{.x = split, .y = rect.y, .width = util::max(0.F, rect.right() - split - RESET_WIDTH), .height = ROW_HEIGHT};
     const bool editing = i == m.editing;
     if (editing) {
       renderer.drawRect(field, m.selected ? p.surfaceActive : p.base, m.error ? p.danger : p.accent, 2);
@@ -795,7 +797,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
     if (property.specified || property.combo) {
       const bool active = property.specified && hover && m.pointer.x >= field.right();
-      const Rect reset{field.right() + 1, rect.y + 2, ResetWidth - 2, RowHeight - 4};
+      const Rect reset{.x = field.right() + 1, .y = rect.y + 2, .width = RESET_WIDTH - 2, .height = ROW_HEIGHT - 4};
       if (active) {
         renderer.drawRectFilled(reset, p.surfaceActive, 4);
       }

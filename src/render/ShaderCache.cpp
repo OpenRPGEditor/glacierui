@@ -1,13 +1,16 @@
 #include "ShaderCache.hpp"
 #include "glacier/core/SettingsManager.hpp"
 #include <chrono>
+#include <cstddef>
 #include <fstream>
+#include <ios>
 #include <mutex>
+#include <utility>
 
 namespace glacier::render {
 namespace {
 std::mutex cacheMutex;
-constexpr size_t MaxSize = 64 * 1024 * 1024;
+constexpr std::size_t MAX_CACHE_SIZE = 64UZ * 1024 * 1024;
 
 uint64_t checksum(std::span<const uint8_t> bytes, uint64_t hash = 14695981039346656037ull) {
   for (auto byte : bytes) {
@@ -37,8 +40,8 @@ std::vector<uint8_t> ShaderCache::load() const {
 
   std::lock_guard lock(cacheMutex);
   std::ifstream file(m_file, std::ios::binary | std::ios::ate);
-  auto size = file.tellg();
-  if (size <= std::streamoff(8) || size > std::streamoff(MaxSize + 8)) {
+  const std::streamoff size = file.tellg();
+  if (size <= 8 || std::cmp_greater(size, MAX_CACHE_SIZE + 8)) {
     return {};
   }
 
@@ -53,7 +56,7 @@ std::vector<uint8_t> ShaderCache::load() const {
 }
 
 void ShaderCache::store(std::span<const uint8_t> data) const {
-  if (m_file.empty() || data.empty() || data.size() > MaxSize) {
+  if (m_file.empty() || data.empty() || data.size() > MAX_CACHE_SIZE) {
     return;
   }
 

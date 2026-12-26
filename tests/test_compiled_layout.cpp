@@ -5,6 +5,7 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/input/Dial.hpp"
+#include "glacier/widgets/input/DialStyle.hpp"
 #include "GlacierWidgets.hpp"
 #include "Tristate.hpp"
 #include "Volume.hpp"
@@ -276,7 +277,7 @@ int main(int argc, char** argv) {
   compiled.setGeometry({0, 0, 320, 140});
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
   require(compiled.load(glacier::generated::Dials, diagnostics));
-  for (const auto name : glacier::dialStyleNames) {
+  for (const auto name : glacier::DIAL_STYLE_NAMES) {
     const auto* dial = dynamic_cast<glacier::Dial*>(compiled.widget(name));
     require(dial && dial->dialStyle() == glacier::dialStyleFromName(name) && dial->value() == 73);
   }

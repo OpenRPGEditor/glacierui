@@ -2,12 +2,13 @@
 #include "glacier/util/Utilities.hpp"
 
 #include <algorithm>
+#include <array>
 
 namespace glacier {
 namespace {
 using Area = ToolBar::Area;
-constexpr Area edges[]{Area::Top, Area::Bottom, Area::Left, Area::Right};
-constexpr float spacing = 4.f;
+constexpr std::array EDGES{Area::Top, Area::Bottom, Area::Left, Area::Right};
+constexpr float SPACING = 4.F;
 
 bool side(Area area) {
   return area == Area::Left || area == Area::Right;
@@ -38,7 +39,7 @@ bool ToolBarManager::removeToolBar(ToolBar& bar) {
 // Work in distances along and across an edge so rows and columns wrap identically.
 Rect ToolBarManager::arrange(const std::vector<ToolBar*>& order, std::vector<Slot>& slots, ToolBar* moving, Area target) const {
   Rect free = m_workspace;
-  for (auto edge : edges) {
+  for (const auto edge : EDGES) {
     const bool vertical = side(edge);
     const float length = vertical ? free.height : free.width;
     float cursor = 0;
@@ -59,7 +60,7 @@ Rect ToolBarManager::arrange(const std::vector<ToolBar*>& order, std::vector<Slo
 
       extent = util::min(extent, length);
       if (cursor > 0 && cursor + extent > length) {
-        offset += thickness + spacing;
+        offset += thickness + SPACING;
         cursor = thickness = 0;
       }
 
@@ -74,7 +75,7 @@ Rect ToolBarManager::arrange(const std::vector<ToolBar*>& order, std::vector<Slo
 
       slots.push_back({bar, bounds});
       thickness = util::max(thickness, depth);
-      cursor += extent + spacing;
+      cursor += extent + SPACING;
     }
 
     const float used = util::min(offset + thickness, vertical ? free.width : free.height);
@@ -117,7 +118,7 @@ bool ToolBarManager::preview(ToolBar& bar, Vec2 point) {
   auto order = m_order;
   std::erase(order, &bar);
   // Treat the unused end of every occupied row as a drop target too.
-  for (auto edge : edges) {
+  for (const auto edge : EDGES) {
     if (!dock::areaAllowed(bar.m_allowed, edge)) {
       continue;
     }
