@@ -257,6 +257,10 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return script->handleEvent(event);
   }
 
+  if (auto* tabs = dynamic_cast<TabWidget*>(w)) {
+    return tabs->handleEvent(event);
+  }
+
   if (editing) {
     auto* table = dynamic_cast<TableView*>(w);
     return key == KeySelectAll && table && table->selectAll();
@@ -303,8 +307,6 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     }
 
     slider->setValue(key == KeyHome ? slider->minimum() : key == KeyEnd ? slider->maximum() : slider->value() + step * slider->singleStep());
-  } else if (auto* tabs = dynamic_cast<TabWidget*>(w)) {
-    tabs->setCurrentIndex(index(tabs->currentIndex(), tabs->count()));
   } else if (auto* combo = dynamic_cast<ComboBox*>(w)) {
     if (key == KeyDown || key == KeyUp) {
       step = -step;
