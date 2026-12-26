@@ -41,7 +41,7 @@ bool contains(Rect rect, Vec2 point) {
 
 Rect tabRect(Rect bounds, unsigned index, unsigned count) {
   const float width = bounds.width / static_cast<float>(count);
-  return {bounds.x + static_cast<float>(index) * width, bounds.y, width, util::min(bounds.height, DockWidget::kHeaderHeight)};
+  return {bounds.x + static_cast<float>(index) * width, bounds.y, width, util::min(bounds.height, DockWidget::HEADER_HEIGHT)};
 }
 } // namespace
 
@@ -533,7 +533,7 @@ void DockManager::updateDrop(Vec2 point) {
       // A title drag can approach a panel from the central view or a splitter.
       // Resolve proximity before drawing indicators so adjacent panels never
       // compete for the same release.
-      constexpr float reach = DockWidget::kHeaderHeight;
+      constexpr float reach = DockWidget::HEADER_HEIGHT;
       float nearest = reach * reach;
       DockWidget* target = nullptr;
       for (auto* candidate : m_docks) {

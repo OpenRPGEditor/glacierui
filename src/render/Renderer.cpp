@@ -76,7 +76,7 @@ void joinSections(DrawList& list, std::uint32_t a, std::uint32_t b, unsigned cou
 } // namespace
 
 struct Renderer::FontAtlas {
-  static constexpr unsigned extent = 1024;
+  static constexpr unsigned EXTENT = 1024;
 
   struct VisibleRange {
     Vec2 origin{};
@@ -176,7 +176,7 @@ struct Renderer::FontAtlas {
 
   struct Page {
     std::unique_ptr<Texture2D> texture;
-    std::vector<std::byte> pixels = std::vector<std::byte>(extent * extent * 4);
+    std::vector<std::byte> pixels = std::vector<std::byte>(EXTENT * EXTENT * 4);
     unsigned x = 1;
     unsigned y = 1;
     unsigned row = 0;
@@ -201,7 +201,7 @@ struct Renderer::FontAtlas {
   }
 
   bool addPage() {
-    auto texture = device.createTexture({.width = extent, .height = extent, .filter = TextureFilter::Nearest, .debugName = "GlacierUI.Glyphs"});
+    auto texture = device.createTexture({.width = EXTENT, .height = EXTENT, .filter = TextureFilter::Nearest, .debugName = "GlacierUI.Glyphs"});
     if (!texture) {
       return false;
     }
@@ -218,18 +218,18 @@ struct Renderer::FontAtlas {
 
     const auto bitmap = FontManager::current().rasterize(glyph, font);
     auto& entry = entries[key];
-    if (!bitmap.width || !bitmap.height || bitmap.width >= extent - 1 || bitmap.height >= extent - 1) {
+    if (!bitmap.width || !bitmap.height || bitmap.width >= EXTENT - 1 || bitmap.height >= EXTENT - 1) {
       return entry;
     }
 
     auto& last = pages.back();
-    if (last.x + bitmap.width >= extent) {
+    if (last.x + bitmap.width >= EXTENT) {
       last.x = 1;
       last.y += last.row + 2;
       last.row = 0;
     }
 
-    if (last.y + bitmap.height >= extent && !addPage()) {
+    if (last.y + bitmap.height >= EXTENT && !addPage()) {
       return entry;
     }
 
@@ -241,13 +241,13 @@ struct Renderer::FontAtlas {
           alpha = alpha >= 128 ? 255 : 0;
         }
 
-        const auto index = 4 * ((page.y + y) * extent + page.x + x);
+        const auto index = 4 * ((page.y + y) * EXTENT + page.x + x);
         page.pixels[index] = page.pixels[index + 1] = page.pixels[index + 2] = std::byte{255};
         page.pixels[index + 3] = std::byte{alpha};
       }
     }
 
-    constexpr float unit = 1.f / extent;
+    constexpr float unit = 1.f / EXTENT;
     entry = {{static_cast<float>(bitmap.left), -static_cast<float>(bitmap.top), static_cast<float>(bitmap.width), static_cast<float>(bitmap.height)},
              {static_cast<float>(page.x) * unit, static_cast<float>(page.y) * unit},
              {static_cast<float>(page.x + bitmap.width) * unit, static_cast<float>(page.y + bitmap.height) * unit},
@@ -261,7 +261,7 @@ struct Renderer::FontAtlas {
   void upload() {
     for (auto& page : pages) {
       if (page.dirty) {
-        page.texture->uploadRGBA8(page.pixels, extent, extent);
+        page.texture->uploadRGBA8(page.pixels, EXTENT, EXTENT);
         page.dirty = false;
       }
     }

@@ -18,7 +18,7 @@ public:
   explicit ToolBar(Widget* parent = nullptr)
   : Widget(parent, "ToolBar") {}
 
-  static constexpr float kDefaultButtonSize = 32.f;
+  static constexpr float DEFAULT_BUTTON_SIZE = 32.f;
   void setButtonSize(float size) noexcept;
 
   [[nodiscard]] float buttonSize() const noexcept {
@@ -115,7 +115,7 @@ private:
   friend class ToolBarManager;
   class ToolBarManager* m_manager = nullptr;
   size_t m_insertIndex = 0;
-  float m_buttonSize = kDefaultButtonSize;
+  float m_buttonSize = DEFAULT_BUTTON_SIZE;
   [[nodiscard]] float buttonWidth(const Action& action) const;
 
   [[nodiscard]] Size iconSize() const {

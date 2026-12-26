@@ -44,7 +44,7 @@ TreeNode& TreeView::addRootItem(std::string label, Image icon) {
 }
 
 void TreeView::setBranchRadius(float radius) noexcept {
-  m_branchRadius = std::isfinite(radius) ? util::clamp(radius, 0.f, kRowHeight * .5f) : 0.f;
+  m_branchRadius = std::isfinite(radius) ? util::clamp(radius, 0.f, ROW_HEIGHT * .5f) : 0.f;
 }
 
 void TreeView::clear() {
@@ -71,7 +71,7 @@ int TreeView::rowCount() const noexcept {
 }
 
 int TreeView::visibleRowCount() const noexcept {
-  return util::max(1, int((geometry().height - headerHeight()) / kRowHeight));
+  return util::max(1, int((geometry().height - headerHeight()) / ROW_HEIGHT));
 }
 
 int TreeView::firstVisibleRow() const noexcept {
@@ -80,7 +80,7 @@ int TreeView::firstVisibleRow() const noexcept {
 
 Rect TreeView::rowRect(int row) const noexcept {
   const auto& g = geometry();
-  return {g.x + 2, g.y + headerHeight() + (row - firstVisibleRow()) * kRowHeight, util::max(0.f, g.width - 4), kRowHeight};
+  return {g.x + 2, g.y + headerHeight() + (row - firstVisibleRow()) * ROW_HEIGHT, util::max(0.f, g.width - 4), ROW_HEIGHT};
 }
 
 void TreeView::scrollToRow(int row) {
@@ -301,7 +301,7 @@ int TreeView::rowAt(const Vec2& pos) const noexcept {
     return -1;
   }
 
-  const int targetRow = firstVisibleRow() + static_cast<int>(util::floor(localY / kRowHeight));
+  const int targetRow = firstVisibleRow() + static_cast<int>(util::floor(localY / ROW_HEIGHT));
   int index = targetRow;
   return visibleNode(m_roots, index) ? targetRow : -1;
 }
@@ -360,7 +360,7 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
     const auto walk = [&](auto&& self, const auto& nodes, int depth) -> void {
       for (const auto& node : nodes) {
         if (!column) {
-          width = util::max(width, renderer.measureText(node.label).width + 22 + depth * 16 + (!node.icon.isNull() ? kRowHeight : 0.f));
+          width = util::max(width, renderer.measureText(node.label).width + 22 + depth * 16 + (!node.icon.isNull() ? ROW_HEIGHT : 0.f));
         } else if (column <= int(node.columns.size())) {
           width = util::max(width, renderer.measureText(node.columns[column - 1]).width);
         }
@@ -432,9 +432,9 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       }
 
       const bool more = &node != &nodes.back();
-      if (row < first || cursorY + kRowHeight <= clip.y) {
+      if (row < first || cursorY + ROW_HEIGHT <= clip.y) {
         if (row >= first) {
-          cursorY += kRowHeight;
+          cursorY += ROW_HEIGHT;
         }
 
         ++row;
@@ -447,7 +447,7 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
         continue;
       }
 
-      const Rect bounds{g.x + 2.f, cursorY, util::max(0.f, g.width - 4.f), kRowHeight};
+      const Rect bounds{g.x + 2.f, cursorY, util::max(0.f, g.width - 4.f), ROW_HEIGHT};
       if (row == m_selectedRow) {
         detail::rowHighlight(renderer, bounds, theme, true);
       } else if (row == m_hoveredRow) {
@@ -455,18 +455,18 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       }
 
       const float width = columnWidth(0);
-      renderer.pushClipRect({bounds.x, bounds.y, width, kRowHeight});
+      renderer.pushClipRect({bounds.x, bounds.y, width, ROW_HEIGHT});
       if (m_lines != BranchLines::None && !continues.empty()) {
         for (size_t i = 1; i < continues.size(); ++i) {
           if (continues[i]) {
-            guide(origin + static_cast<float>(i - 1) * indent, cursorY, kRowHeight, true);
+            guide(origin + static_cast<float>(i - 1) * indent, cursorY, ROW_HEIGHT, true);
           }
         }
 
         const float x = axis - indent;
-        const float y = cursorY + kRowHeight * .5f;
+        const float y = cursorY + ROW_HEIGHT * .5f;
         const float r = m_branchRadius;
-        guide(x, cursorY, more ? kRowHeight : kRowHeight * .5f - r, true);
+        guide(x, cursorY, more ? ROW_HEIGHT : ROW_HEIGHT * .5f - r, true);
         if (r > 0.f) {
           const float cx = x + pixel * .5f;
           const float cy = y + pixel * .5f;
@@ -485,9 +485,9 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
       }
 
       if (!node.children.empty()) {
-        detail::drawArrow(renderer, {axis - 8.f, cursorY, 16.f, kRowHeight}, node.expanded ? detail::Arrow::Down : detail::Arrow::Right, theme.palette.textPrimary);
+        detail::drawArrow(renderer, {axis - 8.f, cursorY, 16.f, ROW_HEIGHT}, node.expanded ? detail::Arrow::Down : detail::Arrow::Right, theme.palette.textPrimary);
         if (node.expanded && m_lines != BranchLines::None) {
-          guide(axis, cursorY + 15.f, kRowHeight - 15.f, true);
+          guide(axis, cursorY + 15.f, ROW_HEIGHT - 15.f, true);
         }
       }
 
@@ -496,9 +496,9 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
                                                                                          : theme.palette.textSecondary;
       float labelX = axis + 11.f;
       if (!node.icon.isNull()) {
-        constexpr float side = kRowHeight - 4.f;
+        constexpr float side = ROW_HEIGHT - 4.f;
         const auto size = node.icon.fittedSize({side, side});
-        renderer.drawImage({labelX + (side - size.width) * .5f, cursorY + (kRowHeight - size.height) * .5f, size.width, size.height}, node.icon, isEnabled() ? 1.f : .4f);
+        renderer.drawImage({labelX + (side - size.width) * .5f, cursorY + (ROW_HEIGHT - size.height) * .5f, size.width, size.height}, node.icon, isEnabled() ? 1.f : .4f);
         labelX += side + 4.f;
       }
 
@@ -512,11 +512,11 @@ void TreeView::paint(render::Renderer& renderer, const Theme& theme) {
         const auto index = size_t(col - 1);
         const auto color = index < node.columnColors.size() && !(theme.palette.systemColors && row == m_selectedRow) ? node.columnColors[index].value_or(fg) : fg;
         const auto text = index < node.columns.size() ? std::string_view(node.columns[index]) : std::string_view{};
-        drawCell(col, {cellX, cursorY, cellWidth, kRowHeight}, text, color);
+        drawCell(col, {cellX, cursorY, cellWidth, ROW_HEIGHT}, text, color);
         cellX += cellWidth;
       }
 
-      cursorY += kRowHeight;
+      cursorY += ROW_HEIGHT;
       ++row;
       if (node.expanded && !node.children.empty()) {
         continues.push_back(more);

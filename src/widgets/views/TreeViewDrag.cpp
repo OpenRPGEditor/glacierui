@@ -77,7 +77,7 @@ void TreeView::updateDropTarget() {
   }
 
   const float y = m_pointer.y - rowRect(target).y;
-  const auto position = y < kRowHeight * .25f ? DropPosition::Before : y >= kRowHeight * .75f ? DropPosition::After : DropPosition::Into;
+  const auto position = y < ROW_HEIGHT * .25f ? DropPosition::Before : y >= ROW_HEIGHT * .75f ? DropPosition::After : DropPosition::Into;
   const Drop request{m_drag.source, target, position};
   if (!m_validate || m_validate(request)) {
     m_drag.target = request;
@@ -106,13 +106,13 @@ void TreeView::paintDrag(render::Renderer& renderer, const Theme& theme) const {
   const auto size = renderer.measureText(label);
   const auto area = geometry();
   const float width = util::min(size.width + 18, area.width - 8);
-  if (width <= 0 || area.height < kRowHeight + 8) {
+  if (width <= 0 || area.height < ROW_HEIGHT + 8) {
     return;
   }
 
   const float x = util::clamp(m_pointer.x + 10, area.x + 4, area.right() - width - 4);
-  const float y = m_pointer.y + kRowHeight + 16 < area.bottom() ? m_pointer.y + 12 : m_pointer.y - kRowHeight - 12;
-  const Rect ghost{x, y, width, kRowHeight};
+  const float y = m_pointer.y + ROW_HEIGHT + 16 < area.bottom() ? m_pointer.y + 12 : m_pointer.y - ROW_HEIGHT - 12;
+  const Rect ghost{x, y, width, ROW_HEIGHT};
   auto background = theme.palette.surface;
   background.a *= .9f;
   renderer.drawRect(ghost, background, m_drag.target ? theme.palette.accent : theme.palette.border, 4, 1);
