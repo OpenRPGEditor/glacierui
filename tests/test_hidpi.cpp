@@ -1,4 +1,5 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "TestSupport.hpp"
 
 #include <array>
@@ -126,7 +127,10 @@ void exercise(glacier::render::Renderer& renderer, glacier::render::RenderWindow
 } // namespace
 
 int main(int argc, char** argv) {
-  useHeadlessDefaults();
+  if (glacier::render::defaultBackend() == glacier::render::BackendType::OpenGL) {
+    useHeadlessDefaults();
+  }
+
   int repeats = 1;
   if (argc > 1) {
     const std::string_view arg(argv[1]);
@@ -146,9 +150,8 @@ int main(int argc, char** argv) {
   auto& primary = renderer.window();
   std::cout << "Platform " << glacier::render::platformKindName(primary.displayMetrics().platform) << " renderer " << primary.graphicsDriverName() << std::endl;
   CHECK(primary.isNativeWindow());
-  if (const char* expected = std::getenv("SDL_RENDER_DRIVER")) {
-    CHECK(primary.graphicsDriverName() == expected);
-  }
+  CHECK(renderer.device().backendType() == config.backend);
+  CHECK(primary.graphicsDriverName() == glacier::render::backendTypeName(config.backend));
 
   checkNativePopup(renderer);
   if (primary.displayMetrics().platform == glacier::render::PlatformKind::Wayland) {
@@ -158,9 +161,15 @@ int main(int argc, char** argv) {
   auto secondary = renderer.device().createWindow({.title = "HiDPI tool window", .width = 480, .height = 320, .vsync = false});
   CHECK(secondary && secondary->isNativeWindow() && secondary->graphicsDriverName() == primary.graphicsDriverName());
   CHECK(secondary->parentWindowId() == primary.nativeWindowId());
-  if (primary.displayMetrics().platform == glacier::render::PlatformKind::Headless && primary.graphicsDriverName() == "opengl") {
+  if (primary.displayMetrics().platform == glacier::render::PlatformKind::Headless && config.backend == glacier::render::BackendType::OpenGL) {
     primary.resize(2560, 1520);
+    CHECK(primary.displayMetrics().pixelWidth == 2560);
+    CHECK(primary.displayMetrics().pixelHeight == 1520);
     exercise(renderer, primary, 7, true);
+    primary.resize(513, 385);
+    CHECK(primary.displayMetrics().pixelWidth == 513);
+    CHECK(primary.displayMetrics().pixelHeight == 385);
+    exercise(renderer, primary, 6, true);
     primary.resize(config.initialWidth, config.initialHeight);
   }
 

@@ -1,3 +1,4 @@
+#include "glacier/render/RenderTypes.hpp"
 #include "ShaderCompiler.hpp"
 #include <iostream>
 
@@ -14,11 +15,11 @@ int main() {
   for (const auto backend : {glacier::render::BackendType::OpenGL, glacier::render::BackendType::Vulkan
 #ifdef _WIN32
                              ,
-                             BackendType::Direct3D11, BackendType::Direct3D12
+                             glacier::render::BackendType::Direct3D11, glacier::render::BackendType::Direct3D12
 #endif
 #ifdef __APPLE__
                              ,
-                             BackendType::Metal
+                             glacier::render::BackendType::Metal
 #endif
        }) {
     for (const auto& source : basic) {
@@ -51,15 +52,21 @@ int main() {
 
   glacier::render::ShaderSource metal{glacier::render::ShaderStage::Fragment, "#include <metal_stdlib>\nfragment metal::float4 color(){return metal::float4(1);}", "color",
                                       glacier::render::ShaderLanguage::MSL};
-  for (auto backend : {glacier::render::BackendType::OpenGL, glacier::render::BackendType::Vulkan, glacier::render::BackendType::Direct3D11, glacier::render::BackendType::Direct3D12,
-                       glacier::render::BackendType::SDL3, glacier::render::BackendType::Null}) {
+  for (const auto backend : {
+           glacier::render::BackendType::OpenGL,
+           glacier::render::BackendType::Vulkan,
+           glacier::render::BackendType::Direct3D11,
+           glacier::render::BackendType::Direct3D12,
+           glacier::render::BackendType::Unavailable,
+           glacier::render::BackendType::Null,
+       }) {
     const auto result = glacier::render::compileShader(metal, backend);
     if (result || !result.error.contains("MSL") || result.cached) {
       return 11;
     }
   }
 #ifdef __APPLE__
-  if (!compileShader(metal, BackendType::Metal)) {
+  if (!glacier::render::compileShader(metal, glacier::render::BackendType::Metal)) {
     return 12;
   }
 #endif

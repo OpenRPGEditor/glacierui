@@ -1,4 +1,5 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
 #include "TestSupport.hpp"
@@ -323,12 +324,13 @@ int main() {
   CHECK(filter.passFilter("Glacier Ice Theme"));
   CHECK(!filter.passFilter("Desert Sand"));
 
-  // 8. Default SDL3 backend + separate GPU primitives
+  // 8. Default graphics API and separate GPU primitives
   glacier::render::RendererConfig cfg{};
-  CHECK(cfg.backend == glacier::render::BackendType::SDL3);
-#if !GLACIER_WITH_SDL3
-  cfg.backend = render::BackendType::Null;
-#endif
+  CHECK(cfg.backend == glacier::render::defaultBackend());
+  if (cfg.backend == glacier::render::BackendType::Unavailable) {
+    cfg.backend = glacier::render::BackendType::Null;
+  }
+
   cfg.initialWidth = 800;
   cfg.initialHeight = 600;
   cfg.windowTitle = "UnitTestWindow";

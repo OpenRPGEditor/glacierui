@@ -1,4 +1,5 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Math.hpp"
 #include "TestSupport.hpp"
 
@@ -11,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -174,13 +176,18 @@ void testMathUtilities() {
 
 } // namespace
 
-int main() {
-  useHeadlessDefaults();
-
+int main(int argc, const char* const* argv) {
   testMathUtilities();
-
-  // Initialize SDL3 renderer on the local discrete GPU (headless offscreen + OpenGL/Vulkan).
   glacier::render::RendererConfig cfg{};
+  if (argc == 2 && std::string_view(argv[1]) == "--vk") {
+    cfg.backend = glacier::render::BackendType::Vulkan;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--gl") {
+    cfg.backend = glacier::render::BackendType::OpenGL;
+    useHeadlessDefaults();
+  } else {
+    return EXIT_FAILURE;
+  }
+
   cfg.windowTitle = "GlacierUI GPU Headless Test";
   cfg.initialWidth = 1024;
   cfg.initialHeight = 720;
@@ -194,7 +201,10 @@ int main() {
   std::cout << "Backend: " << renderer.device().backendName() << " | Driver: " << primaryWin.graphicsDriverName() << " | NativeWindow: " << (primaryWin.isNativeWindow() ? "YES" : "NO")
             << " | Platform: " << glacier::render::platformKindName(primaryWin.displayMetrics().platform) << '\n';
 
-  CHECK(renderer.device().backendType() == glacier::render::BackendType::SDL3);
+  CHECK(renderer.device().backendType() == cfg.backend);
+  CHECK(primaryWin.graphicsDriverName() == glacier::render::backendTypeName(cfg.backend));
+  CHECK(primaryWin.width() == cfg.initialWidth);
+  CHECK(primaryWin.height() == cfg.initialHeight);
   CHECK(primaryWin.isNativeWindow());
   CHECK(primaryWin.graphicsDriverName() != "software");
   CHECK(primaryWin.graphicsDriverName() != "null");
@@ -459,7 +469,7 @@ int main() {
   auto* table = tabPage0->emplaceChild<glacier::TableView>();
   table->setHeaders({"Key", "Value"});
   table->addRow({"GPU", "RX 6700 XT"});
-  table->addRow({"Backend", "SDL3"});
+  table->addRow({"Backend", std::string(primaryWin.graphicsDriverName())});
   table->setSelectedRow(0);
   tab0Layout->addWidget(table, 1);
   auto* tabLbl = tabPage1->emplaceChild<glacier::Label>("Second Tab");

@@ -1,10 +1,14 @@
-#include "../Graphics.hpp"
+#include "glacier/render/platform/DisplayMetrics.hpp"
+#include "render/backends/Graphics.hpp"
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <epoxy/gl.h>
+#include <epoxy/gl_generated.h>
+#include <format>
+#include <utility>
 
 namespace glacier::render {
 namespace {
@@ -13,11 +17,45 @@ class OpenGL final : public Graphics {
   GLuint program = 0;
   GLuint vao = 0;
   GLuint buffers[4]{};
+  GLuint m_framebuffer{};
+  GLuint m_colorBuffer{};
+  GLuint m_depthBuffer{};
   unsigned width = 0;
   unsigned height = 0;
   uint64_t pixelRevision{};
   size_t uniformStride{};
   std::vector<std::byte> uniforms;
+
+  bool bindTarget(unsigned pixelWidth, unsigned pixelHeight) {
+    glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
+    if (m_framebuffer == 0 || (pixelWidth == width && pixelHeight == height)) {
+      return true;
+    }
+
+    if (!std::in_range<GLsizei>(pixelWidth) || !std::in_range<GLsizei>(pixelHeight)) {
+      error = "Offscreen dimensions exceed the OpenGL size range";
+      return false;
+    }
+
+    const auto targetWidth = static_cast<GLsizei>(pixelWidth);
+    const auto targetHeight = static_cast<GLsizei>(pixelHeight);
+
+    // An offscreen EGL surface can keep its initial pixel size after a window resize.
+    // Keep both the color and depth attachments at the requested backing resolution.
+    glBindRenderbuffer(GL_RENDERBUFFER, m_colorBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, targetWidth, targetHeight);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_colorBuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, m_depthBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, targetWidth, targetHeight);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depthBuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || glGetError() != GL_NO_ERROR) {
+      error = std::format("Could not allocate the {} × {} offscreen OpenGL framebuffer", pixelWidth, pixelHeight);
+      return false;
+    }
+
+    return true;
+  }
 
   bool activate() {
     if (window.current()) {
@@ -130,6 +168,16 @@ public:
     GLint alignment = 1;
     glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
     uniformStride = (sizeof(TextureInfo) + alignment - 1) / alignment * alignment;
+    if (window.metrics().platform == PlatformKind::Headless) {
+      glGenFramebuffers(1, &m_framebuffer);
+      glGenRenderbuffers(1, &m_colorBuffer);
+      glGenRenderbuffers(1, &m_depthBuffer);
+      if (m_framebuffer == 0 || m_colorBuffer == 0 || m_depthBuffer == 0) {
+        error = "Offscreen OpenGL framebuffer creation failed";
+        return;
+      }
+    }
+
     glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
     glGenBuffers(4, buffers);
@@ -148,6 +196,9 @@ public:
       return;
     }
 
+    glDeleteFramebuffers(1, &m_framebuffer);
+    glDeleteRenderbuffers(1, &m_colorBuffer);
+    glDeleteRenderbuffers(1, &m_depthBuffer);
     glDeleteVertexArrays(1, &vao);
     glDeleteBuffers(4, buffers);
     glDeleteProgram(program);
@@ -155,6 +206,10 @@ public:
 
   void render(const Frame& f, unsigned w, unsigned h) override {
     if (!activate()) {
+      return;
+    }
+
+    if (!bindTarget(w, h)) {
       return;
     }
 
@@ -233,6 +288,7 @@ public:
       return false;
     }
 
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, m_framebuffer);
     size_t stride = width * 4;
     p.resize(stride * height);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, p.data());

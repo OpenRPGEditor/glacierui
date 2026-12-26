@@ -1,4 +1,5 @@
 #include "glacier/render/BackendRegistry.hpp"
+#include "glacier/render/RenderTypes.hpp"
 
 #include "glacier/render/Renderer.hpp"
 #if GLACIER_WITH_SDL3
@@ -68,7 +69,7 @@ int main(int argc, char** argv) {
 #if GLACIER_WITH_SDL3
   SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "glacier-no-video-driver", SDL_HINT_OVERRIDE);
 #endif
-  glacier::render::Renderer noDisplay({.backend = glacier::render::BackendType::SDL3});
+  glacier::render::Renderer noDisplay({.backend = glacier::render::BackendType::Unavailable});
   if (noDisplay.isValid() || noDisplay.lastError().empty() || noDisplay.window().isOpen()) {
     return 10;
   }
@@ -91,5 +92,18 @@ int main(int argc, char** argv) {
     return false;
   };
 
-  return matches("OpenGL", argv[1]) && matches("Vulkan", argv[2]) ? 0 : 1;
+  if (!matches("SDL3", "OFF") || !matches("OpenGL", argv[1]) || !matches("Vulkan", argv[2])) {
+    return 13;
+  }
+
+  const auto preferred = glacier::render::defaultBackend();
+  if (glacier::render::RendererConfig{}.backend != preferred || preferred == glacier::render::BackendType::Null) {
+    return 14;
+  }
+
+  if (preferred != glacier::render::BackendType::Unavailable && !std::ranges::contains(names, glacier::render::backendTypeName(preferred))) {
+    return 15;
+  }
+
+  return 0;
 }

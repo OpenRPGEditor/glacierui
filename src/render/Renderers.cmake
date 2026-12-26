@@ -3,8 +3,6 @@ target_sources(glacier_ui PRIVATE
   src/render/backends/null/NullBackend.cpp
   src/render/Renderer.cpp
   src/render/ShaderCache.cpp
-  src/render/backends/sdl/SDL3Backend.cpp
-  src/render/platform/sdl/SDL3Events.cpp
 )
 target_include_directories(glacier_ui PRIVATE src/render)
 
@@ -104,4 +102,8 @@ endif()
 
 if(NOT WIN32 AND NOT APPLE AND NOT GLACIER_HAVE_OPENGL AND NOT GLACIER_HAVE_VULKAN)
   target_sources(glacier_ui PRIVATE src/render/NoShaderCompiler.cpp)
+endif()
+
+if(NOT WIN32 AND NOT GLACIER_HAVE_OPENGL AND NOT GLACIER_HAVE_VULKAN)
+  message(STATUS "GlacierUI: no native renderer enabled. Only explicitly selected custom and null devices are available.")
 endif()

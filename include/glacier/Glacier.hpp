@@ -39,7 +39,6 @@
 #include "glacier/layout/VBoxLayout.hpp"
 #include "glacier/render/BackendRegistry.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
-#include "glacier/render/backends/sdl/SDL3Backend.hpp"
 #include "glacier/render/GpuBuffer.hpp"
 #include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
