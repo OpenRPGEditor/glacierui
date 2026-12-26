@@ -92,11 +92,19 @@ struct Renderer::FontAtlas {
     float minBearing{};
     float maxBearing{};
     float maxWidth{};
+    float minOffset{};
+    bool forward{true};
 
     void include(const Rect& bounds) {
       minBearing = util::min(minBearing, bounds.x);
       maxBearing = util::max(maxBearing, bounds.x);
       maxWidth = util::max(maxWidth, bounds.width);
+    }
+
+    [[nodiscard]] bool pastEnd(float penX, const Rect& clip) const {
+      // A later mark may reach back over its base. Only stop when even the
+      // leftmost possible ink is clipped and the pen cannot move backwards.
+      return forward && std::round((penX + minOffset + (minBearing / scale)) * scale) / scale >= clip.right();
     }
 
     [[nodiscard]] bool outside(float penX, const Rect& clip) const {
@@ -1113,7 +1121,14 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
     const auto origin = pen;
     pen.x += glyph.xAdvance;
     pen.y -= glyph.yAdvance;
-    if (limits != nullptr && limits->outside(origin.x + glyph.xOffset, clip)) {
+    if (measure != nullptr) {
+      measure->minOffset = util::min(measure->minOffset, glyph.xOffset);
+      measure->forward = measure->forward && glyph.xAdvance >= 0.F;
+    } else if (limits != nullptr && limits->outside(origin.x + glyph.xOffset, clip)) {
+      if (origin.x >= clip.right() && limits->pastEnd(origin.x, clip)) {
+        break;
+      }
+
       continue;
     }
 
