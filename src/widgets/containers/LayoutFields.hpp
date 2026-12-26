@@ -50,6 +50,14 @@ inline void visitFields(const LayoutNode& node, const auto& field) {
     field("readOnly", node.readOnly);
   }
 
+  if (node.wordWrap != defaults.wordWrap) {
+    field("wordWrap", node.wordWrap);
+  }
+
+  if (node.scrollable != defaults.scrollable) {
+    field("scrollable", node.scrollable);
+  }
+
   optional("checked", node.checked);
   optional("tristate", node.tristate);
   optional("checkState", node.checkState);

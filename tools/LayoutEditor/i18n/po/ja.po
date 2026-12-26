@@ -1015,3 +1015,19 @@ msgstr "自動保存"
 #: tools/LayoutEditor/main.cpp
 msgid "Create workspace"
 msgstr "ワークスペースを作成"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Text editor"
+msgstr "テキストエディター"
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Multiline label"
+msgstr "複数行ラベル"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "wordWrap"
+msgstr "行の折り返し"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "scrollable"
+msgstr "スクロール可能"
