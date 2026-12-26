@@ -164,6 +164,10 @@ endif()
 
 if(GLACIER_BUILD_TESTS)
   enable_testing()
+  add_executable(glacier_row_selection_tests tests/test_row_selection.cpp)
+  target_include_directories(glacier_row_selection_tests PRIVATE include)
+  add_test(NAME glacier_row_selection COMMAND glacier_row_selection_tests)
+
 
   add_executable(glacier_disclosure_tests tests/test_disclosure.cpp)
   target_link_libraries(glacier_disclosure_tests PRIVATE glacier_ui)
