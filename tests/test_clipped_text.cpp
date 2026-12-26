@@ -14,6 +14,8 @@ void compare(render::Renderer& renderer, std::string_view text, const glacier::R
   const auto& font = glacier::FontManager::current().defaultFont();
   const auto size = renderer.measureText(text, font);
   CHECK(renderer.measureText(text) == size);
+  CHECK(glacier::measureDefaultText(text) == size);
+  CHECK(glacier::measureDefaultText(text) == size);
 
   const auto draw = [&](bool cached, glacier::Color ink) {
     renderer.beginFrame(theme);
