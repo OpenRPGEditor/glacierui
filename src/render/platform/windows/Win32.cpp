@@ -231,17 +231,27 @@ struct Win32 final : Surface {
       break;
     case WM_LBUTTONDOWN:
     case WM_LBUTTONUP:
-    case WM_MOUSEMOVE:
-      if (msg == WM_LBUTTONDOWN) {
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP:
+    case WM_MOUSEMOVE: {
+      const bool down = msg == WM_LBUTTONDOWN || msg == WM_MBUTTONDOWN;
+      const bool middle = msg == WM_MBUTTONDOWN || msg == WM_MBUTTONUP;
+      if (msg == WM_MOUSEMOVE) {
+        e.type = MouseMove;
+      } else if (down) {
         SetCapture(h);
+        e.type = MouseDown;
+      } else {
+        if ((wp & (static_cast<WPARAM>(MK_LBUTTON) | static_cast<WPARAM>(MK_MBUTTON))) == 0 && GetCapture() == h) {
+          ReleaseCapture();
+        }
+
+        e.type = MouseUp;
       }
 
-      if (msg == WM_LBUTTONUP) {
-        ReleaseCapture();
-      }
-
-      e.type = msg == WM_MOUSEMOVE ? MouseMove : msg == WM_LBUTTONDOWN ? MouseDown : MouseUp;
-      e.button = 1;
+      constexpr int leftButton = 1;
+      constexpr int middleButton = 2;
+      e.button = middle ? middleButton : leftButton;
       e.x = GET_X_LPARAM(lp);
       e.y = GET_Y_LPARAM(lp);
       e.alt = GetKeyState(VK_MENU) < 0;
@@ -249,6 +259,7 @@ struct Win32 final : Surface {
       e.control = (wp & MK_CONTROL) != 0;
       e.leftButtonHeld = bool(wp & MK_LBUTTON);
       break;
+    }
     case WM_SYSKEYDOWN:
       if (wp != VK_F10 || (static_cast<ULONG_PTR>(lp) & (ULONG_PTR{1} << 29U)) != 0) {
         return DefWindowProcW(h, msg, wp, lp);
