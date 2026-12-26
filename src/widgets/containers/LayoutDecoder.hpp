@@ -4,6 +4,7 @@
 #include "glacier/widgets/input/DialStyle.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <string_view>
@@ -12,8 +13,8 @@ namespace glacier {
 namespace layout_detail {
 using Json = nlohmann::ordered_json;
 
-inline constexpr unsigned MaxDepth = 32;
-inline constexpr std::size_t MaxWidgets = 4096;
+inline constexpr unsigned MAX_DEPTH = 32;
+inline constexpr std::size_t MAX_WIDGETS = 4096;
 
 inline bool isContainerType(std::string_view type) {
   return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox" || type == "HeaderedGroupBox";
@@ -155,7 +156,7 @@ std::string layoutMessage(Translator translate, std::string_view message, Args&&
 }
 
 inline bool readNode(const Json& source, LayoutNode& node, std::string_view path, unsigned depth, std::size_t& count, std::string& error, Translator translate) {
-  if (depth > MaxDepth || ++count > MaxWidgets) {
+  if (depth > MAX_DEPTH || ++count > MAX_WIDGETS) {
     error = layout_detail::layoutMessage(translate, "{} exceeds the layout depth or widget limit", path);
     return false;
   }

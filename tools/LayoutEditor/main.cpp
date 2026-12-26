@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr auto Example = R"([
+constexpr auto EXAMPLE = R"([
   {"text":"Workspace","translatable":true},
   {"type":"LineEdit","id":"name","placeholder":"Project name","translatable":true},
   {"type":"CheckBox","id":"autosave","text":"Save automatically","translatable":true},
@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
   }
 
   if (smoke && file.empty()) {
-    designer.setDocument(Example);
+    designer.setDocument(EXAMPLE);
   } else if (!designer.open(file)) {
     std::cerr << "Could not open " << file << '\n';
     return 1;

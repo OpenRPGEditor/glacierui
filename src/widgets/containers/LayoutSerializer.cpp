@@ -27,7 +27,7 @@ double layoutNumber(float value) {
 }
 
 bool writeNode(Json& out, const LayoutNode& node, unsigned depth, std::size_t& count, bool shorthand) {
-  if (depth > layout_detail::MaxDepth || ++count > layout_detail::MaxWidgets || !layout_detail::validProperties(node) || (!node.baseClass.empty() && node.type.empty()) ||
+  if (depth > layout_detail::MAX_DEPTH || ++count > layout_detail::MAX_WIDGETS || !layout_detail::validProperties(node) || (!node.baseClass.empty() && node.type.empty()) ||
       (node.columns && node.type != "Grid" && node.baseClass != "Grid") || (node.dialStyle && node.type != "Dial" && node.baseClass != "Dial") ||
       (!node.children.empty() && !layout_detail::isContainer(node))) {
     return false;

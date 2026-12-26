@@ -1,5 +1,6 @@
 #include "glacier/widgets/views/DiffView.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include "../core/ControlArrows.hpp"
@@ -13,10 +14,10 @@
 
 namespace glacier {
 namespace {
-constexpr float kButton = 20;
-constexpr float kHeader = 28;
-constexpr float kPadding = 8;
-constexpr float kGapButton = 26;
+constexpr float BUTTON_SIZE = 20;
+constexpr float HEADER_HEIGHT = 28;
+constexpr float PADDING = 8;
+constexpr float GAP_BUTTON = 26;
 
 // Font Awesome Free 6.7.2 arrows-up-down, Fonticons, Inc. (CC BY 4.0).
 // Draw the SVG centerlines in theme ink, omitting the unavailable end.
@@ -142,10 +143,10 @@ void DiffView::setGeometry(const Rect& bounds) {
 
 void DiffView::arrange() {
   auto area = geometry().inset(Margins::uniform(1));
-  area.y += kHeader;
-  area.height = util::max(0.f, area.height - kHeader);
-  float reserved = m_actions ? 2.f * (area.width + util::min(2 * m_gutter + 2 * kButton + 24, area.width * .2f)) / 3 - m_gutter : area.width * .5f;
-  m_viewport.layout(area, reserved + m_gutter + m_contentWidth + kPadding * 2, m_lineHeight * float(m_diff.rows().size()));
+  area.y += HEADER_HEIGHT;
+  area.height = util::max(0.F, area.height - HEADER_HEIGHT);
+  const float reserved = m_actions ? (2.F * (area.width + util::min((2 * m_gutter) + (2 * BUTTON_SIZE) + 24, area.width * .2F)) / 3) - m_gutter : area.width * .5F;
+  m_viewport.layout(area, reserved + m_gutter + m_contentWidth + (PADDING * 2), m_lineHeight * static_cast<float>(m_diff.rows().size()));
 }
 
 void DiffView::setCurrentChange(int index) {
@@ -223,7 +224,7 @@ void DiffView::numberResult() const {
 }
 
 float DiffView::bridgeWidth() const {
-  return util::min(m_viewport.view().width * .2f, 2 * m_gutter + 2 * kButton + 24);
+  return util::min(m_viewport.view().width * .2F, (2 * m_gutter) + (2 * BUTTON_SIZE) + 24);
 }
 
 float DiffView::laneOffset(int column) const {
@@ -270,7 +271,7 @@ Rect DiffView::navigationButtonRect(bool next) const {
     return {};
   }
 
-  return {view.x + 3 + (next ? 25.f : 0.f), view.y - kHeader + 2, 24, kHeader - 4};
+  return {.x = view.x + 3 + (next ? 25.F : 0.F), .y = view.y - HEADER_HEIGHT + 2, .width = 24, .height = HEADER_HEIGHT - 4};
 }
 
 Rect DiffView::changeActionRect(int change, LineDiff::Side side, bool accept) const {
@@ -281,7 +282,7 @@ Rect DiffView::changeActionRect(int change, LineDiff::Side side, bool accept) co
   const auto view = m_viewport.view();
   const auto bridge = bridgeWidth();
   const auto width = (view.width - 2 * bridge) / 3;
-  if (bridge < 2 * kButton) {
+  if (bridge < 2 * BUTTON_SIZE) {
     return {};
   }
 
@@ -296,8 +297,8 @@ Rect DiffView::changeActionRect(int change, LineDiff::Side side, bool accept) co
   }
 
   const float y = util::min(util::max(view.y, top), end - m_lineHeight);
-  const float x = left ? view.x + width + (accept ? kButton : 0) : view.right() - width - (accept ? 2 * kButton : kButton);
-  return {x, y, kButton, m_lineHeight};
+  const float buttonX = left ? view.x + width + (accept ? BUTTON_SIZE : 0) : view.right() - width - (accept ? 2 * BUTTON_SIZE : BUTTON_SIZE);
+  return {.x = buttonX, .y = y, .width = BUTTON_SIZE, .height = m_lineHeight};
 }
 
 std::optional<DiffView::ActionHit> DiffView::actionAt(Vec2 point) const {
@@ -358,10 +359,10 @@ Rect DiffView::gapControl(int row) const {
   }
 
   const auto view = m_viewport.view();
-  const float width = util::min(kGapButton, util::max(0.F, view.width - kPadding));
-  const float x = view.x + kPadding;
+  const float width = util::min(GAP_BUTTON, util::max(0.F, view.width - PADDING));
+  const float buttonX = view.x + PADDING;
   const float y = m_viewport.origin().y + static_cast<float>(row) * m_lineHeight;
-  const Rect button{.x = x, .y = y, .width = width, .height = m_lineHeight};
+  const Rect button{.x = buttonX, .y = y, .width = width, .height = m_lineHeight};
   return button;
 }
 
@@ -573,11 +574,11 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
   const int last = util::min(int(m_diff.rows().size()), first + int(std::ceil(view.height / m_lineHeight)) + 1);
   for (int side = 0; side < 2; ++side) {
     const float x = view.x + side * half;
-    const Rect header{x, view.y - kHeader, half, kHeader};
+    const Rect header{.x = x, .y = view.y - HEADER_HEIGHT, .width = half, .height = HEADER_HEIGHT};
     renderer.pushClipRect(header);
     renderer.drawRectFilled(header, palette.surface);
-    const auto title = renderer.measureText(m_headers[side]);
-    renderer.drawText({x + kPadding, util::centerTextInRect(header, title).y}, m_headers[side], palette.textPrimary);
+    const auto title = renderer.measureText(m_headers.at(static_cast<std::size_t>(side)));
+    renderer.drawText({.x = x + PADDING, .y = util::centerTextInRect(header, title).y}, m_headers.at(static_cast<std::size_t>(side)), palette.textPrimary);
     renderer.popClipRect();
 
     renderer.pushClipRect({x, view.y, half, view.height});
@@ -621,7 +622,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
       if (half > m_gutter) {
         const auto text = displayLine(m_diff.line(side ? Right : Left, index));
         renderer.pushClipRect({x + m_gutter, y, half - m_gutter, m_lineHeight});
-        renderer.drawText({x + m_gutter + kPadding - offset.x, baseline}, text, palette.viewText.value_or(palette.textPrimary), font);
+        renderer.drawText({.x = x + m_gutter + PADDING - offset.x, .y = baseline}, text, palette.viewText.value_or(palette.textPrimary), font);
         renderer.popClipRect();
       }
     }
@@ -629,7 +630,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
   }
 
-  renderer.drawRectFilled({view.x + half, view.y - kHeader, 1, view.height + kHeader}, palette.border);
+  renderer.drawRectFilled({.x = view.x + half, .y = view.y - HEADER_HEIGHT, .width = 1, .height = view.height + HEADER_HEIGHT}, palette.border);
   // Headings are rows in the same viewport, independent of horizontal
   // scrolling. Paint across the center rule and both number gutters.
   renderer.pushClipRect(view);
@@ -647,7 +648,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
     tint.a *= .12F;
     renderer.drawRectFilled(ribbon, tint);
     renderer.drawRectFilled(Rect{.x = view.x, .y = top, .width = 3.F, .height = m_lineHeight}, palette.accent);
-    float labelX = view.x + kPadding;
+    float labelX = view.x + PADDING;
     if (gap >= 0) {
       const auto button = gapControl(row);
       const GapHit hit{.index = gap, .fromTop = row != 0};
@@ -661,7 +662,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRect(button.inset(Margins::uniform(1)), fill, palette.border, 3, 1);
       drawExpand(renderer, button, hot ? palette.accentText : palette.textPrimary, std::cmp_less(row + 1, m_diff.rows().size()), row > 0);
       labelX += button.width;
-      labelX += kPadding;
+      labelX += PADDING;
     }
 
     const auto size = renderer.measureText(title, font);

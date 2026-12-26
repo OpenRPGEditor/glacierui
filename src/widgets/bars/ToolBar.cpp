@@ -6,12 +6,13 @@
 #include "glacier/widgets/core/GripStyle.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace glacier {
 
 namespace {
-constexpr ToolBar::Area edges[]{ToolBar::Area::Top, ToolBar::Area::Bottom, ToolBar::Area::Left, ToolBar::Area::Right};
+constexpr std::array EDGES{ToolBar::Area::Top, ToolBar::Area::Bottom, ToolBar::Area::Left, ToolBar::Area::Right};
 }
 
 void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
@@ -22,7 +23,7 @@ void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
 
   m_allowed = static_cast<Area>(mask & 15u);
   if (!dock::areaAllowed(m_allowed, m_area)) {
-    for (auto edge : edges) {
+    for (const auto edge : EDGES) {
       if (dock::areaAllowed(m_allowed, edge)) {
         setDockArea(edge);
         break;
@@ -32,7 +33,7 @@ void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
 }
 
 bool ToolBar::setDockArea(Area area) {
-  if (!dock::areaAllowed(m_allowed, area) || std::ranges::find(edges, area) == std::end(edges)) {
+  if (!dock::areaAllowed(m_allowed, area) || std::ranges::find(EDGES, area) == EDGES.end()) {
     return false;
   }
 
@@ -220,7 +221,7 @@ void ToolBar::previewAt(Vec2 pos) {
   }
 
   if (!m_manager) {
-    for (auto edge : edges) {
+    for (const auto edge : EDGES) {
       if (!dock::areaAllowed(m_allowed, edge)) {
         continue;
       }

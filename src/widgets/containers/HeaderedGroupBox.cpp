@@ -1,11 +1,13 @@
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 
 namespace glacier {
 namespace {
-constexpr float HeaderHeight = 22.f;
-constexpr float Padding = 6.f;
+constexpr float HEADER_HEIGHT = 22.F;
+constexpr float PADDING = 6.F;
 
 void clearInput(Widget& widget) {
   widget.setFocused(false);
@@ -73,12 +75,12 @@ bool HeaderedGroupBox::allowsChildInput(const Widget& child) const noexcept {
 void HeaderedGroupBox::setGeometry(const Rect& rect) {
   GroupBox::setGeometry(rect);
   if (m_inlineWidth > 0 && isCheckable()) {
-    m_toggle->setGeometry({rect.x + Padding, rect.y, m_inlineWidth - Padding, rect.height});
+    m_toggle->setGeometry({.x = rect.x + PADDING, .y = rect.y, .width = m_inlineWidth - PADDING, .height = rect.height});
     return;
   }
 
   if (isCheckable()) {
-    m_toggle->setGeometry({rect.x + 2 * Padding, rect.y, util::min(m_toggle->sizeHint().width, util::max(0.f, rect.width - 4 * Padding)), HeaderHeight});
+    m_toggle->setGeometry({.x = rect.x + (2 * PADDING), .y = rect.y, .width = util::min(m_toggle->sizeHint().width, util::max(0.F, rect.width - (4 * PADDING))), .height = HEADER_HEIGHT});
   }
 }
 
@@ -121,13 +123,13 @@ Rect HeaderedGroupBox::contentsRect() const noexcept {
     return util::rectInset(geometry(), {m_inlineWidth, 1, 1, 1});
   }
 
-  return util::rectInset(geometry(), {Padding, hasHeader() ? HeaderHeight + Padding : Padding, Padding, Padding});
+  return util::rectInset(geometry(), {.left = PADDING, .top = hasHeader() ? HEADER_HEIGHT + PADDING : PADDING, .right = PADDING, .bottom = PADDING});
 }
 
 Size HeaderedGroupBox::sizeHint() const {
   auto inner = Widget::sizeHint();
-  inner.width = util::max(inner.width + 2 * Padding, (isCheckable() ? m_toggle->sizeHint().width : measureDefaultText(title()).width) + 6 * Padding);
-  inner.height += 2 * Padding + (!hasHeader() ? 0.f : HeaderHeight);
+  inner.width = util::max(inner.width + (2 * PADDING), (isCheckable() ? m_toggle->sizeHint().width : measureDefaultText(title()).width) + (6 * PADDING));
+  inner.height += (2 * PADDING) + (!hasHeader() ? 0.F : HEADER_HEIGHT);
   return inner.expandedTo(minimumSize()).boundedTo(maximumSize());
 }
 
@@ -140,22 +142,22 @@ void HeaderedGroupBox::paint(render::Renderer& renderer, const Theme& theme) {
     return;
   }
 
-  const float offset = !hasHeader() ? 0.f : HeaderHeight / 2;
+  const float offset = !hasHeader() ? 0.F : HEADER_HEIGHT / 2;
   auto body = util::rectInset(g, {0, offset, 0, 0});
   renderer.drawRect(body, colors.surface, colors.border, metrics.cornerRadius, metrics.borderWidth);
-  if (!hasHeader() || g.width < 4 * Padding) {
+  if (!hasHeader() || g.width < 4 * PADDING) {
     return;
   }
 
   const auto size = isCheckable() ? m_toggle->geometry().size() : renderer.measureText(title());
-  const Rect header{g.x + Padding, g.y, util::min(size.width + 2 * Padding, g.width - 2 * Padding), HeaderHeight};
+  const Rect header{.x = g.x + PADDING, .y = g.y, .width = util::min(size.width + (2 * PADDING), g.width - (2 * PADDING)), .height = HEADER_HEIGHT};
   renderer.drawRect(header, colors.windowBg, colors.border, metrics.cornerRadius, metrics.borderWidth);
   if (isCheckable()) {
     return;
   }
 
   renderer.pushClipRect(header);
-  renderer.drawText({header.x + Padding, header.y + (HeaderHeight - size.height) / 2}, title(), colors.textPrimary);
+  renderer.drawText({.x = header.x + PADDING, .y = header.y + ((HEADER_HEIGHT - size.height) / 2)}, title(), colors.textPrimary);
   renderer.popClipRect();
 }
 } // namespace glacier

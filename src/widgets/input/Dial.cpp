@@ -1,5 +1,6 @@
 #include "glacier/widgets/input/Dial.hpp"
 #include "../core/Indicators.hpp"
+#include "glacier/util/Math.hpp"
 #include <array>
 #include <cmath>
 #include <format>
@@ -8,12 +9,12 @@
 namespace glacier {
 // Dial design credit goes to Simon Altschuler and the imgui-knobs contributors.
 // https://github.com/altschuler/imgui-knobs (MIT). See THIRD_PARTY_NOTICES.md.
-constexpr float sweep = std::numbers::pi_v<float> * .75f;
+constexpr float SWEEP = std::numbers::pi_v<float> * .75F;
 
 void Dial::setValueFromPoint(Vec2 point) {
   const auto d = point - util::rectCenter(geometry());
   if (util::lengthSqr(d) > 1.f) {
-    setValue(util::lerp(m_min, m_max, (std::atan2(d.x, -d.y) + sweep) / (2 * sweep)));
+    setValue(util::lerp(m_min, m_max, (std::atan2(d.x, -d.y) + SWEEP) / (2 * SWEEP)));
   }
 }
 
@@ -44,7 +45,7 @@ void Dial::paint(render::Renderer& renderer, const Theme& theme) {
   const Vec2 c = util::rectCenter(g);
   renderer.drawRect({c.x - r, c.y - r, 2 * r, 2 * r}, style.background, style.border, style.radius, style.borderWidth);
   auto ray = [&](float t, float length) {
-    const float angle = (2 * t - 1) * sweep;
+    const float angle = ((2 * t) - 1) * SWEEP;
     return c + Vec2{std::sin(angle) * length, -std::cos(angle) * length};
   };
 

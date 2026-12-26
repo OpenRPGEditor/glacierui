@@ -9,11 +9,11 @@
 
 namespace glacier::dock {
 namespace {
-constexpr float gap = 8.f;
-constexpr std::array sides{DockArea::Left, DockArea::Right, DockArea::Top, DockArea::Bottom};
+constexpr float GAP = 8.F;
+constexpr std::array SIDES{DockArea::Left, DockArea::Right, DockArea::Top, DockArea::Bottom};
 
 bool isSide(DockArea area) {
-  return std::ranges::find(sides, area) != sides.end();
+  return std::ranges::find(SIDES, area) != SIDES.end();
 }
 
 bool horizontal(DockArea area) {
@@ -124,7 +124,7 @@ Rect DockManager::Node::arrange(Rect rect, DockWidget* inserting) {
   }
 
   const float extent = horizontal ? rect.width : rect.height;
-  const float bar = util::min(gap, extent);
+  const float bar = util::min(GAP, extent);
   const float length = (extent - bar) * ratio;
   const auto [before, after] = horizontal ? util::rectSplitHorizontal(rect, length, bar) : util::rectSplitVertical(rect, length, bar);
   divider = horizontal ? Rect{before.right(), rect.y, bar, rect.height} : Rect{rect.x, before.bottom(), rect.width, bar};
@@ -206,7 +206,7 @@ Rect DockManager::arrange(Tree& tree, DockWidget* inserting) {
     const float extent = wide ? available.width : available.height;
     const float total = wide ? m_lastWorkspaceBounds.width : m_lastWorkspaceBounds.height;
     const float amount = area == DockArea::Left ? m_leftRatio : area == DockArea::Right ? m_rightRatio : area == DockArea::Top ? m_topRatio : m_bottomRatio;
-    const float bar = util::min(gap, extent * .1f);
+    const float bar = util::min(GAP, extent * .1f);
     const float length = area == DockArea::Center ? (m_centralWidget ? (extent - bar) * m_centerRatio : extent) : util::min(total * amount, extent - bar);
     const bool start = leading(area) || area == DockArea::Center;
     const float split = start ? length : extent - bar - length;
@@ -513,7 +513,7 @@ void DockManager::updateDrop(Vec2 point) {
   };
 
   const Vec2 center = util::rectCenter(w);
-  for (auto side : sides) {
+  for (const auto side : SIDES) {
     const float x = side == DockArea::Left ? w.x + unit : side == DockArea::Right ? w.right() - unit : center.x;
     const float y = side == DockArea::Top ? w.y + unit : side == DockArea::Bottom ? w.bottom() - unit : center.y;
     indicator({x, y}, {side});
@@ -558,7 +558,7 @@ void DockManager::updateDrop(Vec2 point) {
         const auto c = util::rectCenter(target->geometry());
         m_drop = {target->area(), target, DockArea::Center};
         indicator(c, m_drop);
-        for (auto side : sides) {
+        for (const auto side : SIDES) {
           const float d = (leading(side) ? -1.f : 1.f) * (unit + 3.f);
           indicator(c + (horizontal(side) ? Vec2{d, 0} : Vec2{0, d}), {target->area(), target, side});
         }
@@ -586,7 +586,7 @@ void DockManager::resizeTo(Vec2 point) {
   const Vec2 delta = point - m_start;
   if (m_resizing) {
     const auto& r = m_resizing->bounds;
-    const float extent = (m_resizing->horizontal ? r.width : r.height) - gap;
+    const float extent = (m_resizing->horizontal ? r.width : r.height) - GAP;
     if (extent > 0) {
       m_resizing->ratio = util::clamp(m_initialRatio + (m_resizing->horizontal ? delta.x : delta.y) / extent, .1f, .9f);
     }

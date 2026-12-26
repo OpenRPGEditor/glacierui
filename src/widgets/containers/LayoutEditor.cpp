@@ -1,6 +1,8 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/Splitter.hpp"
@@ -17,17 +19,21 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
+#include <ios>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <string_view>
+#include <utility>
 
 namespace glacier {
 namespace {
 using Json = nlohmann::ordered_json;
-constexpr size_t MaxHistory = 64;
-constexpr size_t MaxFileSize = 1024 * 1024;
-constexpr float Gap = 8;
-constexpr float Grid = 8;
+constexpr std::size_t MAX_HISTORY = 64;
+constexpr std::size_t MAX_FILE_SIZE = 1024UZ * 1024;
+constexpr float GAP = 8;
+constexpr float GRID_STEP = 8;
 
 std::string paletteText(std::string_view name) {
   constexpr std::array builtins{trKey("Display"), trKey("Buttons"), trKey("Input"), trKey("Layout"), trKey("Custom"), trKey("Label"), trKey("Slider"), trKey("Dial"), trKey("Spring"), trKey("Spacer")};
@@ -58,7 +64,7 @@ std::string paletteText(std::string_view name) {
   return std::string(name);
 }
 
-constexpr std::array<std::string_view, 4> Tools{"Label", "LineEdit", "CheckBox", "PushButton"};
+constexpr std::array<std::string_view, 4> INSERT_TOOLS{"Label", "LineEdit", "CheckBox", "PushButton"};
 
 enum Edge : unsigned {
   Left = 1,
@@ -177,9 +183,9 @@ LayoutEditor::LayoutEditor(Widget* parent)
   };
 
   constexpr std::array labels{trKey("Label"), trKey("Text field"), trKey("Check box"), trKey("Button")};
-  for (size_t i = 0; i < Tools.size(); ++i) {
-    button(labels[i], [this, i] {
-      insert(Tools[i]);
+  for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+    button(labels.at(slot), [this, slot] {
+      insert(INSERT_TOOLS.at(slot));
     });
   }
 
@@ -295,7 +301,7 @@ void LayoutEditor::setToolBarVisible(bool visible) {
 
 void LayoutEditor::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  const auto area = rect.inset(Margins::uniform(Gap));
+  const auto area = rect.inset(Margins::uniform(GAP));
   for (auto* button : {m_connect, m_buddies, m_tabOrder}) {
     button->setVisible(m_internalTools && designMode());
   }
@@ -305,8 +311,8 @@ void LayoutEditor::setGeometry(const Rect& rect) {
   }
 
   const bool showPalette = paletteRequested() && (m_externalPalette || area.width >= 460);
-  for (size_t i = 0; i < Tools.size(); ++i) {
-    m_buttons[i]->setVisible(m_internalTools && !showPalette && (m_mode == Mode::Design || m_mode == Mode::Preview));
+  for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+    m_buttons.at(slot)->setVisible(m_internalTools && !showPalette && (m_mode == Mode::Design || m_mode == Mode::Preview));
   }
 
   float x = area.x + (showPalette ? 0 : 56);
@@ -323,7 +329,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     }
 
     control->setGeometry({x, y, width, 28});
-    x += width + Gap;
+    x += width + GAP;
   }
 
   const float top = m_internalTools ? y + 64 : y + ((isJsonVisible() || !m_valid) ? 28 : 0);
@@ -333,7 +339,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     arrangePalette({area.right() - paletteWidth, top, paletteWidth, height});
   }
 
-  const float offset = paletteWidth ? paletteWidth + Gap : 0;
+  const float offset = paletteWidth > 0 ? paletteWidth + GAP : 0;
   m_splitter->setGeometry({area.x, top, area.width - offset, height});
   arrangePreview();
 }
@@ -703,7 +709,7 @@ void LayoutEditor::arrangePreview() {
   const auto handle = m_splitter->handleRect();
   const auto area = m_splitter->geometry();
   const float logHeight = util::min(designMode() ? 68.f : 146.f, area.height * .4f);
-  Rect viewport{handle.right() + Gap, area.y, util::max(0.f, area.right() - handle.right() - Gap), area.height - logHeight};
+  Rect viewport{.x = handle.right() + GAP, .y = area.y, .width = util::max(0.F, area.right() - handle.right() - GAP), .height = area.height - logHeight};
   const auto content = !designMode() && m_preview->isVisible() ? m_preview->sizeHint() : Size{};
   constexpr float thickness = 16;
   // A scrollbar on one axis can cause overflow on the other.
@@ -729,7 +735,7 @@ void LayoutEditor::arrangePreview() {
   }
 
   positionPreview();
-  m_source->setGeometry({area.x, area.y, util::max(0.f, handle.x - area.x - Gap), area.height});
+  m_source->setGeometry({.x = area.x, .y = area.y, .width = util::max(0.F, handle.x - area.x - GAP), .height = area.height});
 }
 
 void LayoutEditor::positionPreview() {
@@ -866,7 +872,7 @@ bool LayoutEditor::setSourceHeader(std::string_view relativePath) {
   }
 
   auto updated = formatLayout(root);
-  if (updated.size() > MaxFileSize) {
+  if (updated.size() > MAX_FILE_SIZE) {
     return false;
   }
 
@@ -895,7 +901,7 @@ void LayoutEditor::refresh(std::string_view source) {
       m_editingSelection = false;
     }
 
-    if (m_history.size() > MaxHistory) {
+    if (m_history.size() > MAX_HISTORY) {
       m_history.pop_front();
     }
 
@@ -1255,8 +1261,8 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   auto* selected = m_preview->childAt(m_selected);
   if (event.type == KeyEscape || event.type == FocusLost || event.type == MouseLeave) {
     const bool active = m_drag.has_value();
-    for (size_t i = 0; i < Tools.size(); ++i) {
-      m_buttons[i]->setPressed(false);
+    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+      m_buttons.at(slot)->setPressed(false);
     }
 
     m_drag.reset();
@@ -1275,7 +1281,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       return true;
     }
 
-    const float step = event.shift ? Grid : 1;
+    const float step = event.shift ? GRID_STEP : 1;
     const float dx = event.type == KeyLeft ? -step : event.type == KeyRight ? step : 0;
     const float dy = event.type == KeyUp ? -step : event.type == KeyDown ? step : 0;
     if (dx || dy) {
@@ -1293,11 +1299,11 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
 
   const Vec2 local = pointer - area.pos();
   if (event.type == MouseDown && event.button == 1) {
-    for (size_t i = 0; i < Tools.size(); ++i) {
-      if (m_buttons[i]->isVisible() && m_buttons[i]->geometry().contains(pointer)) {
-        m_buttons[i]->setPressed(true);
+    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+      if (m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
+        m_buttons.at(slot)->setPressed(true);
         m_source->setFocused(false);
-        m_drag = Drag{Tools[i], {}, {}, local};
+        m_drag = Drag{.type = INSERT_TOOLS.at(slot), .original = {}, .target = {}, .anchor = local};
         return true;
       }
     }
@@ -1363,7 +1369,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   }
 
   const auto snap = [&](float value) {
-    return snapToGrid() ? std::round(value / Grid) * Grid : std::round(value);
+    return snapToGrid() ? std::round(value / GRID_STEP) * GRID_STEP : std::round(value);
   };
 
   if (!drag.edges) {
@@ -1395,9 +1401,9 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   if (event.type == MouseUp || event.leftButtonHeld == false) {
     const auto type = drag.type;
     m_drag.reset();
-    for (size_t i = 0; i < Tools.size(); ++i) {
-      m_buttons[i]->setPressed(false);
-      if (type == Tools[i] && m_buttons[i]->isVisible() && m_buttons[i]->geometry().contains(pointer)) {
+    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+      m_buttons.at(slot)->setPressed(false);
+      if (type == INSERT_TOOLS.at(slot) && m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
         insert(type);
         return true;
       }
@@ -1860,7 +1866,8 @@ void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme
 
 bool LayoutEditor::load(const std::filesystem::path& path) {
   std::ifstream file(path, std::ios::binary | std::ios::ate);
-  if (!file || file.tellg() < 0 || file.tellg() > std::streamoff(MaxFileSize)) {
+  const std::streamoff length = file.tellg();
+  if (!file || length < 0 || std::cmp_greater(length, MAX_FILE_SIZE)) {
     m_error = tr("Cannot open layout or file exceeds 1 MiB");
     return false;
   }
@@ -1879,7 +1886,7 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
     return false;
   }
 
-  if (source().size() > MaxFileSize) {
+  if (source().size() > MAX_FILE_SIZE) {
     m_error = tr("Layout exceeds 1 MiB");
     return false;
   }
@@ -2057,7 +2064,7 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
 
 void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
-  const auto area = geometry().inset(Margins::uniform(Gap));
+  const auto area = geometry().inset(Margins::uniform(GAP));
   const auto sourceRect = m_source->geometry();
   auto previewRect = m_preview->geometry();
   if (m_horizontal->isVisible()) {
@@ -2090,9 +2097,11 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
       auto dot = p.textSecondary;
       dot.a = .22f;
       const auto area = m_preview->rootWidget()->contentsRect();
-      for (float y = Grid * 2; y < area.height; y += Grid * 2) {
-        for (float x = Grid * 2; x < area.width; x += Grid * 2) {
-          renderer.drawRectFilled({area.x + x, area.y + y, 1.5f, 1.5f}, dot);
+      constexpr int spacing = static_cast<int>(GRID_STEP * 2);
+
+      for (int top = spacing; static_cast<float>(top) < area.height; top += spacing) {
+        for (int left = spacing; static_cast<float>(left) < area.width; left += spacing) {
+          renderer.drawRectFilled({.x = area.x + static_cast<float>(left), .y = area.y + static_cast<float>(top), .width = 1.5F, .height = 1.5F}, dot);
         }
       }
     }

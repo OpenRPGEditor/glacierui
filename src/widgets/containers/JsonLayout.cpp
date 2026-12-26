@@ -266,7 +266,7 @@ public:
   , m_factory(factory) {}
 
   Widget* add(Widget& parent, const LayoutNode& node, std::string_view path, unsigned depth = 0, Instance* instance = nullptr) {
-    if (depth > layout_detail::MaxDepth || ++m_count > layout_detail::MaxWidgets) {
+    if (depth > layout_detail::MAX_DEPTH || ++m_count > layout_detail::MAX_WIDGETS) {
       m_diagnostics.error("{}", trFormat("{} exceeds the layout depth or widget limit", path));
       return nullptr;
     }
