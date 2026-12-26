@@ -102,6 +102,14 @@ struct FontManager::Impl {
   std::vector<std::unique_ptr<Face>> faces;
   std::unordered_map<std::string, ShapedRun> cache;
 
+  struct Measurement {
+    std::string text;
+    Size size{};
+    std::uint64_t revision{};
+  };
+
+  Measurement lastLongText;
+
   std::vector<FontDescriptor> installed;
   size_t indexed = 0;
   std::unordered_map<FT_ULong, size_t> coverage;
@@ -585,8 +593,22 @@ ShapedRun FontManager::shape(std::string_view text) const {
 }
 
 Size FontManager::measureText(std::string_view text) const {
+  // Layout can request the same field width repeatedly before the next paint.
+  // Retain only its dimensions, without keeping another copy of the glyphs.
+  constexpr size_t maxBytes = 1024UZ * 1024;
+  const bool remember = text.size() > 512 && text.size() <= maxBytes;
+  auto& last = m_impl->lastLongText;
+  if (remember && last.revision == metricsRevision() && last.text == text) {
+    return last.size;
+  }
+
   const auto run = shape(text);
-  return {run.totalAdvance, run.height};
+  const Size size{.width = run.totalAdvance, .height = run.height};
+  if (remember) {
+    last = {.text = std::string(text), .size = size, .revision = metricsRevision()};
+  }
+
+  return size;
 }
 
 Size measureDefaultText(std::string_view text) {
