@@ -1,8 +1,10 @@
 #pragma once
 
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
 #include <cmath>
 #include <concepts>
+#include <memory>
 
 namespace glacier {
 
@@ -22,6 +24,7 @@ public:
 
   [[nodiscard]] Rect minusButtonRect() const noexcept;
   [[nodiscard]] Rect plusButtonRect() const noexcept;
+  bool handleEvent(const render::InputEvent& event);
   bool handleClick(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
   bool handleWheel(float delta, Vec2 pointer);
@@ -77,6 +80,7 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  std::unique_ptr<LineEdit> m_edit;
   float m_wheelRemainder = 0;
   bool m_wrapping = false;
   int m_min = 0;

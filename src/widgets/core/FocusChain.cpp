@@ -65,9 +65,24 @@ Widget* FocusChain::current() const {
   return nullptr;
 }
 
+namespace {
+bool routeSpinEdit(Widget* widget, const render::InputEvent& event) {
+  if (auto* spin = dynamic_cast<SpinBox*>(widget)) {
+    return spin->handleEvent(event);
+  }
+
+  if (auto* spin = dynamic_cast<DoubleSpinBox*>(widget)) {
+    return spin->handleEvent(event);
+  }
+
+  return false;
+}
+} // namespace
+
 void FocusChain::select(Widget* next) {
   auto visit = [&](auto&& self, Widget* w) -> void {
     if (w != next && w->isFocused()) {
+      routeSpinEdit(w, {.type = render::InputEventType::FocusLost});
       if (auto* line = dynamic_cast<LineEdit*>(w)) {
         line->deselect();
       }
@@ -99,6 +114,10 @@ void FocusChain::select(Widget* next) {
 bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
   auto key = event.type;
+  if (key != MouseDown && key != MouseWheel && routeSpinEdit(current(), event)) {
+    return true;
+  }
+
   if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost) {
     auto items = controls();
     for (auto* item : items | std::views::reverse) {
@@ -197,6 +216,10 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     }
 
     select(hit);
+    if (routeSpinEdit(hit, event)) {
+      return true;
+    }
+
     if (auto* line = dynamic_cast<LineEdit*>(hit)) {
       line->handleEvent(event);
     } else if (auto* script = dynamic_cast<ScriptEditor*>(hit)) {

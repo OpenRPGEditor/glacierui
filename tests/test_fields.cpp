@@ -1,22 +1,48 @@
-#include "glacier/Glacier.hpp"
-#include <cstdio>
+#include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/StyleSheet.hpp"
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/Viewport.hpp"
+#include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/input/ComboBox.hpp"
+#include "glacier/widgets/input/Dial.hpp"
+#include "glacier/widgets/input/DoubleSpinBox.hpp"
+#include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/widgets/input/ScriptEditor.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
+#if GLACIER_WITH_SDL3 && !defined(_WIN32)
+#include <SDL3/SDL_init.h>
+#endif
+#include <array>
+#include <cstdlib>
+#include <print>
 #include <source_location>
+#include <string>
+#include <string_view>
+#include <type_traits>
 
 namespace {
-int failures{};
+using enum glacier::render::InputEventType;
 
-void check(bool passed, std::source_location where = std::source_location::current()) {
+bool check(bool passed = true, std::source_location where = std::source_location::current()) {
+  static bool success = true;
   if (!passed) {
-    std::fprintf(stderr, "Field interaction failed at %s:%u\n", where.function_name(), where.line());
-    ++failures;
+    std::println("Field interaction failed at {} on line {}", where.function_name(), where.line());
+    success = false;
   }
+
+  return success;
 }
 
-template <class Field>
+template <class Control>
 void disabledField() {
-  Field field;
+  Control field;
   const auto theme = glacier::Theme::glacier();
-  const auto defaults = glacier::ControlStyle{theme.palette.textPrimary, theme.palette.base, theme.palette.border};
+  const auto defaults = glacier::ControlStyle{.foreground = theme.palette.textPrimary, .background = theme.palette.base, .border = theme.palette.border};
   field.setEnabled(false);
   const auto style = field.styled(theme, field.styleType(), defaults);
   check(style.foreground == theme.palette.textDisabled);
@@ -24,6 +50,108 @@ void disabledField() {
   check(field.setStyleSheet(std::string(field.styleType()) + ":disabled { color: #123456; background-color: #112233; border-color: #324152; }"));
   const auto custom = field.styled(theme, field.styleType(), defaults);
   check(custom.background == glacier::Color::fromHex(0x112233) && custom.border == glacier::Color::fromHex(0x324152) && custom.foreground == glacier::Color::fromHex(0x123456));
+}
+
+template <class Control>
+void textField() {
+  Control field;
+  field.setGeometry({.x = 0, .y = 0, .width = 300, .height = 40});
+  field.setFocused(true);
+  check(field.handleEvent({.type = TextInput, .text = "A界x"}));
+  check(field.handleEvent({.type = KeyEnd}));
+  check(field.handleEvent({.type = KeyLeft, .shift = true}));
+  check(field.selectedText() == "x");
+  check(field.handleEvent({.type = TextInput, .text = "B"}) && field.text() == "A界B");
+  check(field.handleEvent({.type = KeyHome}));
+  check(field.handleEvent({.type = KeyRight}));
+  check(field.handleEvent({.type = KeyDelete}) && field.text() == "AB");
+  check(field.handleEvent({.type = KeySelectAll}) && field.selectedText() == "AB");
+#if GLACIER_WITH_SDL3 && !defined(_WIN32)
+  check(field.handleEvent({.type = KeyCut}) && field.text().empty());
+  check(field.handleEvent({.type = KeyPaste}) && field.text() == "AB");
+#endif
+  field.setEnabled(false);
+  field.handleEvent({.type = TextInput, .text = "unexpected"});
+  check(field.text() == "AB");
+}
+
+template <class Numeric>
+void numericField() {
+  Numeric field(-50, 50, 1);
+  field.setGeometry({.x = 0, .y = 0, .width = 200, .height = 40});
+  glacier::FocusChain focus(field);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(focus.handleEvent({.type = TextInput, .text = "-24"}));
+  check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
+  for (const std::string& text : std::array<std::string, 6>{"--", "abc", "42a", "1e10000", "51", "-53"}) {
+    check(focus.handleEvent({.type = TextInput, .text = text}));
+    check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
+  }
+  check(focus.handleEvent({.type = TextInput, .text = "2.5"}));
+  check(focus.handleEvent({.type = KeyTab}));
+  if constexpr (std::is_same_v<Numeric, glacier::DoubleSpinBox>) {
+    check(field.value() == 2.5);
+  } else {
+    check(field.value() == -24);
+  }
+
+  check(focus.handleEvent({.type = TextInput, .text = "31"}));
+  check(focus.handleEvent({.type = KeyLeft}));
+  check(focus.handleEvent({.type = KeyDelete}));
+  check(focus.handleEvent({.type = KeyEnter}) && field.value() == 3);
+  check(focus.handleEvent({.type = TextInput, .text = "22"}));
+  check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3);
+  check(focus.handleEvent({.type = MouseDown, .x = 12, .y = 12, .button = 1}));
+  focus.handleEvent({.type = MouseUp, .x = 12, .y = 12, .button = 1});
+  check(focus.handleEvent({.type = KeySelectAll}));
+  check(focus.handleEvent({.type = TextInput, .text = "18"}));
+  focus.handleEvent({.type = FocusLost});
+  check(field.value() == 18);
+  field.setEnabled(false);
+  check(!focus.handleEvent({.type = TextInput, .text = "2"}));
+}
+
+void viewportEdit() {
+  glacier::render::Renderer renderer({.backend = glacier::render::BackendType::Null});
+  const auto theme = glacier::Theme::dark();
+  glacier::Viewport viewport;
+  viewport.setGeometry({.x = 10, .y = 10, .width = 150, .height = 32});
+  auto* field = viewport.emplaceChild<glacier::SpinBox>();
+  field->setGeometry({.x = 12, .y = 12, .width = 240, .height = 30});
+  glacier::FocusChain focus(viewport);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(focus.handleEvent({.type = TextInput, .text = "24"}));
+  renderer.beginFrame(theme);
+  const auto clip = renderer.currentClipRect();
+  viewport.render(renderer, theme);
+  check(renderer.currentClipRect() == clip);
+  renderer.endFrame(false);
+  check(focus.handleEvent({.type = KeyEnter}) && field->value() == 24);
+}
+
+void twoWay() {
+  glacier::JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  check(form.load(
+      R"({"type":"VBox","children":[{"type":"SpinBox","id":"quantity"},{"type":"Dial","id":"knob"}],"connections":[["quantity","valueChanged","knob","setValue"],["knob","valueChanged","quantity","setValue"]]})",
+      diagnostics));
+  auto* spin = dynamic_cast<glacier::SpinBox*>(form.widget("quantity"));
+  auto* dial = dynamic_cast<glacier::Dial*>(form.widget("knob"));
+  if (spin == nullptr || dial == nullptr) {
+    check(false);
+    return;
+  }
+
+  spin->setFocused(true);
+  check(form.handleEvent({.type = TextInput, .text = "17"}));
+  check(form.handleEvent({.type = KeyEnter}));
+  check(spin->value() == 17 && dial->value() == 17);
+  check(form.handleEvent({.type = TextInput, .text = "5"}));
+  check(form.handleEvent({.type = KeyEscape}));
+  check(spin->value() == 17 && dial->value() == 17);
+
+  dial->setValue(28);
+  check(spin->value() == 28);
 }
 } // namespace
 
@@ -33,5 +161,18 @@ int main() {
   disabledField<glacier::LineEdit>();
   disabledField<glacier::ScriptEditor>();
   disabledField<glacier::ComboBox>();
-  return failures != 0;
+
+#if GLACIER_WITH_SDL3 && !defined(_WIN32)
+  check(SDL_Init(SDL_INIT_VIDEO));
+#endif
+  textField<glacier::LineEdit>();
+  textField<glacier::ScriptEditor>();
+  numericField<glacier::SpinBox>();
+  numericField<glacier::DoubleSpinBox>();
+  viewportEdit();
+  twoWay();
+#if GLACIER_WITH_SDL3 && !defined(_WIN32)
+  SDL_Quit();
+#endif
+  return check() ? EXIT_SUCCESS : EXIT_FAILURE;
 }

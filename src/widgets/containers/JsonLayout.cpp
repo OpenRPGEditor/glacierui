@@ -1085,7 +1085,12 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     }
   };
 
+  if (key == KeyEscape && focus.handleEvent(event)) {
+    return true;
+  }
+
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
+    focus.handleEvent({.type = FocusLost});
     if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
       const bool cancel = key == KeyEscape && tree->isDragging();
       tree->cancelDrag();
@@ -1163,6 +1168,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     }
 
     if (!contentsRect().contains(point)) {
+      focus.handleEvent({.type = FocusLost});
       if (auto* active = focus.current()) {
         active->setFocused(false);
       }
