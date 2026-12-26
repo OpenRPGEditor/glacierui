@@ -20,6 +20,7 @@ enum class TextScript : std::uint8_t {
   Japanese, // Covers Hiragana, Katakana, and CJK ideographs.
   Common,
   Sinhala,
+  Hebrew,
 };
 
 struct ShapedGlyph {
@@ -40,6 +41,15 @@ struct ShapedRun {
   float ascent = 0.0f;
   float height = 0.0f;
   bool usedHarfBuzz = false;
+
+  // Logical UTF-8 offsets where the resolved level changes. A run with
+  // only its paragraph level needs no extra storage per glyph.
+  struct Embedding {
+    std::uint32_t cluster;
+    std::uint8_t level;
+  };
+
+  std::vector<Embedding> embeddings;
 };
 
 [[nodiscard]] constexpr std::string_view textDirectionName(TextDirection dir) noexcept {
@@ -67,6 +77,8 @@ struct ShapedRun {
     return "Japanese";
   case TextScript::Sinhala:
     return "Sinhala";
+  case TextScript::Hebrew:
+    return "Hebrew";
   case TextScript::Common:
     return "Common";
   }
@@ -79,7 +91,7 @@ public:
   TextShaper() = default;
 
   [[nodiscard]] static bool isHarfBuzzAvailable() noexcept;
-  [[nodiscard]] static TextDirection detectDirection(std::string_view utf8) noexcept;
+  [[nodiscard]] static TextDirection detectDirection(std::string_view utf8, TextDirection fallback = TextDirection::LeftToRight) noexcept;
   [[nodiscard]] static TextScript detectScript(std::string_view utf8) noexcept;
 
   [[nodiscard]] ShapedRun shape(std::string_view utf8, float pixelSize = 15.0f, TextDirection direction = TextDirection::Auto) const;

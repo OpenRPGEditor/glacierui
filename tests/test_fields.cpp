@@ -1,5 +1,7 @@
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Font.hpp"
 #include "glacier/core/StyleSheet.hpp"
+#include "glacier/core/TextShaper.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -14,6 +16,8 @@
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include <cstdint>
+#include <vector>
 #if GLACIER_WITH_SDL3 && !defined(_WIN32)
 #include <SDL3/SDL_init.h>
 #endif
@@ -177,9 +181,48 @@ void twoWay() {
   dial->setValue(28);
   check(spin->value() == 28);
 }
+
+void directions() {
+  using glacier::TextDirection;
+  using glacier::TextScript;
+  using glacier::TextShaper;
+  check(TextShaper::detectDirection("١٢٣ A") == TextDirection::LeftToRight);
+  check(TextShaper::detectDirection("١٢٣") == TextDirection::LeftToRight);
+  check(TextShaper::detectDirection("١٢٣", TextDirection::Auto) == TextDirection::Auto);
+  check(TextShaper::detectDirection("... אבג") == TextDirection::RightToLeft);
+  check(TextShaper::detectDirection("Б אבג") == TextDirection::LeftToRight);
+  check(TextShaper::detectDirection("\u2067אבג\u2069 English") == TextDirection::LeftToRight);
+  check(TextShaper::detectScript("שלום") == TextScript::Hebrew);
+  check(TextShaper::detectScript("مرحبا") == TextScript::Arabic);
+
+  const auto& fonts = glacier::FontManager::current();
+  check(fonts.shape("Plain text").embeddings.empty());
+  check(fonts.shape("שלום").embeddings.empty());
+  for (const char* const text : {"א 12 ב", "ب AB ت", "ب 12 ت"}) {
+    const auto run = fonts.shape(text);
+    check(run.direction == TextDirection::RightToLeft);
+    std::vector<std::uint32_t> offsets;
+    for (const auto& glyph : run.glyphs) {
+      if (offsets.empty() || offsets.back() != glyph.cluster) {
+        offsets.push_back(glyph.cluster);
+      }
+    }
+
+    check(offsets == std::vector<std::uint32_t>{6, 5, 3, 4, 2, 0});
+    if (run.embeddings.size() != 2) {
+      check(false);
+      continue;
+    }
+
+    check(run.embeddings.front().cluster == 3 && run.embeddings.front().level == 2);
+    check(run.embeddings.back().cluster == 5 && run.embeddings.back().level == 1);
+  }
+}
+
 } // namespace
 
 int main() {
+  directions();
   disabledField<glacier::SpinBox>();
   disabledField<glacier::DoubleSpinBox>();
   disabledField<glacier::LineEdit>();

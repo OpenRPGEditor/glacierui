@@ -6,6 +6,7 @@
 #include FT_FREETYPE_H
 #include FT_SYNTHESIS_H
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <fribidi.h>
 #include <fstream>
@@ -543,6 +544,14 @@ ShapedRun FontManager::shape(std::string_view text, const FontDescriptor& font, 
       spans.push_back({input[i].cluster, end, face, script, levels[i], visual[i]});
     } else {
       spans.back().end = end;
+    }
+  }
+
+  auto level = static_cast<FriBidiLevel>(result.direction == TextDirection::RightToLeft);
+  for (const auto& span : spans) {
+    if (span.level != level) {
+      level = span.level;
+      result.embeddings.push_back({.cluster = span.start, .level = static_cast<std::uint8_t>(level)});
     }
   }
 

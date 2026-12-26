@@ -1,8 +1,7 @@
 #include "glacier/core/TextShaper.hpp"
 #include "glacier/core/Font.hpp"
-#include "glacier/util/Math.hpp"
-
-#include <algorithm>
+#include <fribidi-bidi-types.h>
+#include <hb.h>
 
 namespace glacier {
 
@@ -49,63 +48,52 @@ bool decodeNextUtf8(std::string_view text, std::size_t& pos, std::uint32_t& outC
   return true;
 }
 
-bool isRtlCodepoint(std::uint32_t cp) noexcept {
-  return (cp >= 0x0590u && cp <= 0x05FFu) || // Hebrew
-         (cp >= 0x0600u && cp <= 0x06FFu) || // Arabic / Farsi / Persian
-         (cp >= 0x0750u && cp <= 0x077Fu) || // Arabic Supplement
-         (cp >= 0x08A0u && cp <= 0x08FFu) || // Arabic Extended-A
-         (cp >= 0xFB50u && cp <= 0xFDFFu) || // Arabic Presentation Forms-A
-         (cp >= 0xFE70u && cp <= 0xFEFFu);   // Arabic Presentation Forms-B
-}
-
-bool isJapaneseCodepoint(std::uint32_t cp) noexcept {
-  return (cp >= 0x3040u && cp <= 0x309Fu) || // Hiragana
-         (cp >= 0x30A0u && cp <= 0x30FFu) || // Katakana
-         (cp >= 0x31F0u && cp <= 0x31FFu) || // Katakana Phonetic Extensions
-         (cp >= 0x4E00u && cp <= 0x9FFFu) || // CJK Unified Ideographs
-         (cp >= 0xFF00u && cp <= 0xFFEFu);   // Halfwidth/Fullwidth Forms
-}
-
 } // namespace
 
 bool TextShaper::isHarfBuzzAvailable() noexcept {
   return true;
 }
 
-TextDirection TextShaper::detectDirection(std::string_view utf8) noexcept {
+TextDirection TextShaper::detectDirection(std::string_view utf8, TextDirection fallback) noexcept {
   std::size_t pos = 0;
-  std::uint32_t cp = 0;
-  while (decodeNextUtf8(utf8, pos, cp)) {
-    if (isRtlCodepoint(cp)) {
-      return TextDirection::RightToLeft;
-    }
-
-    if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || isJapaneseCodepoint(cp)) {
-      return TextDirection::LeftToRight;
+  std::uint32_t code = 0;
+  std::size_t isolates = 0;
+  while (decodeNextUtf8(utf8, pos, code)) {
+    // Unicode paragraph rules P2/P3 skip isolates, numbers and punctuation.
+    const auto type = fribidi_get_bidi_type(code);
+    if (type == FRIBIDI_TYPE_PDI) {
+      if (isolates != 0) {
+        --isolates;
+      }
+    } else if (FRIBIDI_IS_ISOLATE(type)) {
+      ++isolates;
+    } else if (isolates == 0 && FRIBIDI_IS_LETTER(type)) {
+      return FRIBIDI_IS_RTL(type) ? TextDirection::RightToLeft : TextDirection::LeftToRight;
     }
   }
 
-  return TextDirection::LeftToRight;
+  return fallback;
 }
 
 TextScript TextShaper::detectScript(std::string_view utf8) noexcept {
   std::size_t pos = 0;
-  std::uint32_t cp = 0;
-  while (decodeNextUtf8(utf8, pos, cp)) {
-    if (isRtlCodepoint(cp)) {
+  std::uint32_t code = 0;
+  while (decodeNextUtf8(utf8, pos, code)) {
+    switch (hb_unicode_script(hb_unicode_funcs_get_default(), code)) {
+    case HB_SCRIPT_ARABIC:
       return TextScript::Arabic;
-    }
-
-    if (cp >= 0x0D80 && cp <= 0x0DFF) {
+    case HB_SCRIPT_HEBREW:
+      return TextScript::Hebrew;
+    case HB_SCRIPT_SINHALA:
       return TextScript::Sinhala;
-    }
-
-    if (isJapaneseCodepoint(cp)) {
+    case HB_SCRIPT_HAN:
+    case HB_SCRIPT_HIRAGANA:
+    case HB_SCRIPT_KATAKANA:
       return TextScript::Japanese;
-    }
-
-    if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')) {
+    case HB_SCRIPT_LATIN:
       return TextScript::Latin;
+    default:
+      break;
     }
   }
 
