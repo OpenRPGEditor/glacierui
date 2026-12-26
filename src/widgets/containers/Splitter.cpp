@@ -68,7 +68,7 @@ Rect Splitter::handleRect() const noexcept {
   const Rect& rect = geometry();
   const bool horizontal = m_orientation == Orientation::Horizontal;
   const float extent = horizontal ? rect.width : rect.height;
-  const float thickness = util::min(kHandleSize, extent);
+  const float thickness = util::min(HANDLE_SIZE, extent);
   const float ratio = m_collapsed ? (isCollapsed(Side::First) ? 0.f : 1.f) : m_ratio;
   const float offset = (extent - thickness) * ratio;
   return horizontal ? Rect{rect.x + offset, rect.y, thickness, rect.height} : Rect{rect.x, rect.y + offset, rect.width, thickness};

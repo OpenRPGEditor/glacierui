@@ -182,14 +182,15 @@ public:
 
   template <typename T>
   bool registerType(std::string name, std::string category = "Custom", std::string baseClass = {}) {
-    if constexpr (requires { T::designerType; }) {
-      if (name == T::designerType.name) {
+    constexpr auto type = nativeType<T>();
+    if constexpr (type.has_value()) {
+      if (name == type->name) {
         if (category == "Custom") {
-          category = T::designerType.category;
+          category = type->category;
         }
 
         if (baseClass.empty()) {
-          baseClass = T::designerType.baseClass;
+          baseClass = type->baseClass;
         }
       }
     }
@@ -273,9 +274,9 @@ public:
     if (registered) {
       auto& reg = m_creators.find(m_types.back().name)->second;
       reg.info.capabilities = capabilities<T>();
-      if constexpr (requires { T::designerType; }) {
-        if (reg.info.name == T::designerType.name) {
-          reg.info.customRendering = T::designerType.customRendering;
+      if constexpr (type.has_value()) {
+        if (reg.info.name == type->name) {
+          reg.info.customRendering = type->customRendering;
           reg.install = [](WidgetFactory& target) {
             return target.registerClass<T>();
           };
@@ -474,9 +475,26 @@ private:
   };
 
   template <class T>
+  [[nodiscard]] static consteval std::optional<WidgetType> nativeType() {
+    if constexpr (requires {
+                    { &T::DESIGNER_TYPE } -> std::convertible_to<const WidgetType*>;
+                  }) {
+      return T::DESIGNER_TYPE;
+    } else if constexpr (requires {
+                           { &T::designerType } -> std::convertible_to<const WidgetType*>;
+                         }) {
+      // Accept native widgets built against the original registration contract.
+      return T::designerType;
+    } else {
+      return std::nullopt;
+    }
+  }
+
+  template <class T>
   bool registerClass() {
-    constexpr auto type = T::designerType;
-    return registerType<T>(std::string(type.name), std::string(type.category), std::string(type.baseClass));
+    constexpr auto type = nativeType<T>();
+    static_assert(type.has_value(), "Native widgets must declare a static constexpr WidgetType DESIGNER_TYPE");
+    return registerType<T>(std::string(type->name), std::string(type->category), std::string(type->baseClass));
   }
 
   struct Registration {

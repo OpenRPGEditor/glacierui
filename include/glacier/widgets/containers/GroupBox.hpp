@@ -37,7 +37,7 @@ public:
     setTitle(std::move(text));
   }
 
-  static constexpr float kTitleHeight = 20.0f;
+  static constexpr float TITLE_HEIGHT = 20.0f;
 
   [[nodiscard]] Rect contentsRect() const noexcept override;
   void setGeometry(const Rect& rect) override;

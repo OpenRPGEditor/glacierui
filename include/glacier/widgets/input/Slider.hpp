@@ -24,7 +24,7 @@ public:
     return m_format;
   }
 
-  static constexpr float kKnobWidth = 18.0f;
+  static constexpr float KNOB_WIDTH = 18.0f;
 
   [[nodiscard]] Rect trackRect() const noexcept;
   [[nodiscard]] Rect knobRect() const noexcept;

@@ -59,7 +59,7 @@ public:
   void render(render::Renderer& renderer, const Theme& theme) override;
 
 private:
-  static constexpr float kHandleSize = 10.0f;
+  static constexpr float HANDLE_SIZE = 10.0f;
   [[nodiscard]] std::optional<Side> gripAt(const Vec2& point) const noexcept;
 
   [[nodiscard]] Widget* pane(Side side) const noexcept {
