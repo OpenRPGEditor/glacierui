@@ -7,7 +7,11 @@
 #include <windowsx.h>
 
 #include <basetsd.h>
+#include <errhandlingapi.h>
 #include <minwindef.h>
+#include <string>
+#include <utility>
+#include <windef.h>
 #include <winuser.h>
 
 namespace glacier::render {
@@ -171,6 +175,7 @@ Key keyPosition(ULONG_PTR flags, Key logical) {
 
 struct Win32 final : Surface {
   HWND hwnd{};
+  HWND popupOwner{};
   HICON windowIcon{};
   DWORD style;
   static inline unsigned next = 1;
@@ -309,8 +314,24 @@ struct Win32 final : Surface {
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     RegisterClassW(&wc);
     style = d.bordered && !d.popupMenu ? WS_OVERLAPPEDWINDOW : WS_POPUP;
-    hwnd = CreateWindowExW(parent ? WS_EX_TOOLWINDOW : 0, wc.lpszClassName, wide(d.title.c_str()).c_str(), style, d.hasPosition ? d.x : CW_USEDEFAULT, d.hasPosition ? d.y : CW_USEDEFAULT, d.width,
-                           d.height, parent ? HWND(parent->handle()) : nullptr, nullptr, wc.hInstance, nullptr);
+    if (!std::in_range<int>(d.width) || !std::in_range<int>(d.height)) {
+      error = "Window dimensions exceed the Win32 coordinate range";
+      return;
+    }
+
+    auto* const owner = parent != nullptr ? static_cast<HWND>(parent->handle()) : nullptr;
+    POINT origin{.x = d.hasPosition ? d.x : CW_USEDEFAULT, .y = d.hasPosition ? d.y : CW_USEDEFAULT};
+    if (d.popupMenu && owner != nullptr) {
+      popupOwner = owner;
+      origin = {.x = d.x, .y = d.y};
+      if (ClientToScreen(popupOwner, &origin) == FALSE) {
+        error = "ClientToScreen failed: " + std::to_string(GetLastError());
+        return;
+      }
+    }
+
+    hwnd = CreateWindowExW(parent != nullptr ? WS_EX_TOOLWINDOW : 0, wc.lpszClassName, wide(d.title.c_str()).c_str(), style, origin.x, origin.y, static_cast<int>(d.width), static_cast<int>(d.height),
+                           owner, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
       error = "CreateWindowEx failed: " + std::to_string(GetLastError());
       return;
@@ -447,8 +468,13 @@ struct Win32 final : Surface {
     return {float(pt.x), float(pt.y)};
   }
 
-  void position(int x, int y) override {
-    SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+  void position(int left, int top) override {
+    POINT origin{.x = left, .y = top};
+    if (popupOwner != nullptr && ClientToScreen(popupOwner, &origin) == FALSE) {
+      return;
+    }
+
+    SetWindowPos(hwnd, nullptr, origin.x, origin.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
   }
 
   DisplayMetrics metrics() override {
