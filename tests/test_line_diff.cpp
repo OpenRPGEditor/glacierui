@@ -18,6 +18,48 @@ int main() {
   excerpts.setTexts("one", "two");
   assert(excerpts.lineNumber(Left, 0) == 1);
 
+  {
+    using Section = glacier::LineDiff::Section;
+    using enum glacier::render::InputEventType;
+    const std::array sections{Section{.title = "Missing", .left = {}, .right = {}, .gap = 7}, Section{.title = {}, .left = "a\n", .right = {}, .continuation = true},
+                              Section{.title = {}, .left = {}, .right = "a\n", .continuation = true}};
+    excerpts.setGeometry({0, 0, 440, 100});
+    excerpts.setSections(sections);
+    assert(excerpts.difference().rows().size() == 3);
+    assert(excerpts.difference().gap(0) == 7 && excerpts.difference().gap(1) == -1);
+    assert(excerpts.changeCount() == 2);
+    int requests = 0;
+    bool direction = false;
+    const auto connection = excerpts.gapRequested.connectScoped([&](int index, bool fromTop) {
+      assert(index == 7);
+      ++requests;
+      direction = fromTop;
+    });
+
+    const auto click = [&](bool pressTop, bool releaseTop) {
+      const auto down = excerpts.gapButtonRect(7, pressTop);
+      const auto up = excerpts.gapButtonRect(7, releaseTop);
+      assert(excerpts.handleEvent({.type = MouseDown, .x = down.x + 5, .y = down.y + 5, .button = 1}));
+      assert(excerpts.handleEvent({.type = MouseUp, .x = up.x + 5, .y = up.y + 5, .button = 1}));
+    };
+
+    click(true, false);
+    assert(requests == 0);
+    click(true, true);
+    assert(requests == 1 && direction);
+    click(false, false);
+    assert(requests == 2 && !direction);
+
+    const std::array expanded{sections.front(), Section{.title = {}, .left = "1\n2\n3\n4\n5\n", .right = "1\n2\n3\n4\n5\n", .continuation = true}, sections.at(1), sections.at(2)};
+    excerpts.setCurrentChange(1);
+    excerpts.setSections(expanded, 7, false);
+    assert(excerpts.currentChange() == 1);
+    assert(excerpts.scrollOffset().y > 0);
+    excerpts.setSections(sections);
+    excerpts.setSections(expanded, 7, true);
+    assert(excerpts.scrollOffset().y == 0);
+  }
+
   glacier::LineDiff diff;
   {
     using Section = glacier::LineDiff::Section;

@@ -15,6 +15,7 @@ namespace {
 constexpr float kButton = 20;
 constexpr float kHeader = 28;
 constexpr float kPadding = 8;
+constexpr float kGapButton = 26;
 
 } // namespace
 
@@ -52,24 +53,34 @@ void DiffView::setTexts(std::string_view left, std::string_view right) {
   resetComparison();
 }
 
-void DiffView::setSections(std::span<const LineDiff::Section> sections) {
+void DiffView::setSections(std::span<const LineDiff::Section> sections, int anchorGap, bool fromTop) {
+  const auto offset = m_viewport.offset();
+  const bool anchored = m_diff.gapRow(anchorGap) >= 0;
+  const auto oldRows = static_cast<float>(m_diff.rows().size());
   setChangeActionsVisible(false);
   m_diff.compareSections(sections);
-  resetComparison();
+  resetComparison(anchored ? m_current : 0);
   m_reveal = false;
+  if (anchored) {
+    // Above the gap the rows keep their positions. Below it every row
+    // shifts by the net number of inserted lines, including the ribbon.
+    const float added = static_cast<float>(m_diff.rows().size()) - oldRows;
+    m_viewport.scrollTo(offset.x, fromTop ? offset.y : offset.y + added * m_lineHeight);
+  }
 }
 
-void DiffView::resetComparison() {
+void DiffView::resetComparison(int current) {
   m_numbers = {};
   m_largestNumber = m_diff.rows().size();
   m_choices.assign(changeCount(), std::nullopt);
+  m_gapPress.reset();
   m_press.reset();
   m_navigationPress = 0;
   m_renumber = true;
   m_viewport.scrollTo(0, 0);
   m_measure = true;
   arrange();
-  setCurrentChange(m_diff.changes().empty() ? -1 : 0);
+  setCurrentChange(util::min(current, changeCount() - 1));
 }
 
 void DiffView::setLineNumbers(std::vector<std::size_t> left, std::vector<std::size_t> right) {
@@ -144,6 +155,7 @@ void DiffView::setChangeActionsVisible(bool visible) {
 
   m_actions = visible;
   m_measure = true;
+  m_gapPress.reset();
   m_press.reset();
   m_navigationPress = 0;
   arrange();
@@ -305,9 +317,45 @@ void DiffView::drawActions(render::Renderer& renderer, const Theme& theme, int c
   }
 }
 
+Rect DiffView::gapButtonRect(int gap, bool fromTop) const {
+  return gapControl(m_diff.gapRow(gap), fromTop);
+}
+
+Rect DiffView::gapControl(int row, bool fromTop) const {
+  if (m_actions || m_diff.gap(row) < 0) {
+    return {};
+  }
+
+  const auto view = m_viewport.view();
+  const float width = util::min(kGapButton, util::max(0.F, (view.width - kPadding) / 2.F));
+  const float x = view.x + kPadding + (fromTop ? 0.F : width);
+  const float y = m_viewport.origin().y + static_cast<float>(row) * m_lineHeight;
+  const Rect button{.x = x, .y = y, .width = width, .height = m_lineHeight};
+  return button;
+}
+
+std::optional<DiffView::GapHit> DiffView::gapAt(Vec2 point) const {
+  if (!m_viewport.view().contains(point) || m_actions) {
+    return {};
+  }
+
+  const auto row = static_cast<int>((point.y - m_viewport.origin().y) / m_lineHeight);
+  const int index = m_diff.gap(row);
+  if (index >= 0) {
+    for (const bool fromTop : {true, false}) {
+      if (gapControl(row, fromTop).contains(point)) {
+        return GapHit{.index = index, .fromTop = fromTop};
+      }
+    }
+  }
+
+  return {};
+}
+
 bool DiffView::handleEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (!isVisible() || !isEnabled()) {
+    m_gapPress.reset();
     return false;
   }
 
@@ -328,6 +376,7 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
   }
 
   if (event.type == FocusLost || event.type == MouseDown || event.type == MouseWheel || event.type == KeyEscape || (event.type == MouseMove && event.leftButtonHeld == false)) {
+    m_gapPress.reset();
     m_press.reset();
     m_navigationPress = 0;
   }
@@ -342,6 +391,16 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
     }
   }
 
+  if (m_gapPress && event.type == MouseUp && event.button == 1) {
+    const auto hit = *m_gapPress;
+    m_gapPress.reset();
+    if (gapAt(m_pointer) == hit) {
+      gapRequested.emit(hit.index, hit.fromTop);
+    }
+
+    return true;
+  }
+
   if (m_navigationPress && event.type == MouseUp && event.button == 1) {
     int direction = std::exchange(m_navigationPress, 0);
     if (navigationButtonRect(direction > 0).contains(m_pointer)) {
@@ -353,6 +412,7 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
 
   if (m_press && event.type == MouseUp && event.button == 1) {
     const auto hit = *m_press;
+    m_gapPress.reset();
     m_press.reset();
     if (actionAt(m_pointer) == hit) {
       auto choice = hit.accept ? hit.side : hit.side == LineDiff::Side::Left ? LineDiff::Side::Right : LineDiff::Side::Left;
@@ -368,6 +428,11 @@ bool DiffView::handleEvent(const render::InputEvent& event) {
   }
 
   if (event.type == MouseDown && event.button == 1 && m_viewport.view().contains(m_pointer)) {
+    m_gapPress = gapAt(m_pointer);
+    if (m_gapPress) {
+      return true;
+    }
+
     if ((m_press = actionAt(m_pointer))) {
       return true;
     }
@@ -543,7 +608,8 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
   renderer.pushClipRect(view);
   for (int row = first; row < last; ++row) {
     const auto title = m_diff.heading(row);
-    if (title.empty()) {
+    const int gap = m_diff.gap(row);
+    if (title.empty() && gap < 0) {
       continue;
     }
 
@@ -554,10 +620,30 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
     tint.a *= .12F;
     renderer.drawRectFilled(ribbon, tint);
     renderer.drawRectFilled(Rect{.x = view.x, .y = top, .width = 3.F, .height = m_lineHeight}, palette.accent);
+    float labelX = view.x + kPadding;
+    if (gap >= 0) {
+      for (const bool fromTop : {true, false}) {
+        const auto button = gapControl(row, fromTop);
+        const GapHit hit{.index = gap, .fromTop = fromTop};
+        const bool hot = gapAt(m_pointer) == hit && isEnabled();
+        const bool pressed = hot && m_gapPress == hit;
+        auto fill = palette.base;
+        if (hot) {
+          fill = pressed ? palette.accent : palette.accentHover;
+        }
+
+        renderer.drawRect(button.inset(Margins::uniform(1)), fill, palette.border, 3, 1);
+        detail::drawArrow(renderer, button, fromTop ? detail::Arrow::Down : detail::Arrow::Up, hot ? palette.accentText : palette.textPrimary);
+        labelX += button.width;
+      }
+
+      labelX += kPadding;
+    }
+
     const auto size = renderer.measureText(title, font);
     const float baseline = util::centerTextInRect(ribbon, size).y;
     renderer.pushClipRect(ribbon);
-    renderer.drawText(Vec2{.x = view.x + kPadding, .y = baseline}, title, palette.textPrimary, font);
+    renderer.drawText(Vec2{.x = labelX, .y = baseline}, title, palette.textPrimary, font);
     renderer.popClipRect();
   }
 

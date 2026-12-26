@@ -39,8 +39,11 @@ void LineDiff::compare(std::string_view left, std::string_view right) {
 void LineDiff::compareSections(std::span<const Section> sections) {
   clear();
   for (const auto& section : sections) {
-    m_headings.emplace(static_cast<int>(m_rows.size()), section.title);
-    m_rows.push_back({.left = -1, .right = -1, .change = -1});
+    if (!section.continuation) {
+      m_headings.emplace(static_cast<int>(m_rows.size()), Heading{.title = std::string(section.title), .gap = section.gap});
+      m_rows.push_back({.left = -1, .right = -1, .change = -1});
+    }
+
     append(section.left, section.right);
   }
 }
@@ -51,7 +54,24 @@ std::string_view LineDiff::heading(int row) const {
     return {};
   }
 
-  return found->second;
+  return found->second.title;
+}
+
+int LineDiff::gap(int row) const {
+  const auto found = m_headings.find(row);
+  return found == m_headings.end() ? -1 : found->second.gap;
+}
+
+int LineDiff::gapRow(int index) const {
+  if (index >= 0) {
+    for (const auto& [row, heading] : m_headings) {
+      if (heading.gap == index) {
+        return row;
+      }
+    }
+  }
+
+  return -1;
 }
 
 std::string_view LineDiff::line(Side side, int index) const {

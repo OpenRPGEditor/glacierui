@@ -21,7 +21,9 @@ public:
 
   // Compare independent excerpts in one scrollable view. Each heading spans
   // both panes. This switches the view to read-only comparison mode.
-  void setSections(std::span<const LineDiff::Section> sections);
+  // Preserve the previously visible side of an expanding gap.
+  void setSections(std::span<const LineDiff::Section> sections, int anchorGap = -1, bool fromTop = true);
+  [[nodiscard]] Rect gapButtonRect(int gap, bool fromTop) const;
   void setTexts(std::string_view left, std::string_view right);
   // Excerpts may skip lines or include headings. Zero leaves the gutter
   // blank. Calling setTexts restores consecutive one-based numbering.
@@ -85,12 +87,23 @@ public:
   void setGeometry(const Rect& bounds) override;
   bool handleEvent(const render::InputEvent& event);
   Signal<int> currentChanged;
+  // The down arrow reveals context from the top, the up arrow from the bottom.
+  Signal<int, bool> gapRequested;
   Signal<int, LineDiff::Side> changeRequested;
 
 protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  struct GapHit {
+    int index;
+    bool fromTop;
+    bool operator==(const GapHit&) const = default;
+  };
+
+  [[nodiscard]] Rect gapControl(int row, bool fromTop) const;
+  [[nodiscard]] std::optional<GapHit> gapAt(Vec2 point) const;
+
   struct ActionHit {
     int change;
     LineDiff::Side side;
@@ -109,7 +122,7 @@ private:
   [[nodiscard]] float bridgeWidth() const;
   void paintMerge(render::Renderer& renderer, const Theme& theme, const FontDescriptor& font);
   static std::string displayLine(std::string_view line);
-  void resetComparison();
+  void resetComparison(int current = 0);
   void arrange();
   void reveal();
   void move(int offset);
@@ -131,6 +144,7 @@ private:
   bool m_json{};
   mutable bool m_renumber{};
   int m_navigationPress{};
+  std::optional<GapHit> m_gapPress;
   std::optional<ActionHit> m_press;
   std::vector<std::optional<LineDiff::Side>> m_choices;
   mutable std::vector<std::array<int, 3>> m_offsets;

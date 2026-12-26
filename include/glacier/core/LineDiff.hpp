@@ -20,6 +20,8 @@ public:
     std::string_view title;
     std::string_view left;
     std::string_view right;
+    int gap{-1};
+    bool continuation{};
   };
 
   struct Row {
@@ -35,9 +37,11 @@ public:
 
   void compare(std::string_view left, std::string_view right);
 
-  // Each independently aligned section starts with a non-mergeable heading row.
+  // Continuations align independently but share the preceding heading.
   void compareSections(std::span<const Section> sections);
   [[nodiscard]] std::string_view heading(int row) const;
+  [[nodiscard]] int gap(int row) const;
+  [[nodiscard]] int gapRow(int index) const;
 
   [[nodiscard]] const std::vector<Row>& rows() const {
     return m_rows;
@@ -60,6 +64,12 @@ private:
   std::vector<std::string> m_right;
   std::vector<Row> m_rows;
   std::vector<Change> m_changes;
-  std::unordered_map<int, std::string> m_headings;
+
+  struct Heading {
+    std::string title;
+    int gap;
+  };
+
+  std::unordered_map<int, Heading> m_headings;
 };
 } // namespace glacier
