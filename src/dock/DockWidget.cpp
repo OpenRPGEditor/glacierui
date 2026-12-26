@@ -28,7 +28,7 @@ void DockWidget::setArea(DockArea area) {
 }
 
 Rect DockWidget::headerRect(const Rect& bounds) const noexcept {
-  const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
+  const auto [header, body] = util::rectSplitVertical(bounds, HEADER_HEIGHT, 0.0f);
   (void)body;
   return header;
 }
@@ -47,7 +47,7 @@ void DockWidget::setContentMargins(Margins margins) noexcept {
 }
 
 Rect DockWidget::contentRectFor(const Rect& bounds) const noexcept {
-  const auto [header, body] = util::rectSplitVertical(bounds, kHeaderHeight, 0.0f);
+  const auto [header, body] = util::rectSplitVertical(bounds, HEADER_HEIGHT, 0.0f);
   (void)header;
   return util::rectInset(body, m_contentMargins);
 }

@@ -216,7 +216,7 @@ Rect TabWidget::addButtonRect() const noexcept {
 
   const auto g = geometry();
   const float width = util::min(ADD_WIDTH, g.width * .4F);
-  return {g.right() - width, g.y, width, kTabBarHeight};
+  return {g.right() - width, g.y, width, TAB_BAR_HEIGHT};
 }
 
 Rect TabWidget::scrollButtonRect(bool right) const noexcept {
@@ -227,13 +227,13 @@ Rect TabWidget::scrollButtonRect(bool right) const noexcept {
   const auto g = geometry();
   const float available = g.width - addButtonRect().width;
   const float width = util::min(ARROW_WIDTH, available * .25F);
-  return {g.x + available - (right ? width : 2 * width), g.y, width, kTabBarHeight};
+  return {g.x + available - (right ? width : 2 * width), g.y, width, TAB_BAR_HEIGHT};
 }
 
 Rect TabWidget::strip() const noexcept {
   const auto g = geometry();
   const float controls = addButtonRect().width + 2 * scrollButtonRect(false).width;
-  return {g.x, g.y, util::max(0.f, g.width - controls), kTabBarHeight};
+  return {g.x, g.y, util::max(0.f, g.width - controls), TAB_BAR_HEIGHT};
 }
 
 void TabWidget::revealCurrent() {
@@ -256,7 +256,7 @@ Rect TabWidget::tabRect(int index) const noexcept {
   const auto g = geometry();
   const float scale = m_overflow ? 1.f : util::min(1.f, util::max(1.f, strip().width) / m_totalWidth);
   const auto& tab = m_tabs[index];
-  return {g.x + tab.offset * scale - m_scroll, g.y, tab.width * scale, kTabBarHeight};
+  return {g.x + tab.offset * scale - m_scroll, g.y, tab.width * scale, TAB_BAR_HEIGHT};
 }
 
 Rect TabWidget::tabCloseRect(int index) const noexcept {
@@ -298,7 +298,7 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
   const auto g = geometry();
   const auto bounds = strip();
   const bool overflow = m_overflow && m_totalWidth > bounds.width;
-  const Rect bar{g.x, g.y, g.width, kTabBarHeight};
+  const Rect bar{g.x, g.y, g.width, TAB_BAR_HEIGHT};
   const auto scroll = [&](float amount) {
     m_scroll = util::clamp(m_scroll + amount, 0.f, m_totalWidth - bounds.width);
   };
@@ -433,7 +433,7 @@ Size TabWidget::sizeHint() const {
   }
 
   const float buttons = (m_addButton ? ADD_WIDTH : 0.F) + (m_scrollButtons ? 2 * ARROW_WIDTH : 0.F);
-  return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + kTabBarHeight + 2 * StyleMetrics{}.framePaddingY}
+  return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + TAB_BAR_HEIGHT + 2 * StyleMetrics{}.framePaddingY}
       .expandedTo(minimumSize())
       .boundedTo(maximumSize());
 }
@@ -444,7 +444,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   }
 
   const Rect& g = geometry();
-  const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, kTabBarHeight, 0.0f);
+  const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, TAB_BAR_HEIGHT, 0.0f);
   const float paneY = tabBarRect.bottom();
 
   // Keep the pane's left edge straight when it continues the selected tab.

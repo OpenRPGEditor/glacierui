@@ -13,7 +13,7 @@ public:
     return "Window";
   }
 
-  static constexpr float kTitleBarHeight = 28.0f;
+  static constexpr float TITLE_BAR_HEIGHT = 28.0f;
 
   explicit Window(std::string title, Rect initialBounds = {40.0f, 40.0f, 480.0f, 360.0f}, Widget* parent = nullptr);
 

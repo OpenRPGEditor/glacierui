@@ -28,14 +28,7 @@ public:
     Ignored = static_cast<std::uint8_t>(PolicyFlag::ShrinkFlag) | static_cast<std::uint8_t>(PolicyFlag::GrowFlag) | static_cast<std::uint8_t>(PolicyFlag::IgnoreFlag),
   };
 
-  // Convenience aliases matching Qt's QSizePolicy enum values.
-  static constexpr Policy Fixed = Policy::Fixed;
-  static constexpr Policy Minimum = Policy::Minimum;
-  static constexpr Policy Maximum = Policy::Maximum;
-  static constexpr Policy Preferred = Policy::Preferred;
-  static constexpr Policy MinimumExpanding = Policy::MinimumExpanding;
-  static constexpr Policy Expanding = Policy::Expanding;
-  static constexpr Policy Ignored = Policy::Ignored;
+  using enum Policy;
 
   enum class ControlType : std::uint32_t {
     DefaultType = 0x00000001,
@@ -55,8 +48,8 @@ public:
     ToolButton = 0x00004000,
   };
 
-  static constexpr std::uint8_t HorizontalDirection = 0x1;
-  static constexpr std::uint8_t VerticalDirection = 0x2;
+  static constexpr std::uint8_t HORIZONTAL_DIRECTION = 0x1;
+  static constexpr std::uint8_t VERTICAL_DIRECTION = 0x2;
 
   constexpr SizePolicy() noexcept = default;
 
@@ -184,11 +177,11 @@ public:
   [[nodiscard]] constexpr std::uint8_t expandingDirections() const noexcept {
     std::uint8_t dirs = 0;
     if (wantsToExpand(Orientation::Horizontal)) {
-      dirs |= HorizontalDirection;
+      dirs |= HORIZONTAL_DIRECTION;
     }
 
     if (wantsToExpand(Orientation::Vertical)) {
-      dirs |= VerticalDirection;
+      dirs |= VERTICAL_DIRECTION;
     }
 
     return dirs;

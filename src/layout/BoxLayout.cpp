@@ -206,10 +206,10 @@ std::uint8_t BoxLayout::expandingDirections() const noexcept {
     if (item.widget) {
       dirs |= item.widget->sizePolicy().expandingDirections();
       if (item.stretch > 0) {
-        dirs |= (m_orientation == Orientation::Horizontal) ? SizePolicy::HorizontalDirection : SizePolicy::VerticalDirection;
+        dirs |= (m_orientation == Orientation::Horizontal) ? SizePolicy::HORIZONTAL_DIRECTION : SizePolicy::VERTICAL_DIRECTION;
       }
     } else if (item.stretch > 0) {
-      dirs |= (m_orientation == Orientation::Horizontal) ? SizePolicy::HorizontalDirection : SizePolicy::VerticalDirection;
+      dirs |= (m_orientation == Orientation::Horizontal) ? SizePolicy::HORIZONTAL_DIRECTION : SizePolicy::VERTICAL_DIRECTION;
     }
   }
 

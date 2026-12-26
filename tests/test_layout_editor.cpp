@@ -28,7 +28,7 @@ public:
     assert(glacier::WidgetFactory::isDesignerPreview());
   }
 
-  static constexpr glacier::WidgetType designerType{"LevelToggle", "Game", "CheckBox", true};
+  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "LevelToggle", .category = "Game", .baseClass = "CheckBox", .customRendering = true};
 };
 } // namespace
 

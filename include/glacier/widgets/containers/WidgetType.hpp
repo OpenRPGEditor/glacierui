@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace glacier {
-// A native class may publish this constant as designerType. No instance or
+// A native class may publish this constant as DESIGNER_TYPE. No instance or
 // creator is retained outside the factory that explicitly loads the type.
 struct WidgetType {
   std::string_view name;

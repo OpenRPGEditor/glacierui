@@ -31,7 +31,7 @@ public:
     return "DockWidget";
   }
 
-  static constexpr float kHeaderHeight = 24.0f;
+  static constexpr float HEADER_HEIGHT = 24.0f;
 
   explicit DockWidget(std::string title, Widget* parent = nullptr);
 

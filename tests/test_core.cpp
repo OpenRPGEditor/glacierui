@@ -903,7 +903,7 @@ int main() {
   tree.setBranchRadius(-1.f);
   CHECK(tree.branchRadius() == 0.f);
   tree.setBranchRadius(100.f);
-  CHECK(tree.branchRadius() == glacier::TreeView::kRowHeight * .5f);
+  CHECK(tree.branchRadius() == glacier::TreeView::ROW_HEIGHT * .5f);
   tree.setBranchRadius(6.f);
   CHECK(tree.branchRadius() == 6.f);
   tree.setGeometry({0, 0, 200, 160});
@@ -1223,7 +1223,7 @@ int main() {
   CHECK(sp.retainSizeWhenHidden());
   CHECK(sp.wantsToExpand(glacier::Orientation::Horizontal));
   CHECK(!sp.canGrow(glacier::Orientation::Vertical));
-  CHECK(sp.expandingDirections() == glacier::SizePolicy::HorizontalDirection);
+  CHECK(sp.expandingDirections() == glacier::SizePolicy::HORIZONTAL_DIRECTION);
   const glacier::SizePolicy transposed = sp.transposed();
   CHECK(transposed.horizontalPolicy() == glacier::SizePolicy::Fixed);
   CHECK(transposed.verticalPolicy() == glacier::SizePolicy::Expanding);
@@ -1243,8 +1243,8 @@ int main() {
   CHECK(longBtn->geometry().width >= glacier::measureDefaultText("Save Project Configuration").width + 20.0f);
   CHECK(std::fabs(longBtn->geometry().height - 28.0f) < 0.01f);     // Fixed height respected
   CHECK(expandBtn->geometry().width > expandBtn->sizeHint().width); // Expanding absorbs extra width
-  CHECK(policyWin.contentsRect().y == glacier::Window::kTitleBarHeight);
-  CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + glacier::Window::kTitleBarHeight);
+  CHECK(policyWin.contentsRect().y == glacier::Window::TITLE_BAR_HEIGHT);
+  CHECK(policyWin.sizeHint().height >= hbox->sizeHint().height + glacier::Window::TITLE_BAR_HEIGHT);
 
   auto& manager = glacier::FontManager::current();
   const auto regular = manager.defaultFont();

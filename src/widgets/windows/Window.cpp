@@ -11,7 +11,7 @@ Window::Window(std::string title, Rect initialBounds, Widget* parent)
 }
 
 Rect Window::closeRect() const noexcept {
-  const float side = kTitleBarHeight - 4;
+  const float side = TITLE_BAR_HEIGHT - 4;
   return {geometry().right() - side - 3, geometry().y + 2, side, side};
 }
 
@@ -48,7 +48,7 @@ bool Window::handleTitleBar(const render::InputEvent& event) {
 }
 
 Rect Window::contentsRect() const noexcept {
-  const auto [titleBar, content] = util::rectSplitVertical(geometry(), kTitleBarHeight, 0.0f);
+  const auto [titleBar, content] = util::rectSplitVertical(geometry(), TITLE_BAR_HEIGHT, 0.0f);
   (void)titleBar;
   return content;
 }
@@ -60,7 +60,7 @@ void Window::setGeometry(const Rect& rect) {
 Size Window::sizeHint() const {
   if (const Layout* l = layout()) {
     const Size inner = l->sizeHint();
-    return Size{inner.width, inner.height + kTitleBarHeight}.expandedTo(minimumSize()).boundedTo(maximumSize());
+    return Size{inner.width, inner.height + TITLE_BAR_HEIGHT}.expandedTo(minimumSize()).boundedTo(maximumSize());
   }
 
   return Widget::sizeHint();
@@ -69,7 +69,7 @@ Size Window::sizeHint() const {
 Size Window::minimumSizeHint() const {
   if (const Layout* l = layout()) {
     const Size inner = l->minimumSize();
-    return Size{inner.width, inner.height + kTitleBarHeight}.expandedTo(minimumSize()).boundedTo(maximumSize());
+    return Size{inner.width, inner.height + TITLE_BAR_HEIGHT}.expandedTo(minimumSize()).boundedTo(maximumSize());
   }
 
   return Widget::minimumSizeHint();
@@ -83,7 +83,7 @@ void Window::render(render::Renderer& renderer, const Theme& theme) {
   const Rect& bounds = geometry();
   renderer.drawDropShadow(bounds, theme.metrics.cornerRadius);
   renderer.drawRect(bounds, theme.palette.windowBg, theme.palette.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
-  const auto [titleBar, contentBounds] = util::rectSplitVertical(bounds, kTitleBarHeight, 0.0f);
+  const auto [titleBar, contentBounds] = util::rectSplitVertical(bounds, TITLE_BAR_HEIGHT, 0.0f);
   renderer.drawTitleBar(titleBar, theme.metrics.cornerRadius);
   const Size titleSize = renderer.measureText(m_title);
   auto caption = titleBar;

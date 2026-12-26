@@ -22,7 +22,7 @@ bool Dialog::handleMove(const render::InputEvent& e, Rect area) {
   }
 
   const auto g = geometry();
-  if (e.type == MouseDown && e.button == 1 && Rect{g.x, g.y, g.width, kTitleBarHeight}.contains({e.x, e.y})) {
+  if (e.type == MouseDown && e.button == 1 && Rect{g.x, g.y, g.width, TITLE_BAR_HEIGHT}.contains({e.x, e.y})) {
     m_dragging = true;
     m_offset = {e.x - g.x, e.y - g.y};
     return true;

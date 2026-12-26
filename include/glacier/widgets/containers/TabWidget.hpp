@@ -14,7 +14,7 @@ public:
     return "TabWidget";
   }
 
-  static constexpr float kTabBarHeight = 32.0f;
+  static constexpr float TAB_BAR_HEIGHT = 32.0f;
 
   explicit TabWidget(Widget* parent = nullptr);
 

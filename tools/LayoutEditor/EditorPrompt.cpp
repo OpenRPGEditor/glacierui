@@ -132,7 +132,7 @@ void EditorPrompt::layout(Rect viewport) {
   width = util::min(viewport.width, util::max(width, buttonWidth * count + (count - 1) * style.spacing + 32));
   wrap(util::max(1.f, width - 48));
   const float contentHeight = m_lineHeight * m_lines.size();
-  m_dialog.layoutIn(viewport, {width, Window::kTitleBarHeight + 48 + contentHeight + style.height});
+  m_dialog.layoutIn(viewport, {width, Window::TITLE_BAR_HEIGHT + 48 + contentHeight + style.height});
   const auto inner = m_dialog.contentsRect().inset(Margins::uniform(16));
   const auto footer = util::min(style.height, inner.height);
   m_footer.layout({inner.x, inner.bottom() - footer, inner.width, footer}, buttons);

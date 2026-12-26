@@ -118,7 +118,6 @@ struct DesignerWindow::Impl {
   FileDialog documentDialog, exportDialog, replaceSource;
   fs::path file, currentHeader, pendingHeader;
   SourcePair pair{fs::path{}};
-  static constexpr auto sourcePath = SourcePair::sourcePath;
   std::string saved, title, message;
   bool exists{}, resourceMode{}, closing{}, finished{}, savingAs{};
   std::function<void()> continuation;
@@ -391,7 +390,7 @@ struct DesignerWindow::Impl {
         return;
       }
 
-      const auto source = sourcePath(header);
+      const auto source = SourcePair::sourcePath(header);
       std::error_code ec;
       if (std::filesystem::equivalent(file, header, ec) || std::filesystem::equivalent(file, source, ec)) {
         message = tr("Choose a different file from the source layout");
@@ -414,7 +413,7 @@ struct DesignerWindow::Impl {
     });
 
     replaceSource.accepted.connect([&] {
-      if (replaceSource.selectedPath().lexically_normal() == sourcePath(pendingHeader).lexically_normal()) {
+      if (replaceSource.selectedPath().lexically_normal() == SourcePair::sourcePath(pendingHeader).lexically_normal()) {
         writePair(pendingHeader);
       } else {
         message = tr("Export cancelled. Both files must share a name.");
@@ -493,7 +492,7 @@ struct DesignerWindow::Impl {
 
     currentHeader = header;
     if (!currentHeader.empty()) {
-      updateSources.setToolTip(trFormat("Regenerate {} and {}", pair.relativeHeader(header), sourcePath(header).filename().string()));
+      updateSources.setToolTip(trFormat("Regenerate {} and {}", pair.relativeHeader(header), SourcePair::sourcePath(header).filename().string()));
       files.addAction(&updateSources);
     }
   }
@@ -540,8 +539,8 @@ struct DesignerWindow::Impl {
     }
 
     refreshPair();
-    message =
-        editor.source() != saved ? tr("Exported sources. Save the layout to keep your changes.") : trFormat("Updated {} and {}", output.filename().string(), sourcePath(output).filename().string());
+    message = editor.source() != saved ? tr("Exported sources. Save the layout to keep your changes.")
+                                       : trFormat("Updated {} and {}", output.filename().string(), SourcePair::sourcePath(output).filename().string());
   }
 
   bool layoutDirty() const {
