@@ -7,6 +7,13 @@
 #include <algorithm>
 #include <array>
 
+#ifndef GLACIER_NATIVE
+#include "glacier/render/FrameReadback.hpp"
+#include <cstdint>
+#include <span>
+#include <vector>
+#endif
+
 namespace glacier::render {
 #ifdef GLACIER_NATIVE
 namespace {
@@ -23,6 +30,18 @@ constexpr std::array NATIVE_BACKENDS{
 #endif
 };
 } // namespace
+#else
+bool setFrameReadback(RenderWindow&, FrameReadback) {
+  return false;
+}
+
+bool updateFrameCapture(RenderWindow&, std::span<const PixelRegion>) {
+  return false;
+}
+
+bool readLastCaptureRGBA8(const RenderWindow&, std::vector<std::uint8_t>&, std::uint32_t&, std::uint32_t&) {
+  return false;
+}
 #endif
 
 BackendType defaultBackend() noexcept {
