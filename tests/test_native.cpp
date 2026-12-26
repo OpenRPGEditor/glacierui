@@ -1,9 +1,42 @@
 #include "glacier/core/Image.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "Native.hpp"
 #include "PopupOwnerPriv.hpp"
+#if GLACIER_WITH_SDL3
+#include <SDL3/SDL_events.h>
+#endif
 #include <array>
 #include <cstdio>
 #include <fstream>
+
+#if GLACIER_WITH_SDL3
+namespace {
+int quitCount(glacier::render::RenderWindow& window) {
+  int count = 0;
+  glacier::render::InputEvent event{};
+  while (window.pollEvent(event)) {
+    if (event.type == glacier::render::InputEventType::Quit) {
+      ++count;
+    }
+  }
+
+  return count;
+}
+
+bool checkQuit(glacier::render::RenderWindow& mainWindow, glacier::render::RenderWindow& child, glacier::render::RenderWindow& popup) {
+  SDL_Event quit{};
+  quit.type = SDL_EVENT_QUIT;
+  if (!SDL_PushEvent(&quit) || quitCount(child) != 0 || quitCount(popup) != 0 || quitCount(mainWindow) != 1) {
+    return false;
+  }
+
+  SDL_Event close{};
+  close.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+  close.window.windowID = child.nativeWindowId();
+  return SDL_PushEvent(&close) && quitCount(mainWindow) == 0 && quitCount(child) == 1 && quitCount(popup) == 0;
+}
+} // namespace
+#endif
 
 int main(int argc, char** argv) {
   if (argc < 3) {
@@ -85,6 +118,12 @@ int main(int argc, char** argv) {
       if (!popup || !popup->isOpen() || popup->parentWindowId() != child->nativeWindowId()) {
         return 81;
       }
+
+#if GLACIER_WITH_SDL3
+      if (provider == "sdl" && !checkQuit(*window, *child, *popup)) {
+        return 83;
+      }
+#endif
 
       child->close();
       child.reset();
