@@ -1,5 +1,7 @@
 #include "glacier/render/Renderer.hpp"
 #include "glacier/core/Application.hpp"
+#include "glacier/core/Font.hpp"
+#include "glacier/core/TextShaper.hpp"
 #include "glacier/render/BackendRegistry.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -8,8 +10,14 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <list>
 #include <map>
+#include <span>
+#include <string>
+#include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace glacier::render {
 
@@ -68,6 +76,69 @@ void joinSections(DrawList& list, std::uint32_t a, std::uint32_t b, unsigned cou
 
 struct Renderer::FontAtlas {
   static constexpr unsigned extent = 1024;
+
+  struct VisibleRange {
+    Vec2 origin{};
+    Rect clip{};
+    float scale{};
+    Vec2 start{};
+    size_t first{};
+    size_t end{};
+  };
+
+  struct LongText {
+    std::string text;
+    ShapedRun run;
+    // The same value can appear in a property cell and its editor.
+    std::array<VisibleRange, 2> ranges{};
+
+    [[nodiscard]] size_t bytes() const {
+      return text.capacity() + (run.glyphs.capacity() * sizeof(ShapedGlyph));
+    }
+  };
+
+  std::list<LongText> lines;
+  size_t lineBytes{};
+  std::uint64_t revision{};
+
+  const ShapedRun& defaultRun(std::string_view text, const FontManager& fonts, ShapedRun& temporary) {
+    // Short strings already use FontManager's cache.
+    constexpr size_t shortLimit = 512;
+    constexpr size_t byteLimit = 16UZ * 1024 * 1024;
+    constexpr size_t lineLimit = 32;
+    if (text.size() <= shortLimit || text.size() > byteLimit / sizeof(ShapedGlyph)) {
+      temporary = fonts.shape(text);
+      return temporary;
+    }
+
+    if (revision != fonts.metricsRevision()) {
+      lines.clear();
+      lineBytes = 0;
+      revision = fonts.metricsRevision();
+    }
+
+    for (auto it = lines.begin(); it != lines.end(); ++it) {
+      if (it->text == text) {
+        lines.splice(lines.begin(), lines, it);
+        return lines.front().run;
+      }
+    }
+
+    LongText line{.text = std::string(text), .run = fonts.shape(text)};
+    const auto bytes = line.bytes();
+    if (bytes > byteLimit) {
+      temporary = std::move(line.run);
+      return temporary;
+    }
+
+    while (lines.size() >= lineLimit || lineBytes + bytes > byteLimit) {
+      lineBytes -= lines.back().bytes();
+      lines.pop_back();
+    }
+
+    lineBytes += bytes;
+    return lines.emplace_front(std::move(line)).run;
+  }
 
   struct Page {
     std::unique_ptr<Texture2D> texture;
@@ -985,15 +1056,47 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
     pen.y = target.y - origin.y;
   }
 
-  for (const auto& glyph : run.glyphs) {
+  auto glyphs = std::span(run.glyphs);
+  FontAtlas::VisibleRange* range = nullptr;
+  const auto clip = currentClipRect();
+  if (!m_atlas->lines.empty() && &m_atlas->lines.front().run == &run) {
+    auto& line = m_atlas->lines.front();
+    const auto hit = std::ranges::find_if(line.ranges, [&](const auto& item) {
+      return item.scale == scale && item.origin == pen && item.clip == clip;
+    });
+
+    if (hit != line.ranges.end()) {
+      pen = hit->start;
+      glyphs = glyphs.subspan(hit->first, hit->end - hit->first);
+    } else {
+      std::swap(line.ranges.front(), line.ranges.back());
+      range = &line.ranges.front();
+      *range = {.origin = pen, .clip = clip, .scale = scale};
+    }
+  }
+
+  for (const auto& glyph : glyphs) {
     const auto& entry = m_atlas->lookup(glyph, physical);
-    if (entry.handle) {
+    if (entry.handle != 0) {
       Rect quad = entry.bounds;
       quad.x = std::round((pen.x + glyph.xOffset + quad.x / rasterScale) * scale) / scale;
       quad.y = std::round((pen.y - glyph.yOffset + quad.y / rasterScale) * scale) / scale;
       quad.width /= rasterScale;
       quad.height /= rasterScale;
-      appendQuad(quad, entry.uv0, entry.uv1, ink, entry.handle);
+      // Record actual ink bounds, including overhangs and non-monotone advances.
+      if (util::rectOverlaps(quad, clip)) {
+        if (range != nullptr) {
+          const auto index = static_cast<size_t>(&glyph - glyphs.data());
+          if (range->end == 0) {
+            range->first = index;
+            range->start = pen;
+          }
+
+          range->end = index + 1;
+        }
+
+        appendQuad(quad, entry.uv0, entry.uv1, ink, entry.handle);
+      }
     }
 
     pen.x += glyph.xAdvance;
@@ -1009,8 +1112,15 @@ void Renderer::drawCenteredText(const Rect& bounds, std::string_view text, const
 }
 
 void Renderer::drawText(const Vec2& pos, std::string_view text, const Color& color) {
-  auto& fonts = FontManager::current();
-  drawRun(pos, fonts.shape(text), color, fonts.defaultFont());
+  const auto& fonts = FontManager::current();
+  const auto clip = currentClipRect();
+  if (!m_atlas || clip.width <= 0 || clip.height <= 0) {
+    return;
+  }
+
+  ShapedRun temporary;
+  const auto& run = m_atlas->defaultRun(text, fonts, temporary);
+  drawRun(pos, run, color, fonts.defaultFont());
 }
 
 void Renderer::drawText(const Vec2& pos, std::string_view text, const Color& color, const FontDescriptor& font, const ShapingOptions& options) {
@@ -1018,7 +1128,13 @@ void Renderer::drawText(const Vec2& pos, std::string_view text, const Color& col
 }
 
 Size Renderer::measureText(std::string_view text) const {
-  return measureDefaultText(text);
+  if (!m_atlas) {
+    return measureDefaultText(text);
+  }
+
+  ShapedRun temporary;
+  const auto& run = m_atlas->defaultRun(text, FontManager::current(), temporary);
+  return {run.totalAdvance, run.height};
 }
 
 Size Renderer::measureText(std::string_view text, const FontDescriptor& font, const ShapingOptions& options) const {
