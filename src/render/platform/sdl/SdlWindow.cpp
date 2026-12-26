@@ -28,6 +28,8 @@ struct SdlWindow final : Surface {
   SDL_GLContext ctx{};
 #endif
   static inline std::unordered_map<unsigned, SdlWindow*> windows;
+  // Every native window drains the same SDL event queue.
+  static inline sdl::PointerModifiers queued{SDL_KMOD_NONE};
 
   SdlWindow(const RenderWindowDesc& d, bool gl, Surface* parent) {
     video = SDL_InitSubSystem(SDL_INIT_VIDEO);
@@ -73,6 +75,10 @@ struct SdlWindow final : Surface {
     }
 #endif
     id = SDL_GetWindowID(win);
+    if (windows.empty()) {
+      queued = sdl::PointerModifiers(SDL_GetModState());
+    }
+
     windows[id] = this;
     SDL_StartTextInput(win);
   }
@@ -211,6 +217,8 @@ struct SdlWindow final : Surface {
   void pump() override {
     SDL_Event v;
     while (SDL_PollEvent(&v)) {
+      queued.observe(v);
+
       if (v.type == SDL_EVENT_QUIT) {
         for (auto& [key, w] : windows) {
           w->events.push_back({.type = Quit});
@@ -255,7 +263,7 @@ struct SdlWindow final : Surface {
         e.type = MouseMove;
         e.x = v.motion.x;
         e.y = v.motion.y;
-        sdl::pointerModifiers(e);
+        queued.apply(e);
         e.leftButtonHeld = bool(v.motion.state & SDL_BUTTON_LMASK);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -263,13 +271,13 @@ struct SdlWindow final : Surface {
         e.type = v.type == SDL_EVENT_MOUSE_BUTTON_UP ? MouseUp : MouseDown;
         e.x = v.button.x;
         e.y = v.button.y;
-        sdl::pointerModifiers(e);
+        queued.apply(e);
         e.button = v.button.button;
         e.clicks = v.button.clicks;
         break;
       case SDL_EVENT_MOUSE_WHEEL:
         e.type = MouseWheel;
-        sdl::pointerModifiers(e);
+        queued.apply(e);
         e.x = v.wheel.x;
         e.y = v.wheel.y;
         break;

@@ -11,6 +11,9 @@
 
 #if GLACIER_WITH_SDL3
 #include "render/platform/sdl/SdlKeysPriv.hpp"
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
 #endif
 
 #include <cassert>
@@ -118,13 +121,51 @@ int main() {
   const auto partner = decode(SDLK_LEFT, SDL_KMOD_RALT | SDL_KMOD_LSHIFT);
   assert(partner && partner->shift && partner->alt && !partner->control);
   const auto savedMods = SDL_GetModState();
-  glacier::render::InputEvent pointer;
   SDL_SetModState(SDL_KMOD_LALT | SDL_KMOD_RSHIFT);
-  glacier::render::sdl::pointerModifiers(pointer);
+  glacier::render::sdl::PointerModifiers queued(SDL_GetModState());
+  glacier::render::InputEvent pointer;
+  queued.apply(pointer);
   assert(pointer.alt && pointer.shift && !pointer.control);
+
+  // A slow frame can drain Ctrl-down, all five wheel ticks and Ctrl-up after
+  // SDL has already cleared the live state. The wheel may target a child.
   SDL_SetModState(SDL_KMOD_NONE);
-  glacier::render::sdl::pointerModifiers(pointer);
-  assert(!pointer.alt && !pointer.shift);
+  SDL_Event keyboard{};
+  keyboard.key.type = SDL_EVENT_KEY_DOWN;
+  keyboard.key.windowID = 1;
+  keyboard.key.mod = command;
+  queued.observe(keyboard);
+  SDL_Event wheel{};
+  wheel.wheel.type = SDL_EVENT_MOUSE_WHEEL;
+  wheel.wheel.windowID = 2;
+  wheel.wheel.y = 1.F;
+  for (int tick = 0; tick < 5; ++tick) {
+    queued.observe(wheel);
+    queued.apply(pointer);
+    assert(pointer.control && !pointer.alt && !pointer.shift);
+  }
+
+  keyboard.key.type = SDL_EVENT_KEY_UP;
+  keyboard.key.mod = SDL_KMOD_NONE;
+  queued.observe(keyboard);
+  queued.observe(wheel);
+  queued.apply(pointer);
+  assert(!pointer.control && !pointer.alt && !pointer.shift);
+
+  keyboard.key.type = SDL_EVENT_KEY_DOWN;
+  keyboard.key.mod = command | SDL_KMOD_LSHIFT;
+  queued.observe(keyboard);
+  keyboard.key.type = SDL_EVENT_KEY_UP;
+  keyboard.key.mod = command;
+  queued.observe(keyboard);
+  queued.apply(pointer);
+  assert(pointer.control && !pointer.shift);
+
+  SDL_Event focus{};
+  focus.window.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+  queued.observe(focus);
+  queued.apply(pointer);
+  assert(!pointer.control && !pointer.shift);
   SDL_SetModState(savedMods);
   assert(!decode(SDLK_F3, command) && !decode(SDLK_F3, SDL_KMOD_LALT));
   const auto next = decode(SDLK_F3, SDL_KMOD_NONE);
