@@ -1,13 +1,20 @@
 #include "BADGE.hpp"
 #include "DIALS.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/DialStyle.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "GlacierWidgets.hpp"
+#include "NOTES.hpp"
 #include "TRISTATE.hpp"
 #include "WORKSPACE.hpp"
+#include <filesystem>
 
 #if GLACIER_DEV_LAYOUTS
 #include "BINDINGS.hpp"
@@ -33,6 +40,35 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "Compiled layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+namespace fs = std::filesystem;
+
+void exerciseNotes(glacier::JsonLayout& form) {
+  using enum glacier::render::InputEventType;
+
+  form.setGeometry({.x = 0, .y = 0, .width = 240, .height = 160});
+  const auto* label = dynamic_cast<glacier::MultiLineLabel*>(form.widget("terms"));
+  const auto* edit = dynamic_cast<glacier::TextEdit*>(form.widget("notes"));
+  require(label != nullptr && label->isScrollable() && label->wordWrap());
+  require(edit != nullptr && !edit->wordWrap() && edit->text() == "first" && edit->placeholderText() == "Enter notes");
+  const auto bounds = label->geometry();
+  form.handleEvent({.type = MouseMove, .x = bounds.x + 10, .y = bounds.y + 10});
+  require(form.handleEvent({.type = MouseWheel, .y = -1}) && label->firstVisibleLine() > 0);
+  require(form.handleEvent({.type = KeyTab}) && label->isFocused());
+  require(form.handleEvent({.type = KeyHome}) && label->firstVisibleLine() == 0);
+  require(form.handleEvent({.type = KeyTab}) && edit->isFocused());
+  require(form.handleEvent({.type = KeyEnd}));
+  require(form.handleEvent({.type = KeyEnter}));
+  require(form.handleEvent({.type = TextInput, .text = "two"}));
+  require(edit->text() == "first\ntwo");
+  require(form.handleEvent({.type = KeyUndo}) && edit->text() == "first\n");
+  require(form.handleEvent({.type = KeyRedo}) && edit->text() == "first\ntwo");
+  const auto area = edit->geometry();
+  require(form.handleEvent({.type = MouseDown, .x = area.x + 9, .y = area.y + 12, .button = 1}));
+  require(form.handleEvent({.type = MouseMove, .x = area.right() - 9, .y = area.y + 12, .leftButtonHeld = true}));
+  require(form.handleEvent({.type = MouseUp, .x = area.right() - 9, .y = area.y + 12, .button = 1}));
+  require(edit->selectedText() == "first");
 }
 
 void compareTrees(const glacier::Widget* runtime, const glacier::Widget* compiled) {
@@ -283,6 +319,16 @@ int main(int argc, char** argv) {
   for (const auto name : glacier::DIAL_STYLE_NAMES) {
     const auto* dial = dynamic_cast<glacier::Dial*>(compiled.widget(name));
     require(dial && dial->dialStyle() == glacier::dialStyleFromName(name) && dial->value() == 73);
+  }
+
+  {
+    const auto path = fs::path(argv[2]).parent_path() / "Notes.ui.json";
+    glacier::JsonLayout notes;
+    require(notes.load(readJson(path.string().c_str()), diagnostics));
+    require(compiled.load(glacier::generated::NOTES, diagnostics));
+    exerciseNotes(notes);
+    exerciseNotes(compiled);
+    compareTrees(notes.rootWidget(), compiled.rootWidget());
   }
 
   require(compiled.load(glacier::generated::TRISTATE, diagnostics));

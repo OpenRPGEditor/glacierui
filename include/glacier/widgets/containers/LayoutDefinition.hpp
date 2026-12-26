@@ -23,6 +23,8 @@ struct LayoutNode {
   std::optional<std::string> buddy{};
   std::optional<std::string> styleSheet{};
   bool readOnly{};
+  bool wordWrap{true};
+  bool scrollable{};
   std::optional<bool> checked{};
   std::optional<bool> tristate{};
   std::optional<std::string> checkState{};

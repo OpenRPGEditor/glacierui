@@ -1,6 +1,5 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
-#include "../../layout/SpringLayout.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
@@ -16,6 +15,7 @@
 #include "glacier/widgets/containers/Viewport.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/display/ProgressBar.hpp"
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "glacier/widgets/input/Dial.hpp"
@@ -25,10 +25,12 @@
 #include "glacier/widgets/input/ScrollBar.hpp"
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
 #include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
+#include "layout/SpringLayout.hpp"
 #include "LayoutDecoder.hpp"
 
 #include <algorithm>
@@ -45,6 +47,8 @@ WidgetFactory::WidgetFactory() {
   registerType<PushButton>("PushButton", "Buttons");
   registerType<CheckBox>("CheckBox", "Buttons");
   registerType<RadioButton>("RadioButton", "Buttons");
+  registerType<MultiLineLabel>("MultiLineLabel", "Display");
+  registerType<TextEdit>("TextEdit", "Input");
   registerType<LineEdit>("LineEdit", "Input");
   registerType<Slider>("Slider", "Input");
   registerType<SpinBox>("SpinBox", "Input");
@@ -449,6 +453,13 @@ public:
       if (!widget || widget->parentWidget() != &parent) {
         m_diagnostics.error("{}", trFormat("{} has invalid properties for {}", path, type));
         return nullptr;
+      }
+
+      if (auto* paragraph = dynamic_cast<MultiLineLabel*>(widget)) {
+        paragraph->setWordWrap(node.wordWrap);
+        paragraph->setScrollable(node.scrollable);
+      } else if (auto* editor = dynamic_cast<TextEdit*>(widget)) {
+        editor->setWordWrap(node.wordWrap);
       }
 
       if (node.dialStyle) {
@@ -1138,7 +1149,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
   }
 
   if (key == MouseMove || key == MouseLeave) {
-    focus.handleEvent(event);
+    const bool handled = focus.handleEvent(event);
     clearHover(clearHover, *this);
     if (key == MouseMove) {
       for (auto* hit = widgetAt(point); hit && hit != this; hit = hit->parentWidget()) {
@@ -1159,7 +1170,7 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
       return true;
     }
 
-    return false;
+    return handled;
   }
 
   if (key == MouseDown) {

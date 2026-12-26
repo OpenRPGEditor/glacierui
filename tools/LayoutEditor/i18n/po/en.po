@@ -1023,3 +1023,19 @@ msgstr ""
 #: tools/LayoutEditor/main.cpp
 msgid "Create workspace"
 msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Text editor"
+msgstr ""
+
+#: src/widgets/containers/LayoutEditor.cpp
+msgid "Multiline label"
+msgstr ""
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "wordWrap"
+msgstr "Word wrap"
+
+#: src/widgets/containers/LayoutProperties.cpp
+msgid "scrollable"
+msgstr "Scrollable"

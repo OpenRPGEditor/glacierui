@@ -1,0 +1,19 @@
+{
+  "children": [
+    {
+      "type": "MultiLineLabel",
+      "id": "terms",
+      "text": "a\nb\nc\nd\ne\nf\ng",
+      "scrollable": true,
+      "height": 55
+    },
+    {
+      "type": "TextEdit",
+      "id": "notes",
+      "wordWrap": false,
+      "text": "first",
+      "placeholder": "Enter notes",
+      "height": 80
+    }
+  ]
+}

@@ -192,6 +192,14 @@ std::vector<Property> describe(const Json& node, const std::string& type, const 
       add(trKey("placeholder"), Kind::Text);
     }
 
+    if (type == "MultiLineLabel" || type == "TextEdit" || node.contains("wordWrap")) {
+      flag(trKey("wordWrap"), true);
+    }
+
+    if (type == "MultiLineLabel" || node.contains("scrollable")) {
+      flag(trKey("scrollable"));
+    }
+
     if (capabilities.readOnly || type == "LineEdit") {
       flag(trKey("readOnly"));
     }
@@ -209,7 +217,8 @@ std::vector<Property> describe(const Json& node, const std::string& type, const 
     add(name, Kind::Number);
   }
 
-  flag(trKey("tabStop"), button || type == "LineEdit" || type == "Slider" || type == "Dial" || type == "SpinBox" || node.contains("tabIndex"));
+  const bool focusableText = type == "TextEdit" || (type == "MultiLineLabel" && node.value("scrollable", false));
+  flag(trKey("tabStop"), button || focusableText || type == "LineEdit" || type == "Slider" || type == "Dial" || type == "SpinBox" || node.contains("tabIndex"));
   add(trKey("tabIndex"), Kind::Number);
   add(trKey("stretch"), Kind::Number, type == "Spring" ? "1" : "0");
   add(trKey("styleSheet"), Kind::Text);

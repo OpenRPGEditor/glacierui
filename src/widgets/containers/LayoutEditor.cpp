@@ -10,12 +10,14 @@
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
-#include "../core/ControlArrows.hpp"
 #include "ConnectionPath.hpp"
 #include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/display/Label.hpp"
+#include "glacier/widgets/display/MultiLineLabel.hpp"
+#include "glacier/widgets/input/TextEdit.hpp"
+#include "widgets/core/ControlArrows.hpp"
 #include <array>
 #include <cctype>
 #include <cmath>
@@ -39,6 +41,14 @@ std::string paletteText(std::string_view name) {
   constexpr std::array builtins{trKey("Display"), trKey("Buttons"), trKey("Input"), trKey("Layout"), trKey("Custom"), trKey("Label"), trKey("Slider"), trKey("Dial"), trKey("Spring"), trKey("Spacer")};
   if (std::ranges::contains(builtins, name)) {
     return tr(name);
+  }
+
+  if (name == "TextEdit") {
+    return tr("Text editor");
+  }
+
+  if (name == "MultiLineLabel") {
+    return tr("Multiline label");
   }
 
   if (name == "LineEdit") {
@@ -107,7 +117,9 @@ Json newNode(std::string_view type, std::string_view baseClass) {
     node["baseClass"] = baseClass;
   }
 
-  if (type == "LineEdit") {
+  if (type == "MultiLineLabel") {
+    node.emplace("text", "Caption");
+  } else if (type == "LineEdit" || type == "TextEdit") {
     node["placeholder"] = "Text";
   } else if (type == "PushButton" || type == "CheckBox" || type == "RadioButton") {
     node["text"] = type == "PushButton" ? "Button" : "Option";
@@ -281,6 +293,10 @@ LayoutEditor::LayoutEditor(Widget* parent)
         button->setText(sample.name == "PushButton" ? tr("Button") : tr("Option"));
       } else if (auto* field = dynamic_cast<LineEdit*>(sample.control)) {
         field->setPlaceholderText(tr("Enter text"));
+      } else if (auto* editor = dynamic_cast<TextEdit*>(sample.control)) {
+        editor->setPlaceholderText(tr("Enter text"));
+      } else if (auto* paragraph = dynamic_cast<MultiLineLabel*>(sample.control)) {
+        paragraph->setText(tr("Caption"));
       }
     }
 
@@ -373,6 +389,10 @@ std::string_view LayoutEditor::baseClass(std::string_view type) const {
 }
 
 Size LayoutEditor::placementSize(std::string_view type) const {
+  if (type == "TextEdit" || type == "MultiLineLabel") {
+    return {.width = 180, .height = util::max(72.F, ((measureDefaultText("Mg").height + 3.F) * 3.F) + 16.F)};
+  }
+
   if (type == "Spring") {
     return {64, 16};
   }
@@ -410,7 +430,12 @@ void LayoutEditor::arrangePalette(Rect area) {
       Widget* sample = nullptr;
       if (const auto* create = factory.find(name)) {
         WidgetFactory::Properties props;
-        props.text = name == "Label" ? tr("Caption") : name == "PushButton" ? tr("Button") : name == "LineEdit" ? "" : tr("Option");
+        if (name == "Label" || name == "MultiLineLabel") {
+          props.text = tr("Caption");
+        } else if (name != "LineEdit" && name != "TextEdit") {
+          props.text = name == "PushButton" ? tr("Button") : tr("Option");
+        }
+
         props.placeholder = tr("Enter text");
         props.value = 58;
         sample = (*create)(m_samples, props).widget;
@@ -474,7 +499,9 @@ void LayoutEditor::arrangePalette(Rect area) {
       }
 
       float height = 34;
-      if (dynamic_cast<JsonLayout*>(item.control)) {
+      if (item.name == "TextEdit") {
+        height = util::max(height, measureDefaultText("Mg").height + 24.F);
+      } else if (dynamic_cast<JsonLayout*>(item.control) != nullptr) {
         height = util::clamp(item.control->sizeHint().height + 6, 34.f, 96.f);
       }
 

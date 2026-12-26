@@ -85,7 +85,11 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
     }
   } else if (value.is_boolean()) {
     const bool flag = value.get<bool>();
-    if (key == "readOnly") {
+    if (key == "wordWrap") {
+      node.wordWrap = flag;
+    } else if (key == "scrollable") {
+      node.scrollable = flag;
+    } else if (key == "readOnly") {
       node.readOnly = flag;
     } else if (key == "translatable") {
       node.translatable = flag;
