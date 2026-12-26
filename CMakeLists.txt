@@ -317,7 +317,7 @@ if(GLACIER_BUILD_TESTS)
   add_executable(glacier_compiled_layout_tests tests/test_compiled_layout.cpp)
   target_link_libraries(glacier_compiled_layout_tests PRIVATE glacier_ui)
   target_compile_options(glacier_compiled_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
-  glacier_compile_project(glacier_compiled_layout_tests ROOTS examples/layouts tests/fixtures)
+  glacier_compile_project(glacier_compiled_layout_tests UPPER_CASE ROOTS examples/layouts tests/fixtures)
   add_test(NAME glacier_compiled_layout COMMAND glacier_compiled_layout_tests
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/layouts/Workspace.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/Badge.widget.json")
   set_tests_properties(glacier_compiled_layout PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
