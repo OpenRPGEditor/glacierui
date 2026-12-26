@@ -487,12 +487,13 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
   m_height = r.measureText("Mg").height + 4;
   m_gutter = m_lineNumbers ? r.measureText(std::to_string(m_lines.size())).width + 24 : 8;
   const auto g = geometry();
-  r.drawRect(g, p.base, p.border, theme.metrics.cornerRadius, theme.metrics.borderWidth);
+  const auto style = styled(theme, styleType(), {p.textPrimary, p.base, p.border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
+  r.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
   r.pushClipRect(util::rectInset(g, Margins::uniform(3)));
   float y = g.y + 5;
   for (size_t i = m_first; i < m_lines.size() && y < g.bottom(); ++i, y += m_height) {
     if (m_lineNumbers) {
-      r.drawText({g.x + 8, y}, std::to_string(i + 1), p.textSecondary);
+      r.drawText({g.x + 8, y}, std::to_string(i + 1), isEnabled() ? p.textSecondary : style.foreground);
     }
 
     r.pushClipRect({g.x + m_gutter, y, util::max(0.f, g.width - m_gutter - 4), m_height});
@@ -510,11 +511,11 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
     const auto left = offset(first);
     const bool newline = i + 1 < m_lines.size() && first < m_lines[i + 1] && last >= m_lines[i + 1];
     const auto right = offset(last) + (newline ? r.measureText(" ").width : 0.f);
-    if (right > left) {
+    if (isEnabled() && right > left) {
       r.drawRectFilled({left, y, right - left, m_height}, p.systemColors ? p.accent : p.surfaceActive);
     }
 
-    if (isFocused() && i == row()) {
+    if (isEnabled() && isFocused() && i == row()) {
       r.drawRectFilled({offset(m_cursor), y, 1.5f, m_height - 2}, p.accent);
     }
 
@@ -557,12 +558,12 @@ void ScriptEditor::paint(render::Renderer& r, const Theme& theme) {
       }
 
       const auto token = content.substr(start, end - start);
-      const bool selected = p.systemColors && first != last && m_lines[i] + start < last && m_lines[i] + end > first;
+      const bool selected = isEnabled() && p.systemColors && first != last && m_lines[i] + start < last && m_lines[i] + end > first;
       if (selected && m_lines[i] + start >= first && m_lines[i] + end <= last) {
         color = p.accentText;
       }
 
-      r.drawText({x, y}, token, color);
+      r.drawText({x, y}, token, isEnabled() ? color : style.foreground);
       if (selected && (m_lines[i] + start < first || m_lines[i] + end > last)) {
         r.pushClipRect({left, y, right - left, m_height});
         r.drawText({x, y}, token, p.accentText);

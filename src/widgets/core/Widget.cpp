@@ -1,5 +1,6 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "../../layout/SpringLayout.hpp"
+#include "glacier/util/Utilities.hpp"
 
 namespace glacier {
 
@@ -127,6 +128,13 @@ ControlStyle Widget::animatedStyle(render::Renderer& renderer, const Theme& them
 
 ControlStyle Widget::styled(const Theme& theme, std::string_view type, ControlStyle defaults, bool focused, bool checked) const {
   const StyleState state{isEnabled() && isHovered(), isEnabled() && isPressed(), !isEnabled(), isEnabled() && (focused || isFocused()), checked};
+  if (state.disabled && (type == "LineEdit" || type == "SpinBox" || type == "DoubleSpinBox" || type == "TextEdit" || type == "ScriptEditor" || type == "ComboBox")) {
+    const auto& palette = theme.palette;
+    defaults.foreground = palette.textDisabled;
+    defaults.background = util::colorLerp(palette.base, palette.windowBg, .75F);
+    defaults.border = util::colorLerp(palette.border, defaults.background, .45F);
+  }
+
   theme.styleSheet.apply(defaults, type, objectName(), state, this);
   const auto cascade = [&](auto&& self, const Widget* scope) -> void {
     if (auto* ancestor = scope->parentWidget()) {

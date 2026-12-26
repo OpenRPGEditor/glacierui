@@ -208,6 +208,8 @@ if(GLACIER_BUILD_TESTS)
   target_link_libraries(glacier_wizard_tests PRIVATE glacier_ui)
   add_test(NAME glacier_wizard_tests COMMAND glacier_wizard_tests)
 
+  include(tests/CMakeLists.txt)
+
   add_executable(glacier_interaction_tests tests/test_interactions.cpp)
   target_link_libraries(glacier_interaction_tests PRIVATE glacier_ui)
   add_test(NAME glacier_interaction_tests COMMAND glacier_interaction_tests)
