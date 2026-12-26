@@ -3,6 +3,7 @@
 #include "glacier/util/Utilities.hpp"
 
 #include "../core/ControlArrows.hpp"
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -16,6 +17,29 @@ constexpr float kButton = 20;
 constexpr float kHeader = 28;
 constexpr float kPadding = 8;
 constexpr float kGapButton = 26;
+
+// Font Awesome Free 6.7.2 arrows-up-down, Fonticons, Inc. (CC BY 4.0).
+// Draw the SVG centerlines in theme ink, omitting the unavailable end.
+void drawExpand(render::Renderer& renderer, const Rect& button, Color ink, bool up, bool down) {
+  const auto center = util::rectCenter(button);
+  const float unit = util::min(16.F, button.height - 4.F) / 512.F;
+  const auto point = [&](float horizontal, float vertical) {
+    return Vec2{.x = center.x + ((horizontal - 160.F) * unit), .y = center.y + ((vertical - 256.F) * unit)};
+  };
+
+  const auto stroke = 64.F * unit;
+  const std::array stem{point(160, 32), point(160, 480)};
+  renderer.drawStroke(stem, ink, stroke);
+  if (up) {
+    const std::array head{point(64, 128), stem.front(), point(256, 128)};
+    renderer.drawStroke(head, ink, stroke);
+  }
+
+  if (down) {
+    const std::array head{point(64, 384), stem.back(), point(256, 384)};
+    renderer.drawStroke(head, ink, stroke);
+  }
+}
 
 } // namespace
 
@@ -55,17 +79,24 @@ void DiffView::setTexts(std::string_view left, std::string_view right) {
 
 void DiffView::setSections(std::span<const LineDiff::Section> sections, int anchorGap, bool fromTop) {
   const auto offset = m_viewport.offset();
-  const bool anchored = m_diff.gapRow(anchorGap) >= 0;
+  const int oldGap = m_diff.gapRow(anchorGap);
+  const bool anchored = oldGap >= 0;
   const auto oldRows = static_cast<float>(m_diff.rows().size());
   setChangeActionsVisible(false);
   m_diff.compareSections(sections);
   resetComparison(anchored ? m_current : 0);
   m_reveal = false;
   if (anchored) {
-    // Above the gap the rows keep their positions. Below it every row
-    // shifts by the net number of inserted lines, including the ribbon.
+    // Keep the button under the pointer while more context remains.
+    // On the last click hold the adjacent block in place.
+    const int newGap = m_diff.gapRow(anchorGap);
     const float added = static_cast<float>(m_diff.rows().size()) - oldRows;
-    m_viewport.scrollTo(offset.x, fromTop ? offset.y : offset.y + added * m_lineHeight);
+    float shift = fromTop ? 0.F : added;
+    if (oldGap > 0 && newGap >= 0) {
+      shift = static_cast<float>(newGap - oldGap);
+    }
+
+    m_viewport.scrollTo(offset.x, offset.y + (shift * m_lineHeight));
   }
 }
 
@@ -317,18 +348,18 @@ void DiffView::drawActions(render::Renderer& renderer, const Theme& theme, int c
   }
 }
 
-Rect DiffView::gapButtonRect(int gap, bool fromTop) const {
-  return gapControl(m_diff.gapRow(gap), fromTop);
+Rect DiffView::gapButtonRect(int gap) const {
+  return gapControl(m_diff.gapRow(gap));
 }
 
-Rect DiffView::gapControl(int row, bool fromTop) const {
+Rect DiffView::gapControl(int row) const {
   if (m_actions || m_diff.gap(row) < 0) {
     return {};
   }
 
   const auto view = m_viewport.view();
-  const float width = util::min(kGapButton, util::max(0.F, (view.width - kPadding) / 2.F));
-  const float x = view.x + kPadding + (fromTop ? 0.F : width);
+  const float width = util::min(kGapButton, util::max(0.F, view.width - kPadding));
+  const float x = view.x + kPadding;
   const float y = m_viewport.origin().y + static_cast<float>(row) * m_lineHeight;
   const Rect button{.x = x, .y = y, .width = width, .height = m_lineHeight};
   return button;
@@ -341,12 +372,8 @@ std::optional<DiffView::GapHit> DiffView::gapAt(Vec2 point) const {
 
   const auto row = static_cast<int>((point.y - m_viewport.origin().y) / m_lineHeight);
   const int index = m_diff.gap(row);
-  if (index >= 0) {
-    for (const bool fromTop : {true, false}) {
-      if (gapControl(row, fromTop).contains(point)) {
-        return GapHit{.index = index, .fromTop = fromTop};
-      }
-    }
+  if (index >= 0 && gapControl(row).contains(point)) {
+    return GapHit{.index = index, .fromTop = row != 0};
   }
 
   return {};
@@ -622,21 +649,18 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled(Rect{.x = view.x, .y = top, .width = 3.F, .height = m_lineHeight}, palette.accent);
     float labelX = view.x + kPadding;
     if (gap >= 0) {
-      for (const bool fromTop : {true, false}) {
-        const auto button = gapControl(row, fromTop);
-        const GapHit hit{.index = gap, .fromTop = fromTop};
-        const bool hot = gapAt(m_pointer) == hit && isEnabled();
-        const bool pressed = hot && m_gapPress == hit;
-        auto fill = palette.base;
-        if (hot) {
-          fill = pressed ? palette.accent : palette.accentHover;
-        }
-
-        renderer.drawRect(button.inset(Margins::uniform(1)), fill, palette.border, 3, 1);
-        detail::drawArrow(renderer, button, fromTop ? detail::Arrow::Down : detail::Arrow::Up, hot ? palette.accentText : palette.textPrimary);
-        labelX += button.width;
+      const auto button = gapControl(row);
+      const GapHit hit{.index = gap, .fromTop = row != 0};
+      const bool hot = gapAt(m_pointer) == hit && isEnabled();
+      const bool pressed = hot && m_gapPress == hit;
+      auto fill = palette.base;
+      if (hot) {
+        fill = pressed ? palette.accent : palette.accentHover;
       }
 
+      renderer.drawRect(button.inset(Margins::uniform(1)), fill, palette.border, 3, 1);
+      drawExpand(renderer, button, hot ? palette.accentText : palette.textPrimary, std::cmp_less(row + 1, m_diff.rows().size()), row > 0);
+      labelX += button.width;
       labelX += kPadding;
     }
 
