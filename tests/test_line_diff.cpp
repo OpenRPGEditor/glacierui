@@ -1,7 +1,10 @@
 #include "glacier/core/LineDiff.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include <array>
 #include <cassert>
 #include <random>
+#include <string>
+#include <vector>
 
 int main() {
   using enum glacier::LineDiff::Side;
@@ -16,6 +19,32 @@ int main() {
   assert(excerpts.lineNumber(Left, 0) == 1);
 
   glacier::LineDiff diff;
+  {
+    using Section = glacier::LineDiff::Section;
+    std::string title = "Removed";
+    const std::array sections{Section{.title = title, .left = "same\n", .right = {}}, Section{.title = "Added", .left = {}, .right = "same\n"}, Section{.title = "Empty", .left = {}, .right = {}}};
+    diff.compareSections(sections);
+    title.clear();
+  }
+
+  assert(diff.rows().size() == 5 && diff.changes().size() == 2);
+  assert(diff.heading(0) == "Removed" && diff.heading(2) == "Added" && diff.heading(4) == "Empty");
+  assert(diff.heading(-1).empty() && diff.heading(1).empty() && diff.heading(5).empty());
+  for (const auto& row : diff.rows()) {
+    if (row.change < 0) {
+      assert(row.left == -1 && row.right == -1);
+    }
+  }
+
+  assert(diff.changes().at(0).first == 1 && diff.changes().at(1).first == 3);
+  assert(diff.merged({}) == "same\n");
+  const std::array duplicate{Left, Right};
+  assert(diff.merged(duplicate) == "same\nsame\n");
+  diff.compare("one", "two");
+  assert(diff.heading(0).empty() && diff.heading(4).empty());
+  diff.compareSections({});
+  assert(diff.rows().empty() && diff.changes().empty());
+
   const auto verify = [&](const std::string& left, const std::string& right) {
     diff.compare(left, right);
     const std::vector rightSide(diff.changes().size(), Right);

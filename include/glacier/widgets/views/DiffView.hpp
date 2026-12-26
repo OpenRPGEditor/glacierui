@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace glacier {
@@ -18,6 +19,9 @@ public:
     return "DiffView";
   }
 
+  // Compare independent excerpts in one scrollable view. Each heading spans
+  // both panes. This switches the view to read-only comparison mode.
+  void setSections(std::span<const LineDiff::Section> sections);
   void setTexts(std::string_view left, std::string_view right);
   // Excerpts may skip lines or include headings. Zero leaves the gutter
   // blank. Calling setTexts restores consecutive one-based numbering.
@@ -105,6 +109,7 @@ private:
   [[nodiscard]] float bridgeWidth() const;
   void paintMerge(render::Renderer& renderer, const Theme& theme, const FontDescriptor& font);
   static std::string displayLine(std::string_view line);
+  void resetComparison();
   void arrange();
   void reveal();
   void move(int offset);

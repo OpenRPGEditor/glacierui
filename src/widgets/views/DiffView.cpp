@@ -5,6 +5,7 @@
 #include "../core/ControlArrows.hpp"
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -48,6 +49,17 @@ bool DiffView::setFont(FontDescriptor font) {
 
 void DiffView::setTexts(std::string_view left, std::string_view right) {
   m_diff.compare(left, right);
+  resetComparison();
+}
+
+void DiffView::setSections(std::span<const LineDiff::Section> sections) {
+  setChangeActionsVisible(false);
+  m_diff.compareSections(sections);
+  resetComparison();
+  m_reveal = false;
+}
+
+void DiffView::resetComparison() {
   m_numbers = {};
   m_largestNumber = m_diff.rows().size();
   m_choices.assign(changeCount(), std::nullopt);
@@ -526,6 +538,30 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
   }
 
   renderer.drawRectFilled({view.x + half, view.y - kHeader, 1, view.height + kHeader}, palette.border);
+  // Headings are rows in the same viewport, independent of horizontal
+  // scrolling. Paint across the center rule and both number gutters.
+  renderer.pushClipRect(view);
+  for (int row = first; row < last; ++row) {
+    const auto title = m_diff.heading(row);
+    if (title.empty()) {
+      continue;
+    }
+
+    const float top = view.y + (m_lineHeight * static_cast<float>(row)) - offset.y;
+    const Rect ribbon{.x = view.x, .y = top, .width = view.width, .height = m_lineHeight};
+    renderer.drawRectFilled(ribbon, palette.surfaceHover);
+    auto tint = palette.accent;
+    tint.a *= .12F;
+    renderer.drawRectFilled(ribbon, tint);
+    renderer.drawRectFilled(Rect{.x = view.x, .y = top, .width = 3.F, .height = m_lineHeight}, palette.accent);
+    const auto size = renderer.measureText(title, font);
+    const float baseline = util::centerTextInRect(ribbon, size).y;
+    renderer.pushClipRect(ribbon);
+    renderer.drawText(Vec2{.x = view.x + kPadding, .y = baseline}, title, palette.textPrimary, font);
+    renderer.popClipRect();
+  }
+
+  renderer.popClipRect();
   m_viewport.render(renderer, theme);
 }
 } // namespace glacier

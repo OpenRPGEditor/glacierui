@@ -5,8 +5,7 @@
 
 namespace glacier {
 namespace {
-void split(std::string_view text, std::vector<std::string>& result) {
-  result.clear();
+void appendLines(std::string_view text, std::vector<std::string>& result) {
   while (!text.empty()) {
     const auto next = text.find('\n');
     const size_t count = next == std::string_view::npos ? text.size() : next + 1;
@@ -16,12 +15,43 @@ void split(std::string_view text, std::vector<std::string>& result) {
 }
 } // namespace
 
-void LineDiff::compare(std::string_view left, std::string_view right) {
+void LineDiff::clear() {
   m_rows.clear();
   m_changes.clear();
-  split(left, m_left);
-  split(right, m_right);
-  align(0, int(m_left.size()), 0, int(m_right.size()), 0);
+  m_left.clear();
+  m_right.clear();
+  m_headings.clear();
+}
+
+void LineDiff::append(std::string_view left, std::string_view right) {
+  const auto firstLeft = static_cast<int>(m_left.size());
+  const auto firstRight = static_cast<int>(m_right.size());
+  appendLines(left, m_left);
+  appendLines(right, m_right);
+  align(firstLeft, static_cast<int>(m_left.size()), firstRight, static_cast<int>(m_right.size()), 0);
+}
+
+void LineDiff::compare(std::string_view left, std::string_view right) {
+  clear();
+  append(left, right);
+}
+
+void LineDiff::compareSections(std::span<const Section> sections) {
+  clear();
+  for (const auto& section : sections) {
+    m_headings.emplace(static_cast<int>(m_rows.size()), section.title);
+    m_rows.push_back({.left = -1, .right = -1, .change = -1});
+    append(section.left, section.right);
+  }
+}
+
+std::string_view LineDiff::heading(int row) const {
+  const auto found = m_headings.find(row);
+  if (found == m_headings.end()) {
+    return {};
+  }
+
+  return found->second;
 }
 
 std::string_view LineDiff::line(Side side, int index) const {
