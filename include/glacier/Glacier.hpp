@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glacier/core/LayoutDirection.hpp" // IWYU pragma: export
+
 #include "glacier/core/Action.hpp"
 #include "glacier/core/Application.hpp"
 #include "glacier/core/ClipboardManager.hpp"
