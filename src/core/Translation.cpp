@@ -1,4 +1,5 @@
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 
 namespace glacier {
 namespace {
@@ -49,8 +50,17 @@ void Translations::setLocale(std::string locale) {
     return;
   }
 
+  m_localeDirection = localeDirection(locale);
   m_locale = std::move(locale);
   changed.emit();
+}
+
+void Translations::setLayoutDirection(LayoutDirection direction) {
+  const auto previous = layoutDirection();
+  m_direction = direction;
+  if (layoutDirection() != previous) {
+    changed.emit();
+  }
 }
 
 void Translations::setPseudoTranslationEnabled(bool enabled) {

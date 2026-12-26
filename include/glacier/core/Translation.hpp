@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glacier/core/LayoutDirection.hpp"
+
 #include "glacier/core/Signal.hpp"
 #include <filesystem>
 #include <format>
@@ -39,9 +41,17 @@ public:
     return m_pseudoEnabled;
   }
 
+  void setLayoutDirection(LayoutDirection direction);
+
+  [[nodiscard]] LayoutDirection layoutDirection() const noexcept {
+    return m_direction == LayoutDirection::Auto ? m_localeDirection : m_direction;
+  }
+
   Signal<> changed;
 
 private:
+  LayoutDirection m_direction{LayoutDirection::Auto};
+  LayoutDirection m_localeDirection{LayoutDirection::LeftToRight};
   std::string m_locale;
   Paths m_files;
   std::vector<std::filesystem::file_time_type> m_times;

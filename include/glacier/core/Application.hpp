@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glacier/core/LayoutDirection.hpp"
+
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Object.hpp"
 
@@ -20,6 +22,14 @@ public:
 
   Application(const Application&) = delete;
   Application& operator=(const Application&) = delete;
+
+  [[nodiscard]] static LayoutDirection layoutDirection() noexcept {
+    return glacier::layoutDirection();
+  }
+
+  static void setLayoutDirection(LayoutDirection direction) {
+    glacier::setLayoutDirection(direction);
+  }
 
   [[nodiscard]] static Application* instance() noexcept {
     return s_instance;

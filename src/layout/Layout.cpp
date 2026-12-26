@@ -1,15 +1,21 @@
 #include "glacier/layout/Layout.hpp"
 #include "glacier/core/Font.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 
 namespace glacier {
 
+bool Layout::isRightToLeft() const noexcept {
+  return m_owner != nullptr ? m_owner->isRightToLeft() : glacier::isRightToLeft();
+}
+
 bool Layout::isDirty() const noexcept {
-  return m_dirty || m_metricsRevision != FontManager::current().metricsRevision();
+  return m_dirty || m_rtl != isRightToLeft() || m_metricsRevision != FontManager::current().metricsRevision();
 }
 
 void Layout::markClean() noexcept {
   m_metricsRevision = FontManager::current().metricsRevision();
+  m_rtl = isRightToLeft();
   m_dirty = false;
 }
 

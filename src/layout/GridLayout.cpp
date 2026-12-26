@@ -1,4 +1,5 @@
 #include "glacier/layout/GridLayout.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -173,6 +174,7 @@ std::uint8_t GridLayout::expandingDirections() const noexcept {
 }
 
 void GridLayout::setGeometry(const Rect& bounds) {
+  const bool rtl = isRightToLeft();
   int rows = 0;
   int cols = 0;
   for (const auto& cell : m_cells) {
@@ -359,7 +361,7 @@ void GridLayout::setGeometry(const Rect& bounds) {
     const auto size = Size{w, h}.expandedTo(minimum).boundedTo(cell.widget->maximumSize());
     const float cellX = colX[static_cast<std::size_t>(cell.column)];
     const float cellY = rowY[static_cast<std::size_t>(cell.row)];
-    cell.widget->setGeometry({cellX, cellY, size.width, size.height});
+    cell.widget->setGeometry(visualRect({.x = cellX, .y = cellY, .width = size.width, .height = size.height}, bounds, rtl));
   }
 
   markClean();

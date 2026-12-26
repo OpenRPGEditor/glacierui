@@ -1,5 +1,7 @@
 #pragma once
 
+#include "glacier/core/LayoutDirection.hpp"
+
 #include "glacier/core/Object.hpp"
 #include "glacier/core/Theme.hpp"
 #include "glacier/core/Types.hpp"
@@ -26,6 +28,22 @@ public:
   ~Widget() override = default;
 
   [[nodiscard]] Widget* parentWidget() const noexcept;
+
+  // Auto inherits the nearest explicit direction or the application locale.
+  void setLayoutDirection(LayoutDirection direction);
+  [[nodiscard]] LayoutDirection layoutDirection() const noexcept;
+
+  [[nodiscard]] bool isRightToLeft() const noexcept {
+    return layoutDirection() == LayoutDirection::RightToLeft;
+  }
+
+  [[nodiscard]] Rect visualRect(Rect logical) const noexcept {
+    return glacier::visualRect(logical, geometry(), isRightToLeft());
+  }
+
+  [[nodiscard]] Vec2 visualPoint(Vec2 point) const noexcept {
+    return glacier::visualPoint(point, geometry(), isRightToLeft());
+  }
 
   [[nodiscard]] virtual bool isVisible() const noexcept {
     return m_visible;
@@ -224,6 +242,9 @@ public:
   Signal<bool> enabledChanged;
 
 protected:
+  // A detached page can follow its host without changing ownership.
+  static void setHostDirection(Widget& page, LayoutDirection direction);
+
   [[nodiscard]] virtual bool allowsChildInput(const Widget&) const noexcept {
     return true;
   }
@@ -247,6 +268,8 @@ private:
   Size m_minimumSize{0.0f, 0.0f};
   Size m_maximumSize{100000.0f, 100000.0f};
   SizePolicy m_sizePolicy{};
+  LayoutDirection m_direction{LayoutDirection::Auto};
+  LayoutDirection m_hostDirection{LayoutDirection::Auto};
   std::unique_ptr<Layout> m_layout;
 };
 
