@@ -43,9 +43,28 @@ inline KeyModifier modifiers(SDL_Keymod native) {
   return flags;
 }
 
-inline void pointerModifiers(InputEvent& event) {
-  event.setModifiers(modifiers(SDL_GetModState()));
-}
+// SDL_PollEvent can pump an entire burst before returning its first event.
+// Follow the keyboard events in queue order, including keys without shortcuts.
+class PointerModifiers {
+public:
+  explicit PointerModifiers(SDL_Keymod initial)
+  : m_flags(modifiers(initial)) {}
+
+  void observe(const SDL_Event& event) {
+    if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
+      m_flags = modifiers(event.key.mod);
+    } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+      m_flags = KeyModifier::NoModifier;
+    }
+  }
+
+  void apply(InputEvent& event) const {
+    event.setModifiers(m_flags);
+  }
+
+private:
+  KeyModifier m_flags;
+};
 
 inline Key keyCode(SDL_Keycode symbol) {
   if (symbol >= SDLK_F1 && symbol <= SDLK_F12) {
