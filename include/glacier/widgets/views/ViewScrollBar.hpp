@@ -1,4 +1,5 @@
 #pragma once
+#include "glacier/util/Math.hpp"
 #include <optional>
 
 #include "glacier/util/Utilities.hpp"
@@ -13,17 +14,24 @@ public:
     int maximum;
     float length;
     float top;
+    bool rtl{};
   };
 
-  static Track track(Rect g, float header, int count, int page) {
-    const float height = g.height - header;
-    if (count <= page || height <= 1 || g.width <= 0) {
+  static Track track(Rect area, float header, int count, int page, bool rtl = false) {
+    const float height = area.height - header;
+    if (count <= page || height <= 1 || area.width <= 0) {
       return {};
     }
 
-    const float width = util::min(14.f, g.width);
+    const float width = util::min(14.F, area.width);
     const float length = util::min(height * .85f, util::max(20.f, height * page / count));
-    return {{g.right() - width, g.y + header, width, height}, count - page, length, g.y + header};
+    return {
+        .bounds = {.x = rtl ? area.x : area.right() - width, .y = area.y + header, .width = width, .height = height},
+        .maximum = count - page,
+        .length = length,
+        .top = area.y + header,
+        .rtl = rtl,
+    };
   }
 
   bool handle(Track t, const render::InputEvent& event, int& first) {
@@ -84,13 +92,15 @@ public:
 
     const bool active = m_hovered || m_grab;
     const float width = util::min(active ? 10.f : 3.f, t.bounds.width);
-    const float x = t.bounds.right() - width - 2;
+    const float inset = util::min(2.F, t.bounds.width - width);
+    const float position = t.rtl ? t.bounds.x + inset : t.bounds.right() - width - inset;
     const float y = t.top + (t.bounds.height - t.length) * first / t.maximum;
     if (active) {
       renderer.drawRectFilled(t.bounds, theme.palette.base, 4);
     }
 
-    renderer.drawRectFilled({x, y, width, t.length}, m_grab ? theme.palette.accentHover : m_hovered ? theme.palette.accent : theme.palette.textDisabled, width * .5f);
+    const auto idle = m_hovered ? theme.palette.accent : theme.palette.textDisabled;
+    renderer.drawRectFilled({.x = position, .y = y, .width = width, .height = t.length}, m_grab ? theme.palette.accentHover : idle, width * .5F);
   }
 
 private:

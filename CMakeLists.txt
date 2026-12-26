@@ -70,6 +70,7 @@ add_library(glacier_ui STATIC
   src/widgets/dialogs/file/FileBrowser.cpp
   src/widgets/dialogs/DialogButtonBox.cpp
   src/widgets/display/Label.cpp
+  src/widgets/display/MultiLineLabel.cpp
   src/widgets/display/Toasts.cpp
   src/widgets/display/ToolTip.cpp
   src/widgets/display/ProgressBar.cpp
@@ -78,6 +79,8 @@ add_library(glacier_ui STATIC
   src/widgets/input/Dial.cpp
   src/widgets/input/DoubleSpinBox.cpp
   src/widgets/input/LineEdit.cpp
+  src/widgets/input/PlainTextLayout.cpp
+  src/widgets/input/TextEdit.cpp
   src/widgets/input/ScriptEditor.cpp
   src/widgets/input/ScrollBar.cpp
   src/widgets/input/Slider.cpp
