@@ -1,3 +1,7 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
 #include "glacier/core/LineDiff.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
 #include <array>
@@ -36,19 +40,16 @@ int main() {
       direction = fromTop;
     });
 
-    const auto click = [&](bool pressTop, bool releaseTop) {
-      const auto down = excerpts.gapButtonRect(7, pressTop);
-      const auto up = excerpts.gapButtonRect(7, releaseTop);
-      assert(excerpts.handleEvent({.type = MouseDown, .x = down.x + 5, .y = down.y + 5, .button = 1}));
-      assert(excerpts.handleEvent({.type = MouseUp, .x = up.x + 5, .y = up.y + 5, .button = 1}));
+    const auto button = excerpts.gapButtonRect(7);
+    const auto click = [&](float release) {
+      assert(excerpts.handleEvent({.type = MouseDown, .x = button.x + 5, .y = button.y + 5, .button = 1}));
+      assert(excerpts.handleEvent({.type = MouseUp, .x = release, .y = button.y + 5, .button = 1}));
     };
 
-    click(true, false);
+    click(button.right() + 5);
     assert(requests == 0);
-    click(true, true);
-    assert(requests == 1 && direction);
-    click(false, false);
-    assert(requests == 2 && !direction);
+    click(button.x + 5);
+    assert(requests == 1 && !direction);
 
     const std::array expanded{sections.front(), Section{.title = {}, .left = "1\n2\n3\n4\n5\n", .right = "1\n2\n3\n4\n5\n", .continuation = true}, sections.at(1), sections.at(2)};
     excerpts.setCurrentChange(1);
@@ -58,6 +59,13 @@ int main() {
     excerpts.setSections(sections);
     excerpts.setSections(expanded, 7, true);
     assert(excerpts.scrollOffset().y == 0);
+
+    const std::array middle{sections.at(1), sections.front(), sections.at(2)};
+    const std::array partial{sections.at(1), expanded.at(1), sections.front(), expanded.at(1), sections.at(2)};
+    excerpts.setSections(middle);
+    const auto original = excerpts.gapButtonRect(7);
+    excerpts.setSections(partial, 7, true);
+    assert(excerpts.gapButtonRect(7) == original);
   }
 
   glacier::LineDiff diff;

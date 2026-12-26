@@ -23,7 +23,13 @@ public:
   // both panes. This switches the view to read-only comparison mode.
   // Preserve the previously visible side of an expanding gap.
   void setSections(std::span<const LineDiff::Section> sections, int anchorGap = -1, bool fromTop = true);
-  [[nodiscard]] Rect gapButtonRect(int gap, bool fromTop) const;
+  [[nodiscard]] Rect gapButtonRect(int gap) const;
+
+  // Both legacy hit targets now address the same button.
+  [[nodiscard]] Rect gapButtonRect(int gap, bool) const {
+    return gapButtonRect(gap);
+  }
+
   void setTexts(std::string_view left, std::string_view right);
   // Excerpts may skip lines or include headings. Zero leaves the gutter
   // blank. Calling setTexts restores consecutive one-based numbering.
@@ -87,7 +93,7 @@ public:
   void setGeometry(const Rect& bounds) override;
   bool handleEvent(const render::InputEvent& event);
   Signal<int> currentChanged;
-  // The down arrow reveals context from the top, the up arrow from the bottom.
+  // The second argument anchors the top edge except for a leading gap.
   Signal<int, bool> gapRequested;
   Signal<int, LineDiff::Side> changeRequested;
 
@@ -101,7 +107,7 @@ private:
     bool operator==(const GapHit&) const = default;
   };
 
-  [[nodiscard]] Rect gapControl(int row, bool fromTop) const;
+  [[nodiscard]] Rect gapControl(int row) const;
   [[nodiscard]] std::optional<GapHit> gapAt(Vec2 point) const;
 
   struct ActionHit {

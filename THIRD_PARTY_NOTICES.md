@@ -66,3 +66,8 @@ All bundled fonts use the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 Text rendering uses [FreeType](https://freetype.org/), [HarfBuzz](https://harfbuzz.github.io/)
 and [FriBidi](https://github.com/fribidi/fribidi). The curve primitives use the
 work of Pierre Bézier, Paul de Casteljau and Charles Hermite.
+
+The diff expansion glyph adapts [arrows-up-down](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/svgs/solid/arrows-up-down.svg)
+from Font Awesome Free 6.7.2, copyright 2024 Fonticons, Inc., under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GlacierUI draws
+the centerlines with the current theme and omits one arrowhead at file edges.
