@@ -1097,8 +1097,9 @@ void Renderer::drawRun(const Vec2& pos, const ShapedRun& run, const Color& color
   const auto clip = currentClipRect();
   if (!m_atlas->lines.empty() && &m_atlas->lines.front().run == &run) {
     auto& line = m_atlas->lines.front();
+    // A selection repaints part of the same line. The quad check below still clips individual glyphs.
     const auto hit = std::ranges::find_if(line.ranges, [&](const auto& item) {
-      return item.scale == scale && item.origin == pen && item.clip == clip;
+      return item.scale == scale && item.origin == pen && util::rectContainsRect(item.clip, clip);
     });
 
     if (hit != line.ranges.end()) {
