@@ -174,7 +174,7 @@ void DockManager::floatDockWidget(DockWidget* dock, const Rect& bounds, WindowMa
       .hasPosition = true,
       .x = static_cast<int>(clampedBounds.x),
       .y = static_cast<int>(clampedBounds.y),
-      .vsync = true,
+      .vsync = false, // Only the main window should wait for vertical refresh.
       .highDpi = true,
       .hiDpiMode = render::HiDpiMode::Auto,
       .nativeHandle = nullptr,
