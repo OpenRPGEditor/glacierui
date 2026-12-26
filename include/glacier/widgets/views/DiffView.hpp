@@ -3,7 +3,9 @@
 #include "glacier/core/LineDiff.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 #include <array>
+#include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace glacier {
 // A synchronized, read-only comparison. The caller decides which changes
@@ -17,6 +19,11 @@ public:
   }
 
   void setTexts(std::string_view left, std::string_view right);
+  // Excerpts may skip lines or include headings. Zero leaves the gutter
+  // blank. Calling setTexts restores consecutive one-based numbering.
+  void setLineNumbers(std::vector<std::size_t> left, std::vector<std::size_t> right);
+  [[nodiscard]] std::size_t lineNumber(LineDiff::Side side, std::size_t index) const;
+
   void setHeaders(std::string left, std::string right);
   bool setFont(FontDescriptor font);
   void setCurrentChange(int index);
@@ -102,6 +109,8 @@ private:
   void reveal();
   void move(int offset);
   LineDiff m_diff;
+  std::array<std::vector<std::size_t>, 2> m_numbers;
+  std::size_t m_largestNumber{};
   ScrollViewport m_viewport;
   std::array<std::string, 2> m_headers;
   std::optional<FontDescriptor> m_font;

@@ -1,9 +1,20 @@
 #include "glacier/core/LineDiff.hpp"
+#include "glacier/widgets/views/DiffView.hpp"
 #include <cassert>
 #include <random>
 
 int main() {
   using enum glacier::LineDiff::Side;
+  glacier::DiffView excerpts;
+  excerpts.setTexts("file\nold\n", "file\nnew\nextra\n");
+  excerpts.setLineNumbers({0, 102}, {0, 203, 204});
+  assert(excerpts.lineNumber(Left, 0) == 0);
+  assert(excerpts.lineNumber(Left, 1) == 102);
+  assert(excerpts.lineNumber(Right, 1) == 203);
+  assert(excerpts.lineNumber(Right, 2) == 204);
+  excerpts.setTexts("one", "two");
+  assert(excerpts.lineNumber(Left, 0) == 1);
+
   glacier::LineDiff diff;
   const auto verify = [&](const std::string& left, const std::string& right) {
     diff.compare(left, right);
