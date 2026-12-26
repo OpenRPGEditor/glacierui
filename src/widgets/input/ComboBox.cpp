@@ -2,8 +2,10 @@
 #include "../core/ControlArrows.hpp"
 #include "../core/Indicators.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "render/PopupOwnerPriv.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -172,7 +174,9 @@ void ComboBox::showPopup(render::Renderer& renderer) {
     return;
   }
 
-  const auto& dm = renderer.window().displayMetrics();
+  const auto* source = render::detail::PopupScope::current(renderer.device());
+  const auto& host = source != nullptr ? *source : renderer.window();
+  const auto& dm = host.displayMetrics();
   const auto& g = geometry();
   m_rows = util::min(8, static_cast<int>(m_items.size()));
   const float below = dm.logicalViewportHeight() - g.bottom() - 2.f;
@@ -185,7 +189,7 @@ void ComboBox::showPopup(render::Renderer& renderer) {
   m_highlight = m_currentIndex;
   m_first = util::max(0, m_highlight - m_rows + 1);
   setPressed(true);
-  if (renderer.window().isNativeWindow() && dm.platform != render::PlatformKind::Headless) {
+  if (host.isNativeWindow() && dm.platform != render::PlatformKind::Headless) {
     const auto scale = dm.effectiveRenderScale();
     const auto fb = dm.framebufferScale();
     render::RenderWindowDesc desc;
@@ -216,7 +220,20 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
     return false;
   }
 
-  if (!isVisible() || !isEnabled() || e.type == KeyEscape || e.type == Quit || (native && e.type == FocusLost)) {
+  const auto dismiss = [this] {
+    const auto owner = render::detail::PopupHost::ownerOf(m_popup.get());
+    hidePopup();
+    if (auto* window = render::detail::PopupHost::resolve(owner)) {
+      window->requestFocus();
+    }
+  };
+
+  if (e.type == KeyEscape && isEnabled() && isVisible()) {
+    dismiss();
+    return true;
+  }
+
+  if (!isVisible() || !isEnabled() || e.type == Quit || (native && e.type == FocusLost)) {
     hidePopup();
     return true;
   }
@@ -263,7 +280,7 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
   m_first = util::clamp(m_first, m_highlight - m_rows + 1, m_highlight);
   if (accept) {
     const int index = m_highlight;
-    hidePopup();
+    dismiss();
     setCurrentIndex(index);
   }
 
@@ -308,6 +325,11 @@ void ComboBox::drawItems(render::Renderer& renderer, const Theme& theme, Rect bo
 }
 
 void ComboBox::renderPopup(render::Renderer& renderer, const Theme& theme, bool present) {
+  if (m_popup && !m_popup->isOpen()) {
+    hidePopup();
+    return;
+  }
+
   if (!isPopupVisible()) {
     return;
   }
