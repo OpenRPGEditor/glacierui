@@ -8,6 +8,8 @@
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/ScrollBar.hpp"
 #include <cstdlib>
 #include <memory>
 #include <print>
@@ -45,6 +47,45 @@ struct DirectionChecks {
     glacier::Application::setLayoutDirection(Auto);
     require(glacier::isRightToLeft());
     messages.setLocale("en");
+  }
+
+  void checkDialogControls() {
+    glacier::Widget dialog;
+    auto* accept = dialog.emplaceChild<glacier::PushButton>("OK");
+    auto* cancel = dialog.emplaceChild<glacier::PushButton>("Cancel");
+    auto* apply = dialog.emplaceChild<glacier::PushButton>("Apply");
+    auto* reset = dialog.emplaceChild<glacier::PushButton>("Reset Page");
+    glacier::DialogButtonBox footer;
+    footer.setMetrics({});
+    constexpr glacier::Rect area{.x = 40, .y = 210, .width = 550, .height = 40};
+    using enum glacier::DialogAlignment;
+    for (const auto alignment : {Left, Center, Right, Split}) {
+      footer.setAlignment(alignment);
+      dialog.setLayoutDirection(LeftToRight);
+      footer.layout(area, {accept, cancel, apply}, {reset});
+      const auto first = accept->geometry();
+      const auto second = cancel->geometry();
+      const auto third = apply->geometry();
+      const auto extra = reset->geometry();
+      dialog.setLayoutDirection(RightToLeft);
+      footer.layout(area, {accept, cancel, apply}, {reset});
+      require(accept->geometry() == glacier::visualRect(first, area, true));
+      require(cancel->geometry() == glacier::visualRect(second, area, true));
+      require(apply->geometry() == glacier::visualRect(third, area, true));
+      require(reset->geometry() == glacier::visualRect(extra, area, true));
+    }
+
+    auto* horizontal = dialog.emplaceChild<glacier::ScrollBar>(glacier::Orientation::Horizontal);
+    horizontal->setGeometry(area);
+    horizontal->setPageStep(100);
+    require(horizontal->thumbRect().right() == area.right());
+    horizontal->setValueFromPoint(area.pos());
+    require(horizontal->value() == horizontal->maximum());
+    require(horizontal->thumbRect().x == area.x);
+    dialog.setLayoutDirection(LeftToRight);
+    require(horizontal->thumbRect().right() == area.right());
+    horizontal->setValueFromPoint(area.pos());
+    require(horizontal->value() == horizontal->minimum());
   }
 
   void checkHostDirection() {
@@ -151,5 +192,6 @@ int main() {
   checks.checkLanguage();
   checks.checkHostDirection();
   checks.checkLayouts();
+  checks.checkDialogControls();
   return checks.passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

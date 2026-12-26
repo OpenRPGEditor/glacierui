@@ -2,6 +2,7 @@
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/widgets/containers/ScrollViewport.hpp"
 #include "glacier/widgets/dialogs/Dialog.hpp"
+#include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "TestSupport.hpp"
 
 #include <chrono>
@@ -56,6 +57,7 @@ int main() {
 
   {
     glacier::DialogButtonBox box;
+    box.setMetrics({});
     glacier::PushButton reset("Reset Page");
     glacier::PushButton ok("OK");
     glacier::PushButton cancel("Cancel");
@@ -64,11 +66,18 @@ int main() {
       box.setAlignment(alignment);
       for (float width : {650.f, 180.f}) {
         box.layout({10, 40, width, 36}, {&ok, &cancel, nullptr}, {&reset, nullptr, &remember});
-        CHECK(reset.geometry().x == 10);
         CHECK(reset.geometry().right() <= remember.geometry().x);
-        for (auto* button : {&ok, &cancel}) {
-          CHECK(remember.geometry().right() <= button->geometry().x);
-          CHECK(button->geometry().right() <= width + 10.01f);
+        if (alignment == glacier::DialogAlignment::Left) {
+          CHECK(ok.geometry().x == 10);
+          CHECK(cancel.geometry().right() <= reset.geometry().x + .01F);
+          CHECK(remember.geometry().right() >= width + 9.99F);
+          CHECK(remember.geometry().right() <= width + 10.01F);
+        } else {
+          CHECK(reset.geometry().x == 10);
+          for (const auto* button : {&ok, &cancel}) {
+            CHECK(remember.geometry().right() <= button->geometry().x);
+            CHECK(button->geometry().right() <= width + 10.01F);
+          }
         }
       }
     }

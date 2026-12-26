@@ -1,4 +1,5 @@
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/core/Types.hpp"
 
 namespace glacier {
 Rect ScrollBar::thumbRect() const {
@@ -6,13 +7,17 @@ Rect ScrollBar::thumbRect() const {
   const float length = m_vertical ? g.height : g.width;
   const float size = util::min(length, util::max(18.f, length * m_page / (m_page + m_max - m_min)));
   const float offset = (length - size) * normalizedValue();
-  return m_vertical ? Rect{g.x, g.y + offset, g.width, size} : Rect{g.x + offset, g.y, size, g.height};
+  if (m_vertical) {
+    return {.x = g.x, .y = g.y + offset, .width = g.width, .height = size};
+  }
+
+  return visualRect({.x = g.x + offset, .y = g.y, .width = size, .height = g.height});
 }
 
 void ScrollBar::setValueFromPoint(Vec2 point) {
   const auto g = geometry();
   const auto thumb = thumbRect();
-  const float pos = m_vertical ? point.y - g.y : point.x - g.x;
+  const float pos = m_vertical ? point.y - g.y : visualPoint(point).x - g.x;
   const float size = m_vertical ? thumb.height : thumb.width;
   const float span = (m_vertical ? g.height : g.width) - size;
   if (span > 0) {

@@ -1,5 +1,9 @@
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
 #include "../../platform/Desktop.hpp"
+#include "glacier/core/LayoutDirection.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 
 namespace glacier {
 DialogButtonMetrics DialogButtonMetrics::system() {
@@ -44,9 +48,14 @@ void DialogButtonBox::previewAlignment(Rect bounds, Buttons buttons, std::option
 }
 
 void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_list<Widget*> leading, DialogButtonMetrics style) {
+  const Widget* anchor = nullptr;
   int count = 0;
   for (auto* button : buttons) {
     if (button && button->isVisible()) {
+      if (anchor == nullptr) {
+        anchor = button;
+      }
+
       ++count;
       style.width = util::max(style.width, button->sizeHint().width);
     }
@@ -56,10 +65,25 @@ void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_lis
   int extras = 0;
   for (auto* widget : leading) {
     if (widget && widget->isVisible()) {
+      if (anchor == nullptr) {
+        anchor = widget;
+      }
+
       preferred += widget->sizeHint().width;
       ++extras;
     }
   }
+
+  if (anchor == nullptr) {
+    return;
+  }
+
+  const auto area = bounds;
+  const bool rtl = anchor->isRightToLeft();
+  const auto place = [area, rtl](Widget& widget, float left, float width, float height) {
+    const Rect logical{.x = left, .y = area.y + ((area.height - height) / 2), .width = width, .height = height};
+    widget.setGeometry(visualRect(logical, area, rtl));
+  };
 
   if (extras) {
     const int total = count + extras;
@@ -67,8 +91,9 @@ void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_lis
     const float available = util::max(0.f, bounds.width - gap * (total - 1));
     const float desired = preferred + count * style.width;
     const float scale = desired > available ? available / desired : 1.f;
-    const auto right = bounds.right();
-    int remaining = total;
+    const bool trailing = count > 0 && style.alignment == DialogAlignment::Left;
+    const float groupWidth = (preferred * scale) + (gap * static_cast<float>(extras - 1));
+    float cursor = trailing ? bounds.right() - groupWidth : bounds.x;
     for (auto* widget : leading) {
       if (!widget || !widget->isVisible()) {
         continue;
@@ -77,11 +102,15 @@ void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_lis
       const auto hint = widget->sizeHint();
       const float height = util::min(bounds.height, util::max(style.height, hint.height));
       const float width = hint.width * scale;
-      widget->setGeometry({bounds.x, bounds.y + (bounds.height - height) / 2, width, height});
-      bounds.x += width + (--remaining ? gap : 0);
+      place(*widget, cursor, width, height);
+      cursor += width + gap;
     }
 
-    bounds.width = util::max(0.f, right - bounds.x);
+    if (!trailing) {
+      bounds.x = cursor;
+    }
+
+    bounds.width = util::max(0.F, bounds.width - groupWidth - gap);
     style.spacing = gap;
   }
 
@@ -113,11 +142,8 @@ void DialogButtonBox::arrange(Rect bounds, Buttons buttons, std::initializer_lis
       continue;
     }
 
-    button->setGeometry({x, bounds.y + (bounds.height - height) / 2, width, height});
-    if (role == DialogRole::Apply && style.alignment == DialogAlignment::Split) {
-      button->setGeometry({bounds.x, bounds.y + (bounds.height - height) / 2, width, height});
-    }
-
+    const bool split = role == DialogRole::Apply && style.alignment == DialogAlignment::Split;
+    place(*button, split ? bounds.x : x, width, height);
     x += width + gap;
   }
 }
