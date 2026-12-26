@@ -1,10 +1,20 @@
 #include "Native.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "render/platform/Surface.hpp"
+#include "render/PopupOwnerPriv.hpp"
+#include <memory>
 
 namespace glacier::render {
 namespace {
-struct Window final : RenderWindow {
+struct Window final : RenderWindow, detail::PopupHost {
   RenderWindowDesc desc;
-  std::unique_ptr<Surface> surface;
+  std::shared_ptr<Reference> identity = std::make_shared<Reference>(this);
+  Handle popupOwner;
+  // Destroy the popup's graphics and surface before releasing the native
+  // owner. SDL destroys owned windows when their parent is destroyed.
+  std::shared_ptr<Surface> ownerSurface;
+  std::shared_ptr<Surface> surface;
   std::unique_ptr<Graphics> gpu;
   DisplayMetrics metrics;
   Frame frame;
@@ -13,12 +23,14 @@ struct Window final : RenderWindow {
   unsigned parent;
   bool open = true;
 
-  Window(const RendererConfig& cfg, const RenderWindowDesc& d, Window*& current, Window*& main)
-  : desc(d)
-  , surface(createSurface(cfg, d, main ? main->surface.get() : nullptr))
+  Window(const RendererConfig& cfg, const RenderWindowDesc& options, Window*& current, Window*& main, Window* owner)
+  : desc(options)
+  , popupOwner(track(options.popupMenu ? owner : nullptr))
+  , ownerSurface(options.popupMenu && owner != nullptr ? owner->surface : nullptr)
+  , surface(createSurface(cfg, options, owner != nullptr ? owner->surface.get() : nullptr))
   , active(current)
   , root(main)
-  , parent(main ? main->nativeWindowId() : 0) {
+  , parent(owner != nullptr ? owner->nativeWindowId() : 0) {
     if (!surface) {
       m_diagnostics.error("Unsupported window provider");
       return;
@@ -39,7 +51,7 @@ struct Window final : RenderWindow {
     case BackendType::Vulkan:
       gpu = createVulkan(*surface);
       if (gpu && gpu->error.empty()) {
-        gpu->setVSync(d.vsync);
+        gpu->setVSync(options.vsync);
       }
 
       break;
@@ -47,7 +59,7 @@ struct Window final : RenderWindow {
 #ifdef _WIN32
     case BackendType::Direct3D11:
     case BackendType::Direct3D12:
-      gpu = createDX(*surface, cfg.backend == BackendType::Direct3D12, d.vsync);
+      gpu = createDX(*surface, cfg.backend == BackendType::Direct3D12, options.vsync);
       break;
 #endif
     default:
@@ -69,6 +81,19 @@ struct Window final : RenderWindow {
     if (!main) {
       main = this;
     }
+  }
+
+  Window(const Window&) = delete;
+  Window(Window&&) = delete;
+  Window& operator=(const Window&) = delete;
+  Window& operator=(Window&&) = delete;
+
+  [[nodiscard]] Handle reference() const override {
+    return identity;
+  }
+
+  [[nodiscard]] Handle opener() const override {
+    return popupOwner;
   }
 
   bool healthy() const {
@@ -136,7 +161,7 @@ struct Window final : RenderWindow {
   }
 
   bool isOpen() const noexcept override {
-    return open && !m_diagnostics.hasErrors();
+    return open && !m_diagnostics.hasErrors() && (!ownerSurface || resolve(popupOwner) != nullptr);
   }
 
   bool isNativeWindow() const noexcept override {
@@ -318,7 +343,8 @@ struct Device final : RenderDevice {
   }
 
   std::unique_ptr<RenderWindow> createWindow(const RenderWindowDesc& d) override {
-    auto window = std::make_unique<Window>(config, d, active, root);
+    auto* owner = d.popupMenu ? dynamic_cast<Window*>(detail::PopupScope::current(*this)) : nullptr;
+    auto window = std::make_unique<Window>(config, d, active, root, owner != nullptr ? owner : root);
     if (window->diagnostics().hasErrors()) {
       m_diagnostics.error("{} window creation failed: {}", backendName(), window->lastError());
       return {};

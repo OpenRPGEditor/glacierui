@@ -1,5 +1,6 @@
 #include "glacier/dock/DockManager.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "render/PopupOwnerPriv.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -385,7 +386,8 @@ void DockManager::pollFloatingWindowEvents(const std::function<void(DockWidget*,
         continue;
       }
 
-      if (handler) {
+      if (handler && m_windowManager != nullptr) {
+        const render::detail::PopupScope scope(m_windowManager->device(), *win);
         handler(dock, ev);
       }
     }

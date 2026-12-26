@@ -2,8 +2,10 @@
 #include "glacier/core/Keyboard.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "render/platform/glfw/GlfwCursor.hpp"
+#include "render/platform/glfw/GlfwWindowPriv.hpp"
 #include "render/platform/ShortcutPriv.hpp"
 #include "render/platform/Surface.hpp"
+#include <memory>
 
 #ifdef GLACIER_HAVE_VULKAN
 #define GLFW_INCLUDE_VULKAN
@@ -108,6 +110,7 @@ KeyModifier keyboardModifiers(GLFWwindow* window, int modifiers) {
 
 struct GlfwWindow final : Surface {
   GLFWwindow* win{};
+  Surface* popupOwner{};
 #ifdef GLACIER_GLFW_X11_KEYS
   glfw::Composition composition;
 #endif
@@ -125,7 +128,12 @@ struct GlfwWindow final : Surface {
     return *static_cast<GlfwWindow*>(glfwGetWindowUserPointer(w));
   }
 
-  explicit GlfwWindow(const RenderWindowDesc& d, bool gl) {
+  GlfwWindow(const RenderWindowDesc& options, bool gl, Surface* parent) {
+    if (!std::in_range<int>(options.width) || !std::in_range<int>(options.height)) {
+      error = "Window dimensions exceed the GLFW coordinate range";
+      return;
+    }
+
     if (!glfwInit()) {
       report("initialization");
       return;
@@ -140,8 +148,8 @@ struct GlfwWindow final : Surface {
       glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     }
 #endif
-    glfwWindowHint(GLFW_DECORATED, d.bordered && !d.popupMenu);
-    win = glfwCreateWindow(d.width, d.height, d.title.c_str(), nullptr, nullptr);
+    glfwWindowHint(GLFW_DECORATED, options.bordered && !options.popupMenu ? GLFW_TRUE : GLFW_FALSE);
+    win = glfwCreateWindow(static_cast<int>(options.width), static_cast<int>(options.height), options.title.c_str(), nullptr, nullptr);
     if (!win) {
       report("window creation");
       if (!count) {
@@ -160,11 +168,15 @@ struct GlfwWindow final : Surface {
         return;
       }
 
-      glfwSwapInterval(d.vsync);
+      glfwSwapInterval(options.vsync ? 1 : 0);
     }
 #endif
-    if (d.hasPosition) {
-      position(d.x, d.y);
+    if (options.popupMenu && parent != nullptr) {
+      popupOwner = parent;
+    }
+
+    if (options.hasPosition || popupOwner != nullptr) {
+      position(options.x, options.y);
     }
 
     connectEvents();
@@ -345,8 +357,18 @@ struct GlfwWindow final : Surface {
     glfwSetWindowSize(win, w, h);
   }
 
-  void position(int x, int y) override {
-    glfwSetWindowPos(win, x, y);
+  void position(int left, int top) override {
+    if (popupOwner != nullptr) {
+      if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) {
+        return;
+      }
+
+      const auto origin = popupOwner->position();
+      left += static_cast<int>(origin.x);
+      top += static_cast<int>(origin.y);
+    }
+
+    glfwSetWindowPos(win, left, top);
   }
 
   Vec2 position() override {
@@ -419,7 +441,7 @@ struct GlfwWindow final : Surface {
 
 } // namespace
 
-std::unique_ptr<Surface> createGlfwWindow(const RenderWindowDesc& desc, bool openGL) {
-  return std::make_unique<GlfwWindow>(desc, openGL);
+std::unique_ptr<Surface> createGlfwWindow(const RenderWindowDesc& desc, bool openGL, Surface* parent) {
+  return std::make_unique<GlfwWindow>(desc, openGL, parent);
 }
 } // namespace glacier::render

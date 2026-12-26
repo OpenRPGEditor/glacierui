@@ -1,5 +1,6 @@
 #include "glacier/core/Image.hpp"
 #include "Native.hpp"
+#include "PopupOwnerPriv.hpp"
 #include <array>
 #include <cstdio>
 #include <fstream>
@@ -79,7 +80,19 @@ int main(int argc, char** argv) {
         return 20;
       }
 
+      const glacier::render::detail::PopupScope scope(*device, *child);
+      auto popup = device->createWindow({.title = "Choices", .width = 100, .height = 60, .x = 12, .y = 30, .popupMenu = true});
+      if (!popup || !popup->isOpen() || popup->parentWindowId() != child->nativeWindowId()) {
+        return 81;
+      }
+
       child->close();
+      child.reset();
+      if (popup->isOpen() || glacier::render::detail::PopupScope::current(*device) != nullptr) {
+        return 82;
+      }
+
+      popup.reset();
     }
 
     if (frame == 2 || frame == 7) {
