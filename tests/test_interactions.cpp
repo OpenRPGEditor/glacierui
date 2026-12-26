@@ -589,7 +589,6 @@ void formInput(bool native) {
 
   if (native) {
     glacier::render::RendererConfig cfg;
-    cfg.backend = glacier::render::BackendType::SDL3;
     cfg.initialWidth = 420;
     cfg.initialHeight = 360;
     cfg.windowTitle = "Glacier interaction test";

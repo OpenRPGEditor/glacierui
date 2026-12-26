@@ -1,6 +1,6 @@
 #include "glacier/render/BackendRegistry.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
-#include "glacier/render/backends/sdl/SDL3Backend.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "Native.hpp"
 
@@ -25,22 +25,30 @@ constexpr std::array NATIVE_BACKENDS{
 } // namespace
 #endif
 
+BackendType defaultBackend() noexcept {
+#ifdef GLACIER_NATIVE
+  return NATIVE_BACKENDS.front();
+#else
+  return BackendType::Unavailable;
+#endif
+}
+
 BackendRegistry& BackendRegistry::instance() {
   static BackendRegistry registry;
   return registry;
 }
 
 BackendRegistry::BackendRegistry() {
-  registerBackend(BackendType::SDL3, "SDL3", []() {
-    return std::make_unique<SDL3RenderDevice>();
-  });
-
   registerBackend(BackendType::Null, "Null", []() {
     return std::make_unique<NullRenderDevice>();
   });
 }
 
 void BackendRegistry::registerBackend(BackendType type, std::string name, DeviceFactory factory) {
+  if (type == BackendType::Unavailable) {
+    return;
+  }
+
   for (auto& entry : m_entries) {
     if (entry.type == type && entry.name == name) {
       entry.factory = std::move(factory);
@@ -57,6 +65,11 @@ std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig
 }
 
 std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig& config, DiagnosticBag& diagnostics) const {
+  if (config.backend == BackendType::Unavailable) {
+    diagnostics.error("Enable a native graphics API when building GlacierUI or explicitly select a custom or null device.");
+    return {};
+  }
+
 #ifdef GLACIER_NATIVE
   if (std::ranges::find(NATIVE_BACKENDS, config.backend) != NATIVE_BACKENDS.end()) {
     return createNativeDevice(config);

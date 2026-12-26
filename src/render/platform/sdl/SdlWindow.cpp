@@ -1,3 +1,4 @@
+#include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "render/platform/sdl/SdlKeysPriv.hpp"
 #include "render/platform/Surface.hpp"
@@ -19,6 +20,24 @@
 namespace glacier::render {
 namespace {
 using enum InputEventType;
+
+PlatformKind videoPlatform() {
+  const char* driver = SDL_GetCurrentVideoDriver();
+  const std::string_view name = driver != nullptr ? driver : "";
+  if (name == "offscreen" || name == "dummy") {
+    return PlatformKind::Headless;
+  }
+
+  if (name == "wayland") {
+    return PlatformKind::Wayland;
+  }
+
+  if (name == "x11") {
+    return PlatformKind::X11;
+  }
+
+  return PlatformKind::Unknown;
+}
 
 struct SdlWindow final : Surface {
   SdlMoveRegion moveRegion;
@@ -183,8 +202,7 @@ struct SdlWindow final : Surface {
     int p;
     int q;
     SDL_GetWindowSizeInPixels(win, &p, &q);
-    return DisplayMetrics::computeFromPlatform(w, h, p, q, SDL_GetWindowPixelDensity(win), SDL_GetWindowDisplayScale(win),
-                                               std::string_view(SDL_GetCurrentVideoDriver()) == "wayland" ? PlatformKind::Wayland : PlatformKind::X11, HiDpiMode::Auto);
+    return DisplayMetrics::computeFromPlatform(w, h, p, q, SDL_GetWindowPixelDensity(win), SDL_GetWindowDisplayScale(win), videoPlatform(), HiDpiMode::Auto);
   }
 
 #ifdef GLACIER_HAVE_VULKAN

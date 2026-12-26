@@ -10,7 +10,7 @@
 namespace glacier::render {
 
 enum class BackendType : std::uint8_t {
-  SDL3,
+  Unavailable,
   Null,
   OpenGL,
   Vulkan,
@@ -98,8 +98,10 @@ enum class WindowProvider {
   Win32
 };
 
+[[nodiscard]] BackendType defaultBackend() noexcept;
+
 struct RendererConfig {
-  BackendType backend = BackendType::SDL3;
+  BackendType backend = defaultBackend();
   std::string customBackendName{};
   bool vsync = false;
   std::uint32_t initialWidth = 1280;
@@ -108,13 +110,17 @@ struct RendererConfig {
   std::string deviceName{};
   std::uint32_t maxVertexCapacity = 65536;
   std::uint32_t maxIndexCapacity = 131072;
+#ifdef _WIN32
+  WindowProvider provider = WindowProvider::Win32;
+#else
   WindowProvider provider = WindowProvider::SDL3;
+#endif
 };
 
 [[nodiscard]] constexpr std::string_view backendTypeName(BackendType type) noexcept {
   switch (type) {
-  case BackendType::SDL3:
-    return "SDL3";
+  case BackendType::Unavailable:
+    return "Unavailable";
   case BackendType::Null:
     return "Null";
   case BackendType::OpenGL:
