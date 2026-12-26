@@ -4,7 +4,10 @@
 
 #include "../core/ControlArrows.hpp"
 #include <cmath>
+#include <cstddef>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace glacier {
 namespace {
@@ -45,6 +48,8 @@ bool DiffView::setFont(FontDescriptor font) {
 
 void DiffView::setTexts(std::string_view left, std::string_view right) {
   m_diff.compare(left, right);
+  m_numbers = {};
+  m_largestNumber = m_diff.rows().size();
   m_choices.assign(changeCount(), std::nullopt);
   m_press.reset();
   m_navigationPress = 0;
@@ -53,6 +58,23 @@ void DiffView::setTexts(std::string_view left, std::string_view right) {
   m_measure = true;
   arrange();
   setCurrentChange(m_diff.changes().empty() ? -1 : 0);
+}
+
+void DiffView::setLineNumbers(std::vector<std::size_t> left, std::vector<std::size_t> right) {
+  m_numbers = {std::move(left), std::move(right)};
+  m_largestNumber = m_diff.rows().size();
+  for (const auto& side : m_numbers) {
+    for (const auto number : side) {
+      m_largestNumber = util::max(m_largestNumber, number);
+    }
+  }
+
+  m_measure = true;
+}
+
+std::size_t DiffView::lineNumber(LineDiff::Side side, std::size_t index) const {
+  const auto& numbers = side == LineDiff::Side::Left ? m_numbers.front() : m_numbers.back();
+  return index < numbers.size() ? numbers.at(index) : index + 1;
 }
 
 void DiffView::setHeaders(std::string left, std::string right) {
@@ -404,7 +426,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& font = m_font ? *m_font : fonts.defaultFont();
   if (m_measure || (!m_font && m_previousFont != font)) {
     m_previousFont = font;
-    const auto digits = renderer.measureText(std::to_string(m_diff.rows().size()), font);
+    const auto digits = renderer.measureText(std::to_string(m_largestNumber), font);
     m_lineHeight = util::max(18.f, digits.height + 5);
     m_gutter = util::max(36.f, digits.width + 15);
     m_contentWidth = 0;
@@ -487,7 +509,8 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
         continue;
       }
 
-      const auto number = std::to_string(index + 1);
+      const auto source = lineNumber(side == 0 ? LineDiff::Side::Left : LineDiff::Side::Right, static_cast<std::size_t>(index));
+      const auto number = source == 0 ? std::string{} : std::to_string(source);
       const auto size = renderer.measureText(number, font);
       const float baseline = util::centerTextInRect(cell, size).y;
       renderer.drawText({x + m_gutter - size.width - 6, baseline}, number, palette.textSecondary, font);
