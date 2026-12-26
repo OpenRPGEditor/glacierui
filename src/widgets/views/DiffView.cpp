@@ -511,7 +511,7 @@ void DiffView::paint(render::Renderer& renderer, const Theme& theme) {
 
       const auto source = lineNumber(side == 0 ? LineDiff::Side::Left : LineDiff::Side::Right, static_cast<std::size_t>(index));
       const auto number = source == 0 ? std::string{} : std::to_string(source);
-      const auto size = renderer.measureText(number, font);
+      const auto size = renderer.measureText(number.empty() ? "0" : number, font);
       const float baseline = util::centerTextInRect(cell, size).y;
       renderer.drawText({x + m_gutter - size.width - 6, baseline}, number, palette.textSecondary, font);
       if (half > m_gutter) {
