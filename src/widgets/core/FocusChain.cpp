@@ -66,13 +66,17 @@ Widget* FocusChain::current() const {
 }
 
 namespace {
-bool routeSpinEdit(Widget* widget, const render::InputEvent& event) {
+bool routeFieldEdit(Widget* widget, const render::InputEvent& event) {
   if (auto* spin = dynamic_cast<SpinBox*>(widget)) {
     return spin->handleEvent(event);
   }
 
   if (auto* spin = dynamic_cast<DoubleSpinBox*>(widget)) {
     return spin->handleEvent(event);
+  }
+
+  if (auto* combo = dynamic_cast<ComboBox*>(widget)) {
+    return combo->handleEvent(event);
   }
 
   return false;
@@ -82,7 +86,7 @@ bool routeSpinEdit(Widget* widget, const render::InputEvent& event) {
 void FocusChain::select(Widget* next) {
   auto visit = [&](auto&& self, Widget* w) -> void {
     if (w != next && w->isFocused()) {
-      routeSpinEdit(w, {.type = render::InputEventType::FocusLost});
+      routeFieldEdit(w, {.type = render::InputEventType::FocusLost});
       if (auto* line = dynamic_cast<LineEdit*>(w)) {
         line->deselect();
       }
@@ -114,7 +118,7 @@ void FocusChain::select(Widget* next) {
 bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& event) {
   using enum render::InputEventType;
   auto key = event.type;
-  if (key != MouseDown && key != MouseWheel && routeSpinEdit(current(), event)) {
+  if (key != MouseDown && key != MouseWheel && routeFieldEdit(current(), event)) {
     return true;
   }
 
@@ -216,7 +220,7 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     }
 
     select(hit);
-    if (routeSpinEdit(hit, event)) {
+    if (routeFieldEdit(hit, event)) {
       return true;
     }
 

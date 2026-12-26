@@ -4,6 +4,9 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/util/Utilities.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace glacier {
 
 ComboBox::ComboBox(Widget* parent)
@@ -12,9 +15,100 @@ ComboBox::ComboBox(Widget* parent)
   setSizePolicy(policy);
 }
 
+void ComboBox::setEditable(bool editable) {
+  if (m_editable == editable) {
+    return;
+  }
+
+  m_editable = editable;
+  if (!editable) {
+    setCurrentIndex(m_currentIndex);
+  }
+}
+
+Rect ComboBox::editorBounds() const noexcept {
+  const auto bounds = geometry();
+  return {bounds.x, bounds.y, util::max(0.F, bounds.width - ARROW_WIDTH), bounds.height};
+}
+
+void ComboBox::commitEdit() {
+  if (!m_editor) {
+    return;
+  }
+
+  auto editor = std::move(m_editor);
+  const auto text = editor->text();
+  const auto found = std::ranges::find(m_items, text);
+  if (found != m_items.end()) {
+    setCurrentIndex(static_cast<int>(found - m_items.begin()));
+    return;
+  }
+
+  m_customText = text;
+  if (m_currentIndex != -1) {
+    m_currentIndex = -1;
+    currentIndexChanged.emit(-1);
+  }
+}
+
+bool ComboBox::handleEvent(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (!m_editable || !isEnabled() || !isVisible() || isPopupVisible()) {
+    return false;
+  }
+
+  const auto type = event.type;
+  if (type == FocusLost || type == KeyTab || type == KeyUp || type == KeyDown) {
+    commitEdit();
+    return false;
+  }
+
+  if (type == MouseDown && event.button == 1) {
+    if (!editorBounds().contains({event.x, event.y})) {
+      commitEdit();
+      return false;
+    }
+
+    setFocused(true);
+  }
+
+  if (!isFocused()) {
+    return false;
+  }
+
+  if (!m_editor) {
+    if (type != TextInput && type != KeyPaste && type != KeySelectAll && type != KeyDelete && type != KeyBackspace && type != MouseDown) {
+      return false;
+    }
+
+    m_editor = std::make_shared<LineEdit>(std::string(currentText()));
+    m_editor->setFocused(true);
+    m_editor->selectAll();
+    m_editor->textChanged.connect([this](std::string_view text) {
+      editTextChanged.emit(text);
+    });
+  }
+
+  if (type == KeyEscape) {
+    m_editor.reset();
+    return true;
+  }
+
+  if (type == KeyEnter) {
+    commitEdit();
+    return true;
+  }
+
+  m_editor->setGeometry(editorBounds());
+
+  // An edit listener may replace the item list before the text event returns.
+  const auto editor = m_editor;
+  return editor->handleEvent(event);
+}
+
 void ComboBox::addItem(std::string item) {
   m_items.push_back(std::move(item));
-  if (m_currentIndex < 0) {
+  if (m_currentIndex < 0 && !m_editable) {
     m_currentIndex = 0;
   }
 
@@ -23,12 +117,16 @@ void ComboBox::addItem(std::string item) {
 
 void ComboBox::setItems(std::vector<std::string> items) {
   hidePopup();
+  m_editor.reset();
+  m_customText.clear();
   m_items = std::move(items);
   m_currentIndex = m_items.empty() ? -1 : 0;
   updateGeometry();
 }
 
 void ComboBox::setCurrentIndex(int index) {
+  m_editor.reset();
+  m_customText.clear();
   if (m_items.empty()) {
     m_currentIndex = -1;
     return;
@@ -42,8 +140,12 @@ void ComboBox::setCurrentIndex(int index) {
 }
 
 std::string_view ComboBox::currentText() const noexcept {
+  if (m_editor) {
+    return m_editor->text();
+  }
+
   if (m_currentIndex < 0 || static_cast<std::size_t>(m_currentIndex) >= m_items.size()) {
-    return {};
+    return m_customText;
   }
 
   return m_items[static_cast<std::size_t>(m_currentIndex)];
@@ -244,16 +346,20 @@ void ComboBox::paint(render::Renderer& renderer, const Theme& theme) {
   const auto style = animatedStyle(renderer, theme, "ComboBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
 
-  constexpr float kArrowZoneW = 24.0f;
-  const float textZoneW = util::max(0.0f, g.width - kArrowZoneW);
+  const float textZoneW = util::max(0.0f, g.width - ARROW_WIDTH);
   const auto [textZone, arrowZone] = util::rectSplitHorizontal(g, textZoneW, 0.0f);
 
-  const std::string_view text = currentText();
-  const Rect textClip = util::rectInset(textZone, Margins{theme.metrics.framePaddingX, 1.0f, 2.0f, 1.0f});
-  renderer.pushClipRect(textClip);
-  const Size textSize = renderer.measureText(text);
-  renderer.drawText({textClip.x, util::centerTextInRect(g, textSize).y}, text, style.foreground);
-  renderer.popClipRect();
+  if (m_editor && isEnabled() && isFocused()) {
+    m_editor->setGeometry(editorBounds());
+    m_editor->render(renderer, theme);
+  } else {
+    const std::string_view text = currentText();
+    const Rect textClip = util::rectInset(textZone, Margins{theme.metrics.framePaddingX, 1.0f, 2.0f, 1.0f});
+    renderer.pushClipRect(textClip);
+    const Size textSize = renderer.measureText(text);
+    renderer.drawText({textClip.x, util::centerTextInRect(g, textSize).y}, text, style.foreground);
+    renderer.popClipRect();
+  }
 
   if (arrowZone.width >= 12.0f) {
     detail::drawArrow(renderer, arrowZone, detail::Arrow::Down, st == WidgetState::Hover ? theme.palette.accent : style.foreground);

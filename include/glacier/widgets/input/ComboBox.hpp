@@ -2,6 +2,8 @@
 
 #include "glacier/widgets/core/Widget.hpp"
 
+#include "glacier/widgets/input/LineEdit.hpp"
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,6 +17,15 @@ public:
   }
 
   explicit ComboBox(Widget* parent = nullptr);
+
+  void setEditable(bool editable);
+
+  [[nodiscard]] bool isEditable() const noexcept {
+    return m_editable;
+  }
+
+  bool handleEvent(const render::InputEvent& event);
+  Signal<std::string_view> editTextChanged;
 
   void addItem(std::string item);
   void setItems(std::vector<std::string> items);
@@ -53,6 +64,14 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  void commitEdit();
+  [[nodiscard]] Rect editorBounds() const noexcept;
+
+  static constexpr float ARROW_WIDTH = 24.F;
+  bool m_editable = false;
+  std::shared_ptr<LineEdit> m_editor;
+  std::string m_customText;
+
   void drawItems(render::Renderer& renderer, const Theme& theme, Rect bounds);
   bool popupInput(const render::InputEvent& event, bool native);
   std::shared_ptr<render::RenderWindow> m_popup;
