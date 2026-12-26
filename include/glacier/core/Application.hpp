@@ -4,6 +4,7 @@
 
 #include "glacier/core/Font.hpp"
 #include "glacier/core/Object.hpp"
+#include "glacier/core/Signal.hpp"
 
 #include <initializer_list>
 #include <string>
@@ -30,6 +31,14 @@ public:
   static void setLayoutDirection(LayoutDirection direction) {
     glacier::setLayoutDirection(direction);
   }
+
+  // A live UI preference, independent of compiler optimizations.
+  [[nodiscard]] static bool developerMode() noexcept {
+    return sDeveloperMode;
+  }
+
+  static void setDeveloperMode(bool enabled);
+  static Signal<bool>& developerModeChanged();
 
   [[nodiscard]] static Application* instance() noexcept {
     return s_instance;
@@ -87,6 +96,7 @@ public:
   [[nodiscard]] std::string deviceName() const;
 
 private:
+  static inline bool sDeveloperMode{};
   static inline Application* s_instance = nullptr;
 
   std::string m_applicationName;

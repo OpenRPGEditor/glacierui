@@ -101,6 +101,8 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
       node.enabled = flag;
     } else if (key == "visible") {
       node.visible = flag;
+    } else if (key == "developerOnly") {
+      node.developerOnly = flag;
     } else if (key == "tabStop") {
       node.tabStop = flag;
     } else {

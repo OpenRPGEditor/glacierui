@@ -31,6 +31,7 @@ struct LayoutNode {
   std::optional<std::string> dialStyle{};
   bool enabled{true};
   bool visible{true};
+  bool developerOnly{};
   std::optional<bool> tabStop{};
   std::optional<int> tabIndex{};
   std::optional<int> stretch{};

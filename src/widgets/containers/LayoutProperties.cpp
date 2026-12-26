@@ -213,6 +213,7 @@ std::vector<Property> describe(const Json& node, const std::string& type, const 
   add(trKey("id"), Kind::Text);
   flag(trKey("enabled"), true);
   flag(trKey("visible"), true);
+  flag(trKey("developerOnly"));
   for (auto name : {trKey("x"), trKey("y"), trKey("width"), trKey("height")}) {
     add(name, Kind::Number);
   }
@@ -462,7 +463,7 @@ struct LayoutProperties::Model {
         (*node)["checkState"] = "checked";
       }
 
-      if (key == "translatable" && !enabled) {
+      if ((key == "translatable" || key == "developerOnly") && !enabled) {
         node->erase(key);
       } else {
         (*node)[key] = enabled;

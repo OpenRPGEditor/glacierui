@@ -59,10 +59,21 @@ bool Widget::isEnabled() const noexcept {
 }
 
 void Widget::setVisible(bool visible) noexcept {
-  if (m_visible != visible) {
-    m_visible = visible;
-    visibilityChanged.emit(m_visible);
+  const bool before = isVisible();
+  m_visible = visible;
+  if (before != isVisible()) {
     updateGeometry();
+    visibilityChanged.emit(isVisible());
+  }
+}
+
+void Widget::setDeveloperHidden(bool hidden) {
+  // Preserve the caller's requested visibility when switching modes.
+  const bool before = isVisible();
+  m_developerHidden = hidden;
+  if (before != isVisible()) {
+    updateGeometry();
+    visibilityChanged.emit(isVisible());
   }
 }
 

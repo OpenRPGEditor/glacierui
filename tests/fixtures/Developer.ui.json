@@ -1,0 +1,14 @@
+{
+  "children": [
+    { "type": "CheckBox", "id": "always", "text": "Show tools" },
+    { "type": "LineEdit", "id": "probe", "developerOnly": true },
+    { "type": "CheckBox", "id": "manual", "developerOnly": true, "visible": false },
+    {
+      "type": "HBox",
+      "developerOnly": true,
+      "children": [
+        { "type": "PushButton", "id": "run", "text": "Run" }
+      ]
+    }
+  ]
+}
