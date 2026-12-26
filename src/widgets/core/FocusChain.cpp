@@ -29,9 +29,10 @@ std::vector<Widget*> FocusChain::controls() const {
       return;
     }
 
-    if (w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) || dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) ||
-        dynamic_cast<TextEdit*>(w) || dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) || dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) ||
-        dynamic_cast<TabWidget*>(w)) {
+    const auto* area = dynamic_cast<ScrollArea*>(w);
+    if ((area != nullptr && (area->isPressed() || area->maxScrollY() > 0)) || w->tabStop().value_or(false) || w->tabIndex() >= 0 || dynamic_cast<AbstractButton*>(w) ||
+        dynamic_cast<AbstractSlider*>(w) || dynamic_cast<ComboBox*>(w) || dynamic_cast<LineEdit*>(w) || dynamic_cast<TextEdit*>(w) || dynamic_cast<ScriptEditor*>(w) || dynamic_cast<SpinBox*>(w) ||
+        dynamic_cast<DoubleSpinBox*>(w) || dynamic_cast<TableView*>(w) || dynamic_cast<TreeView*>(w) || dynamic_cast<TabWidget*>(w)) {
       result.push_back(w);
     }
 
@@ -139,10 +140,33 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return true;
   }
 
+  if (key == KeyEscape) {
+    if (auto* area = dynamic_cast<ScrollArea*>(current()); area != nullptr && area->isPressed()) {
+      return area->handleScrollBarEvent(event);
+    }
+
+    return false;
+  }
+
   if (key == MouseMove || key == MouseLeave || key == MouseWheel || key == FocusLost || key == MouseUp) {
     bool handled = false;
     auto items = controls();
     for (auto* item : items | std::views::reverse) {
+      // Descendants get the wheel first. At either end of a nested area,
+      // let the next scrollable ancestor consume the same wheel step.
+      if (auto* area = dynamic_cast<ScrollArea*>(item)) {
+        if (key == MouseWheel) {
+          if (area->handleWheel(event.y)) {
+            return true;
+          }
+        } else {
+          const bool captured = area->isPressed();
+          handled |= area->handleScrollBarEvent(event) && captured;
+        }
+
+        continue;
+      }
+
       handled |= routeMultiline(item, event);
       if (handled && key == MouseWheel) {
         return true;
@@ -202,9 +226,16 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   }
 
   if (key == MouseDown) {
+    for (auto* item : items | std::views::reverse) {
+      if (auto* area = dynamic_cast<ScrollArea*>(item); area != nullptr && area->handleScrollBarEvent(event)) {
+        select(area);
+        return true;
+      }
+    }
+
     Widget* hit = nullptr;
     for (auto* w : items) {
-      if (!w->geometry().contains({event.x, event.y})) {
+      if (dynamic_cast<ScrollArea*>(w) != nullptr || !w->geometry().contains({.x = event.x, .y = event.y})) {
         continue;
       }
 
@@ -280,6 +311,10 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
   }
 
   auto* w = *it;
+  if (auto* area = dynamic_cast<ScrollArea*>(w)) {
+    return area->handleScrollBarEvent(event);
+  }
+
   if (auto* field = dynamic_cast<LineEdit*>(w)) {
     return field->handleEvent(event);
   }
