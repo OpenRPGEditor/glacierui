@@ -1,6 +1,11 @@
 #pragma once
+#include "glacier/core/Transition.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 
 #include "glacier/widgets/core/Widget.hpp"
+#include "glacier/widgets/views/ViewScrollBar.hpp"
+
+#include <optional>
 
 namespace glacier {
 
@@ -35,17 +40,29 @@ public:
   [[nodiscard]] float maxScrollY() const noexcept;
   [[nodiscard]] Rect scrollbarTrackRect() const noexcept;
   [[nodiscard]] Rect scrollbarThumbRect() const noexcept;
+  // Deliver motion and release even outside the viewport during a drag.
+  bool handleScrollBarEvent(const render::InputEvent& event);
+  bool handleWheel(float deltaY);
   bool handleWheel(float deltaY, const Vec2& mousePos);
 
   void setGeometry(const Rect& rect) override;
   void render(render::Renderer& renderer, const Theme& theme) override;
 
 private:
-  void updateContentGeometry();
+  [[nodiscard]] Rect trackRect(float maximum) const noexcept;
+  [[nodiscard]] Rect thumbRect(Rect track, float maximum) const noexcept;
+  [[nodiscard]] bool containsPointer(Vec2 point) const noexcept;
+  void clearInteraction() noexcept;
+  float updateContentGeometry();
 
   bool m_autoHide = true;
+  bool m_contentRtl{};
   Widget* m_content = nullptr;
   float m_scrollOffsetY = 0.0f;
+  detail::ViewScrollBar m_scroll;
+  std::optional<Vec2> m_pointer;
+  Transition<float> m_fade;
+  float m_expansion{};
 };
 
 } // namespace glacier
