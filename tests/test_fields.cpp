@@ -129,6 +129,30 @@ void viewportEdit() {
   check(focus.handleEvent({.type = KeyEnter}) && field->value() == 24);
 }
 
+void comboEdit() {
+  glacier::ComboBox combo;
+  combo.setItems({"Map", "Event"});
+  combo.setGeometry({.x = 0, .y = 0, .width = 240, .height = 32});
+  glacier::FocusChain focus(combo);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(!focus.handleEvent({.type = TextInput, .text = "inert"}));
+  combo.setEditable(true);
+  check(focus.handleEvent({.type = KeySelectAll}));
+  check(focus.handleEvent({.type = TextInput, .text = "Event"}));
+  check(focus.handleEvent({.type = KeyEnter}) && combo.currentIndex() == 1);
+  check(focus.handleEvent({.type = TextInput, .text = "Custom"}));
+  check(focus.handleEvent({.type = KeyTab}) && combo.currentText() == "Custom" && combo.currentIndex() == -1);
+  check(focus.handleEvent({.type = TextInput, .text = "Cancel"}));
+  check(focus.handleEvent({.type = KeyEscape}) && combo.currentText() == "Custom");
+  combo.editTextChanged.connect([&combo](std::string_view) {
+    combo.setItems({"Map", "Event"});
+  });
+  check(focus.handleEvent({.type = TextInput, .text = "reset"}));
+  check(combo.currentText() == "Map");
+  combo.setEditable(false);
+  check(combo.currentIndex() == 0 && combo.currentText() == "Map");
+}
+
 void twoWay() {
   glacier::JsonLayout form;
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
@@ -170,6 +194,7 @@ int main() {
   numericField<glacier::SpinBox>();
   numericField<glacier::DoubleSpinBox>();
   viewportEdit();
+  comboEdit();
   twoWay();
 #if GLACIER_WITH_SDL3 && !defined(_WIN32)
   SDL_Quit();
