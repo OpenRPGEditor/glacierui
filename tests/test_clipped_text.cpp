@@ -98,6 +98,11 @@ int main() {
     CHECK(!renderer.drawList().vertices.empty());
     compare(renderer, text, cell, {-320.5f, 14});
     compare(renderer, text, cell, origin);
+    for (const float change : {0.25F, 37.5F, 79.F, 144.75F}) {
+      const glacier::Rect resized{change, 10, 160.F - change, 32};
+      compare(renderer, text, resized, {-512.F - change, 14.25F});
+    }
+
     compare(renderer, text, {0, 90, 128, 40}, origin);
     CHECK(renderer.drawList().vertices.empty());
   }
