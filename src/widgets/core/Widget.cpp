@@ -1,5 +1,6 @@
 #include "glacier/widgets/core/Widget.hpp"
 #include "../../layout/SpringLayout.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/util/Utilities.hpp"
 
 namespace glacier {
@@ -9,6 +10,35 @@ Widget::Widget(Widget* parent, std::string name)
 
 Widget* Widget::parentWidget() const noexcept {
   return dynamic_cast<Widget*>(parent());
+}
+
+LayoutDirection Widget::layoutDirection() const noexcept {
+  const auto* root = this;
+  for (const auto* widget = this; widget != nullptr; widget = widget->parentWidget()) {
+    if (widget->m_direction != LayoutDirection::Auto) {
+      return widget->m_direction;
+    }
+
+    root = widget;
+  }
+
+  return root->m_hostDirection == LayoutDirection::Auto ? glacier::layoutDirection() : root->m_hostDirection;
+}
+
+void Widget::setHostDirection(Widget& page, LayoutDirection direction) {
+  if (page.m_hostDirection != direction) {
+    page.m_hostDirection = direction;
+    if (page.m_direction == LayoutDirection::Auto && page.parentWidget() == nullptr) {
+      page.updateGeometry();
+    }
+  }
+}
+
+void Widget::setLayoutDirection(LayoutDirection direction) {
+  if (m_direction != direction) {
+    m_direction = direction;
+    updateGeometry();
+  }
 }
 
 bool Widget::isEnabled() const noexcept {

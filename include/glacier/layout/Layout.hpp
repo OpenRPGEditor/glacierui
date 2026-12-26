@@ -86,6 +86,8 @@ public:
   [[nodiscard]] bool isDirty() const noexcept;
 
 protected:
+  [[nodiscard]] bool isRightToLeft() const noexcept;
+
   void markClean() noexcept;
 
 private:
@@ -95,6 +97,7 @@ private:
   SizeConstraint m_sizeConstraint = SizeConstraint::SetDefaultConstraint;
   std::uint64_t m_metricsRevision = 0;
   bool m_dirty = true;
+  bool m_rtl{};
 };
 
 } // namespace glacier

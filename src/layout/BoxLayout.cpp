@@ -1,4 +1,5 @@
 #include "glacier/layout/BoxLayout.hpp"
+#include "glacier/core/LayoutDirection.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
@@ -217,6 +218,7 @@ std::uint8_t BoxLayout::expandingDirections() const noexcept {
 }
 
 void BoxLayout::setGeometry(const Rect& bounds) {
+  const bool rtl = isRightToLeft();
   const Rect inner = util::rectInset(bounds, margins());
   const bool horizontal = (m_orientation == Orientation::Horizontal);
 
@@ -386,7 +388,7 @@ void BoxLayout::setGeometry(const Rect& bounds) {
         childRect = {inner.x + secondaryOffset, cursor, secondarySize, e.size};
       }
 
-      w->setGeometry(childRect);
+      w->setGeometry(visualRect(childRect, bounds, rtl));
     }
 
     cursor += e.size;

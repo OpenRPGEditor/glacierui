@@ -16,6 +16,7 @@ add_library(glacier_ui STATIC
   src/core/Application.cpp
   src/core/MoLoader.cpp
   src/core/Translation.cpp
+  src/core/LayoutDirection.cpp
   src/core/LineDiff.cpp
   src/core/ClipboardManager.cpp
   src/core/Cursor.cpp
@@ -195,6 +196,10 @@ if(GLACIER_BUILD_TESTS)
   add_executable(glacier_mo_versions tests/test_mo_versions.cpp)
   target_link_libraries(glacier_mo_versions PRIVATE glacier_ui)
   add_test(NAME glacier_mo_versions COMMAND glacier_mo_versions "${CMAKE_CURRENT_BINARY_DIR}/mo-test")
+
+  add_executable(glacier_direction_tests tests/test_layout_direction.cpp)
+  target_link_libraries(glacier_direction_tests PRIVATE glacier_ui)
+  add_test(NAME glacier_layout_direction COMMAND glacier_direction_tests)
 
   add_executable(glacier_translation_tests tests/test_translation.cpp)
   target_link_libraries(glacier_translation_tests PRIVATE glacier_ui)
