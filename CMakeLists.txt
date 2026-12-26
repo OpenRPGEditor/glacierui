@@ -58,6 +58,7 @@ add_library(glacier_ui STATIC
   src/widgets/containers/LayoutProperties.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
+  src/widgets/containers/SideTabBar.cpp
   src/widgets/containers/TabWidget.cpp
   src/widgets/core/FocusChain.cpp
   src/widgets/core/Widget.cpp
