@@ -49,7 +49,6 @@
 <path fill="#23d6bf" d="M90 284L164 260 120 318 225 310 256 439 90 352ZM325 369L420 262V352L256 439Z"/>
 <path fill="#0f6592" d="M90 352L120 318 150 385ZM225 310L325 369 256 439Z"/>
 <path fill="#ffcd62" d="M90 282L161 248 183 252 240 190 192 266 161 261ZM256 439L290 377 316 371 380 311 333 381 307 389Z"/>
-<path fill="#fff" d="M87 107Q92 158 133 162Q93 166 87 210Q81 166 41 162Q81 158 87 107Z"/>
 </g>
 <g id="fountain-pen" transform="translate(70 441) rotate(45)" stroke="#0c1c3d" stroke-width="9">
 <rect x="-52" y="-516" width="104" height="370" rx="52" fill="url(#brass)"/>
@@ -62,7 +61,6 @@
 <rect x="-62" y="-192" width="124" height="35" rx="10" fill="url(#brass)" stroke-width="6"/>
 <circle cy="-100" r="11" fill="#122646"/>
 <path d="M0-100V-6" stroke-width="6"/>
-<path fill="#ffda6c" stroke="none" d="M0-257L9-233 30-226 9-218 0-198-9-218-30-226-9-233Z"/>
 </g>
 </g>
 </svg>
