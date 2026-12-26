@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "../core/ControlArrows.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "SpinEditPriv.hpp"
 #include "SpinWheel.hpp"
 
 #include <string>
@@ -16,6 +17,7 @@ SpinBox::SpinBox(int minVal, int maxVal, int value, Widget* parent)
 }
 
 void SpinBox::setValue(int value) {
+  m_edit.reset();
   const int clamped = util::clamp(value, m_min, m_max);
   if (clamped != m_value) {
     m_value = clamped;
@@ -37,7 +39,15 @@ Rect SpinBox::plusButtonRect() const noexcept {
   return detail::spinButtonRect(geometry(), kButtonWidth, detail::Arrow::Up);
 }
 
+bool SpinBox::handleEvent(const render::InputEvent& event) {
+  return detail::spinEdit(*this, m_edit, event);
+}
+
 bool SpinBox::handleWheel(float delta, Vec2 pointer) {
+  if (isEnabled() && isVisible() && geometry().contains(pointer)) {
+    detail::finishSpinEdit(*this, m_edit);
+  }
+
   return detail::spinWheel(*this, m_wheelRemainder, delta, pointer);
 }
 
@@ -95,10 +105,15 @@ void SpinBox::paint(render::Renderer& renderer, const Theme& theme) {
   const Rect minusRect = minusButtonRect();
   const float valueW = g.width - minusRect.width;
   const Rect valueZone = util::rectInset({g.x, g.y, valueW, g.height}, Margins{8.0f, 1.0f, 4.0f, 1.0f});
-  renderer.pushClipRect(valueZone);
-  const Size valSize = renderer.measureText(valStr);
-  renderer.drawText({valueZone.x, util::centerTextInRect(g, valSize).y}, valStr, style.foreground);
-  renderer.popClipRect();
+  if (m_edit && isEnabled() && isFocused()) {
+    m_edit->setGeometry(detail::spinTextRect(*this));
+    m_edit->render(renderer, theme);
+  } else {
+    renderer.pushClipRect(valueZone);
+    const Size valSize = renderer.measureText(valStr);
+    renderer.drawText({valueZone.x, util::centerTextInRect(g, valSize).y}, valStr, style.foreground);
+    renderer.popClipRect();
+  }
 
   const Rect plusRect = plusButtonRect();
   detail::drawSpinButtons(renderer, theme, plusRect, minusRect, isEnabled() && isHovered() ? m_hoveredButton : 0, style.foreground);
