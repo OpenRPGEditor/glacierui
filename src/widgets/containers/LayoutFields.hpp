@@ -70,6 +70,10 @@ inline void visitFields(const LayoutNode& node, const auto& field) {
     field("visible", node.visible);
   }
 
+  if (node.developerOnly) {
+    field("developerOnly", node.developerOnly);
+  }
+
   optional("tabStop", node.tabStop);
   optional("tabIndex", node.tabIndex);
   optional("stretch", node.stretch);

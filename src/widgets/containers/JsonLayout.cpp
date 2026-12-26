@@ -1,5 +1,6 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
+#include "glacier/core/Application.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
@@ -40,6 +41,8 @@
 #include <nlohmann/json.hpp>
 #include <span>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace glacier {
 WidgetFactory::WidgetFactory() {
@@ -531,6 +534,10 @@ public:
     }
 
     widget->setEnabled(node.enabled);
+    if (node.developerOnly) {
+      developerWidgets.push_back(widget);
+    }
+
     widget->setVisible(node.visible);
     if (node.width) {
       widget->setFixedWidth(*node.width);
@@ -551,6 +558,7 @@ public:
   std::unordered_map<const Widget*, WidgetFactory::Control> controls;
   std::vector<LayoutConnection> connections;
   std::unordered_map<std::string, std::string> proxies;
+  std::vector<Widget*> developerWidgets;
   std::vector<std::pair<Label*, std::string>> buddies;
   std::vector<std::pair<Widget*, std::string>> actions;
 
@@ -676,6 +684,77 @@ bool JsonLayout::registerLayout(std::string name, const LayoutDefinition& defini
   return true;
 }
 
+struct JsonLayout::DeveloperWidgets {
+  std::vector<Widget*> widgets;
+  ScopedConnection changed;
+};
+
+void JsonLayout::setDesignView(bool enabled) {
+  if (m_designView != enabled) {
+    m_designView = enabled;
+    refreshDeveloperWidgets();
+  }
+}
+
+void JsonLayout::refreshDeveloperWidgets() {
+  if (!m_developerWidgets) {
+    return;
+  }
+
+  std::vector<Widget*> pending;
+  const auto clearInput = [this, &pending](Widget* root) {
+    pending.push_back(root);
+    while (!pending.empty()) {
+      auto* item = pending.back();
+      pending.pop_back();
+      if (m_pressed == item) {
+        m_pressed = nullptr;
+      }
+
+      item->setPressed(false);
+      item->setHovered(false);
+      item->setFocused(false);
+      for (const auto& child : item->children()) {
+        if (auto* control = dynamic_cast<Widget*>(child.get())) {
+          pending.push_back(control);
+        }
+      }
+    }
+  };
+
+  const bool hidden = !m_designView && !Application::developerMode();
+  const std::weak_ptr<DeveloperWidgets> active = m_developerWidgets;
+  for (auto* widget : m_developerWidgets->widgets) {
+    if (widget == nullptr) {
+      continue;
+    }
+
+    const auto* owner = widget->parentWidget();
+    while (owner != nullptr && owner != this) {
+      owner = owner->parentWidget();
+    }
+
+    if (owner == nullptr) {
+      continue;
+    }
+
+    if (hidden) {
+      clearInput(widget);
+    }
+
+    widget->setDeveloperHidden(hidden);
+    // Visibility handlers may replace this form or change modes again.
+    if (active.expired() || hidden != (!m_designView && !Application::developerMode())) {
+      return;
+    }
+  }
+
+  if (std::ranges::find(m_developerWidgets->widgets, nullptr) == m_developerWidgets->widgets.end()) {
+    updateGeometry();
+    setGeometry(geometry());
+  }
+}
+
 bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader) {
   LayoutDefinition definition;
   return parseLayout(json, definition, diagnostics, sourceHeader) && load(definition, diagnostics);
@@ -762,6 +841,37 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
   m_root = root;
   adoptChild(staging.takeChild(root));
   m_controls = std::move(builder.controls);
+  m_developerWidgets.reset();
+  if (!builder.developerWidgets.empty()) {
+    m_developerWidgets = std::make_shared<DeveloperWidgets>();
+    auto& widgets = m_developerWidgets->widgets;
+    widgets = std::move(builder.developerWidgets);
+    const std::weak_ptr<DeveloperWidgets> active = m_developerWidgets;
+    root->destroyed.connect([active, this](Object*) {
+      if (!active.expired()) {
+        m_root = nullptr;
+        m_pressed = nullptr;
+        m_developerWidgets.reset();
+      }
+    });
+
+    for (size_t index = 0; index < widgets.size(); ++index) {
+      auto* item = widgets.at(index);
+      item->m_developerHidden = !m_designView && !Application::developerMode();
+      item->destroyed.connect([active, index](Object*) {
+        if (const auto group = active.lock()) {
+          group->widgets.at(index) = nullptr;
+        }
+      });
+    }
+
+    m_developerWidgets->changed = Application::developerModeChanged().connectScoped([active, this](bool) {
+      if (!active.expired()) {
+        refreshDeveloperWidgets();
+      }
+    });
+  }
+
   for (auto& [widget, name] : builder.actions) {
     auto& control = m_controls.at(widget);
     if (name.empty()) {
@@ -935,11 +1045,11 @@ void JsonLayout::setGeometry(const Rect& rect) {
 }
 
 Size JsonLayout::sizeHint() const {
-  return m_root ? m_root->sizeHint() : Widget::sizeHint();
+  return m_root != nullptr && m_root->isVisible() ? m_root->sizeHint() : Widget::sizeHint();
 }
 
 Size JsonLayout::minimumSizeHint() const {
-  return m_root ? m_root->minimumSizeHint() : Widget::minimumSizeHint();
+  return m_root != nullptr && m_root->isVisible() ? m_root->minimumSizeHint() : Widget::minimumSizeHint();
 }
 
 void JsonLayout::render(render::Renderer& renderer, const Theme& theme) {

@@ -4,6 +4,7 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/WidgetFactory.hpp"
 
+#include <memory>
 #include <optional>
 
 namespace glacier {
@@ -80,6 +81,11 @@ public:
   }
 
 private:
+  friend class LayoutEditor;
+  struct DeveloperWidgets;
+  void setDesignView(bool enabled);
+  void refreshDeveloperWidgets();
+
   struct PendingAction {
     JsonLayoutEvent event;
     std::string_view signal;
@@ -95,6 +101,8 @@ private:
   Widget* m_root = nullptr;
   Widget* m_pressed = nullptr;
   std::vector<Connection> m_connections;
+  std::shared_ptr<DeveloperWidgets> m_developerWidgets;
+  bool m_designView{};
   std::vector<PendingAction>* m_pending = nullptr;
 };
 

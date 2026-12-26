@@ -1051,6 +1051,7 @@ bool LayoutEditor::designMode() const noexcept {
 
 void LayoutEditor::setMode(Mode mode) {
   m_mode = mode;
+  m_preview->setDesignView(designMode());
   m_design->setChecked(designMode());
   m_design->setText(designMode() ? tr("Preview") : tr("Design"));
   m_connect->setChecked(mode == Mode::Connections);

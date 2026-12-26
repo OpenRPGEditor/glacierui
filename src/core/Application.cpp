@@ -1,5 +1,6 @@
 #include "glacier/core/Application.hpp"
 #include "glacier/core/SettingsManager.hpp"
+#include "glacier/core/Signal.hpp"
 #include "glacier/core/Translation.hpp"
 #include <cstdlib>
 #if GLACIER_WITH_SDL3
@@ -8,6 +9,20 @@
 #endif
 
 namespace glacier {
+Signal<bool>& Application::developerModeChanged() {
+  static Signal<bool> changed;
+  return changed;
+}
+
+void Application::setDeveloperMode(bool enabled) {
+  if (sDeveloperMode == enabled) {
+    return;
+  }
+
+  sDeveloperMode = enabled;
+  developerModeChanged().emit(enabled);
+}
+
 namespace {
 std::string preferredLocale() {
 #if GLACIER_WITH_SDL3

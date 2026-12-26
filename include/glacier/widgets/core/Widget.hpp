@@ -46,7 +46,7 @@ public:
   }
 
   [[nodiscard]] virtual bool isVisible() const noexcept {
-    return m_visible;
+    return m_visible && !m_developerHidden;
   }
 
   [[nodiscard]] std::string_view toolTip() const noexcept {
@@ -254,6 +254,10 @@ protected:
   virtual void paintFocus(render::Renderer& renderer, const Theme& theme);
 
 private:
+  friend class JsonLayout;
+  void setDeveloperHidden(bool hidden);
+
+  bool m_developerHidden{};
   StyleSheet m_styleSheet;
   Transition<ControlStyle> m_transition;
   int m_tabIndex = -1;
