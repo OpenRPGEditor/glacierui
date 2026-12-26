@@ -98,6 +98,17 @@ int main() {
     CHECK(!renderer.drawList().vertices.empty());
     compare(renderer, text, cell, {-320.5f, 14});
     compare(renderer, text, cell, origin);
+
+    // A property tree and its focused editor share a run. Selection
+    // redraws the editor under changing subclips near the end of the text.
+    const glacier::Vec2 tail{.x = cell.right() - renderer.measureText(text).width, .y = 14};
+    for (const float inset : {8.5F, 50.F, 12.F, 0.F}) {
+      compare(renderer, text, cell, origin);
+      compare(renderer, text, cell, tail);
+      compare(renderer, text, {.x = cell.x + inset, .y = 13, .width = cell.width - inset, .height = 23}, tail);
+      compare(renderer, text, {.x = cell.x - 24, .y = cell.y, .width = cell.width + 24, .height = cell.height}, tail);
+    }
+
     for (const float change : {0.25F, 37.5F, 79.F, 144.75F}) {
       const glacier::Rect resized{change, 10, 160.F - change, 32};
       compare(renderer, text, resized, {-512.F - change, 14.25F});
