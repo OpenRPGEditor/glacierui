@@ -1,7 +1,9 @@
 #include "glacier/widgets/display/ProgressBar.hpp"
+#include "glacier/core/Font.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
-#include <cmath>
 #include <string>
 
 namespace glacier {
@@ -43,16 +45,41 @@ void ProgressBar::paint(render::Renderer& renderer, const Theme& theme) {
   const float pct = m_fill.sample(progress(), renderer.frameTime(), renderer.transitionMs());
   const std::string text = std::to_string(static_cast<int>(util::round(pct * 100.f))) + "%";
   const auto& palette = theme.palette;
+  if (inner.width <= 0 || inner.height <= 0) {
+    return;
+  }
+
+  // Digits and the percent sign sit above the baseline. Reserve the
+  // ascent, without shrinking them to make room for unused descenders.
+  const auto& fonts = FontManager::current();
+  auto font = fonts.defaultFont();
+  auto size = renderer.measureText(text);
+  auto ascent = fonts.metrics(font).ascent;
+  const auto available = util::rectInset(inner, Margins::uniform(renderer.pixelSize()));
+  while (size.width > 0 && ascent > 0 && font.pointSize > 1.F && (size.width > available.width || ascent > available.height)) {
+    const auto factor = util::min(available.width / size.width, available.height / ascent);
+    font.pointSize = util::max(1.F, util::floor(font.pointSize * factor));
+    size = renderer.measureText(text, font);
+    ascent = fonts.metrics(font).ascent;
+  }
+
+  const auto center = util::rectCenter(inner);
+  const Vec2 position{.x = center.x - (size.width * 0.5F), .y = center.y - (size.height * 0.5F)};
+  const auto label = [&](Color color) {
+    if (size.width <= inner.width && ascent <= inner.height) {
+      renderer.drawText(position, text, color, font);
+    }
+  };
+
   renderer.pushClipRect(inner);
-  const auto position = util::centerTextInRect(inner, renderer.measureText(text));
-  renderer.drawText(position, text, render::Renderer::ensureReadableText(palette.textPrimary, palette.surface));
+  label(render::Renderer::ensureReadableText(palette.textPrimary, palette.surface));
 
   // The same clip cuts the fill and its label, including partial glyphs.
   const float width = util::round(inner.width * pct);
   if (width > 0.f) {
     renderer.pushClipRect({inner.x, inner.y, width, inner.height});
     renderer.drawRectFilled({inner.x, inner.y, width, inner.height}, palette.accent, util::max(0.f, theme.metrics.cornerRadius - 1.f));
-    renderer.drawText(position, text, render::Renderer::ensureReadableText(palette.accentText, palette.accent));
+    label(render::Renderer::ensureReadableText(palette.accentText, palette.accent));
     renderer.popClipRect();
   }
 
