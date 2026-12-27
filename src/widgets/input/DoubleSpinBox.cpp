@@ -1,8 +1,8 @@
 #include "glacier/widgets/input/DoubleSpinBox.hpp"
-#include "../core/ControlArrows.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "SpinEditPriv.hpp"
 #include "SpinWheel.hpp"
+#include "widgets/core/ControlArrows.hpp"
 
 #include <iomanip>
 #include <sstream>
@@ -15,6 +15,10 @@ DoubleSpinBox::DoubleSpinBox(double minVal, double maxVal, double value, Widget*
 , m_max(util::max(minVal, maxVal))
 , m_value(util::clamp(value, minVal, util::max(minVal, maxVal))) {
   setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
+}
+
+bool DoubleSpinBox::hasPendingChange() const noexcept {
+  return m_edit && isEnabled() && isVisible() && detail::spinValue(*this, *m_edit) != m_value;
 }
 
 void DoubleSpinBox::setValue(double value) {

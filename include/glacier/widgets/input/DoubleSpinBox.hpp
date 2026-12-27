@@ -18,6 +18,9 @@ public:
     return m_value;
   }
 
+  // True when committing the current text would change value().
+  [[nodiscard]] bool hasPendingChange() const noexcept;
+
   void setValue(double value);
   void setRange(double minVal, double maxVal);
 
