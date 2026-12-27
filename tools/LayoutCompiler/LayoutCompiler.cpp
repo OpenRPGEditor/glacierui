@@ -19,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 bool guic::validSymbol(std::string_view name) {
   constexpr std::string_view keywords =
@@ -73,25 +74,44 @@ std::string literal(bool value) {
   return value ? "true" : "false";
 }
 
-void writeNode(std::ostream& output, const glacier::LayoutNode& node, const std::string& indent) {
-  output << "{\n";
-  const auto field = [&](std::string_view name, const auto& value) {
-    output << indent << "  ." << name << " = " << literal(value) << ",\n";
+// Build each child in its final slot. Nested initializer lists copy whole
+// subtrees and force tools to traverse deeply nested aggregate expressions.
+void writeTree(std::ostream& output, const glacier::LayoutNode& root) {
+  struct Entry {
+    const glacier::LayoutNode* node;
+    std::string access;
   };
 
-  glacier::layout_detail::visitFields(node, field);
-  if (!node.children.empty()) {
-    output << indent << "  .children = {\n";
-    for (const auto& child : node.children) {
-      output << indent << "    ";
-      writeNode(output, child, indent + "    ");
-      output << ",\n";
+  std::vector<Entry> nodes{{.node = &root, .access = {}}};
+  output << "[] {\n    ::glacier::LayoutNode root{};\n";
+  for (std::size_t index = 0; index < nodes.size(); ++index) {
+    const auto& node = *nodes.at(index).node;
+    const auto name = index == 0 ? "root" : std::format("node{}", index);
+    bool declared = index == 0;
+    const auto declare = [&] {
+      if (!declared) {
+        output << "    auto& " << name << " = " << nodes.at(index).access << ";\n";
+        declared = true;
+      }
+    };
+
+    glacier::layout_detail::visitFields(node, [&](std::string_view field, const auto& value) {
+      declare();
+      output << "    " << name << '.' << field << " = " << literal(value) << ";\n";
+    });
+
+    if (node.children.empty()) {
+      continue;
     }
 
-    output << indent << "  },\n";
+    declare();
+    output << "    " << name << ".children.resize(" << node.children.size() << ");\n";
+    for (std::size_t child = 0; child < node.children.size(); ++child) {
+      nodes.push_back({.node = &node.children.at(child), .access = std::format("{}.children.at({})", name, child)});
+    }
   }
 
-  output << indent << '}';
+  output << "    return root;\n  }()";
 }
 
 constexpr std::string_view CPP_HEADER =
@@ -105,7 +125,7 @@ void writeCppDefinition(std::ostream& output, const glacier::LayoutDefinition& l
   }
 
   output << "const ::glacier::LayoutDefinition " << symbol << "{\n  .root = ";
-  writeNode(output, layout.root, "  ");
+  writeTree(output, layout.root);
   output << ",\n";
   if (!layout.connections.empty()) {
     output << "  .connections = {\n";
