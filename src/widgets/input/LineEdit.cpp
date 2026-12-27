@@ -1,8 +1,43 @@
 #include "glacier/widgets/input/LineEdit.hpp"
+#include "glacier/core/UndoStack.hpp"
 #include "glacier/util/Utilities.hpp"
-#include "TextSelection.hpp"
+#include "widgets/input/TextSelection.hpp"
+#include <cstddef>
+#include <memory>
+#include <string_view>
+#include <utility>
 
 namespace glacier {
+
+class LineEdit::Change final : public UndoCommand {
+public:
+  Change(LineEdit& field, size_t start, size_t anchor, std::string_view text)
+  : m_field(&field)
+  , m_start(start)
+  , m_cursor(field.m_cursor)
+  , m_anchor(anchor)
+  , m_before(field.selectedText())
+  , m_after(text) {}
+
+  void undo() override {
+    m_field->m_text.replace(m_start, m_after.size(), m_before);
+    m_field->m_cursor = m_cursor;
+    m_field->m_anchor = m_anchor;
+  }
+
+  void redo() override {
+    m_field->m_text.replace(m_start, m_before.size(), m_after);
+    m_field->m_cursor = m_field->m_anchor = m_start + m_after.size();
+  }
+
+private:
+  LineEdit* m_field;
+  size_t m_start;
+  size_t m_cursor;
+  size_t m_anchor;
+  std::string m_before;
+  std::string m_after;
+};
 
 LineEdit::LineEdit(std::string text, Widget* parent)
 : Widget(parent)
@@ -12,12 +47,45 @@ LineEdit::LineEdit(std::string text, Widget* parent)
   setSizePolicy(policy);
 }
 
+LineEdit::~LineEdit() = default;
+
+bool LineEdit::canUndo() const noexcept {
+  return !m_readOnly && m_history && m_history->canUndo();
+}
+
+bool LineEdit::canRedo() const noexcept {
+  return !m_readOnly && m_history && m_history->canRedo();
+}
+
+void LineEdit::undo() {
+  if (canUndo()) {
+    m_history->undo();
+    changed();
+  }
+}
+
+void LineEdit::redo() {
+  if (canRedo()) {
+    m_history->redo();
+    changed();
+  }
+}
+
+void LineEdit::clearHistory() {
+  m_history.reset();
+}
+
+void LineEdit::changed() {
+  updateGeometry();
+  textChanged.emit(m_text);
+}
+
 void LineEdit::setText(std::string text) {
   if (m_text != text) {
     m_text = std::move(text);
     m_cursor = m_anchor = m_text.size();
-    textChanged.emit(m_text);
-    updateGeometry();
+    clearHistory();
+    changed();
   }
 }
 
@@ -25,7 +93,7 @@ std::string_view LineEdit::selectedText() const noexcept {
   return detail::selectedText(m_text, m_cursor, m_anchor);
 }
 
-void LineEdit::replaceSelection(std::string_view text) {
+void LineEdit::replaceSelection(std::string_view text, size_t previousAnchor) {
   const size_t start = util::min(m_cursor, m_anchor);
   const auto selection = selectedText();
   if (selection == text) {
@@ -33,10 +101,12 @@ void LineEdit::replaceSelection(std::string_view text) {
     return;
   }
 
-  m_text.replace(start, selection.size(), text);
-  m_cursor = m_anchor = start + text.size();
-  textChanged.emit(m_text);
-  updateGeometry();
+  if (!m_history) {
+    m_history = std::make_unique<UndoStack>();
+  }
+
+  m_history->push(std::make_unique<Change>(*this, start, previousAnchor, text));
+  changed();
 }
 
 bool LineEdit::handleEvent(const render::InputEvent& event) {
@@ -70,9 +140,21 @@ bool LineEdit::handleEvent(const render::InputEvent& event) {
     return true;
   }
 
+  if (event.type == KeyUndo) {
+    undo();
+    return !m_readOnly;
+  }
+
+  if (event.type == KeyRedo) {
+    redo();
+    return !m_readOnly;
+  }
+
+  // Delete and Backspace temporarily select a code point before replacement.
+  const size_t previousAnchor = m_anchor;
   return detail::editText(event, m_text, m_cursor, m_anchor, m_readOnly, [&](std::string_view text) {
     if (text.find_first_of("\r\n") == text.npos) {
-      replaceSelection(text);
+      replaceSelection(text, previousAnchor);
       return;
     }
 
@@ -86,7 +168,7 @@ bool LineEdit::handleEvent(const render::InputEvent& event) {
       line += text[i] == '\r' || text[i] == '\n' ? ' ' : text[i];
     }
 
-    replaceSelection(line);
+    replaceSelection(line, previousAnchor);
   });
 }
 
