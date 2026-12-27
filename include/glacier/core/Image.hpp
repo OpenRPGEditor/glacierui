@@ -1,6 +1,7 @@
 #pragma once
 
 #include "glacier/render/RenderTypes.hpp"
+#include <utility>
 
 #include <memory>
 #include <optional>
@@ -60,6 +61,21 @@ public:
     return copy;
   }
 
+  [[nodiscard]] const std::shared_ptr<const render::ImageEffect>& effect() const noexcept {
+    return m_effect;
+  }
+
+  [[nodiscard]] const render::EffectParameters& effectParameters() const noexcept {
+    return m_parameters;
+  }
+
+  [[nodiscard]] Image withEffect(std::shared_ptr<const render::ImageEffect> effect, render::EffectParameters parameters = {}) const noexcept {
+    Image copy = *this;
+    copy.m_effect = std::move(effect);
+    copy.m_parameters = copy.m_effect ? parameters : render::EffectParameters{};
+    return copy;
+  }
+
   [[nodiscard]] Size fittedSize(Size box) const noexcept;
   [[nodiscard]] bool operator==(const Image&) const noexcept = default;
 
@@ -67,6 +83,8 @@ private:
   friend class render::Renderer;
   struct VectorData;
   std::shared_ptr<VectorData> m_svg;
+  std::shared_ptr<const render::ImageEffect> m_effect;
+  render::EffectParameters m_parameters{};
   render::TextureFilter m_filter = render::TextureFilter::Linear;
   unsigned m_width = 0;
   unsigned m_height = 0;

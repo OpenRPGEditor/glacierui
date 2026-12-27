@@ -1,11 +1,17 @@
 #pragma once
 
-#include "../Graphics.hpp"
-#include "ShaderCache.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/render/ShaderCompiler.hpp"
+#include "render/backends/Graphics.hpp"
 #include "ShaderCompiler.hpp"
-#include <array>
-#include <d3dcompiler.h>
+#include <cstdint>
 #include <dxgi1_4.h>
+#include <format>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 #include <windows.h>
 #include <wrl/client.h>
 
@@ -13,43 +19,27 @@ namespace glacier::render {
 using Microsoft::WRL::ComPtr;
 
 struct DirectX : Graphics {
+  static std::string failure(HRESULT result, std::string_view operation) {
+    return std::format("DirectX {} failed (HRESULT 0x{:08X})", operation, static_cast<unsigned>(result));
+  }
+
   bool check(HRESULT result, std::string_view operation) {
     if (SUCCEEDED(result)) {
       return true;
     }
 
-    error = std::format("DirectX {} failed (HRESULT 0x{:08X})", operation, static_cast<unsigned>(result));
+    error = failure(result, operation);
     return false;
   }
 
-  ComPtr<ID3DBlob> compile(ShaderStageKind stage, const char* profile) {
-    const auto shader = compileShader(stage, ShaderTarget::DirectX);
-    if (!shader.error.empty()) {
-      error = shader.error;
+  std::vector<uint8_t> compile(ShaderStage stage, BackendType backend) {
+    auto shader = compileShader(uiShaderSource(stage), backend);
+    if (!shader) {
+      error = std::move(shader.error);
       return {};
     }
 
-    const auto* source = shader.source.c_str();
-    ComPtr<ID3DBlob> blob;
-    ComPtr<ID3DBlob> errors;
-    ShaderCache cache(profile, source);
-    auto bytes = cache.load();
-    if (!bytes.empty() && SUCCEEDED(D3DCreateBlob(bytes.size(), &blob))) {
-      memcpy(blob->GetBufferPointer(), bytes.data(), bytes.size());
-      return blob;
-    }
-
-    auto hr = D3DCompile(source, strlen(source), nullptr, nullptr, nullptr, "main", profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, &errors);
-    if (!check(hr, "D3DCompile")) {
-      if (errors) {
-        error += std::format(": {}", static_cast<const char*>(errors->GetBufferPointer()));
-      }
-
-      return {};
-    }
-
-    cache.store({static_cast<const uint8_t*>(blob->GetBufferPointer()), blob->GetBufferSize()});
-    return blob;
+    return std::move(shader.bytecode);
   }
 
   ComPtr<IDXGISwapChain3> chain;

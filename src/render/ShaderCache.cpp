@@ -1,20 +1,29 @@
 #include "ShaderCache.hpp"
 #include "glacier/core/SettingsManager.hpp"
+#include <array>
+#include <bit>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <mutex>
-#include <utility>
+#include <span>
 
 namespace glacier::render {
 namespace {
-std::mutex cacheMutex;
-constexpr std::size_t MAX_CACHE_SIZE = 64UZ * 1024 * 1024;
+namespace fs = std::filesystem;
 
-uint64_t checksum(std::span<const uint8_t> bytes, uint64_t hash = 14695981039346656037ull) {
-  for (auto byte : bytes) {
-    hash = (hash ^ byte) * 1099511628211ull;
+std::mutex cacheMutex;
+constexpr std::size_t MAX_SIZE = 64UZ * 1024UZ * 1024UZ;
+constexpr std::streamoff HEADER_SIZE = sizeof(uint64_t);
+
+uint64_t checksum(std::span<const std::byte> bytes, uint64_t hash = 14695981039346656037ULL) {
+  for (const auto byte : bytes) {
+    hash = (hash ^ std::to_integer<uint8_t>(byte)) * 1099511628211ULL;
   }
 
   return hash;
@@ -22,14 +31,20 @@ uint64_t checksum(std::span<const uint8_t> bytes, uint64_t hash = 14695981039346
 } // namespace
 
 ShaderCache::ShaderCache(std::string_view backend, std::string_view identity, std::span<const unsigned> vertex, std::span<const unsigned> fragment) {
-  auto key = checksum({reinterpret_cast<const uint8_t*>(identity.data()), identity.size()});
-  for (auto data : {vertex, fragment}) {
-    key = checksum({reinterpret_cast<const uint8_t*>(data.data()), data.size_bytes()}, key);
+  const auto header = std::format("v2/{}/{}/{}/{}/", backend, identity.size(), vertex.size(), fragment.size());
+  m_key = checksum(std::as_bytes(std::span(header)));
+  m_key = checksum(std::as_bytes(std::span(identity)), m_key);
+
+  for (const auto data : {vertex, fragment}) {
+    m_key = checksum(std::as_bytes(data), m_key);
   }
 
-  auto root = SettingsManager().configDirectory();
+  // Set the cache override before starting rendering threads.
+  // NOLINTNEXTLINE(concurrency-mt-unsafe)
+  const auto* directory = std::getenv("GLACIER_SHADER_CACHE_DIR");
+  const auto root = directory != nullptr ? fs::path(directory) : SettingsManager().configDirectory() / "shader-cache";
   if (root.is_absolute()) {
-    m_file = root / "shader-cache" / (std::string(backend) + "-" + std::to_string(key) + ".bin");
+    m_file = root / std::format("{}-{}.bin", backend, m_key);
   }
 }
 
@@ -41,14 +56,16 @@ std::vector<uint8_t> ShaderCache::load() const {
   std::lock_guard lock(cacheMutex);
   std::ifstream file(m_file, std::ios::binary | std::ios::ate);
   const std::streamoff size = file.tellg();
-  if (size <= 8 || std::cmp_greater(size, MAX_CACHE_SIZE + 8)) {
+  if (size <= HEADER_SIZE || size > static_cast<std::streamoff>(MAX_SIZE) + HEADER_SIZE) {
     return {};
   }
 
   file.seekg(0);
-  uint64_t expected;
-  std::vector<uint8_t> bytes(size_t(size) - 8);
-  if (!file.read(reinterpret_cast<char*>(&expected), 8) || !file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) || checksum(bytes) != expected) {
+  std::array<char, HEADER_SIZE> header{};
+  std::vector<uint8_t> bytes(static_cast<std::size_t>(size - HEADER_SIZE));
+  void* destination = bytes.data();
+  if (!file.read(header.data(), HEADER_SIZE) || !file.read(static_cast<char*>(destination), static_cast<std::streamsize>(bytes.size())) ||
+      checksum(std::as_bytes(std::span(bytes)), m_key) != std::bit_cast<uint64_t>(header)) {
     return {};
   }
 
@@ -56,13 +73,13 @@ std::vector<uint8_t> ShaderCache::load() const {
 }
 
 void ShaderCache::store(std::span<const uint8_t> data) const {
-  if (m_file.empty() || data.empty() || data.size() > MAX_CACHE_SIZE) {
+  if (m_file.empty() || data.empty() || data.size() > MAX_SIZE) {
     return;
   }
 
   std::lock_guard lock(cacheMutex);
   std::error_code ec;
-  std::filesystem::create_directories(m_file.parent_path(), ec);
+  fs::create_directories(m_file.parent_path(), ec);
   if (ec) {
     return;
   }
@@ -74,16 +91,18 @@ void ShaderCache::store(std::span<const uint8_t> data) const {
     return;
   }
 
-  auto hash = checksum(data);
-  file.write(reinterpret_cast<const char*>(&hash), 8);
-  file.write(reinterpret_cast<const char*>(data.data()), data.size());
+  const auto hash = checksum(std::as_bytes(data), m_key);
+  const auto header = std::bit_cast<std::array<char, HEADER_SIZE>>(hash);
+  const void* source = data.data();
+  file.write(header.data(), HEADER_SIZE);
+  file.write(static_cast<const char*>(source), static_cast<std::streamsize>(data.size()));
   file.close();
   if (file) {
-    std::filesystem::rename(tmp, m_file, ec);
+    fs::rename(tmp, m_file, ec);
   }
 
   if (!file || ec) {
-    std::filesystem::remove(tmp, ec);
+    fs::remove(tmp, ec);
   }
 }
 } // namespace glacier::render

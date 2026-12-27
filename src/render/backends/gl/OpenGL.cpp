@@ -1,20 +1,207 @@
+#include "glacier/render/ImageEffect.hpp"
 #include "glacier/render/platform/DisplayMetrics.hpp"
 #include "render/backends/Graphics.hpp"
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <epoxy/gl.h>
 #include <epoxy/gl_generated.h>
 #include <format>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace glacier::render {
 namespace {
+constexpr std::size_t LOG_CAPACITY = 1024;
+constexpr GLint MAX_BINARY_SIZE = 64 * 1024 * 1024;
+
+std::string driverString(GLenum name) {
+  const auto* text = glGetString(name);
+  if (text == nullptr) {
+    return {};
+  }
+
+  std::string value;
+  while (*text != 0) {
+    value.push_back(static_cast<char>(*text));
+    ++text;
+  }
+
+  return value;
+}
+
+void reportProgram(const std::string& renderer, const char* source) {
+  const auto line = std::format("GlacierUI GL {} ({})\n", renderer, source);
+  static_cast<void>(std::fputs(line.c_str(), stderr));
+}
+
+bool attach(GLuint program, GLenum type, const CompiledShader& input, bool specialize, std::string& error) {
+  const auto shader = glCreateShader(type);
+  if (shader == 0) {
+    error = "OpenGL shader allocation failed";
+    return false;
+  }
+
+  if (specialize) {
+    glShaderBinary(1, &shader, GL_SHADER_BINARY_FORMAT_SPIR_V, input.spirv.data(), static_cast<GLsizei>(input.spirv.size() * sizeof(unsigned)));
+    if (epoxy_gl_version() >= 46) {
+      glSpecializeShader(shader, "main", 0, nullptr, nullptr);
+    } else {
+      glSpecializeShaderARB(shader, "main", 0, nullptr, nullptr);
+    }
+  } else {
+    const auto* text = input.source.c_str();
+    glShaderSource(shader, 1, &text, nullptr);
+    glCompileShader(shader);
+  }
+
+  GLint compiled{};
+  glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+  if (compiled != 0) {
+    glAttachShader(program, shader);
+  } else {
+    std::array<char, LOG_CAPACITY> log{};
+    glGetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
+    error = std::format("OpenGL shader compilation failed: {}", log.data());
+  }
+
+  glDeleteShader(shader);
+  return compiled != 0;
+}
+
+bool linked(GLuint program) {
+  GLint status{};
+  glGetProgramiv(program, GL_LINK_STATUS, &status);
+  return status != 0;
+}
+
+GLuint restoreProgram(const ShaderCache& cache) {
+  const auto bytes = cache.load();
+  if (bytes.size() <= sizeof(GLenum)) {
+    return 0;
+  }
+
+  const auto program = glCreateProgram();
+  if (program == 0) {
+    return 0;
+  }
+
+  GLenum format{};
+  std::memcpy(&format, bytes.data(), sizeof(format));
+  glProgramBinary(program, format, bytes.data() + sizeof(format), static_cast<GLsizei>(bytes.size() - sizeof(format)));
+  if (linked(program)) {
+    return program;
+  }
+
+  // Invalid or obsolete binaries are ordinary cache misses.
+  glDeleteProgram(program);
+  glGetError();
+  return 0;
+}
+
+void storeProgram(GLuint program, const ShaderCache& cache) {
+  GLint size{};
+  glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &size);
+  if (size <= 0 || size > MAX_BINARY_SIZE) {
+    return;
+  }
+
+  GLenum format{};
+  GLsizei written{};
+  std::vector<uint8_t> bytes(sizeof(format) + size);
+  glGetProgramBinary(program, size, &written, &format, bytes.data() + sizeof(format));
+  if (written <= 0 || written > size) {
+    glGetError();
+    return;
+  }
+
+  std::memcpy(bytes.data(), &format, sizeof(format));
+  bytes.resize(sizeof(format) + written);
+  cache.store(bytes);
+}
+
+GLuint linkProgram(const CompiledShader& vertex, const CompiledShader& fragment, std::string& error) {
+  const auto vendor = driverString(GL_VENDOR);
+  const auto renderer = driverString(GL_RENDERER);
+  const auto version = driverString(GL_VERSION);
+  if (vendor.empty() || renderer.empty() || version.empty()) {
+    error = "OpenGL driver information unavailable";
+    return 0;
+  }
+
+  const auto identity = std::format("v2/{}/{}/{}/{}/{}{}", vendor, renderer, version, vertex.source.size(), vertex.source, fragment.source);
+  const bool spirv = (epoxy_gl_version() >= 46 || epoxy_has_gl_extension("GL_ARB_gl_spirv")) &&
+                     std::getenv("GLACIER_FORCE_GLSL") == nullptr; // NOLINT(concurrency-mt-unsafe) Startup setting, unchanged while rendering.
+  GLint formats{};
+  glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
+  for (const bool specialize : {true, false}) {
+    if (specialize && !spirv) {
+      continue;
+    }
+
+    error.clear();
+    // SPIR-V stages are already cached. Asking for GL_PROGRAM_BINARY_LENGTH
+    // on a specialized program crashes some Mesa drivers during serialization.
+    std::optional<ShaderCache> cache;
+    if (!specialize && formats > 0) {
+      cache.emplace("gl-glsl", identity, vertex.spirv, fragment.spirv);
+      if (const auto program = restoreProgram(*cache); program != 0) {
+        reportProgram(renderer, "GLSL cache");
+        return program;
+      }
+    }
+
+    const auto program = glCreateProgram();
+    if (program == 0) {
+      error = "OpenGL program allocation failed";
+      return 0;
+    }
+
+    if (cache) {
+      glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+    }
+
+    if (attach(program, GL_VERTEX_SHADER, vertex, specialize, error) && attach(program, GL_FRAGMENT_SHADER, fragment, specialize, error)) {
+      glLinkProgram(program);
+      if (linked(program)) {
+        if (cache) {
+          storeProgram(program, *cache);
+        }
+
+        reportProgram(renderer, specialize ? "SPIR-V" : "GLSL");
+        return program;
+      }
+
+      std::array<char, LOG_CAPACITY> log{};
+      glGetProgramInfoLog(program, static_cast<GLsizei>(log.size()), nullptr, log.data());
+      error = std::format("OpenGL shader link failed: {}", log.data());
+    }
+
+    glDeleteProgram(program);
+    if (specialize) {
+      // The driver advertised SPIR-V but rejected this program. Retry its GLSL.
+      glGetError();
+    }
+  }
+
+  return 0;
+}
+
 class OpenGL final : public Graphics {
   Surface& window;
   GLuint program = 0;
+  CompiledShader m_vertex;
+  std::map<std::weak_ptr<const ImageEffect>, GLuint, std::owner_less<>> m_effects;
   GLuint vao = 0;
   GLuint buffers[4]{};
   GLuint m_framebuffer{};
@@ -57,6 +244,24 @@ class OpenGL final : public Graphics {
     return true;
   }
 
+  GLuint programFor(const std::shared_ptr<const ImageEffect>& effect) {
+    if (!effect) {
+      return program;
+    }
+
+    const auto [entry, inserted] = m_effects.try_emplace(effect, 0);
+    if (inserted) {
+      std::string failure;
+      const CompiledShader fragment{.source = effect->source(), .spirv = effect->binary().spirv, .error = {}};
+      entry->second = linkProgram(m_vertex, fragment, failure);
+      if (entry->second == 0) {
+        effect->setError(std::move(failure));
+      }
+    }
+
+    return entry->second != 0 ? entry->second : program;
+  }
+
   bool activate() {
     if (window.current()) {
       return true;
@@ -66,20 +271,6 @@ class OpenGL final : public Graphics {
     return false;
   }
 
-  void attach(GLenum type, const char* source, std::span<const unsigned> binary, bool specialize) {
-    auto shader = glCreateShader(type);
-    if (specialize) {
-      glShaderBinary(1, &shader, GL_SHADER_BINARY_FORMAT_SPIR_V, binary.data(), binary.size_bytes());
-      glSpecializeShaderARB(shader, "main", 0, nullptr, nullptr);
-    } else {
-      glShaderSource(shader, 1, &source, nullptr);
-      glCompileShader(shader);
-    }
-
-    glAttachShader(program, shader);
-    glDeleteShader(shader);
-  }
-
 public:
   explicit OpenGL(Surface& s)
   : window(s) {
@@ -87,82 +278,16 @@ public:
       return;
     }
 
-    bool specialize = epoxy_has_gl_extension("GL_ARB_gl_spirv") && !std::getenv("GLACIER_FORCE_GLSL");
-    auto* renderer = glGetString(GL_RENDERER);
-    auto* version = glGetString(GL_VERSION);
-    if (!renderer || !version) {
-      error = "OpenGL driver information unavailable";
-      return;
-    }
-
-    std::string identity(reinterpret_cast<const char*>(renderer));
-    identity += reinterpret_cast<const char*>(version);
-    const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::OpenGL);
+    m_vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::OpenGL);
     const auto fragment = compileShader(ShaderStageKind::Fragment, ShaderTarget::OpenGL);
-    if (!vertex.error.empty() || !fragment.error.empty()) {
-      error = vertex.error.empty() ? fragment.error : vertex.error;
+    if (!m_vertex.error.empty() || !fragment.error.empty()) {
+      error = m_vertex.error.empty() ? fragment.error : m_vertex.error;
       return;
     }
 
-    if (specialize) {
-      program = glCreateProgram();
-      attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, true);
-      attach(GL_FRAGMENT_SHADER, fragment.source.c_str(), fragment.spirv, true);
-      glLinkProgram(program);
-      GLint ok;
-      glGetProgramiv(program, GL_LINK_STATUS, &ok);
-      if (!ok) {
-        glDeleteProgram(program);
-        specialize = false;
-      } else {
-        fprintf(stderr, "GlacierUI GL %s (SPIR-V%s)\n", glGetString(GL_RENDERER), vertex.cached && fragment.cached ? " cache" : "");
-      }
-    }
-
-    if (!specialize) {
-      ShaderCache fallback("gl-glsl", identity + vertex.source + fragment.source, vertex.spirv, fragment.spirv);
-      auto bytes = fallback.load();
-      GLint linked = 0;
-      if (bytes.size() > 4) {
-        GLenum format;
-        memcpy(&format, bytes.data(), 4);
-        program = glCreateProgram();
-        glProgramBinary(program, format, bytes.data() + 4, GLsizei(bytes.size() - 4));
-        glGetProgramiv(program, GL_LINK_STATUS, &linked);
-        if (!linked) {
-          glDeleteProgram(program);
-        }
-      }
-
-      while (!linked) {
-        program = glCreateProgram();
-        glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
-        attach(GL_VERTEX_SHADER, vertex.source.c_str(), vertex.spirv, specialize);
-        attach(GL_FRAGMENT_SHADER, fragment.source.c_str(), fragment.spirv, specialize);
-        glLinkProgram(program);
-        GLint ok;
-        glGetProgramiv(program, GL_LINK_STATUS, &ok);
-        if (ok) {
-          GLint length;
-          glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &length);
-          if (length > 0) {
-            bytes.resize(length + 4);
-            GLenum format;
-            glGetProgramBinary(program, length, &length, &format, bytes.data() + 4);
-            memcpy(bytes.data(), &format, 4);
-            fallback.store(bytes);
-          }
-
-          break;
-        }
-
-        char log[1024]{};
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        error = std::format("OpenGL UI shader link failed: {}", log);
-        return;
-      }
-
-      fprintf(stderr, "GlacierUI GL %s (%s)\n", glGetString(GL_RENDERER), linked ? "cache" : specialize ? "SPIR-V" : "GLSL");
+    program = linkProgram(m_vertex, fragment, error);
+    if (program == 0) {
+      return;
     }
 
     GLint alignment = 1;
@@ -196,6 +321,10 @@ public:
       return;
     }
 
+    for (const auto& entry : m_effects) {
+      glDeleteProgram(entry.second);
+    }
+
     glDeleteFramebuffers(1, &m_framebuffer);
     glDeleteRenderbuffers(1, &m_colorBuffer);
     glDeleteRenderbuffers(1, &m_depthBuffer);
@@ -208,6 +337,15 @@ public:
     if (!activate()) {
       return;
     }
+
+    std::erase_if(m_effects, [](const auto& entry) {
+      if (!entry.first.expired()) {
+        return false;
+      }
+
+      glDeleteProgram(entry.second);
+      return true;
+    });
 
     if (!bindTarget(w, h)) {
       return;
@@ -249,7 +387,14 @@ public:
     glBufferData(GL_UNIFORM_BUFFER, uniforms.size(), uniforms.data(), GL_STREAM_DRAW);
     size_t offset = 0;
     auto blend = BlendMode::AlphaBlend;
+    auto current = program;
     for (const auto& b : f.batches) {
+      const auto next = programFor(b.effect);
+      if (current != next) {
+        glUseProgram(next);
+        current = next;
+      }
+
       if (b.blend != blend) {
         blend = b.blend;
         glBlendEquationSeparate(blend == BlendMode::Subtractive ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD, GL_FUNC_ADD);

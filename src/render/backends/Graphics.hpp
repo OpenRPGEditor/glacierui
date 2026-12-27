@@ -1,8 +1,12 @@
 #pragma once
-#include "../platform/Surface.hpp"
 #include "glacier/render/FrameReadback.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "platform/Surface.hpp"
 #include "Staging.hpp"
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <unordered_map>
 
@@ -12,7 +16,10 @@ struct TextureInfo {
   int width;
   int height;
   int linear;
+  EffectParameters parameters{};
 };
+
+static_assert(offsetof(TextureInfo, parameters) == 16 && sizeof(TextureInfo) == 32);
 
 struct Batch {
   int x;
@@ -23,6 +30,7 @@ struct Batch {
   unsigned count;
   TextureInfo texture;
   BlendMode blend;
+  std::shared_ptr<const ImageEffect> effect;
 };
 
 struct Frame {

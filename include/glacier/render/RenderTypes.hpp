@@ -1,6 +1,8 @@
 #pragma once
 
 #include "glacier/core/Types.hpp"
+#include <array>
+#include <memory>
 
 #include <cstdint>
 #include <string>
@@ -8,6 +10,11 @@
 #include <vector>
 
 namespace glacier::render {
+
+class ImageEffect;
+
+// Per-draw values accessible to image effects as the GLSL vector params.
+using EffectParameters = std::array<float, 4>;
 
 enum class BackendType : std::uint8_t {
   Unavailable,
@@ -70,6 +77,8 @@ struct DrawCommand {
   bool beginLayer = false;
   float endLayerOpacity = -1.f;
   BlendMode blendMode = BlendMode::AlphaBlend;
+  std::shared_ptr<const ImageEffect> effect;
+  EffectParameters parameters{};
 };
 
 struct DrawList {

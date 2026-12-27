@@ -1,10 +1,19 @@
 #include "glacier/core/Image.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/FrameReadback.hpp"
+#include "glacier/render/ImageEffect.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "glacier/render/ShaderProgram.hpp"
 #include "Native.hpp"
 #include "PopupOwnerPriv.hpp"
+#include "ShaderFixtures.hpp"
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <print>
+#include <span>
+#include <string>
 #include <vector>
 #if GLACIER_WITH_SDL3
 #include <SDL3/SDL_events.h>
@@ -186,17 +195,38 @@ int main(int argc, char** argv) {
     return 14;
   }
 
-  auto custom = device->createShaderProgram(
-      {.debugName = "Test", .stages = {{glacier::render::ShaderStage::Vertex, "float4 main(float4 p:POSITION):SV_Position{return p;}", "main", glacier::render::ShaderLanguage::HLSL}}});
+  auto custom = device->createShaderProgram({
+      .debugName = "Test",
+      .stages = {{.stage = glacier::render::ShaderStage::Vertex, .code = glacier::test::shaderSource("position.hlsl"), .entryPoint = "position", .language = glacier::render::ShaderLanguage::HLSL}},
+  });
   if (!custom->isLinked() || !custom->binary(glacier::render::ShaderStage::Vertex)) {
     return 10;
   }
 
-  auto rejected =
-      device->createShaderProgram({.debugName = "Metal only", .stages = {{glacier::render::ShaderStage::Fragment, "fragment float4 test(){return 1;}", "test", glacier::render::ShaderLanguage::MSL}}});
+  auto rejected = device->createShaderProgram({
+      .debugName = "Metal only",
+      .stages = {{.stage = glacier::render::ShaderStage::Fragment, .code = glacier::test::shaderSource("solid.metal"), .entryPoint = "color", .language = glacier::render::ShaderLanguage::MSL}},
+  });
   if (rejected->isLinked() || rejected->lastError().empty()) {
     return 11;
   }
+
+  std::string effectError;
+  const auto swapSource = glacier::test::shaderSource("swap.glsl");
+  auto effect = glacier::render::ImageEffect::compile(c.backend, swapSource, effectError);
+  if (!effect) {
+    std::println(stderr, "{}", effectError);
+    return 21;
+  }
+
+  const auto alphaEffect = glacier::render::ImageEffect::compile(c.backend, glacier::test::shaderSource("premultiplied.glsl"), effectError);
+  auto edge = device->createTexture({.width = 2, .height = 1, .filter = glacier::render::TextureFilter::Linear});
+  if (alphaEffect == nullptr || edge == nullptr) {
+    return 29;
+  }
+
+  constexpr std::array<std::uint8_t, 8> edgePixels{255, 0, 0, 255, 0, 0, 255, 0};
+  edge->uploadRGBA8(std::as_bytes(std::span(edgePixels)), 2, 1);
 
   auto v = device->createBuffer({});
   auto i = device->createBuffer({.type = glacier::render::BufferType::Index});
@@ -252,21 +282,64 @@ int main(int argc, char** argv) {
     if (frame == 5) {
       std::swap(colors[0], colors[3]);
       texture->uploadRGBA8(std::as_bytes(std::span(colors)), 2, 2);
-      window->resize(704, 396);
+      window->resize(672, 378);
     }
 
     glacier::render::InputEvent e;
     while (window->pollEvent(e)) {
     }
 
+    // Closing the last popup can deliver an older Wayland size on focus return.
+    // Set the comparison size after processing those events.
+    if (frame == 9) {
+      window->resize(704, 396);
+    }
+
     window->setUserScale(frame < 5 ? 1.f : 1.75f);
     window->beginPass(glacier::Color::rgba(0.05f, 0.1f, 0.2f, 1));
+    if (frame == 6) {
+      // The previous frame has ended and dispatcher-owned references have
+      // been released. Per-window native caches must not own the plugin.
+      if (!effect->lastError().empty()) {
+        return 23;
+      }
+
+      const auto previous = std::weak_ptr(effect);
+      effect = glacier::render::ImageEffect::compile(c.backend, swapSource, effectError);
+      if (!effect || !previous.expired()) {
+        return 24;
+      }
+    }
+
     float w = window->displayMetrics().logicalViewportWidth();
     float h = window->displayMetrics().logicalViewportHeight();
     std::array<glacier::render::Vertex2D, 4> quad = {{{{0, 0}, {0, 0}}, {{w, 0}, {1, 0}}, {{w, h}, {1, 1}}, {{0, h}, {0, 1}}}};
     v->upload(std::as_bytes(std::span(quad)));
     device->drawIndexed(*pipeline, *v, *i, texture.get(), {0, 6, {w * .1f, h * .1f, w * .8f, h * .8f}});
+    if (frame == 5) {
+      for (const auto mode : {
+               glacier::render::BlendMode::AlphaBlend,
+               glacier::render::BlendMode::Opaque,
+               glacier::render::BlendMode::Additive,
+               glacier::render::BlendMode::Subtractive,
+               glacier::render::BlendMode::Multiply,
+           }) {
+        device->drawIndexed(*pipeline, *v, *i, texture.get(),
+                            {.indexCount = 6, .clipRect = {.x = 0, .y = 0, .width = w, .height = h}, .blendMode = mode, .effect = effect, .parameters = {0, 0, 0, 1}});
+      }
+    }
+
     if (frame == 11) {
+      // Sample halfway between opaque red and transparent blue without blending into the background.
+      const glacier::Rect edgeClip{.x = w * 0.49F, .y = h * 0.05F, .width = w * 0.02F, .height = h * 0.03F};
+      device->drawIndexed(*pipeline, *v, *i, edge.get(), {.indexCount = 6, .clipRect = edgeClip, .blendMode = glacier::render::BlendMode::Opaque, .effect = alphaEffect});
+
+      // Draw the same texture through an effect and restore its original program.
+      device->drawIndexed(*pipeline, *v, *i, texture.get(),
+                          {.indexCount = 6, .clipRect = {.x = w * .60F, .y = h * .12F, .width = w * .20F, .height = h * .10F}, .effect = effect, .parameters = {0, 0, 0, 1}});
+      device->drawIndexed(*pipeline, *v, *i, texture.get(), {.indexCount = 6, .clipRect = {.x = w * .50F, .y = h * .12F, .width = w * .10F, .height = h * .10F}, .effect = effect});
+      device->drawIndexed(*pipeline, *v, *i, texture.get(), {.indexCount = 6, .clipRect = {.x = w * .70F, .y = h * .12F, .width = w * .10F, .height = h * .10F}});
+
       const glacier::Rect stripe{w * .15f, h * .15f, w * .05f, h * .05f};
       for (auto mode : {glacier::render::BlendMode::Multiply, glacier::render::BlendMode::Subtractive}) {
         device->drawIndexed(*pipeline, *v, *i, texture.get(), {.indexCount = 6, .clipRect = stripe, .blendMode = mode});
@@ -301,6 +374,26 @@ int main(int argc, char** argv) {
           fprintf(stderr, "pixel mismatch %x vs %x\n", value, colors[n]);
           return 4;
         }
+      }
+
+      const auto edgeOffset = 4 * ((static_cast<std::size_t>(y / 16) * x) + (x / 2));
+      if (!alphaEffect->lastError().empty() || edgeOffset + 2 >= pixels.size() || pixels.at(edgeOffset) != 255 || pixels.at(edgeOffset + 2) != 0) {
+        std::println(stderr, "Unexpected filtered edge color. Shader diagnostic [{}]", alphaEffect->lastError());
+        return 30;
+      }
+
+      const auto rowOffset = static_cast<std::size_t>(y / 6) * x;
+      const auto identity = 4 * (rowOffset + (x * 11 / 20));
+      if (pixels.at(identity) != 0x22 || pixels.at(identity + 2) != 0x99) {
+        return 28;
+      }
+
+      const auto swapped = 4 * (rowOffset + (2 * x / 3));
+      const auto original = 4 * (rowOffset + (3 * x / 4));
+      if (!effect->lastError().empty() || pixels.at(swapped) != 0x99 || pixels.at(swapped + 1) != 0xcc || pixels.at(swapped + 2) != 0x22 || pixels.at(original) != 0x22 ||
+          pixels.at(original + 2) != 0x99) {
+        std::println(stderr, "image effect or restore failed: {}", effect->lastError());
+        return 22;
       }
 
       const auto stripe = 4 * ((y / 6) * x + x / 6);

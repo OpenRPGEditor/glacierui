@@ -1,0 +1,12 @@
+{
+  "prefix": "/test",
+  "files": [
+    "shaders/position.hlsl",
+    "shaders/sample.hlsl",
+    "shaders/fill.hlsl",
+    "shaders/solid.frag",
+    "shaders/solid.metal",
+    "shaders/premultiplied.glsl",
+    "shaders/swap.glsl"
+  ]
+}
