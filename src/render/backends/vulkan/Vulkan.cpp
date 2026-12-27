@@ -1,14 +1,21 @@
 #include "../Graphics.hpp"
+#include "glacier/render/FrameReadback.hpp"
+#include "render/backends/vulkan/CaptureRegionsPriv.hpp"
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <algorithm>
+#include <cstdint>
+#include <span>
+#include <vector>
 // Inspect every fallible operation here. Vulkan-Hpp otherwise asserts on
 // failed results when its exception support is disabled.
 #ifndef VULKAN_HPP_NO_EXCEPTIONS
 #define VULKAN_HPP_NO_EXCEPTIONS
 #endif
 #define VULKAN_HPP_ASSERT_ON_RESULT(condition) ((void)0)
+#include <cstring>
 #include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_core.h>
 
 namespace glacier::render {
 namespace {
@@ -29,6 +36,9 @@ class Vulkan final : public Graphics {
   vk::UniqueCommandPool pool;
   vk::UniqueCommandBuffer command;
   vk::UniqueSemaphore acquired;
+  vk::UniqueFence m_frameFence;
+  std::vector<vk::UniqueSemaphore> m_presentReady;
+  bool m_inFlight{};
   vk::UniqueDescriptorSetLayout layout;
   vk::UniqueDescriptorPool descriptors;
   vk::DescriptorSet set;
@@ -44,7 +54,17 @@ class Vulkan final : public Graphics {
   Buffer vertex;
   Buffer index;
   Buffer pixels;
+  enum class Capture : std::uint8_t {
+    Empty,
+    Cached,
+    Current,
+  };
+
   Buffer capture;
+  detail::CaptureRuns m_runs;
+  FrameReadback m_policy = FrameReadback::OnDemand;
+  Capture m_captured = Capture::Empty;
+  bool m_readable{};
   unsigned slot = 0;
   bool pending = false;
 
@@ -112,11 +132,19 @@ class Vulkan final : public Graphics {
     }
   }
 
+  void releaseCapture() {
+    capture.buffer.reset();
+    capture.memory.reset();
+    capture.capacity = 0;
+  }
+
   void resize(unsigned w, unsigned h) {
+    invalidateCapture();
     if (!check(device->waitIdle(), "waitIdle")) {
       return;
     }
 
+    releaseCapture();
     vk::SurfaceCapabilitiesKHR caps;
     if (!obtain(caps, physical.getSurfaceCapabilitiesKHR(*surface), "getSurfaceCapabilitiesKHR")) {
       return;
@@ -158,6 +186,16 @@ class Vulkan final : public Graphics {
     presentationChanged = false;
     if (!obtain(images, device->getSwapchainImagesKHR(*chain), "getSwapchainImagesKHR")) {
       return;
+    }
+
+    // Presentation can still be consuming the semaphore after the render fence signals.
+    // Reacquiring the same image guarantees its presentation wait has completed.
+    m_presentReady.clear();
+    m_presentReady.resize(images.size());
+    for (auto& ready : m_presentReady) {
+      if (!obtain(ready, device->createSemaphoreUnique({}), "create present semaphore")) {
+        return;
+      }
     }
 
     for (auto image : images) {
@@ -274,6 +312,130 @@ class Vulkan final : public Graphics {
     }
   }
 
+  using Layout = vk::ImageLayout;
+  using Access = vk::AccessFlagBits;
+  using Stage = vk::PipelineStageFlagBits;
+
+  void transition(Layout from, Layout to, vk::AccessFlags src, vk::AccessFlags dst, Stage before, Stage after) {
+    const vk::ImageMemoryBarrier barrier(src, dst, from, to, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, images.at(slot), {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
+    command->pipelineBarrier(before, after, {}, {}, {}, barrier);
+  }
+
+  bool finishFrame() {
+    if (!m_inFlight) {
+      return true;
+    }
+
+    if (!check(device->waitForFences(*m_frameFence, VK_TRUE, UINT64_MAX), "wait for frame")) {
+      return false;
+    }
+
+    m_inFlight = false;
+    return true;
+  }
+
+  [[nodiscard]] std::size_t frameBytes() const {
+    return static_cast<std::size_t>(extent.width) * extent.height * 4;
+  }
+
+  bool prepareCapture(Buffer& target, std::size_t bytes) {
+    allocate(target, vk::BufferUsageFlagBits::eTransferDst, bytes);
+    return error.empty();
+  }
+
+  bool cacheRegions(const Buffer& target, std::span<const vk::BufferImageCopy> copies, std::size_t bytes) {
+    void* source{};
+    if (!obtain(source, device->mapMemory(*target.memory, 0, bytes), "map capture regions")) {
+      return false;
+    }
+
+    const std::span pixels(static_cast<const std::uint8_t*>(source), bytes);
+    for (const auto& copy : copies) {
+      const auto left = static_cast<std::size_t>(copy.imageOffset.x);
+      const auto top = static_cast<std::size_t>(copy.imageOffset.y);
+      const auto stride = static_cast<std::size_t>(copy.imageExtent.width) * 4;
+      for (std::size_t row = 0; row < copy.imageExtent.height; ++row) {
+        m_runs.write((((top + row) * extent.width) + left) * 4, pixels.subspan(copy.bufferOffset + (row * stride), stride));
+      }
+    }
+
+    device->unmapMemory(*target.memory);
+    return true;
+  }
+
+  [[nodiscard]] vk::BufferImageCopy fullFrame() const {
+    return {0, 0, 0, {vk::ImageAspectFlagBits::eColor, 0, 0, 1}, {}, {extent.width, extent.height, 1}};
+  }
+
+  void recordCapture(const Buffer& target, Layout from, vk::ArrayProxy<const vk::BufferImageCopy> regions) {
+    transition(from, Layout::eTransferSrcOptimal, Access::eColorAttachmentWrite, Access::eTransferRead, Stage::eColorAttachmentOutput, Stage::eTransfer);
+    command->copyImageToBuffer(images.at(slot), Layout::eTransferSrcOptimal, *target.buffer, regions);
+    const vk::MemoryBarrier host(Access::eTransferWrite, Access::eHostRead);
+    command->pipelineBarrier(Stage::eTransfer, Stage::eHost, {}, host, {}, {});
+    transition(Layout::eTransferSrcOptimal, Layout::ePresentSrcKHR, Access::eTransferRead, {}, Stage::eTransfer, Stage::eBottomOfPipe);
+  }
+
+  bool capturePending(Buffer& target, std::span<const PixelRegion> regions, bool screenshot) {
+    if (!pending || !m_readable || !error.empty()) {
+      return false;
+    }
+
+    if (m_captured == Capture::Current) {
+      return true;
+    }
+
+    // A previous full capture already has a destination for every pixel.
+    const bool packed = !screenshot && (m_captured == Capture::Empty || !m_runs.empty());
+    std::size_t bytes = packed ? 0 : frameBytes();
+    std::vector<vk::BufferImageCopy> copies;
+    if (screenshot) {
+      copies.push_back(fullFrame());
+    } else {
+      for (const auto& region : detail::captureRegions(regions, extent.width, extent.height)) {
+        const auto left = static_cast<std::uint32_t>(region.x);
+        const auto top = static_cast<std::uint32_t>(region.y);
+        const vk::DeviceSize offset = packed ? bytes : ((static_cast<vk::DeviceSize>(top) * extent.width) + left) * 4;
+        const vk::Extent3D size(static_cast<std::uint32_t>(region.width), static_cast<std::uint32_t>(region.height), 1);
+        if (packed) {
+          bytes += static_cast<std::size_t>(size.width) * size.height * 4;
+        }
+
+        copies.emplace_back(offset, packed ? 0U : extent.width, 0, vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, 0, 0, 1), vk::Offset3D(region.x, region.y, 0), size);
+      }
+    }
+
+    if (copies.empty()) {
+      return true;
+    }
+
+    const auto& size = copies.front().imageExtent;
+    const bool complete = copies.size() == 1 && size.width == extent.width && size.height == extent.height;
+
+    // The draw consumed the acquire semaphore. Wait only before reusing its command buffer.
+    if (!finishFrame() || !prepareCapture(target, bytes) || !check(command->begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit}), "begin capture")) {
+      return false;
+    }
+
+    recordCapture(target, Layout::ePresentSrcKHR, copies);
+    if (!check(command->end(), "end capture") || !check(queue.submit(vk::SubmitInfo({}, {}, *command, {})), "submit capture") || !check(queue.waitIdle(), "wait for capture")) {
+      invalidateCapture();
+      return false;
+    }
+
+    if (!screenshot) {
+      if (complete) {
+        m_runs.clear();
+      } else if (packed && !cacheRegions(target, copies, bytes)) {
+        invalidateCapture();
+        return false;
+      }
+
+      m_captured = complete ? Capture::Current : Capture::Cached;
+    }
+
+    return true;
+  }
+
 public:
   explicit Vulkan(Surface& s) {
     vk::ApplicationInfo app("GlacierUI", 1, nullptr, 0, VK_API_VERSION_1_3);
@@ -357,6 +519,10 @@ public:
     }
 
     command = std::move(commands.front());
+    if (!obtain(m_frameFence, device->createFenceUnique({}), "create frame fence")) {
+      return;
+    }
+
     if (!obtain(acquired, device->createSemaphoreUnique({}), "createSemaphoreUnique")) {
       return;
     }
@@ -417,7 +583,17 @@ public:
       present();
     }
 
+    m_readable = false;
+    if (m_captured == Capture::Current) {
+      m_captured = Capture::Cached;
+    }
+
     if (!error.empty()) {
+      return;
+    }
+
+    // Allow CPU layout and batching to overlap the preceding GPU submission.
+    if (!finishFrame()) {
       return;
     }
 
@@ -462,8 +638,7 @@ public:
     }
 
     pixelRevision = f.pixelRevision;
-    allocate(capture, vk::BufferUsageFlagBits::eTransferDst, size_t(extent.width) * extent.height * 4);
-    if (!error.empty()) {
+    if (m_policy == FrameReadback::Retained && !prepareCapture(capture, frameBytes())) {
       return;
     }
 
@@ -474,16 +649,8 @@ public:
       return;
     }
 
-    using L = vk::ImageLayout;
-    using A = vk::AccessFlagBits;
-    using S = vk::PipelineStageFlagBits;
-    auto transition = [&](L from, L to, vk::AccessFlags src, vk::AccessFlags dst, S before, S after) {
-      vk::ImageMemoryBarrier barrier(src, dst, from, to, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, images[slot], {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1});
-      c.pipelineBarrier(before, after, {}, {}, {}, barrier);
-    };
-
-    transition(L::eUndefined, L::eColorAttachmentOptimal, {}, A::eColorAttachmentWrite, S::eTopOfPipe, S::eColorAttachmentOutput);
-    vk::RenderingAttachmentInfo color(*views[slot], L::eColorAttachmentOptimal);
+    transition(Layout::eUndefined, Layout::eColorAttachmentOptimal, {}, Access::eColorAttachmentWrite, Stage::eTopOfPipe, Stage::eColorAttachmentOutput);
+    vk::RenderingAttachmentInfo color(*views.at(slot), Layout::eColorAttachmentOptimal);
     color.loadOp = vk::AttachmentLoadOp::eClear;
     color.storeOp = vk::AttachmentStoreOp::eStore;
     color.clearValue.color = vk::ClearColorValue(std::array<float, 4>{f.clear.r, f.clear.g, f.clear.b, f.clear.a});
@@ -510,23 +677,27 @@ public:
     }
 
     c.endRendering();
-    transition(L::eColorAttachmentOptimal, L::eTransferSrcOptimal, A::eColorAttachmentWrite, A::eTransferRead, S::eColorAttachmentOutput, S::eTransfer);
-    c.copyImageToBuffer(images[slot], L::eTransferSrcOptimal, *capture.buffer, vk::BufferImageCopy(0, 0, 0, {vk::ImageAspectFlagBits::eColor, 0, 0, 1}, {}, {extent.width, extent.height, 1}));
-    transition(L::eTransferSrcOptimal, L::ePresentSrcKHR, A::eTransferRead, {}, S::eTransfer, S::eBottomOfPipe);
+    if (m_policy == FrameReadback::Retained) {
+      recordCapture(capture, Layout::eColorAttachmentOptimal, fullFrame());
+    } else {
+      transition(Layout::eColorAttachmentOptimal, Layout::ePresentSrcKHR, Access::eColorAttachmentWrite, {}, Stage::eColorAttachmentOutput, Stage::eBottomOfPipe);
+    }
+
     if (!check(c.end(), "end")) {
       return;
     }
 
-    vk::PipelineStageFlags wait = S::eColorAttachmentOutput;
-    if (!check(queue.submit(vk::SubmitInfo(*acquired, wait, c, {})), "submit")) {
+    const vk::PipelineStageFlags wait = Stage::eColorAttachmentOutput;
+    if (!check(device->resetFences(*m_frameFence), "reset frame fence") || !check(queue.submit(vk::SubmitInfo(*acquired, wait, c, *m_presentReady.at(slot)), *m_frameFence), "submit")) {
       return;
     }
 
-    if (!check(queue.waitIdle(), "waitIdle")) {
-      return;
-    }
-
+    m_inFlight = true;
     pending = true;
+    m_readable = extent.width == w && extent.height == h;
+    if (m_policy == FrameReadback::Retained) {
+      m_captured = Capture::Current;
+    }
   }
 
   void present() override {
@@ -535,9 +706,10 @@ public:
     }
 
     pending = false;
-    vk::PresentInfoKHR info({}, *chain, slot);
+    const vk::PresentInfoKHR info(*m_presentReady.at(slot), *chain, slot);
     auto r = queue.presentKHR(&info);
     if (r == vk::Result::eErrorOutOfDateKHR || r == vk::Result::eSuboptimalKHR) {
+      invalidateCapture();
       extent.width = 0;
     } else if (r != vk::Result::eSuccess) {
       error = "Vulkan present failed";
@@ -545,26 +717,78 @@ public:
     }
   }
 
-  bool read(std::vector<uint8_t>& p) override {
-    if (!capture.memory || !extent.width) {
-      return false;
-    }
-
-    p.resize(size_t(extent.width) * extent.height * 4);
-    void* source{};
-    if (!obtain(source, device->mapMemory(*capture.memory, 0, p.size()), "map readback")) {
-      return false;
-    }
-
-    memcpy(p.data(), source, p.size());
-    device->unmapMemory(*capture.memory);
-    if (format.format == vk::Format::eB8G8R8A8Unorm) {
-      for (size_t i = 0; i < p.size(); i += 4) {
-        std::swap(p[i], p[i + 2]);
+  bool setFrameReadback(FrameReadback next) override {
+    if (m_policy != next) {
+      if (capture.memory && !finishFrame()) {
+        return false;
       }
+
+      releaseCapture();
+      m_policy = next;
+      m_runs.clear();
+      m_captured = Capture::Empty;
     }
 
     return true;
+  }
+
+  void invalidateCapture() override {
+    m_readable = false;
+    m_runs.clear();
+    m_captured = Capture::Empty;
+  }
+
+  bool updateFrameCapture(std::span<const PixelRegion> regions) override {
+    return capturePending(capture, regions, false);
+  }
+
+  bool read(std::vector<std::uint8_t>& pixelsOut) override {
+    if (m_captured != Capture::Current) {
+      Buffer screenshot;
+      return capturePending(screenshot, {}, true) && copyPixels(screenshot, pixelsOut);
+    }
+
+    return readLastCapture(pixelsOut);
+  }
+
+  bool readLastCapture(std::vector<std::uint8_t>& output) override {
+    if (!m_readable || m_captured == Capture::Empty || !capture.memory || !error.empty()) {
+      return false;
+    }
+
+    if (m_captured == Capture::Current && !finishFrame()) {
+      return false;
+    }
+
+    if (!m_runs.empty()) {
+      m_runs.read(output, frameBytes());
+      convertChannels(output);
+      return true;
+    }
+
+    return copyPixels(capture, output);
+  }
+
+private:
+  bool copyPixels(const Buffer& target, std::vector<std::uint8_t>& output) {
+    output.resize(static_cast<std::size_t>(extent.width) * extent.height * 4);
+    void* source{};
+    if (!obtain(source, device->mapMemory(*target.memory, 0, output.size()), "map readback")) {
+      return false;
+    }
+
+    memcpy(output.data(), source, output.size());
+    device->unmapMemory(*target.memory);
+    convertChannels(output);
+    return true;
+  }
+
+  void convertChannels(std::vector<std::uint8_t>& output) const {
+    if (format.format == vk::Format::eB8G8R8A8Unorm) {
+      for (size_t i = 0; i < output.size(); i += 4) {
+        std::swap(output.at(i), output.at(i + 2));
+      }
+    }
   }
 };
 } // namespace

@@ -1,7 +1,11 @@
 #include "glacier/core/Image.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/FrameReadback.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "Native.hpp"
 #include "PopupOwnerPriv.hpp"
+#include <cstdint>
+#include <vector>
 #if GLACIER_WITH_SDL3
 #include <SDL3/SDL_events.h>
 #endif
@@ -37,6 +41,113 @@ bool checkQuit(glacier::render::RenderWindow& mainWindow, glacier::render::Rende
 }
 } // namespace
 #endif
+
+namespace {
+bool verifyFrameCapture(glacier::render::RenderWindow& window) {
+  using glacier::render::FrameReadback;
+  using glacier::render::PixelRegion;
+  std::vector<std::uint8_t> pixels;
+  std::uint32_t width{};
+  std::uint32_t height{};
+  if (readLastCaptureRGBA8(window, pixels, width, height)) {
+    return false;
+  }
+
+  const auto draw = [&window](glacier::Color color) {
+    window.beginPass(color);
+    window.endPass();
+  };
+
+  draw(glacier::Color::rgba(1, 0, 0));
+  constexpr std::array first{PixelRegion{.x = 8, .y = 8, .width = 1, .height = 1}};
+  constexpr std::array outside{PixelRegion{.x = -5, .y = -5, .width = 2, .height = 2}};
+  if (!updateFrameCapture(window, {}) || !updateFrameCapture(window, outside) || readLastCaptureRGBA8(window, pixels, width, height) || !updateFrameCapture(window, first)) {
+    return false;
+  }
+
+  window.present();
+  if (!readLastCaptureRGBA8(window, pixels, width, height) || width < 16 || height < 16 || pixels.size() != static_cast<std::size_t>(width) * height * 4) {
+    return false;
+  }
+
+  const auto red = pixels;
+  const auto marked = ((static_cast<std::size_t>(width) * 8) + 8) * 4;
+  for (std::size_t index = 0; index < red.size(); ++index) {
+    if (red.at(index) != ((index == marked || index == marked + 3) ? 255 : 0)) {
+      return false;
+    }
+  }
+
+  draw(glacier::Color::rgba(0, 1, 0));
+  if (!updateFrameCapture(window, {}) || !readLastCaptureRGBA8(window, pixels, width, height) || pixels != red) {
+    return false;
+  }
+
+  const auto right = static_cast<std::int32_t>(width);
+  const auto bottom = static_cast<std::int32_t>(height);
+  const std::array changes{
+      PixelRegion{.x = -2, .y = -3, .width = 6, .height = 5},        PixelRegion{.x = 2, .y = 1, .width = 4, .height = 4}, PixelRegion{.x = right - 2, .y = bottom - 3, .width = 6, .height = 7},
+      PixelRegion{.x = right, .y = bottom, .width = 1, .height = 1}, PixelRegion{.x = 7, .y = 9, .width = 0, .height = 4},
+  };
+  if (!updateFrameCapture(window, changes)) {
+    return false;
+  }
+
+  window.present();
+  if (window.readPixelsRGBA8(pixels, width, height) || !readLastCaptureRGBA8(window, pixels, width, height) || pixels.size() != red.size()) {
+    return false;
+  }
+
+  for (std::uint32_t row = 0; row < height; ++row) {
+    for (std::uint32_t column = 0; column < width; ++column) {
+      const bool green = (column < 4 && row < 2) || (column >= 2 && column < 6 && row >= 1 && row < 5) || (column >= width - 2 && row >= height - 3);
+      const auto offset = ((static_cast<std::size_t>(row) * width) + column) * 4;
+      if (pixels.at(offset) != red.at(offset) || pixels.at(offset + 1) != (green ? 255 : 0) || pixels.at(offset + 2) != 0 || pixels.at(offset + 3) != (green ? 255 : red.at(offset + 3))) {
+        return false;
+      }
+    }
+  }
+
+  // Overwrite both sides of a gap, then bridge it without losing either tail.
+  draw(glacier::Color::rgba(0, 0, 1));
+  constexpr std::array ends{PixelRegion{.x = 1, .y = 8, .width = 3, .height = 1}, PixelRegion{.x = 10, .y = 8, .width = 4, .height = 1}};
+  constexpr std::array bridge{PixelRegion{.x = 3, .y = 8, .width = 9, .height = 1}};
+  auto expected = pixels;
+  for (std::size_t column = 1; column < 14; ++column) {
+    const auto offset = ((static_cast<std::size_t>(width) * 8) + column) * 4;
+    expected.at(offset) = 0;
+    expected.at(offset + 2) = 255;
+    expected.at(offset + 3) = 255;
+  }
+
+  if (!updateFrameCapture(window, ends) || !updateFrameCapture(window, bridge) || !readLastCaptureRGBA8(window, pixels, width, height) || pixels != expected) {
+    return false;
+  }
+
+  window.present();
+  const auto partial = pixels;
+  draw(glacier::Color::rgba(0, 0, 1));
+  if (!readLastCaptureRGBA8(window, pixels, width, height) || pixels != partial || !window.readPixelsRGBA8(pixels, width, height) || pixels.at(2) != 255) {
+    return false;
+  }
+
+  window.present();
+  if (!readLastCaptureRGBA8(window, pixels, width, height) || pixels != partial || !setFrameReadback(window, FrameReadback::Retained)) {
+    return false;
+  }
+
+  draw(glacier::Color::rgba(1, 1, 1));
+  window.present();
+  if (!readLastCaptureRGBA8(window, pixels, width, height) || pixels.at(0) != 255 || !setFrameReadback(window, FrameReadback::OnDemand)) {
+    return false;
+  }
+
+  draw(glacier::Color::rgba(1, 0, 0));
+  const bool reset = updateFrameCapture(window, first) && readLastCaptureRGBA8(window, pixels, width, height) && pixels == red;
+  window.present();
+  return reset;
+}
+} // namespace
 
 int main(int argc, char** argv) {
   if (argc < 3) {
@@ -205,6 +316,10 @@ int main(int argc, char** argv) {
     }
 
     window->present();
+  }
+
+  if (api == "vk" && !verifyFrameCapture(*window)) {
+    return 27;
   }
 
   return 0;

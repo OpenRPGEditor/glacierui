@@ -1,9 +1,13 @@
 #include "Native.hpp"
+#include "glacier/render/FrameReadback.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "render/platform/Surface.hpp"
 #include "render/PopupOwnerPriv.hpp"
+#include <cstdint>
 #include <memory>
+#include <span>
+#include <vector>
 
 namespace glacier::render {
 namespace {
@@ -123,7 +127,12 @@ struct Window final : RenderWindow, detail::PopupHost {
   }
 
   void refresh() {
-    metrics = surface->metrics();
+    const auto next = surface->metrics();
+    if (next.pixelWidth != metrics.pixelWidth || next.pixelHeight != metrics.pixelHeight) {
+      gpu->invalidateCapture();
+    }
+
+    metrics = next;
     metrics.userScale = desc.userScale;
     metrics.mode = desc.hiDpiMode;
   }
@@ -460,6 +469,37 @@ struct Device final : RenderDevice {
   }
 };
 } // namespace
+
+bool setFrameReadback(RenderWindow& window, FrameReadback policy) {
+  auto* native = dynamic_cast<Window*>(&window);
+  return native != nullptr && native->isOpen() && native->gpu->setFrameReadback(policy);
+}
+
+bool updateFrameCapture(RenderWindow& window, std::span<const PixelRegion> regions) {
+  auto* native = dynamic_cast<Window*>(&window);
+  if (native == nullptr || !native->isOpen()) {
+    return false;
+  }
+
+  const bool captured = native->gpu->updateFrameCapture(regions);
+  return native->healthy() && captured;
+}
+
+bool readLastCaptureRGBA8(const RenderWindow& window, std::vector<std::uint8_t>& pixels, std::uint32_t& width, std::uint32_t& height) {
+  const auto* native = dynamic_cast<const Window*>(&window);
+  if (native == nullptr || !native->isOpen()) {
+    return false;
+  }
+
+  const bool copied = native->gpu->readLastCapture(pixels);
+  if (!native->healthy() || !copied) {
+    return false;
+  }
+
+  width = native->metrics.pixelWidth;
+  height = native->metrics.pixelHeight;
+  return true;
+}
 
 std::unique_ptr<RenderDevice> createNativeDevice(const RendererConfig& cfg) {
   return std::make_unique<Device>(cfg);

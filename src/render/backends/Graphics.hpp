@@ -1,6 +1,9 @@
 #pragma once
 #include "../platform/Surface.hpp"
+#include "glacier/render/FrameReadback.hpp"
 #include "Staging.hpp"
+#include <cstdint>
+#include <span>
 #include <unordered_map>
 
 namespace glacier::render {
@@ -54,6 +57,20 @@ struct Graphics {
   }
 
   virtual void present() = 0;
+
+  virtual bool setFrameReadback(FrameReadback /*policy*/) {
+    return false;
+  }
+
+  virtual void invalidateCapture() {}
+
+  virtual bool updateFrameCapture(std::span<const PixelRegion> /*regions*/) {
+    return false;
+  }
+
+  virtual bool readLastCapture(std::vector<std::uint8_t>& /*pixels*/) {
+    return false;
+  }
 
   virtual bool read(std::vector<uint8_t>&) {
     return false;
