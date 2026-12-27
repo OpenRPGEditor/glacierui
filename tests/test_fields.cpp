@@ -56,6 +56,48 @@ void disabledField() {
   check(custom.background == glacier::Color::fromHex(0x112233) && custom.border == glacier::Color::fromHex(0x324152) && custom.foreground == glacier::Color::fromHex(0x123456));
 }
 
+void lineHistory() {
+  glacier::LineEdit field("17");
+  field.setFocused(true);
+  field.selectAll();
+  int changes = 0;
+  field.textChanged.connect([&](std::string_view) {
+    ++changes;
+  });
+  check(field.handleEvent({.type = TextInput, .text = "23"}));
+  check(field.handleEvent({.type = KeyUndo}) && field.text() == "17" && field.selectedText() == "17");
+  check(field.handleEvent({.type = KeyRedo}) && field.text() == "23" && !field.hasSelectedText());
+  check(changes == 3);
+
+  field.setText("A界x");
+  check(field.handleEvent({.type = KeyLeft}));
+  check(field.handleEvent({.type = KeyBackspace}) && field.text() == "Ax");
+  check(field.handleEvent({.type = KeyUndo}) && field.text() == "A界x");
+  check(field.cursorPosition() == 4 && !field.hasSelectedText());
+  check(field.handleEvent({.type = TextInput, .text = "B"}) && field.text() == "A界Bx");
+  check(field.handleEvent({.type = KeyRedo}) && field.text() == "A界Bx");
+  field.setReadOnly(true);
+  check(!field.handleEvent({.type = KeyUndo}) && field.text() == "A界Bx" && !field.canUndo());
+  field.setReadOnly(false);
+  check(field.canUndo() && !field.canRedo());
+  field.clearHistory();
+  check(!field.canUndo() && !field.canRedo() && field.text() == "A界Bx");
+  check(field.handleEvent({.type = KeyDelete}) && field.text() == "A界B");
+  field.setText("another record");
+  check(field.handleEvent({.type = KeyUndo}) && field.text() == "another record");
+
+  // A validator can replace the text synchronously during undo.
+  field.selectAll();
+  check(field.handleEvent({.type = TextInput, .text = "draft"}));
+  field.textChanged.connect([&](std::string_view text) {
+    if (text == "another record") {
+      field.setText("validated");
+    }
+  });
+  field.undo();
+  check(field.text() == "validated" && !field.canUndo() && !field.canRedo());
+}
+
 template <class Control>
 void textField() {
   Control field;
@@ -232,6 +274,7 @@ int main() {
 #if GLACIER_WITH_SDL3 && !defined(_WIN32)
   check(SDL_Init(SDL_INIT_VIDEO));
 #endif
+  lineHistory();
   textField<glacier::LineEdit>();
   textField<glacier::ScriptEditor>();
   numericField<glacier::SpinBox>();
