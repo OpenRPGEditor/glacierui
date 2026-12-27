@@ -28,6 +28,9 @@ public:
   bool handleClick(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
   bool handleWheel(float delta, Vec2 pointer);
+  // The value Enter would commit. Invalid or incomplete input keeps the current value.
+  [[nodiscard]] int previewValue() const noexcept;
+
   // True when committing the current text would change value().
   [[nodiscard]] bool hasPendingChange() const noexcept;
 

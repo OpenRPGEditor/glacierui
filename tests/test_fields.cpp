@@ -132,12 +132,12 @@ void numericField() {
   check(!field.hasPendingChange());
   check(focus.handleEvent({.type = KeySelectAll}));
   check(focus.handleEvent({.type = TextInput, .text = "-24"}));
-  check(field.hasPendingChange() && field.value() == 1);
+  check(field.hasPendingChange() && field.previewValue() == -24 && field.value() == 1);
   check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
   check(!field.hasPendingChange());
   for (const std::string& text : std::array<std::string, 6>{"--", "abc", "42a", "1e10000", "51", "-53"}) {
     check(focus.handleEvent({.type = TextInput, .text = text}));
-    check(!field.hasPendingChange());
+    check(!field.hasPendingChange() && field.previewValue() == -24);
     check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
   }
   check(focus.handleEvent({.type = TextInput, .text = "2.5"}));
@@ -154,8 +154,8 @@ void numericField() {
   check(focus.handleEvent({.type = KeyDelete}));
   check(focus.handleEvent({.type = KeyEnter}) && field.value() == 3);
   check(focus.handleEvent({.type = TextInput, .text = "22"}));
-  check(field.hasPendingChange());
-  check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3 && !field.hasPendingChange());
+  check(field.hasPendingChange() && field.previewValue() == 22);
+  check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3 && field.previewValue() == 3 && !field.hasPendingChange());
   check(focus.handleEvent({.type = MouseDown, .x = 12, .y = 12, .button = 1}));
   focus.handleEvent({.type = MouseUp, .x = 12, .y = 12, .button = 1});
   check(focus.handleEvent({.type = KeySelectAll}));
