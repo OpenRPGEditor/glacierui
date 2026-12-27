@@ -1,4 +1,6 @@
 #include "glacier/core/Theme.hpp"
+#include "glacier/core/StyleSheet.hpp"
+#include "glacier/core/Types.hpp"
 
 namespace glacier {
 
@@ -32,11 +34,21 @@ Theme Theme::glacier() noexcept {
         border-radius: 9px;
       }
 
+      PushButton:checked {
+        background: #a2eaff;
+        color: #0d2734;
+      }
+
       PushButton:hover {
         background: #197499;
       }
 
-      PushButton:pressed {
+      PushButton:checked:hover {
+        background: #c7f3ff;
+      }
+
+      PushButton:pressed,
+      PushButton:checked:pressed {
         background: #62d4f2;
         color: #0d2734;
       }
@@ -77,7 +89,7 @@ Theme Theme::light() noexcept {
       .base = Color::fromHex(0xFBFDFF),
   };
 
-  theme.metrics.shadowOpacity = 0.12f;
+  theme.metrics.shadowOpacity = 0.12F;
   return theme;
 }
 
