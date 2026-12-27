@@ -1269,11 +1269,14 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
       setHovered(contentsRect().contains(point));
     }
 
-    if (key == MouseMove && m_pressed) {
-      if (event.leftButtonHeld == false) {
-        m_pressed->setPressed(false);
-        m_pressed = nullptr;
-      } else if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed)) {
+    if (m_pressed != nullptr && event.leftButtonHeld == false) {
+      m_pressed->setPressed(false);
+      m_pressed = nullptr;
+      return true;
+    }
+
+    if (key == MouseMove && m_pressed != nullptr) {
+      if (auto* slider = dynamic_cast<AbstractSlider*>(m_pressed)) {
         slider->setValueFromPoint(point);
       }
 
