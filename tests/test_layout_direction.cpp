@@ -9,7 +9,9 @@
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/dialogs/DialogButtonBox.hpp"
+#include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
+#include "glacier/widgets/input/Slider.hpp"
 #include <cstdlib>
 #include <memory>
 #include <print>
@@ -86,6 +88,54 @@ struct DirectionChecks {
     require(horizontal->thumbRect().right() == area.right());
     horizontal->setValueFromPoint(area.pos());
     require(horizontal->value() == horizontal->minimum());
+  }
+
+  void checkSlider() {
+    using enum glacier::render::InputEventType;
+    glacier::Widget panel;
+    panel.setGeometry({.x = 0, .y = 0, .width = 360, .height = 180});
+    auto* slider = panel.emplaceChild<glacier::Slider>(0, 100, 25);
+    slider->setGeometry({.x = 40, .y = 12, .width = 218, .height = 32});
+    slider->setSingleStep(5);
+    auto* dial = panel.emplaceChild<glacier::Dial>();
+    dial->setGeometry({.x = 40, .y = 60, .width = 80, .height = 80});
+    dial->setRange(0, 100);
+    dial->setValue(50);
+    dial->setSingleStep(5);
+    glacier::FocusChain focus(panel);
+    const auto press = [&](glacier::render::InputEventType key) {
+      require(focus.handleEvent({.type = key}));
+    };
+
+    panel.setLayoutDirection(LeftToRight);
+    press(KeyTab);
+    require(slider->isFocused());
+    require(slider->knobRect().x == 90);
+    press(KeyRight);
+    require(slider->value() == 30);
+    panel.setLayoutDirection(RightToLeft);
+    press(KeyRight);
+    require(slider->value() == 25 && slider->knobRect().x == 190);
+    press(KeyLeft);
+    require(slider->value() == 30);
+    press(KeyUp);
+    require(slider->value() == 35);
+    press(KeyDown);
+    require(slider->value() == 30);
+    press(KeyHome);
+    require(slider->knobRect().right() == slider->geometry().right());
+    press(KeyEnd);
+    require(slider->knobRect().x == slider->geometry().x);
+    slider->setValueFromPoint({.x = 199, .y = 28});
+    require(slider->value() == 25);
+    slider->setValueFromPoint({.x = 40, .y = 28});
+    require(slider->value() == 100);
+    slider->setValueFromPoint({.x = 258, .y = 28});
+    require(slider->value() == 0);
+    press(KeyTab);
+    require(dial->isFocused());
+    press(KeyLeft);
+    require(dial->value() == 45);
   }
 
   void checkHostDirection() {
@@ -192,6 +242,7 @@ int main() {
   checks.checkLanguage();
   checks.checkHostDirection();
   checks.checkLayouts();
+  checks.checkSlider();
   checks.checkDialogControls();
   return checks.passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }
