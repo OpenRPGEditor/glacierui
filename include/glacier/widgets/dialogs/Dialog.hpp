@@ -1,6 +1,10 @@
 #pragma once
 
+#include "glacier/core/Theme.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/widgets/windows/Window.hpp"
+#include <cstdint>
 #include <memory>
 
 namespace glacier {
@@ -30,11 +34,19 @@ public:
     return m_movable;
   }
 
+  void setResizable(bool enabled) noexcept;
+
+  [[nodiscard]] bool isResizable() const noexcept {
+    return m_resizable;
+  }
+
+  void render(render::Renderer& renderer, const Theme& theme) override;
   void layoutIn(Rect area, Size desired);
   bool handleMove(const render::InputEvent& event, Rect area);
 
   void setOpen(bool open) noexcept override {
     m_dragging = false;
+    m_hotGrip = false;
     if (!open) {
       m_session.reset();
     }
@@ -76,10 +88,24 @@ private:
     reject();
   }
 
+  enum class Edge : std::uint8_t {
+    None,
+    Start,
+    End,
+  };
+
+  bool beginDrag(Vec2 point);
+  void resizeTo(Vec2 point, Rect area);
+
   bool m_movable = true;
   bool m_dragging = false;
   bool m_positioned = false;
+  bool m_resizable = false;
+  bool m_hotGrip = false;
+  Edge m_horizontal = Edge::None;
+  Edge m_vertical = Edge::None;
   Vec2 m_offset{};
+  Size m_requested{};
   DialogCode m_result = DialogCode::Rejected;
 };
 

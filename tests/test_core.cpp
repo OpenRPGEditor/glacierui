@@ -196,6 +196,39 @@ int main() {
     CHECK(!prompt.isOpen() && rejected == 1);
   }
 
+  {
+    using enum glacier::render::InputEventType;
+    constexpr glacier::Rect frame{.width = 500, .height = 400};
+    glacier::Dialog prompt("Resize", {.x = 100, .y = 100, .width = 300, .height = 200});
+    prompt.setMovable(false);
+    const auto send = [&](glacier::render::InputEventType type, float left, float top) {
+      return prompt.handleMove({.type = type, .x = left, .y = top, .button = 1, .leftButtonHeld = true}, frame);
+    };
+
+    CHECK(!prompt.isResizable());
+    CHECK(!send(MouseDown, 398, 298));
+    prompt.setResizable(true);
+    prompt.setMinimumSize({.width = 180, .height = 120});
+    prompt.setMaximumSize({.width = 350, .height = 250});
+    CHECK(send(MouseDown, 398, 298));
+    CHECK(send(MouseMove, 418, 328));
+    CHECK(send(MouseUp, 418, 328));
+    constexpr glacier::Rect enlarged{.x = 100, .y = 100, .width = 320, .height = 230};
+    CHECK(prompt.geometry() == enlarged);
+    prompt.layoutIn(frame, {.width = 300, .height = 200});
+    CHECK(prompt.geometry() == enlarged);
+    CHECK(send(MouseDown, 102, 102));
+    CHECK(send(MouseUp, 350, 300));
+    constexpr glacier::Rect smallest{.x = 240, .y = 210, .width = 180, .height = 120};
+    CHECK(prompt.geometry() == smallest);
+    CHECK(send(MouseDown, 241, 250));
+    CHECK(send(MouseMove, 0, 250));
+    CHECK(send(FocusLost, 0, 250));
+    CHECK(!send(MouseUp, 140, 250));
+    constexpr glacier::Rect widest{.x = 70, .y = 210, .width = 350, .height = 120};
+    CHECK(prompt.geometry() == widest);
+  }
+
   // 4. VBoxLayout & GridLayout geometry
   glacier::Window window("Test", {0.0f, 0.0f, 300.0f, 200.0f});
   auto* vbox = window.setLayout<glacier::VBoxLayout>();
