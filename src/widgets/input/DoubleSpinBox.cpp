@@ -17,8 +17,12 @@ DoubleSpinBox::DoubleSpinBox(double minVal, double maxVal, double value, Widget*
   setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
 }
 
+double DoubleSpinBox::previewValue() const noexcept {
+  return m_edit && isEnabled() && isVisible() ? detail::spinValue(*this, *m_edit) : m_value;
+}
+
 bool DoubleSpinBox::hasPendingChange() const noexcept {
-  return m_edit && isEnabled() && isVisible() && detail::spinValue(*this, *m_edit) != m_value;
+  return previewValue() != m_value;
 }
 
 void DoubleSpinBox::setValue(double value) {

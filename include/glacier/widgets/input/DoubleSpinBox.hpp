@@ -18,6 +18,9 @@ public:
     return m_value;
   }
 
+  // The value Enter would commit. Invalid or incomplete input keeps the current value.
+  [[nodiscard]] double previewValue() const noexcept;
+
   // True when committing the current text would change value().
   [[nodiscard]] bool hasPendingChange() const noexcept;
 

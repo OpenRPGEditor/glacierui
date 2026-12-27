@@ -16,8 +16,12 @@ SpinBox::SpinBox(int minVal, int maxVal, int value, Widget* parent)
   setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
 }
 
+int SpinBox::previewValue() const noexcept {
+  return m_edit && isEnabled() && isVisible() ? detail::spinValue(*this, *m_edit) : m_value;
+}
+
 bool SpinBox::hasPendingChange() const noexcept {
-  return m_edit && isEnabled() && isVisible() && detail::spinValue(*this, *m_edit) != m_value;
+  return previewValue() != m_value;
 }
 
 void SpinBox::setValue(int value) {
