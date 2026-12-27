@@ -1,8 +1,8 @@
 #include "glacier/widgets/input/SpinBox.hpp"
-#include "../core/ControlArrows.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "SpinEditPriv.hpp"
 #include "SpinWheel.hpp"
+#include "widgets/core/ControlArrows.hpp"
 
 #include <string>
 
@@ -14,6 +14,10 @@ SpinBox::SpinBox(int minVal, int maxVal, int value, Widget* parent)
 , m_max(util::max(minVal, maxVal))
 , m_value(util::clamp(value, minVal, util::max(minVal, maxVal))) {
   setSizePolicy(SizePolicy::Expanding, SizePolicy::Fixed);
+}
+
+bool SpinBox::hasPendingChange() const noexcept {
+  return m_edit && isEnabled() && isVisible() && detail::spinValue(*this, *m_edit) != m_value;
 }
 
 void SpinBox::setValue(int value) {

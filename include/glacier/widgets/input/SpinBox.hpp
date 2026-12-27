@@ -28,6 +28,9 @@ public:
   bool handleClick(const Vec2& p);
   bool handleMouseMove(const Vec2& p);
   bool handleWheel(float delta, Vec2 pointer);
+  // True when committing the current text would change value().
+  [[nodiscard]] bool hasPendingChange() const noexcept;
+
   void setValue(int value);
 
   template <std::floating_point T>

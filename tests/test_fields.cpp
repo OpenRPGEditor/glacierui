@@ -127,13 +127,21 @@ void numericField() {
   field.setGeometry({.x = 0, .y = 0, .width = 200, .height = 40});
   glacier::FocusChain focus(field);
   check(focus.handleEvent({.type = KeyTab}));
+  check(!field.hasPendingChange());
+  check(focus.handleEvent({.type = TextInput, .text = "01"}));
+  check(!field.hasPendingChange());
+  check(focus.handleEvent({.type = KeySelectAll}));
   check(focus.handleEvent({.type = TextInput, .text = "-24"}));
+  check(field.hasPendingChange() && field.value() == 1);
   check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
+  check(!field.hasPendingChange());
   for (const std::string& text : std::array<std::string, 6>{"--", "abc", "42a", "1e10000", "51", "-53"}) {
     check(focus.handleEvent({.type = TextInput, .text = text}));
+    check(!field.hasPendingChange());
     check(focus.handleEvent({.type = KeyEnter}) && field.value() == -24);
   }
   check(focus.handleEvent({.type = TextInput, .text = "2.5"}));
+  check(field.hasPendingChange() == std::is_same_v<Numeric, glacier::DoubleSpinBox>);
   check(focus.handleEvent({.type = KeyTab}));
   if constexpr (std::is_same_v<Numeric, glacier::DoubleSpinBox>) {
     check(field.value() == 2.5);
@@ -146,7 +154,8 @@ void numericField() {
   check(focus.handleEvent({.type = KeyDelete}));
   check(focus.handleEvent({.type = KeyEnter}) && field.value() == 3);
   check(focus.handleEvent({.type = TextInput, .text = "22"}));
-  check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3);
+  check(field.hasPendingChange());
+  check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3 && !field.hasPendingChange());
   check(focus.handleEvent({.type = MouseDown, .x = 12, .y = 12, .button = 1}));
   focus.handleEvent({.type = MouseUp, .x = 12, .y = 12, .button = 1});
   check(focus.handleEvent({.type = KeySelectAll}));

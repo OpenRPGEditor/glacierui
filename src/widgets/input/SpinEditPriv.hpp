@@ -23,18 +23,25 @@ Rect spinTextRect(const Spin& spin) {
 }
 
 template <class Spin>
-void finishSpinEdit(Spin& spin, std::unique_ptr<LineEdit>& edit) {
-  if (!edit) {
-    return;
-  }
-
-  auto field = std::move(edit);
-  const auto text = field->text();
+auto spinValue(const Spin& spin, const LineEdit& field) noexcept {
+  const auto text = field.text();
   decltype(spin.value()) value{};
   const auto* const end = text.data() + text.size();
   const auto result = std::from_chars(text.data(), end, value);
   if (result.ec == std::errc{} && result.ptr == end && value >= spin.minimum() && value <= spin.maximum()) {
-    spin.setValue(value);
+    return value;
+  }
+
+  return spin.value();
+}
+
+template <class Spin>
+void finishSpinEdit(Spin& spin, std::unique_ptr<LineEdit>& edit) {
+  if (auto field = std::move(edit)) {
+    const auto value = spinValue(spin, *field);
+    if (value != spin.value()) {
+      spin.setValue(value);
+    }
   }
 }
 
