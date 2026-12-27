@@ -130,9 +130,9 @@ void writeCppDefinition(std::ostream& output, const glacier::LayoutDefinition& l
   if (!layout.connections.empty()) {
     output << "  .connections = {\n";
     for (const auto& link : layout.connections) {
-      output << "    {" << literal(link.sender) << ", " << literal(link.signal) << ", " << literal(link.receiver) << ", " << literal(link.slot);
+      output << "    {.sender = " << literal(link.sender) << ", .signal = " << literal(link.signal) << ", .receiver = " << literal(link.receiver) << ", .slot = " << literal(link.slot);
       if (link.value) {
-        output << ", " << literal(*link.value);
+        output << ", .value = " << literal(*link.value);
       }
 
       output << "},\n";
