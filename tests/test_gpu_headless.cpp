@@ -878,6 +878,34 @@ int main(int argc, const char* const* argv) {
 
   CHECK(darkInk > 5 && lightInk > 5);
 
+  // The compact download bar must leave room above and below the digits.
+  animated.metrics.cornerRadius = 0;
+  for (const int value : {0, 100}) {
+    motionBar.setGeometry({.x = 16, .y = 52, .width = 40, .height = 16});
+    motionBar.setValue(static_cast<float>(value));
+    const auto compact = sample(170 + value, "");
+    int left = 56;
+    int right = 16;
+    int top = 68;
+    int bottom = 52;
+    for (int row = 53; row < 67; ++row) {
+      for (int column = 19; column < 53; ++column) {
+        const auto green = compact.at((4 * ((static_cast<std::size_t>(row) * fw) + static_cast<std::size_t>(column))) + 1);
+        if (value == 0 ? green > 160 : green < 100) {
+          left = glacier::util::min(left, column);
+          right = glacier::util::max(right, column);
+          top = glacier::util::min(top, row);
+          bottom = glacier::util::max(bottom, row);
+        }
+      }
+    }
+
+    CHECK(right > left && bottom > top);
+    CHECK(top > 53 && bottom < 66);
+    CHECK(std::abs(left + right - 71) <= 2);
+    CHECK(std::abs(top + bottom - 119) <= 2);
+  }
+
   const auto shadowFrame = [&](glacier::Theme theme, bool enabled) {
     theme.metrics.enableDropShadows = enabled;
     renderer.beginFrame(theme);
