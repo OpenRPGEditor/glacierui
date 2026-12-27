@@ -56,6 +56,33 @@ void disabledField() {
   check(custom.background == glacier::Color::fromHex(0x112233) && custom.border == glacier::Color::fromHex(0x324152) && custom.foreground == glacier::Color::fromHex(0x123456));
 }
 
+void focusedHistory() {
+  glacier::JsonLayout form;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  check(form.load(R"({"type":"VBox","children":[{"type":"LineEdit","id":"name","text":"Alex"},{"type":"LineEdit","id":"note"}]})", diagnostics));
+  auto* name = dynamic_cast<glacier::LineEdit*>(form.widget("name"));
+  const auto* note = dynamic_cast<glacier::LineEdit*>(form.widget("note"));
+  if (name == nullptr || note == nullptr) {
+    check(false);
+    return;
+  }
+
+  check(!form.handleEvent({.type = KeyUndo}));
+  check(form.handleEvent({.type = KeyTab}) && name->isFocused());
+  check(form.handleEvent({.type = KeySelectAll}));
+  check(form.handleEvent({.type = TextInput, .text = "Lee"}));
+  check(form.handleEvent({.type = KeyTab}) && note->isFocused());
+  check(form.handleEvent({.type = TextInput, .text = "Gate"}));
+  check(form.handleEvent({.type = KeyUndo}) && note->text().empty() && name->text() == "Lee");
+  check(form.handleEvent({.type = KeyTab, .shift = true}) && name->isFocused());
+  check(form.handleEvent({.type = KeyUndo}) && name->selectedText() == "Alex");
+  check(form.handleEvent({.type = KeyRedo}) && name->text() == "Lee" && note->text().empty());
+  name->setReadOnly(true);
+  check(!form.handleEvent({.type = KeyUndo}) && name->text() == "Lee");
+  check(form.handleEvent({.type = KeyTab}) && note->isFocused());
+  check(form.handleEvent({.type = KeyRedo}) && note->text() == "Gate");
+}
+
 void lineHistory() {
   glacier::LineEdit field("17");
   field.setFocused(true);
@@ -283,6 +310,7 @@ int main() {
 #if GLACIER_WITH_SDL3 && !defined(_WIN32)
   check(SDL_Init(SDL_INIT_VIDEO));
 #endif
+  focusedHistory();
   lineHistory();
   textField<glacier::LineEdit>();
   textField<glacier::ScriptEditor>();

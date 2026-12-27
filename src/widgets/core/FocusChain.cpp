@@ -216,7 +216,7 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
     return true;
   }
 
-  const bool editing = key == KeySelectAll || key == TextInput || key == KeyBackspace || key == KeyDelete || key == KeyCopy || key == KeyCut || key == KeyPaste;
+  const bool editing = key == KeyUndo || key == KeyRedo || key == KeySelectAll || key == TextInput || key == KeyBackspace || key == KeyDelete || key == KeyCopy || key == KeyCut || key == KeyPaste;
   if (!editing && key != MouseDown && key != KeyTab && key != KeyLeft && key != KeyRight && key != KeyUp && key != KeyDown && key != KeySpace && key != KeyEnter && key != KeyHome && key != KeyEnd) {
     return false;
   }
