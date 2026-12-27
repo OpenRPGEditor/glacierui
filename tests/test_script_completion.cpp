@@ -37,6 +37,21 @@ glacier::ScriptResolution symbols(std::string_view text, size_t cursor) {
   };
 }
 
+void diagnosticLocation() {
+  glacier::ScriptEditor editor;
+  editor.setGeometry({.width = 500, .height = 220});
+  editor.setText("first\n点x\nlast");
+  editor.selectAll();
+  editor.goToLocation(2, 2);
+  check(editor.cursorLine() == 1 && editor.cursorPosition() == std::string_view("first\n点").size() && !editor.hasSelectedText());
+  editor.goToLocation(0, 0);
+  check(editor.cursorPosition() == 0);
+  editor.goToLocation(100, 100);
+  check(editor.cursorPosition() == editor.text().size());
+  editor.goToLocation(2);
+  check(editor.cursorPosition() == 6);
+}
+
 void keyboard() {
   glacier::ScriptEditor editor;
   editor.setGeometry({.width = 500, .height = 220});
@@ -113,6 +128,7 @@ void mouse() {
 } // namespace
 
 int main() {
+  diagnosticLocation();
   keyboard();
   mouse();
 }

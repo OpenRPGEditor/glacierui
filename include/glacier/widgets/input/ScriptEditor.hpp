@@ -102,6 +102,8 @@ public:
   }
 
   void goToLine(std::size_t index);
+  // Diagnostic positions use one-based lines and Unicode character columns.
+  void goToLocation(std::size_t number, std::size_t column = 1);
   bool handleEvent(const render::InputEvent& event);
   Signal<std::string_view> textChanged;
 

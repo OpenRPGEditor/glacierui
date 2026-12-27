@@ -367,6 +367,20 @@ void ScriptEditor::goToLine(size_t index) {
   reveal();
 }
 
+void ScriptEditor::goToLocation(std::size_t number, std::size_t column) {
+  hideCompletion();
+  const auto index = util::clamp(number, std::size_t{1}, m_lines.size()) - 1;
+  const auto content = line(index);
+  std::size_t offset{};
+  for (std::size_t current = 1; current < column && offset < content.size(); ++current) {
+    offset = detail::advanceText(content, offset, true);
+  }
+
+  m_cursor = m_anchor = m_lines.at(index) + offset;
+  setFocused(isVisible() && isEnabled());
+  reveal();
+}
+
 void ScriptEditor::reveal() {
   const auto current = row();
   const auto visible = size_t(util::max(1.f, (geometry().height - 10) / m_height));
