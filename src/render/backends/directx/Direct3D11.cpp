@@ -1,5 +1,13 @@
 #include "DirectX.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "render/backends/Graphics.hpp"
+#include <array>
+#include <cstdint>
+#include <cstring>
 #include <d3d11.h>
+#include <map>
+#include <memory>
 
 namespace glacier::render {
 namespace {
@@ -8,6 +16,7 @@ struct DX11 final : DirectX {
   ComPtr<ID3D11DeviceContext> ctx;
   ComPtr<ID3D11VertexShader> vs;
   ComPtr<ID3D11PixelShader> ps;
+  std::map<std::weak_ptr<const ImageEffect>, ComPtr<ID3D11PixelShader>, std::owner_less<>> effects;
   ComPtr<ID3D11InputLayout> layout;
   ComPtr<ID3D11BlendState> blend, additive, opaque, subtractive, multiply;
   ComPtr<ID3D11RasterizerState> raster;
@@ -23,26 +32,26 @@ struct DX11 final : DirectX {
       return;
     }
 
-    auto v = compile(ShaderStageKind::Vertex, "vs_5_0");
-    if (!v) {
+    const auto vertex = compile(ShaderStage::Vertex, BackendType::Direct3D11);
+    if (vertex.empty()) {
       return;
     }
 
-    auto p = compile(ShaderStageKind::Fragment, "ps_5_0");
-    if (!p) {
+    const auto fragment = compile(ShaderStage::Fragment, BackendType::Direct3D11);
+    if (fragment.empty()) {
       return;
     }
 
-    if (!check(dev->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs), "CreateVertexShader")) {
+    if (!check(dev->CreateVertexShader(vertex.data(), vertex.size(), nullptr, &vs), "CreateVertexShader")) {
       return;
     }
 
-    if (!check(dev->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps), "CreatePixelShader")) {
+    if (!check(dev->CreatePixelShader(fragment.data(), fragment.size(), nullptr, &ps), "CreatePixelShader")) {
       return;
     }
 
     D3D11_INPUT_ELEMENT_DESC attrs[] = {{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0}, {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 8}, {"TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16}};
-    if (!check(dev->CreateInputLayout(attrs, 3, v->GetBufferPointer(), v->GetBufferSize(), &layout), "CreateInputLayout")) {
+    if (!check(dev->CreateInputLayout(attrs, 3, vertex.data(), vertex.size(), &layout), "CreateInputLayout")) {
       return;
     }
 
@@ -84,6 +93,24 @@ struct DX11 final : DirectX {
     }
   }
 
+  ID3D11PixelShader* shaderFor(const std::shared_ptr<const ImageEffect>& effect) {
+    if (!effect) {
+      return ps.Get();
+    }
+
+    const auto [entry, inserted] = effects.try_emplace(effect);
+    if (inserted) {
+      const auto& code = effect->binary().bytecode;
+      const auto status = dev->CreatePixelShader(code.data(), code.size(), nullptr, entry->second.GetAddressOf());
+      if (FAILED(status)) {
+        effect->setError(failure(status, "CreatePixelShader"));
+        entry->second = ps;
+      }
+    }
+
+    return entry->second.Get();
+  }
+
   ComPtr<ID3D11Buffer> buffer(UINT flags, size_t size, const void* data) {
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = UINT(size);
@@ -103,6 +130,9 @@ struct DX11 final : DirectX {
 
   void render(const Frame& f, unsigned w, unsigned h) override {
     ctx->ClearState();
+    std::erase_if(effects, [](const auto& entry) {
+      return entry.first.expired();
+    });
     resize(w, h);
     if (!error.empty()) {
       return;
@@ -170,7 +200,14 @@ struct DX11 final : DirectX {
     ctx->PSSetConstantBuffers(0, 1, cb.GetAddressOf());
     const std::array blendStates{opaque.Get(), blend.Get(), additive.Get(), subtractive.Get(), multiply.Get()};
     auto mode = BlendMode::AlphaBlend;
-    for (auto& b : f.batches) {
+    auto* current = ps.Get();
+    for (const auto& b : f.batches) {
+      auto* next = shaderFor(b.effect);
+      if (current != next) {
+        ctx->PSSetShader(next, nullptr, 0);
+        current = next;
+      }
+
       if (mode != b.blend) {
         mode = b.blend;
         ctx->OMSetBlendState(blendStates[static_cast<size_t>(mode)], nullptr, ~0u);

@@ -1,15 +1,38 @@
 #include "DirectX.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "render/backends/Graphics.hpp"
+#include "ShaderCache.hpp"
+#include <array>
+#include <cstdint>
+#include <cstring>
 #include <d3d12.h>
+#include <limits>
+#include <map>
+#include <memory>
+#include <span>
 
 namespace glacier::render {
 namespace {
 struct DX12 final : DirectX {
+  static constexpr UINT TEXTURE_WORDS = sizeof(TextureInfo) / sizeof(UINT);
+
   ComPtr<ID3D12Device> dev;
   ComPtr<ID3D12CommandQueue> queue;
   ComPtr<ID3D12GraphicsCommandList> list;
   ComPtr<ID3D12CommandAllocator> allocator;
   ComPtr<ID3D12RootSignature> root;
-  ComPtr<ID3D12PipelineState> pipeline, additive, opaque, subtractive, multiply;
+  using Pipeline = ComPtr<ID3D12PipelineState>;
+  using Pipelines = std::array<Pipeline, 5>;
+
+  struct EffectPipelines {
+    Pipelines modes{};
+    UINT64 lastUse{};
+  };
+
+  Pipelines defaults{};
+  std::vector<uint8_t> vertexCode;
+  std::map<std::weak_ptr<const ImageEffect>, EffectPipelines, std::owner_less<>> effects;
   ComPtr<ID3D12DescriptorHeap> heap;
   ComPtr<ID3D12Fence> fence;
   UINT64 serial = 0;
@@ -54,7 +77,7 @@ struct DX12 final : DirectX {
     D3D12_ROOT_PARAMETER params[2]{};
     params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
     params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-    params[1].Constants = {0, 0, 4};
+    params[1].Constants = {0, 0, TEXTURE_WORDS};
     D3D12_ROOT_SIGNATURE_DESC sig{2, params, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
     ComPtr<ID3DBlob> blob;
     if (!check(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr), "D3D12SerializeRootSignature")) {
@@ -65,21 +88,30 @@ struct DX12 final : DirectX {
       return;
     }
 
-    auto v = compile(ShaderStageKind::Vertex, "vs_5_0");
-    if (!v) {
+    vertexCode = compile(ShaderStage::Vertex, BackendType::Direct3D12);
+    if (vertexCode.empty()) {
       return;
     }
 
-    auto p = compile(ShaderStageKind::Fragment, "ps_5_0");
-    if (!p) {
+    const auto fragment = compile(ShaderStage::Fragment, BackendType::Direct3D12);
+    if (fragment.empty()) {
       return;
     }
 
-    D3D12_INPUT_ELEMENT_DESC attrs[] = {{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0}, {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 8}, {"TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16}};
+    for (const auto mode : {BlendMode::Opaque, BlendMode::AlphaBlend, BlendMode::Additive, BlendMode::Subtractive, BlendMode::Multiply}) {
+      auto& pipeline = defaults[static_cast<std::size_t>(mode)];
+      if (!check(buildPipeline(pipeline, fragment, mode), "CreateGraphicsPipelineState")) {
+        return;
+      }
+    }
+  }
+
+  HRESULT buildPipeline(Pipeline& pipeline, std::span<const uint8_t> fragment, BlendMode mode) {
+    constexpr D3D12_INPUT_ELEMENT_DESC attrs[] = {{"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0}, {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 8}, {"TEXCOORD", 2, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 16}};
     D3D12_GRAPHICS_PIPELINE_STATE_DESC state{};
     state.pRootSignature = root.Get();
-    state.VS = {v->GetBufferPointer(), v->GetBufferSize()};
-    state.PS = {p->GetBufferPointer(), p->GetBufferSize()};
+    state.VS = {vertexCode.data(), vertexCode.size()};
+    state.PS = {fragment.data(), fragment.size()};
     state.InputLayout = {attrs, 3};
     state.SampleMask = ~0u;
     state.BlendState.RenderTarget[0] = {
@@ -90,33 +122,79 @@ struct DX12 final : DirectX {
     state.NumRenderTargets = 1;
     state.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
     state.SampleDesc.Count = 1;
-    if (!check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&pipeline)), "CreateGraphicsPipelineState")) {
-      return;
-    }
 
     auto& blend = state.BlendState.RenderTarget[0];
-    blend.DestBlend = blend.DestBlendAlpha = D3D12_BLEND_ONE;
-    if (!check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&additive)), "CreateGraphicsPipelineState")) {
-      return;
+    switch (mode) {
+    case BlendMode::Opaque:
+      blend.BlendEnable = FALSE;
+      break;
+    case BlendMode::AlphaBlend:
+      break;
+    case BlendMode::Additive:
+      blend.DestBlend = blend.DestBlendAlpha = D3D12_BLEND_ONE;
+      break;
+    case BlendMode::Subtractive:
+      blend.DestBlend = blend.DestBlendAlpha = D3D12_BLEND_ONE;
+      blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+      blend.BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
+      break;
+    case BlendMode::Multiply:
+      blend.SrcBlend = blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
+      blend.DestBlend = D3D12_BLEND_SRC_COLOR;
+      blend.DestBlendAlpha = D3D12_BLEND_ONE;
+      break;
     }
 
-    blend.SrcBlendAlpha = D3D12_BLEND_ZERO;
-    blend.BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-    if (!check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&subtractive)), "CreateGraphicsPipelineState")) {
-      return;
+    // A driver's serialized PSO depends on the adapter, root signature,
+    // input layout, blend state and both compiled stages.
+    const auto adapter = dev->GetAdapterLuid();
+    auto identity = std::format("ui-v1/{}/{}/{}/{}/{}/{}/", adapter.HighPart, adapter.LowPart, sizeof(Vertex2D), static_cast<unsigned>(mode), vertexCode.size(), fragment.size());
+    identity.append(vertexCode.begin(), vertexCode.end());
+    identity.append(fragment.begin(), fragment.end());
+    const ShaderCache cache("dx12-pso", identity);
+    const auto bytes = cache.load();
+    if (!bytes.empty()) {
+      state.CachedPSO = {bytes.data(), bytes.size()};
+      const auto cached = dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(pipeline.GetAddressOf()));
+      if (SUCCEEDED(cached)) {
+        return cached;
+      }
+
+      // Driver upgrades and device changes can invalidate a previously usable blob.
+      pipeline.Reset();
+      state.CachedPSO = {};
     }
 
-    blend.BlendOp = D3D12_BLEND_OP_ADD;
-    blend.SrcBlend = D3D12_BLEND_ZERO;
-    blend.DestBlend = D3D12_BLEND_SRC_COLOR;
-    if (!check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&multiply)), "CreateGraphicsPipelineState")) {
-      return;
+    const auto status = dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(pipeline.GetAddressOf()));
+    if (SUCCEEDED(status)) {
+      ComPtr<ID3DBlob> blob;
+      if (SUCCEEDED(pipeline->GetCachedBlob(&blob)) && blob) {
+        cache.store({static_cast<const uint8_t*>(blob->GetBufferPointer()), blob->GetBufferSize()});
+      }
     }
 
-    blend.BlendEnable = FALSE;
-    if (!check(dev->CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&opaque)), "CreateGraphicsPipelineState")) {
-      return;
+    return status;
+  }
+
+  ID3D12PipelineState* pipelineFor(const Batch& batch) {
+    const auto index = static_cast<std::size_t>(batch.blend);
+    if (!batch.effect) {
+      return defaults[index].Get();
     }
+
+    auto& effect = effects[batch.effect];
+    auto& pipeline = effect.modes[index];
+    if (!pipeline) {
+      const auto status = buildPipeline(pipeline, batch.effect->binary().bytecode, batch.blend);
+      if (FAILED(status)) {
+        batch.effect->setError(failure(status, "CreateGraphicsPipelineState"));
+        pipeline = defaults[index];
+      }
+    }
+
+    // The list recording this draw will be submitted by finish().
+    effect.lastUse = serial + 1;
+    return pipeline.Get();
   }
 
   ComPtr<ID3D12Resource> buffer(UINT64 size, const void* data) {
@@ -150,7 +228,7 @@ struct DX12 final : DirectX {
       return {};
     }
 
-    if (!check(list->Reset(allocator.Get(), pipeline.Get()), "Reset")) {
+    if (!check(list->Reset(allocator.Get(), defaults[static_cast<std::size_t>(BlendMode::AlphaBlend)].Get()), "Reset")) {
       return {};
     }
 
@@ -181,12 +259,29 @@ struct DX12 final : DirectX {
       return;
     }
 
+    // A null event blocks here. The command allocator, back buffer, uploaded
+    // data and pipeline references must remain alive through this submission.
     if (!check(fence->SetEventOnCompletion(serial, nullptr), "SetEventOnCompletion")) {
       return;
+    }
+
+    if (fence->GetCompletedValue() == std::numeric_limits<UINT64>::max()) {
+      check(dev->GetDeviceRemovedReason(), "GPU submission");
     }
   }
 
   void render(const Frame& f, unsigned w, unsigned h) override {
+    if (!error.empty()) {
+      return;
+    }
+
+    if (!effects.empty()) {
+      const auto completed = fence->GetCompletedValue();
+      std::erase_if(effects, [completed](const auto& entry) {
+        return entry.first.expired() && entry.second.lastUse <= completed;
+      });
+    }
+
     resize(w, h);
     if (!error.empty()) {
       return;
@@ -230,15 +325,15 @@ struct DX12 final : DirectX {
       list->RSSetViewports(1, &vp);
       list->SetGraphicsRootSignature(root.Get());
       list->SetGraphicsRootShaderResourceView(0, tex->GetGPUVirtualAddress());
-      const std::array blendStates{opaque.Get(), pipeline.Get(), additive.Get(), subtractive.Get(), multiply.Get()};
-      auto mode = BlendMode::AlphaBlend;
-      for (auto& b : f.batches) {
-        if (mode != b.blend) {
-          mode = b.blend;
-          list->SetPipelineState(blendStates[static_cast<size_t>(mode)]);
+      auto* current = defaults[static_cast<std::size_t>(BlendMode::AlphaBlend)].Get();
+      for (const auto& b : f.batches) {
+        auto* next = pipelineFor(b);
+        if (current != next) {
+          list->SetPipelineState(next);
+          current = next;
         }
 
-        list->SetGraphicsRoot32BitConstants(1, 4, &b.texture, 0);
+        list->SetGraphicsRoot32BitConstants(1, TEXTURE_WORDS, &b.texture, 0);
         RECT rect{b.x, b.y, b.x + b.w, b.y + b.h};
         list->RSSetScissorRects(1, &rect);
         list->DrawIndexedInstanced(b.count, 1, b.first, 0, 0);

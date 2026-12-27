@@ -1,11 +1,18 @@
-#include "../Graphics.hpp"
 #include "glacier/render/FrameReadback.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/render/RenderTypes.hpp"
+#include "render/backends/Graphics.hpp"
 #include "render/backends/vulkan/CaptureRegionsPriv.hpp"
 #include "ShaderCache.hpp"
 #include "ShaderCompiler.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <format>
+#include <map>
+#include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 // Inspect every fallible operation here. Vulkan-Hpp otherwise asserts on
 // failed results when its exception support is disabled.
@@ -43,7 +50,10 @@ class Vulkan final : public Graphics {
   vk::UniqueDescriptorPool descriptors;
   vk::DescriptorSet set;
   vk::UniquePipelineLayout pipelineLayout;
-  vk::UniquePipeline pipeline, additive, opaque, subtractive, multiply;
+  using Pipelines = std::array<vk::UniquePipeline, 5>;
+  Pipelines m_pipelines;
+  std::vector<unsigned> m_vertexCode;
+  std::map<std::weak_ptr<const ImageEffect>, Pipelines, std::owner_less<>> m_effects;
   vk::UniqueSwapchainKHR chain;
   vk::PresentModeKHR presentation = vk::PresentModeKHR::eFifo;
   bool presentationChanged{};
@@ -176,9 +186,10 @@ class Vulkan final : public Graphics {
     }
 
     views.clear();
+    // Captures include pixels covered by other windows. Preserve their contents for readback.
     if (!obtain(chain,
                 device->createSwapchainKHRUnique(
-                    {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, presentation, true, chain.get()}),
+                    {{}, *surface, count, format.format, format.colorSpace, extent, 1, usage, vk::SharingMode::eExclusive, {}, caps.currentTransform, alpha, presentation, VK_FALSE, chain.get()}),
                 "createSwapchainKHRUnique")) {
       return;
     }
@@ -235,19 +246,24 @@ class Vulkan final : public Graphics {
       return;
     }
 
-    const auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::Vulkan);
+    auto vertex = compileShader(ShaderStageKind::Vertex, ShaderTarget::Vulkan);
     const auto fragment = compileShader(ShaderStageKind::Fragment, ShaderTarget::Vulkan);
     if (!vertex.error.empty() || !fragment.error.empty()) {
       error = vertex.error.empty() ? fragment.error : vertex.error;
       return;
     }
 
+    m_vertexCode = std::move(vertex.spirv);
+    buildPipelines(m_pipelines, fragment.spirv);
+  }
+
+  void buildPipelines(Pipelines& shaders, std::span<const unsigned> fragment) {
     vk::UniqueShaderModule vs, fs;
-    if (!obtain(vs, device->createShaderModuleUnique({{}, vertex.spirv.size() * 4, vertex.spirv.data()}), "createShaderModuleUnique")) {
+    if (!obtain(vs, device->createShaderModuleUnique({{}, m_vertexCode.size() * 4, m_vertexCode.data()}), "createShaderModuleUnique")) {
       return;
     }
 
-    if (!obtain(fs, device->createShaderModuleUnique({{}, fragment.spirv.size() * 4, fragment.spirv.data()}), "createShaderModuleUnique")) {
+    if (!obtain(fs, device->createShaderModuleUnique({{}, fragment.size_bytes(), fragment.data()}), "createShaderModuleUnique")) {
       return;
     }
 
@@ -269,47 +285,82 @@ class Vulkan final : public Graphics {
     vk::GraphicsPipelineCreateInfo info({}, stages, &vi, &ia, nullptr, &vp, &rs, &ms, nullptr, &cb, &dyn, *pipelineLayout);
     info.pNext = &ri;
     auto props = physical.getProperties();
-    std::string identity(props.deviceName.data());
-    identity += std::to_string(props.driverVersion);
+    auto identity = std::format("v2/{}/{}/{}/{}/", props.vendorID, props.deviceID, props.driverVersion, static_cast<int>(format.format));
     identity.append(reinterpret_cast<const char*>(props.pipelineCacheUUID.data()), VK_UUID_SIZE);
-    ShaderCache cache("vulkan", identity, vertex.spirv, fragment.spirv);
-    auto bytes = cache.load();
+    const ShaderCache cache("vulkan", identity, m_vertexCode, fragment);
+    const auto bytes = cache.load();
+
+    // A driver can reject an older cache. Pipeline creation also works without one.
     vk::UniquePipelineCache pc;
-    if (!obtain(pc, device->createPipelineCacheUnique({{}, bytes.size(), bytes.empty() ? nullptr : bytes.data()}), "createPipelineCacheUnique")) {
-      return;
+    if (!bytes.empty()) {
+      auto cached = device->createPipelineCacheUnique({{}, bytes.size(), bytes.data()});
+      if (cached.result == vk::Result::eSuccess) {
+        pc = std::move(cached.value);
+      }
     }
 
-    if (!obtain(pipeline, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique")) {
+    if (!pc) {
+      auto fresh = device->createPipelineCacheUnique({});
+      if (fresh.result == vk::Result::eSuccess) {
+        pc = std::move(fresh.value);
+      }
+    }
+
+    const auto create = [&](BlendMode mode) {
+      return obtain(shaders.at(static_cast<std::size_t>(mode)), device->createGraphicsPipelineUnique(pc.get(), info), "createGraphicsPipelineUnique");
+    };
+    if (!create(BlendMode::AlphaBlend)) {
       return;
     }
 
     blend.dstColorBlendFactor = blend.dstAlphaBlendFactor = B::eOne;
-    if (!obtain(additive, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique")) {
+    if (!create(BlendMode::Additive)) {
       return;
     }
 
     blend.srcAlphaBlendFactor = B::eZero;
     blend.colorBlendOp = vk::BlendOp::eReverseSubtract;
-    if (!obtain(subtractive, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique")) {
+    if (!create(BlendMode::Subtractive)) {
       return;
     }
 
     blend.colorBlendOp = vk::BlendOp::eAdd;
     blend.srcColorBlendFactor = B::eZero;
     blend.dstColorBlendFactor = B::eSrcColor;
-    if (!obtain(multiply, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique")) {
+    if (!create(BlendMode::Multiply)) {
       return;
     }
 
     blend.blendEnable = false;
-    if (!obtain(opaque, device->createGraphicsPipelineUnique(*pc, info), "createGraphicsPipelineUnique")) {
+    if (!create(BlendMode::Opaque)) {
       return;
     }
 
-    auto updated = device->getPipelineCacheData(*pc);
-    if (updated.result == vk::Result::eSuccess && updated.value != bytes) {
-      cache.store(updated.value);
+    if (pc) {
+      const auto updated = device->getPipelineCacheData(*pc);
+      if (updated.result == vk::Result::eSuccess && updated.value != bytes) {
+        cache.store(updated.value);
+      }
     }
+  }
+
+  vk::Pipeline pipelineFor(const Batch& batch) {
+    const auto index = static_cast<std::size_t>(batch.blend);
+    if (!batch.effect) {
+      return m_pipelines.at(index).get();
+    }
+
+    const auto [entry, inserted] = m_effects.try_emplace(batch.effect);
+    if (inserted) {
+      buildPipelines(entry->second, batch.effect->binary().spirv);
+      if (!error.empty()) {
+        batch.effect->setError(std::exchange(error, {}));
+        entry->second = {};
+      }
+    }
+
+    const auto& selected = entry->second.at(index);
+    return selected ? selected.get() : m_pipelines.at(index).get();
   }
 
   using Layout = vk::ImageLayout;
@@ -597,6 +648,11 @@ public:
       return;
     }
 
+    // The previous submission may still reference an effect until its fence signals.
+    std::erase_if(m_effects, [](const auto& entry) {
+      return entry.first.expired();
+    });
+
     if (presentationChanged || !chain || extent.width != w || extent.height != h) {
       resize(w, h);
     }
@@ -656,23 +712,22 @@ public:
     color.clearValue.color = vk::ClearColorValue(std::array<float, 4>{f.clear.r, f.clear.g, f.clear.b, f.clear.a});
     c.beginRendering({{}, {{0, 0}, extent}, 1, 0, color});
     if (!f.batches.empty()) {
-      c.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
       c.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, set, {});
       c.bindVertexBuffers(0, *vertex.buffer, vk::DeviceSize(0));
       c.bindIndexBuffer(*index.buffer, 0, vk::IndexType::eUint32);
       c.setViewport(0, vk::Viewport(0, float(h), float(w), -float(h), 0, 1));
-      const std::array blendStates{*opaque, *pipeline, *additive, *subtractive, *multiply};
-      auto blend = BlendMode::AlphaBlend;
-      for (auto& b : f.batches) {
-        if (blend != b.blend) {
-          blend = b.blend;
-          c.bindPipeline(vk::PipelineBindPoint::eGraphics, blendStates[static_cast<size_t>(blend)]);
+      vk::Pipeline current;
+      for (const auto& batch : f.batches) {
+        const auto next = pipelineFor(batch);
+        if (next != current) {
+          c.bindPipeline(vk::PipelineBindPoint::eGraphics, next);
+          current = next;
         }
 
-        c.setScissor(0, vk::Rect2D({b.x, b.y}, {unsigned(b.w), unsigned(b.h)}));
-        const auto& t = b.texture;
-        c.pushConstants(*pipelineLayout, vk::ShaderStageFlagBits::eFragment, 0, sizeof(t), &t);
-        c.drawIndexed(b.count, 1, b.first, 0, 0);
+        c.setScissor(0, vk::Rect2D({batch.x, batch.y}, {static_cast<unsigned>(batch.w), static_cast<unsigned>(batch.h)}));
+        const auto& texture = batch.texture;
+        c.pushConstants(*pipelineLayout, vk::ShaderStageFlagBits::eFragment, 0, sizeof(texture), &texture);
+        c.drawIndexed(batch.count, 1, batch.first, 0, 0);
       }
     }
 

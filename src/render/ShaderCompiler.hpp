@@ -1,12 +1,14 @@
 #pragma once
 #include "glacier/render/ShaderCompiler.hpp"
 
+#include "glacier/render/ShaderProgram.hpp"
+
 namespace glacier::render {
 enum class ShaderTarget {
   OpenGL,
   Vulkan,
   DirectX,
-  Metal
+  Metal,
 };
 
 using ShaderStageKind = ShaderStage;
@@ -18,6 +20,7 @@ struct CompiledShader {
   std::string error;
 };
 
+ShaderSource uiShaderSource(ShaderStage stage);
 CompiledShader compileShader(ShaderStageKind stage, ShaderTarget target);
 #ifdef __APPLE__
 ShaderBinary compileMetal(const ShaderSource& shader);

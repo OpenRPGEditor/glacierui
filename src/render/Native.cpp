@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace glacier::render {
@@ -463,7 +464,15 @@ struct Device final : RenderDevice {
       slot->second = info;
     }
 
-    f.batches.push_back({x, y, w, h, cmd.indexOffset, cmd.indexCount, slot->second, cmd.blendMode});
+    auto effect = cmd.effect;
+    if (effect && effect->backend() != backendType()) {
+      effect->setError("Image effect belongs to another renderer");
+      effect.reset();
+    }
+
+    auto info = slot->second;
+    info.parameters = cmd.parameters;
+    f.batches.push_back({.x = x, .y = y, .w = w, .h = h, .first = cmd.indexOffset, .count = cmd.indexCount, .texture = info, .blend = cmd.blendMode, .effect = std::move(effect)});
     ++counters.drawCalls;
     counters.indexCount += cmd.indexCount;
   }

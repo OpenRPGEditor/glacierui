@@ -2,8 +2,11 @@
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/TextShaper.hpp"
+#include "glacier/core/Types.hpp"
 #include "glacier/render/BackendRegistry.hpp"
 #include "glacier/render/backends/null/NullBackend.hpp"
+#include "glacier/render/ImageEffect.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 
@@ -14,6 +17,7 @@
 #include <cstdint>
 #include <list>
 #include <map>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -475,8 +479,8 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
     for (const auto& cmd : commands) {
       if (count && !cmd.beginLayer) {
         auto& last = commands[count - 1];
-        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.blendMode == cmd.blendMode && last.clipRect == cmd.clipRect &&
-            last.indexOffset + last.indexCount == cmd.indexOffset) {
+        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.blendMode == cmd.blendMode && last.clipRect == cmd.clipRect && last.effect == cmd.effect &&
+            last.parameters == cmd.parameters && last.indexOffset + last.indexCount == cmd.indexOffset) {
           last.indexCount += cmd.indexCount;
           last.endLayerOpacity = cmd.endLayerOpacity;
           continue;
@@ -567,11 +571,13 @@ Rect Renderer::currentClipRect() const noexcept {
   return m_clipStack.back();
 }
 
-void Renderer::appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle) {
-  appendPackedQuad(rect, uv0, uv1, util::packColorABGR32(color), textureHandle);
+void Renderer::appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect,
+                          const EffectParameters& parameters) {
+  appendPackedQuad(rect, uv0, uv1, util::packColorABGR32(color), textureHandle, effect, parameters);
 }
 
-void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle) {
+void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect,
+                                const EffectParameters& parameters) {
   if (rect.width <= 0.0f || rect.height <= 0.0f) {
     return;
   }
@@ -603,6 +609,8 @@ void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& u
       .indexCount = 6,
       .clipRect = clip,
       .textureHandle = textureHandle,
+      .effect = effect,
+      .parameters = parameters,
   });
 }
 
@@ -910,7 +918,8 @@ bool Renderer::drawImageQuad(const std::array<Vertex2D, 4>& corners, const Image
   const auto offset = static_cast<uint32_t>(m_drawList.indices.size());
   m_drawList.vertices.insert(m_drawList.vertices.end(), corners.begin(), corners.end());
   m_drawList.indices.insert(m_drawList.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
-  m_drawList.commands.push_back({.indexOffset = offset, .indexCount = 6, .clipRect = clip, .textureHandle = texture->handle(), .blendMode = blend});
+  m_drawList.commands.push_back(
+      {.indexOffset = offset, .indexCount = 6, .clipRect = clip, .textureHandle = texture->handle(), .blendMode = blend, .effect = image.effect(), .parameters = image.effectParameters()});
   return true;
 }
 
@@ -945,7 +954,8 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
   }
 
   if (auto* texture = imageTexture(image)) {
-    appendQuad(bounds, {source.x, source.y}, {source.right(), source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), texture->handle());
+    appendQuad(bounds, {.x = source.x, .y = source.y}, {.x = source.right(), .y = source.bottom()}, Color::rgba(1, 1, 1, util::saturate(opacity)), texture->handle(), image.effect(),
+               image.effectParameters());
   }
 }
 

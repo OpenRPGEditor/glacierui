@@ -115,7 +115,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
   for (auto it = cache.begin(); it != cache.end(); ++it) {
     if (it->width() == width && it->height() == height) {
       std::rotate(it, it + 1, cache.end());
-      return cache.back().withFilter(m_filter);
+      return cache.back().withFilter(m_filter).withEffect(m_effect, m_parameters);
     }
   }
 
@@ -127,7 +127,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
     m_svg->borrowed.erase(it);
     if (result.m_pixels) {
       m_svg->retain(result);
-      return result.withFilter(m_filter);
+      return result.withFilter(m_filter).withEffect(m_effect, m_parameters);
     }
   }
 
@@ -177,7 +177,7 @@ Image Image::rasterized(unsigned width, unsigned height) const {
 
   result.m_pixels = std::move(rgba);
   m_svg->retain(result);
-  return result.withFilter(m_filter);
+  return result.withFilter(m_filter).withEffect(m_effect, m_parameters);
 #else
   (void)width;
   (void)height;
