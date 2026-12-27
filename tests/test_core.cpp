@@ -760,6 +760,37 @@ int main() {
   const auto combined = iconButton.sizeHint();
   iconButton.setIcon({});
   CHECK(combined.width == iconButton.sizeHint().width + 38);
+  {
+    const auto theme = glacier::Theme::glacier();
+    glacier::PushButton mode("Passage");
+    mode.setCheckable(true);
+    const auto appearance = [&] {
+      return mode.styled(theme, "PushButton", {}, false, mode.isChecked());
+    };
+
+    const auto idle = appearance();
+    mode.click();
+    const auto selected = appearance();
+    CHECK(selected.background != idle.background);
+    CHECK(selected.foreground == theme.palette.accentText);
+    mode.setHovered(true);
+    const auto hover = appearance();
+    CHECK(hover.background != selected.background && hover.background != idle.background);
+    mode.setPressed(true);
+    CHECK(appearance().background == theme.palette.accent);
+    mode.setPressed(false);
+    mode.setEnabled(false);
+    CHECK(appearance().foreground == theme.palette.textDisabled);
+    CHECK(appearance().background == theme.palette.surface);
+    mode.setEnabled(true);
+    mode.setHovered(false);
+    CHECK(appearance().background == selected.background);
+    CHECK(mode.setStyleSheet("PushButton:checked { background: #112233; }"));
+    CHECK(appearance().background == glacier::Color::fromHex(0x112233));
+    mode.click();
+    CHECK(appearance().background == idle.background);
+  }
+
   glacier::Theme sheetTheme = glacier::Theme::dark();
   CHECK(sheetTheme.setStyleSheet(R"(
     PushButton, Label {
