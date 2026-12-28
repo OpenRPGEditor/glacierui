@@ -1,6 +1,7 @@
 #include "glacier/widgets/views/TreeView.hpp"
 #include "../core/ControlArrows.hpp"
 #include "../core/Indicators.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/util/Utilities.hpp"
 
 #include <cmath>
@@ -226,13 +227,28 @@ bool TreeView::handleEvent(const render::InputEvent& event) {
   }
 
   const int row = selectedRow();
-  if (event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd) {
+  const bool pageUp = event.type == KeyInput && event.matches(Key::PageUp);
+  const bool pageDown = event.type == KeyInput && event.matches(Key::PageDown);
+  if (pageUp || pageDown || event.type == KeyUp || event.type == KeyDown || event.type == KeyHome || event.type == KeyEnd) {
     const int last = rowCount() - 1;
     if (last < 0) {
       return false;
     }
 
-    setSelectedRow(event.type == KeyHome ? 0 : event.type == KeyEnd ? last : util::clamp(row + (event.type == KeyUp ? -1 : 1), 0, last));
+    if (event.type == KeyEnd) {
+      setSelectedRow(last);
+    } else if (event.type == KeyHome || row < 0) {
+      setSelectedRow(0);
+    } else {
+      int distance = pageUp || pageDown ? visibleRowCount() : 1;
+      if (pageUp && geometry().height - headerHeight() > static_cast<float>(distance) * ROW_HEIGHT) {
+        ++distance;
+      }
+
+      const bool up = pageUp || event.type == KeyUp;
+      setSelectedRow(util::clamp(row + (up ? -distance : distance), 0, last));
+    }
+
     return true;
   }
 

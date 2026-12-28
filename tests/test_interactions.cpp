@@ -1,10 +1,14 @@
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/Glacier.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/views/DiffView.hpp"
+#include "glacier/widgets/views/TreeView.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
+#include <string>
 #include <thread>
 
 namespace {
@@ -120,6 +124,71 @@ void selectAllInput() {
   check(list.isRowSelected(0) && !list.isRowSelected(1));
   list.setMultiSelectionEnabled(false);
   check(!list.selectAll());
+}
+
+void pageNavigation() {
+  const glacier::render::InputEvent down{.type = KeyInput, .key = glacier::Key::PageDown};
+  const glacier::render::InputEvent up{.type = KeyInput, .key = glacier::Key::PageUp};
+  glacier::TableView table;
+  table.setGeometry({.x = 0, .y = 0, .width = 220, .height = 140});
+  glacier::FocusChain focus(table);
+  check(focus.handleEvent({.type = KeyTab}));
+  check(!focus.handleEvent(down));
+  for (int row = 0; row < 13; ++row) {
+    table.addRow({std::to_string(row)}, row != 0 && row != 6 && row != 12);
+  }
+
+  int changes = 0;
+  table.rowSelected.connect([&](int) {
+    ++changes;
+  });
+
+  check(focus.handleEvent(down) && table.selectedRow() == 1);
+  check(!focus.handleEvent({.type = KeyInput, .control = true, .key = glacier::Key::PageDown}));
+  check(table.visibleRowCount() == 5);
+  check(focus.handleEvent(down) && table.selectedRow() == 7 && table.firstVisibleRow() == 3);
+  check(focus.handleEvent(down) && table.selectedRow() == 11);
+  check(focus.handleEvent(down) && changes == 3);
+  check(focus.handleEvent(up) && table.selectedRow() == 5);
+  check(focus.handleEvent(up) && table.selectedRow() == 1);
+
+  glacier::ListWidget list;
+  list.setGeometry({.x = 0, .y = 0, .width = 220, .height = 110});
+  glacier::FocusChain listFocus(list);
+  check(listFocus.handleEvent({.type = KeyTab}));
+  for (int row = 0; row < 10; ++row) {
+    list.addItem(std::to_string(row));
+  }
+
+  list.setSelectedRow(0);
+  check(listFocus.handleEvent(down) && list.currentRow() == 4);
+  list.setGeometry({.x = 0, .y = 0, .width = 220, .height = 18});
+  check(listFocus.handleEvent(up) && list.currentRow() == 3);
+
+  glacier::TreeView tree;
+  const float height = tree.rowRect(0).y + (5 * glacier::TreeView::ROW_HEIGHT);
+  tree.setGeometry({.x = 0, .y = 0, .width = 220, .height = height});
+  auto& root = tree.addRootItem("Project");
+  root.children.push_back({.label = "Hidden"});
+  root.expanded = false;
+  for (int row = 1; row < 11; ++row) {
+    tree.addRootItem(std::to_string(row));
+  }
+
+  glacier::FocusChain treeFocus(tree);
+  check(!treeFocus.handleEvent(down));
+  check(treeFocus.handleEvent({.type = KeyTab}));
+  check(treeFocus.handleEvent(down) && tree.selectedRow() == 0);
+  check(treeFocus.handleEvent(down) && tree.selectedRow() == 5 && tree.firstVisibleRow() == 1);
+  check(tree.handleEvent(down) && tree.selectedRow() == 10);
+  tree.setGeometry({.x = 0, .y = 0, .width = 220, .height = height + 1});
+  check(tree.handleEvent(up) && tree.selectedRow() == 4);
+  check(treeFocus.handleEvent(up) && tree.selectedRow() == 0);
+
+  glacier::SpinBox spin;
+  glacier::FocusChain spinFocus(spin);
+  check(spinFocus.handleEvent({.type = KeyTab}));
+  check(!spinFocus.handleEvent(down));
 }
 
 void viewInput() {
@@ -665,6 +734,7 @@ int main(int argc, char** argv) {
   spinInput(ratio);
   wizardInput();
   selectAllInput();
+  pageNavigation();
   viewInput();
   barInput();
   choiceInput();
