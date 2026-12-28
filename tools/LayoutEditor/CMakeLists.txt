@@ -1,4 +1,4 @@
-add_library(glacier_designer STATIC EXCLUDE_FROM_ALL DesignerWindow.cpp EditorPrompt.cpp HelpBrowser.cpp ResourceEditor.cpp SourcePair.cpp)
+add_library(glacier_designer STATIC EXCLUDE_FROM_ALL DesignerWindow.cpp EditorPrompt.cpp HelpBrowser.cpp ResourceEditor.cpp SourcePair.cpp TextFileDialog.cpp)
 add_library(Glacier::Designer ALIAS glacier_designer)
 target_link_libraries(glacier_designer PUBLIC Glacier::UI PRIVATE glacier_layout_compiler)
 

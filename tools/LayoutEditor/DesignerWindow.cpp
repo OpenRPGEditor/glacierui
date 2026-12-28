@@ -10,6 +10,7 @@
 #include "LayoutCompiler.hpp"
 #include "ResourceEditor.hpp"
 #include "SourcePair.hpp"
+#include "TextFileDialogPriv.hpp"
 
 #include "EditorPrompt.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
@@ -114,6 +115,8 @@ struct DesignerWindow::Impl {
   ToolTip tips;
   MenuBar menu;
   EditorPrompt prompt;
+  TextFileDialog textFile{editor, &window};
+  int editMenuIndex{};
   HelpBrowser browser;
   FileDialog documentDialog, exportDialog, replaceSource;
   fs::path file, currentHeader, pendingHeader;
@@ -255,7 +258,8 @@ struct DesignerWindow::Impl {
     };
 
     addMenu(trKey("&File"), {&newLayout, &openLayout, &save, &saveAs, &reload, &exportCpp, &exportC, &updateSources, &quit});
-    addMenu(trKey("&Edit"), {&undo, &redo, &remove, &spring, &snap});
+    editMenuIndex = static_cast<int>(menu.menus().size());
+    addMenu(trKey("&Edit"), {&undo, &redo, &remove, &spring, &snap, &textFile.action()});
     addMenu(trKey("&View"), {&designMode, &connections, &buddies, &tabOrder, &preview, &resourceModeAction, &widgets, &json, &vsync});
 #if GLACIER_DEV_LAYOUTS
     editModes.triggered.connect([this](bool) {
@@ -664,7 +668,7 @@ struct DesignerWindow::Impl {
   }
 
   bool modal() const {
-    return browser.isOpen() || documentDialog.isOpen() || prompt.isOpen() || exportDialog.isOpen() || replaceSource.isOpen() || resources.modal();
+    return browser.isOpen() || textFile.isOpen() || documentDialog.isOpen() || prompt.isOpen() || exportDialog.isOpen() || replaceSource.isOpen() || resources.modal();
   }
 
   void requestClose() {
@@ -715,6 +719,11 @@ struct DesignerWindow::Impl {
       return;
     }
 
+    if (textFile.isOpen()) {
+      textFile.handle(event, viewport);
+      return;
+    }
+
     for (auto* dialog : {&documentDialog, &replaceSource, &exportDialog}) {
       if (dialog->isOpen()) {
         dialog->handle(event, viewport);
@@ -732,7 +741,12 @@ struct DesignerWindow::Impl {
     }
 
     const Vec2 point{event.x, event.y};
+    const bool editing = menu.openMenuIndex() == editMenuIndex;
     if (menu.handleEvent(event) || menu.openMenuIndex() >= 0) {
+      if (!editing && menu.openMenuIndex() == editMenuIndex) {
+        textFile.prepare(exists ? file : fs::path{}, !resourceMode);
+      }
+
       return;
     }
 
@@ -891,6 +905,7 @@ struct DesignerWindow::Impl {
 
     json.setEnabled(!resourceMode);
     inspector.pollPopupEvents();
+    textFile.poll();
     documentDialog.poll();
     exportDialog.poll();
     replaceSource.poll();
@@ -932,6 +947,7 @@ struct DesignerWindow::Impl {
     documentDialog.render(renderer, theme);
     exportDialog.render(renderer, theme);
     replaceSource.render(renderer, theme);
+    textFile.render(renderer, theme, viewport);
     prompt.render(renderer, theme, viewport);
     browser.render(renderer, theme, viewport);
     if (!modal() && menu.openMenuIndex() < 0) {
