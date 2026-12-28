@@ -25,6 +25,10 @@ inline void visitFields(const LayoutNode& node, const auto& field) {
   };
 
   optional("text", node.text);
+  if (node.textFromFile) {
+    field("textFromFile", true);
+  }
+
   if (node.translatable) {
     field("translatable", node.translatable);
   }

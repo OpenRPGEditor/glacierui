@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -20,5 +21,7 @@ public:
   [[nodiscard]] static bool exists(std::string_view path);
   [[nodiscard]] static std::vector<std::string> children(std::string_view directory = ":/");
   [[nodiscard]] static std::optional<std::vector<std::uint8_t>> read(std::string_view path);
+  // Check the expanded size before allocating the decompression buffer.
+  [[nodiscard]] static std::optional<std::vector<std::uint8_t>> read(std::string_view path, std::size_t limit);
 };
 } // namespace glacier

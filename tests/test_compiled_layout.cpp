@@ -1,6 +1,8 @@
 #include "BADGE.hpp"
 #include "DIALS.hpp"
+#include "FILE_TEXT.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Resource.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
@@ -14,6 +16,7 @@
 #include "NOTES.hpp"
 #include "TRISTATE.hpp"
 #include "WORKSPACE.hpp"
+#include <cstdint>
 #include <filesystem>
 
 #if GLACIER_DEV_LAYOUTS
@@ -34,6 +37,11 @@
 #include <vector>
 
 namespace {
+
+// Compressed "Linked" and empty fixtures for configurations without grc.
+constexpr std::array<std::uint8_t, 14> LINKED{120, 156, 243, 201, 204, 203, 78, 77, 1, 0, 8, 2, 2, 88};
+constexpr std::array<std::uint8_t, 8> EMPTY{120, 156, 3, 0, 0, 0, 0, 1};
+constexpr std::array ENTRIES{glacier::Resource::Entry{.path = ":/layout/caption", .compressed = LINKED, .size = 6}, glacier::Resource::Entry{.path = ":/layout/empty", .compressed = EMPTY, .size = 0}};
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
   if (!passed) {
@@ -129,12 +137,83 @@ std::vector<glacier::JsonLayoutEvent> exercise(glacier::JsonLayout& form) {
   return events;
 }
 
-std::string readJson(const char* path) {
+std::string readJson(const fs::path& path) {
   std::ifstream file(path, std::ios::binary);
   require(file.is_open());
   const std::string json(std::istreambuf_iterator<char>(file), {});
   require(!file.bad() && !json.empty());
   return json;
+}
+
+void checkFileText(const fs::path& directory) {
+  const auto source = readJson(directory / "FileText.ui.json");
+  const auto contents = readJson(directory / "FileText.txt");
+  const auto& definition = glacier::generated::FILE_TEXT;
+  require(definition.root.textFromFile && definition.root.text == "FileText.txt" && definition.root.translatable);
+  glacier::DiagnosticBag errors(glacier::DiagnosticBag::Sink{});
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  glacier::JsonLayout compiled;
+  glacier::JsonLayout interpreted;
+  require(!compiled.load(definition, errors));
+  require(!interpreted.load(source, errors));
+  require(compiled.factory().setTextDirectory(directory));
+  require(interpreted.factory().setTextDirectory(directory));
+  require(!interpreted.load(R"({"textFromFile":true})", errors));
+  require(!interpreted.load(R"({"textFromFile":"yes","text":"FileText.txt"})", errors));
+  require(!compiled.load(glacier::LayoutDefinition{.root = {.text = "../outside.txt", .textFromFile = true}}, errors));
+  glacier::JsonLayout plugin;
+  plugin.factory().importNative(compiled.factory());
+  require(plugin.factory().textDirectory().empty() && !plugin.load(source, errors));
+  require(compiled.load(definition, diagnostics) && interpreted.load(source, diagnostics));
+  require(compiled.value("caption") == contents && interpreted.value("caption") == contents);
+  compareTrees(interpreted.rootWidget(), compiled.rootWidget());
+  glacier::translations().setPseudoTranslationEnabled(true);
+  require(compiled.value("caption") == glacier::tr(contents) && interpreted.value("caption") == glacier::tr(contents));
+  require(compiled.value("caption") != glacier::tr("FileText.txt"));
+  glacier::translations().setPseudoTranslationEnabled(false);
+  require(compiled.value("caption") == contents && interpreted.value("caption") == contents);
+
+#if GLACIER_DEV_LAYOUTS
+  const auto json = definition.toJson();
+  require(json.contains(R"("textFromFile": true)") && json.contains(R"("text": "FileText.txt")"));
+  require(!json.contains("A linked caption"));
+  require(interpreted.load(json, diagnostics) && interpreted.value("caption") == contents);
+#endif
+
+  constexpr auto editors = R"([
+    {"type":"MultiLineLabel","id":"terms","textFromFile":true,"text":"FileText.txt"},
+    {"type":"TextEdit","id":"notes","textFromFile":true,"text":"FileText.txt"},
+    {"id":"literal","textFromFile":false,"text":"FileText.txt"}
+  ])";
+  require(interpreted.load(editors, diagnostics));
+  require(interpreted.value("terms") == contents && interpreted.value("notes") == contents);
+  require(interpreted.value("literal") == "FileText.txt");
+
+  const auto* original = compiled.rootWidget();
+  require(!compiled.factory().setTextDirectory(directory / "FileText.txt"));
+  require(compiled.factory().textDirectory().empty() && !compiled.load(definition, errors));
+  require(compiled.rootWidget() == original && compiled.value("caption") == contents);
+  require(interpreted.factory().setTextDirectory({}) && !interpreted.load(source, errors));
+
+  require(glacier::Resource::mount(ENTRIES) && !glacier::Resource::read(":/layout/caption", 5));
+  require(compiled.load(glacier::LayoutDefinition{.root = {.id = "caption", .text = ":/layout/caption", .textFromFile = true}}, diagnostics));
+  require(compiled.value("caption") == "Linked");
+  require(!compiled.load(R"({"text":":/layout/missing","textFromFile":true})", errors));
+  require(compiled.value("caption") == "Linked");
+  require(compiled.load(R"({"id":"caption","text":":/layout/empty","textFromFile":true})", diagnostics));
+  require(compiled.widget("caption") != nullptr && compiled.value("caption").empty());
+
+  require(compiled.registerLayout("Caption", R"({"id":"control","text":"missing.txt","textFromFile":true})", diagnostics));
+  require(!compiled.load(R"({"type":"Caption","id":"outer"})", errors));
+  require(compiled.load(R"({"type":"Caption","id":"outer","text":"Inline"})", diagnostics));
+  require(compiled.value("outer") == "Inline" && compiled.value("outer.control") == "Inline");
+  require(compiled.load(R"({"type":"Caption","id":"outer","text":":/layout/empty","textFromFile":true})", diagnostics));
+  require(compiled.widget("outer.control") != nullptr && compiled.value("outer").empty());
+  require(compiled.load(R"({"type":"Caption","id":"outer","text":":/layout/caption","textFromFile":true,"translatable":true})", diagnostics));
+  glacier::translations().setPseudoTranslationEnabled(true);
+  require(compiled.value("outer") == glacier::tr("Linked"));
+  glacier::translations().setPseudoTranslationEnabled(false);
+  require(compiled.value("outer") == "Linked");
 }
 
 void exerciseWidgets(glacier::JsonLayout& form, glacier::DiagnosticBag& diagnostics) {
@@ -217,10 +296,10 @@ static_assert(HasLayoutJson<glacier::LayoutDefinition> == bool(GLACIER_DEV_LAYOU
 #if GLACIER_DEV_LAYOUTS
 void reconstruct() {
   // No JSON input or resource mount. All inputs are C++ definitions in this image.
-  DiagnosticBag diagnostics(DiagnosticBag::Sink{});
-  for (const auto* definition : {&generated::WORKSPACE, &generated::TRISTATE, &generated::DIALS, &generated::BINDINGS, &generated::VOLUME}) {
-    JsonLayout restored;
-    JsonLayout compiled;
+  glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
+  for (const auto* definition : {&glacier::generated::WORKSPACE, &glacier::generated::TRISTATE, &glacier::generated::DIALS, &glacier::generated::BINDINGS, &glacier::generated::VOLUME}) {
+    glacier::JsonLayout restored;
+    glacier::JsonLayout compiled;
     restored.setGeometry({20, 40, 960, 520});
     compiled.setGeometry(restored.geometry());
     require(restored.load(definition->toJson(), diagnostics));
@@ -229,7 +308,7 @@ void reconstruct() {
     require(std::ranges::equal(restored.connections(), compiled.connections(), [](const auto& a, const auto& b) {
       return a.sender == b.sender && a.signal == b.signal && a.receiver == b.receiver && a.slot == b.slot && a.value == b.value;
     }));
-    if (definition == &generated::WORKSPACE) {
+    if (definition == &glacier::generated::WORKSPACE) {
       const auto expected = exercise(compiled);
       const auto actual = exercise(restored);
       require(std::ranges::equal(expected, actual, [](const auto& a, const auto& b) {
@@ -238,8 +317,8 @@ void reconstruct() {
     }
   }
 
-  checkCustomWidgets(generated::BADGE.toJson());
-  const LayoutDefinition overrides{
+  checkCustomWidgets(glacier::generated::BADGE.toJson());
+  const glacier::LayoutDefinition overrides{
       .root = {.type = "Grid",
                .columns = 2,
                .spacing = 0,
@@ -256,13 +335,13 @@ void reconstruct() {
   require(json.contains("\"min\": -2,") && json.contains("\"max\": 2,") && json.contains("\"step\": 0.1,"));
   require(json.contains("\"checked\": false") && json.contains("\"tabStop\": false") && json.contains("\"stretch\": 0"));
   require(!json.contains("\"readOnly\"") && !json.contains("\"translatable\""));
-  JsonLayout restored;
+  glacier::JsonLayout restored;
   require(restored.load(json, diagnostics));
   require(restored.connections()[0].value == "1.5" && restored.connections()[1].value == "");
   require(restored.childAt(0)->styleType() == "Label");
   require(restored.widget("box")->tabIndex() == 0 && !restored.widget("box")->isVisible());
-  require(LayoutDefinition{.root = {.text = ""}}.toJson() == "\"\"");
-  require(LayoutDefinition{.root = {.width = -1}}.toJson().empty());
+  require(glacier::LayoutDefinition{.root = {.text = ""}}.toJson() == "\"\"");
+  require(glacier::LayoutDefinition{.root = {.width = -1}}.toJson().empty());
 }
 #endif
 
@@ -311,6 +390,7 @@ int main(int argc, char** argv) {
     return EXIT_FAILURE;
   }
 
+  checkFileText(fs::path(argv[2]).parent_path());
   checkCustomWidgets(readJson(argv[2]));
   glacier::JsonLayout compiled;
   compiled.setGeometry({0, 0, 320, 140});
@@ -324,7 +404,7 @@ int main(int argc, char** argv) {
   {
     const auto path = fs::path(argv[2]).parent_path() / "Notes.ui.json";
     glacier::JsonLayout notes;
-    require(notes.load(readJson(path.string().c_str()), diagnostics));
+    require(notes.load(readJson(path), diagnostics));
     require(compiled.load(glacier::generated::NOTES, diagnostics));
     exerciseNotes(notes);
     exerciseNotes(compiled);

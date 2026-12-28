@@ -1,6 +1,7 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
 #include "glacier/core/Application.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
@@ -33,6 +34,7 @@
 #include "glacier/widgets/views/TreeView.hpp"
 #include "layout/SpringLayout.hpp"
 #include "LayoutDecoder.hpp"
+#include "LayoutTextPriv.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -268,9 +270,11 @@ struct Instance {
 
 class Builder {
 public:
-  Builder(DiagnosticBag& diagnostics, const WidgetFactory& factory)
+  Builder(DiagnosticBag& diagnostics, const WidgetFactory& factory, std::string_view name, std::string_view contents)
   : m_diagnostics(diagnostics)
-  , m_factory(factory) {}
+  , m_factory(factory)
+  , m_draftName(name)
+  , m_draftText(contents) {}
 
   Widget* add(Widget& parent, const LayoutNode& node, std::string_view path, unsigned depth = 0, Instance* instance = nullptr) {
     if (depth > layout_detail::MAX_DEPTH || ++m_count > layout_detail::MAX_WIDGETS) {
@@ -306,8 +310,31 @@ public:
       }
     }
 
-    const auto& text = proxy && proxy->text ? proxy->text : node.text;
-    const bool translatable = proxy && proxy->text ? proxy->translatable : node.translatable;
+    // An instance passes its resolved caption to its control. In particular,
+    // an explicitly empty caption overrides the control's file-backed default.
+    const bool inherited = proxy != nullptr && proxy->text.has_value();
+    std::optional<std::string> loaded;
+    if (node.textFromFile && node.text.has_value() && !inherited) {
+      if (*node.text == m_draftName) {
+        if (m_draftText.size() <= layoutText::MAX_TEXT_SIZE && m_draftText.size() <= m_textBudget) {
+          loaded.emplace(m_draftText);
+        }
+      } else {
+        loaded = layoutText::readText(m_factory.textDirectory(), *node.text, m_textBudget);
+      }
+
+      if (!loaded) {
+        m_diagnostics.error("{}", trFormat("{} cannot read text file '{}'. Check its location and the 1 MiB file limit.", path, *node.text));
+        return nullptr;
+      }
+
+      m_textBudget -= loaded->size();
+      textFiles.push_back(*node.text);
+    }
+
+    const auto& declared = loaded ? loaded : node.text;
+    const auto& text = inherited ? proxy->text : declared;
+    const bool translatable = inherited ? proxy->translatable : node.translatable;
     const auto& horizontal = proxy && proxy->horizontal ? proxy->horizontal : node.horizontalTextAlignment;
     const auto& vertical = proxy && proxy->vertical ? proxy->vertical : node.verticalTextAlignment;
     const auto caption = [&] {
@@ -558,6 +585,7 @@ public:
   std::unordered_map<const Widget*, WidgetFactory::Control> controls;
   std::vector<LayoutConnection> connections;
   std::unordered_map<std::string, std::string> proxies;
+  std::vector<std::string> textFiles;
   std::vector<Widget*> developerWidgets;
   std::vector<std::pair<Label*, std::string>> buddies;
   std::vector<std::pair<Widget*, std::string>> actions;
@@ -565,9 +593,13 @@ public:
 private:
   DiagnosticBag& m_diagnostics;
   const WidgetFactory& m_factory;
+  std::string_view m_draftName;
+  std::string_view m_draftText;
   std::unordered_set<std::string> m_ids;
   std::unordered_set<std::string> m_active;
   size_t m_count = 0;
+  // Bound repeated references to the same file as well as independent files.
+  size_t m_textBudget = 16 * layoutText::MAX_TEXT_SIZE;
 };
 
 auto signalsForControl(const auto& controls, const Widget& widget) {
@@ -761,8 +793,17 @@ bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics, std::st
 }
 
 bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnostics) {
+  return build(definition, diagnostics, {}, {});
+}
+
+bool JsonLayout::loadDraft(std::string_view json, DiagnosticBag& diagnostics, std::string_view name, std::string_view contents) {
+  LayoutDefinition definition;
+  return parseLayout(json, definition, diagnostics) && build(definition, diagnostics, name, contents);
+}
+
+bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText) {
   Widget staging;
-  Builder builder(diagnostics, m_factory);
+  Builder builder(diagnostics, m_factory, draftName, draftText);
   builder.connections = definition.connections;
   auto* root = builder.add(staging, definition.root, "$");
   if (!root) {
@@ -798,6 +839,7 @@ bool JsonLayout::load(const LayoutDefinition& definition, DiagnosticBag& diagnos
     }
   }
 
+  m_textFiles = std::move(builder.textFiles);
   m_connections = std::move(builder.connections);
   // Match each property separately. A checkable button can share both its
   // caption and its checked state with different controls.

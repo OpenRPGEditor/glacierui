@@ -88,6 +88,14 @@ public:
   // Commit a complete edited document while keeping the current selection.
   bool replaceSelection(std::string newSource);
 
+  // Text is the original, untranslated content. An empty string denotes an
+  // empty caption, while nullopt denotes no text or an unavailable file.
+  [[nodiscard]] std::optional<std::string> selectedText() const;
+  [[nodiscard]] bool selectedTextFromFile() const;
+  [[nodiscard]] std::filesystem::path selectedTextPath() const;
+  bool promoteText(const std::filesystem::path& path, bool overwrite = false);
+  bool saveSelectedText(std::string_view text);
+
   bool load(const std::filesystem::path& path);
   bool save(const std::filesystem::path& path);
   void setToolBarVisible(bool visible);
@@ -115,6 +123,10 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  bool openSource(std::string source, const std::filesystem::path& layout);
+  bool checkSelection(std::string_view newSource, std::string_view name = {}, std::string_view contents = {});
+  bool commitSelection(std::string newSource);
+  void refreshText();
   void refresh(std::string_view source);
   void insert(std::string_view type);
   [[nodiscard]] std::string_view baseClass(std::string_view type) const;
@@ -245,6 +257,7 @@ private:
   std::deque<std::string> m_events;
   std::string m_error;
   std::string m_sourceHeader;
+  std::filesystem::path m_layoutPath;
   ScrollBar* m_horizontal{};
   ScrollBar* m_vertical{};
   Vec2 m_grabOffset{};

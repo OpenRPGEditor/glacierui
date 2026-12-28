@@ -1,0 +1,7 @@
+{
+  "type": "Label",
+  "id": "caption",
+  "textFromFile": true,
+  "translatable": true,
+  "text": "FileText.txt"
+}

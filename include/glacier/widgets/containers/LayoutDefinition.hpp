@@ -14,6 +14,8 @@ struct LayoutNode {
   std::string baseClass{};
   std::string id{};
   std::optional<std::string> text{};
+  // Keep the path in the declaration so compiled forms can reload the text.
+  bool textFromFile{};
   bool translatable{};
   std::optional<std::string> horizontalTextAlignment{};
   std::optional<std::string> verticalTextAlignment{};

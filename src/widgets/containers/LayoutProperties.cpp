@@ -9,6 +9,7 @@
 #include "glacier/widgets/input/DialStyle.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
+#include "widgets/containers/LayoutSelectionPriv.hpp"
 #include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
@@ -21,27 +22,6 @@ using Json = nlohmann::ordered_json;
 using Path = std::vector<size_t>;
 constexpr float ROW_HEIGHT = 25;
 constexpr float RESET_WIDTH = 23;
-
-Json* selectedNode(Json& document, const Path& path) {
-  Json* node = &document;
-  for (const auto index : path) {
-    if (node->contains("children")) {
-      node = &node->at("children");
-    }
-
-    if (!node->is_array()) {
-      return node == &document && path.size() == 1 && index == 0 ? node : nullptr;
-    }
-
-    if (index >= node->size()) {
-      return nullptr;
-    }
-
-    node = &node->at(index);
-  }
-
-  return path.empty() ? nullptr : node;
-}
 
 enum class Kind {
   Information,
@@ -131,6 +111,7 @@ std::vector<Property> describe(const Json& node, const std::string& type, const 
 
   const auto caption = [&] {
     add(trKey("text"), Kind::Text);
+    flag(trKey("textFromFile"));
     flag(trKey("translatable"));
   };
 
@@ -381,7 +362,7 @@ struct LayoutProperties::Model {
     type.clear();
     if (editor.isValid() && !path.empty()) {
       auto document = Json::parse(source, nullptr, false);
-      if (auto* node = selectedNode(document, path)) {
+      if (auto* node = layoutSelection::selectedNode(document, path)) {
         if (node->is_string()) {
           *node = Json{{"text", *node}};
         }
@@ -420,7 +401,7 @@ struct LayoutProperties::Model {
     }
 
     auto document = Json::parse(source, nullptr, false);
-    auto* node = selectedNode(document, path);
+    auto* node = layoutSelection::selectedNode(document, path);
     if (!node) {
       return false;
     }
@@ -436,8 +417,11 @@ struct LayoutProperties::Model {
     const auto& property = rows[index];
     const auto& key = property.key;
     if (reset) {
-      if (key == "text" && !node->contains("type")) {
-        (*node)["type"] = "Label";
+      if (key == "text") {
+        node->erase("textFromFile");
+        if (!node->contains("type")) {
+          node->emplace("type", "Label");
+        }
       }
 
       node->erase(key);
@@ -463,7 +447,7 @@ struct LayoutProperties::Model {
         (*node)["checkState"] = "checked";
       }
 
-      if ((key == "translatable" || key == "developerOnly") && !enabled) {
+      if ((key == "translatable" || key == "textFromFile" || key == "developerOnly") && !enabled) {
         node->erase(key);
       } else {
         (*node)[key] = enabled;
