@@ -1,6 +1,8 @@
 #include "glacier/core/Resource.hpp"
 
 #include <climits>
+#include <cstddef>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <zlib.h>
@@ -92,12 +94,16 @@ std::vector<std::string> Resource::children(std::string_view directory) {
 }
 
 std::optional<std::vector<std::uint8_t>> Resource::read(std::string_view path) {
+  return read(path, std::numeric_limits<std::size_t>::max());
+}
+
+std::optional<std::vector<std::uint8_t>> Resource::read(std::string_view path, std::size_t limit) {
   Entry entry{};
   {
     auto& resources = registry();
     std::scoped_lock lock(resources.mutex);
     const auto it = resources.files.find(path);
-    if (it == resources.files.end()) {
+    if (it == resources.files.end() || it->second.size > limit) {
       return std::nullopt;
     }
 

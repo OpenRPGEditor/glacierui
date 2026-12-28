@@ -6,6 +6,8 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace glacier {
 
@@ -82,6 +84,11 @@ public:
 
 private:
   friend class LayoutEditor;
+  // Validate a pending text edit before writing to the file.
+  bool loadDraft(std::string_view json, DiagnosticBag& diagnostics, std::string_view name, std::string_view contents);
+  bool build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText);
+  std::vector<std::string> m_textFiles;
+
   struct DeveloperWidgets;
   void setDesignView(bool enabled);
   void refreshDeveloperWidgets();

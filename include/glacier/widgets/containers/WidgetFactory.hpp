@@ -8,6 +8,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <optional>
@@ -457,7 +458,16 @@ public:
     return result;
   }
 
+  // Relative text paths need an explicit root. An empty or invalid path
+  // revokes that grant. Packaged resources remain available independently.
+  bool setTextDirectory(const std::filesystem::path& directory);
+
+  [[nodiscard]] const std::filesystem::path& textDirectory() const noexcept {
+    return m_textDirectory;
+  }
+
 private:
+  std::filesystem::path m_textDirectory;
   friend class JsonLayout;
   friend class LayoutEditor;
   // Constructors of composite controls can load nested forms. Suppress

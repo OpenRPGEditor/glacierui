@@ -3,6 +3,8 @@
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/input/DialStyle.hpp"
 
+#include "LayoutTextPriv.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -24,7 +26,7 @@ inline bool isContainer(const LayoutNode& node) {
   return (node.type.empty() && !node.text) || isContainerType(node.type) || isContainerType(node.baseClass);
 }
 
-inline bool validProperties(const LayoutNode& node) {
+inline bool validFields(const LayoutNode& node) {
   if (node.dialStyle && !dialStyleFromName(*node.dialStyle)) {
     return false;
   }
@@ -49,6 +51,14 @@ inline bool validProperties(const LayoutNode& node) {
   return inRange(node.columns, 1, 10000) && inRange(node.tabIndex, 0, 10000) && inRange(node.stretch, 0, 10000) && inRange(node.x, -100000, 100000) && inRange(node.y, -100000, 100000) &&
          inRange(node.width, 0, 100000) && inRange(node.height, 0, 100000) && inRange(node.spacing, 0, 100000) && inRange(node.padding, 0, 100000) && std::isfinite(node.minimum) &&
          std::isfinite(node.maximum) && std::isfinite(node.step) && (!node.value || std::isfinite(*node.value));
+}
+
+inline bool validText(const LayoutNode& node) {
+  return !node.textFromFile || (node.text && layoutText::validTextPath(*node.text));
+}
+
+inline bool validProperties(const LayoutNode& node) {
+  return validFields(node) && validText(node);
 }
 
 inline bool readProperty(LayoutNode& node, std::string_view key, const Json& value) {
@@ -91,6 +101,8 @@ inline bool readProperty(LayoutNode& node, std::string_view key, const Json& val
       node.scrollable = flag;
     } else if (key == "readOnly") {
       node.readOnly = flag;
+    } else if (key == "textFromFile") {
+      node.textFromFile = flag;
     } else if (key == "translatable") {
       node.translatable = flag;
     } else if (key == "checked") {
@@ -190,13 +202,19 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
         continue;
       }
 
-      if (!readProperty(node, key, value) || !validProperties(node)) {
+      if (!readProperty(node, key, value) || !validFields(node)) {
         error = layout_detail::layoutMessage(translate, "Unknown or invalid property {}.{}", path, key);
         return false;
       }
     }
   } else {
     error = layout_detail::layoutMessage(translate, "{} must be a widget, a layout or a label", path);
+    return false;
+  }
+
+  // JSON property order is arbitrary. Validate the flag and path together.
+  if (!validText(node)) {
+    error = layout_detail::layoutMessage(translate, "{}.textFromFile requires a resource or relative text path", path);
     return false;
   }
 

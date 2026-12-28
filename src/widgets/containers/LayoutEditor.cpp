@@ -17,19 +17,26 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/display/MultiLineLabel.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include "widgets/containers/LayoutSelectionPriv.hpp"
+#include "widgets/containers/LayoutTextPriv.hpp"
 #include "widgets/core/ControlArrows.hpp"
 #include <array>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <ios>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace glacier {
+namespace fs = std::filesystem;
+
 namespace {
 using Json = nlohmann::ordered_json;
 constexpr std::size_t MAX_HISTORY = 64;
@@ -165,6 +172,45 @@ std::string formatLayout(const Json& root) {
   }
 
   return result + "\n]";
+}
+
+fs::path layoutPath(const fs::path& path) {
+  std::error_code error;
+  const auto absolute = fs::absolute(path, error);
+  if (error || absolute.filename().empty()) {
+    return {};
+  }
+
+  const auto directory = fs::canonical(absolute.parent_path(), error);
+  return error ? fs::path{} : directory / absolute.filename();
+}
+
+struct Caption {
+  std::string text;
+  bool fromFile{};
+};
+
+std::optional<Caption> caption(const LayoutEditor& editor) {
+  const auto path = editor.selectedPath();
+  if (!editor.isValid() || path.empty()) {
+    return {};
+  }
+
+  auto document = Json::parse(editor.source(), nullptr, false);
+  const auto* node = layoutSelection::selectedNode(document, path);
+  if (node == nullptr) {
+    return {};
+  }
+
+  if (node->is_string()) {
+    return Caption{.text = node->get<std::string>()};
+  }
+
+  if (!node->contains("text")) {
+    return {};
+  }
+
+  return Caption{.text = node->at("text").get<std::string>(), .fromFile = node->value("textFromFile", false)};
 }
 } // namespace
 
@@ -860,6 +906,16 @@ bool LayoutEditor::scrollPreview(const render::InputEvent& event) {
 }
 
 bool LayoutEditor::setSource(std::string source) {
+  return openSource(std::move(source), {});
+}
+
+bool LayoutEditor::openSource(std::string source, const fs::path& layout) {
+  if (!m_preview->factory().setTextDirectory(layout.parent_path())) {
+    m_error = tr("Cannot open the layout directory");
+    return false;
+  }
+
+  m_layoutPath = layout;
   m_history.clear();
   m_position = 0;
   m_source->setText(std::move(source));
@@ -1100,39 +1156,152 @@ bool LayoutEditor::replaceSelection(std::string newSource) {
     return true;
   }
 
+  return checkSelection(newSource) && commitSelection(std::move(newSource));
+}
+
+bool LayoutEditor::checkSelection(std::string_view newSource, std::string_view name, std::string_view contents) {
   DiagnosticBag diagnostics(DiagnosticBag::Sink{});
   JsonLayout candidate;
   candidate.factory() = m_preview->factory();
   const bool valid = [&] {
-    WidgetFactory::PreviewScope previewScope;
-    return candidate.load(newSource, diagnostics);
+    const WidgetFactory::PreviewScope previewScope;
+    return candidate.loadDraft(newSource, diagnostics, name, contents);
   }();
+
   if (!valid) {
     m_error = diagnostics.lastError();
     return false;
   }
 
-  const auto index = m_selected;
-  const auto path = m_nestedPath;
-  auto* target = candidate.childAt(index);
-  for (size_t child : path) {
-    if (!target || child >= target->children().size()) {
+  const auto* target = candidate.childAt(m_selected);
+  for (const auto child : m_nestedPath) {
+    if (target == nullptr || child >= target->children().size()) {
+      m_error = tr("The selected widget is unavailable");
       return false;
     }
 
-    target = dynamic_cast<Widget*>(target->children()[child].get());
+    target = dynamic_cast<const Widget*>(target->children().at(child).get());
   }
 
-  if (!target) {
+  if (target == nullptr) {
+    m_error = tr("The selected widget is unavailable");
     return false;
   }
 
+  return true;
+}
+
+bool LayoutEditor::commitSelection(std::string newSource) {
   // Property edits preserve the selected control across undo and redo. A
   // placement edit still starts with no active resize handles on restoration.
-  m_history[m_position].selected = index;
-  m_history[m_position].nestedPath = path;
+  m_history.at(m_position).selected = m_selected;
+  m_history.at(m_position).nestedPath = m_nestedPath;
   m_editingSelection = true;
   m_source->setText(std::move(newSource));
+  return m_valid;
+}
+
+std::optional<std::string> LayoutEditor::selectedText() const {
+  auto selected = caption(*this);
+  if (!selected) {
+    return {};
+  }
+
+  if (selected->fromFile) {
+    return layoutText::readText(m_preview->factory().textDirectory(), selected->text);
+  }
+
+  return std::move(selected->text);
+}
+
+bool LayoutEditor::selectedTextFromFile() const {
+  const auto selected = caption(*this);
+  return selected && selected->fromFile;
+}
+
+fs::path LayoutEditor::selectedTextPath() const {
+  const auto selected = caption(*this);
+  if (!selected || !selected->fromFile || m_layoutPath.parent_path() != m_preview->factory().textDirectory()) {
+    return {};
+  }
+
+  return layoutText::editableTextPath(m_layoutPath, selected->text);
+}
+
+bool LayoutEditor::promoteText(const fs::path& path, bool overwrite) {
+  if (m_layoutPath.empty() || m_layoutPath.parent_path() != m_preview->factory().textDirectory() || !m_valid || m_selected < 0) {
+    m_error = tr("Save the layout and select a widget first");
+    return false;
+  }
+
+  auto document = Json::parse(source(), nullptr, false);
+  auto* node = layoutSelection::selectedNode(document, selectedPath());
+  if (node != nullptr && node->is_string()) {
+    *node = Json{{"text", *node}};
+  }
+
+  if (node == nullptr || !node->contains("text") || node->value("textFromFile", false)) {
+    m_error = tr("Select a widget with inline text");
+    return false;
+  }
+
+  const auto relative = path.is_absolute() ? path.lexically_relative(m_layoutPath.parent_path()) : path;
+  const auto bytes = relative.generic_u8string();
+  const std::string name(bytes.begin(), bytes.end());
+  // A native filename can contain bytes that do not round-trip through JSON.
+  const auto encoded = Json(name).dump(-1, ' ', false, Json::error_handler_t::replace);
+  if (Json::parse(encoded, nullptr, false) != name || layoutText::editableTextPath(m_layoutPath, name, true).empty()) {
+    m_error = tr("Choose a text file inside the layout directory, separate from the layout");
+    return false;
+  }
+
+  const auto original = node->at("text").get<std::string>();
+  node->at("text") = name;
+  node->update(Json{{"textFromFile", true}});
+  auto linked = formatLayout(document);
+  if (linked.size() > MAX_FILE_SIZE) {
+    m_error = tr("Layout exceeds 1 MiB");
+    return false;
+  }
+
+  if (!checkSelection(linked, name, original)) {
+    return false;
+  }
+
+  if (!layoutText::writeText(m_layoutPath, name, original, overwrite, true)) {
+    m_error = tr("Cannot write the text file. Check the destination and confirm replacement if it already exists.");
+    return false;
+  }
+
+  return commitSelection(std::move(linked));
+}
+
+void LayoutEditor::refreshText() {
+  // External contents are independent of the layout's undo/redo history.
+  m_history.at(m_position).selected = m_selected;
+  m_history.at(m_position).nestedPath = m_nestedPath;
+  m_restoring = true;
+  refresh(source());
+  m_restoring = false;
+}
+
+bool LayoutEditor::saveSelectedText(std::string_view text) {
+  const auto selected = caption(*this);
+  if (!selected || !selected->fromFile || m_layoutPath.parent_path() != m_preview->factory().textDirectory() || layoutText::editableTextPath(m_layoutPath, selected->text).empty()) {
+    m_error = tr("The selected text file is unavailable or read-only");
+    return false;
+  }
+
+  if (!checkSelection(source(), selected->text, text)) {
+    return false;
+  }
+
+  if (!layoutText::writeText(m_layoutPath, selected->text, text, true, false)) {
+    m_error = tr("Could not save the text file");
+    return false;
+  }
+
+  refreshText();
   return m_valid;
 }
 
@@ -1892,8 +2061,15 @@ void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme
   renderer.popClipRect();
 }
 
-bool LayoutEditor::load(const std::filesystem::path& path) {
-  std::ifstream file(path, std::ios::binary | std::ios::ate);
+bool LayoutEditor::load(const fs::path& path) {
+  const auto layout = layoutPath(path);
+  std::error_code error;
+  if (layout.empty() || !fs::is_regular_file(layout, error)) {
+    m_error = tr("Could not open the layout");
+    return false;
+  }
+
+  std::ifstream file(layout, std::ios::binary | std::ios::ate);
   const std::streamoff length = file.tellg();
   if (!file || length < 0 || std::cmp_greater(length, MAX_FILE_SIZE)) {
     m_error = tr("Cannot open layout or file exceeds 1 MiB");
@@ -1906,10 +2082,10 @@ bool LayoutEditor::load(const std::filesystem::path& path) {
     return false;
   }
 
-  return setSource(std::move(text));
+  return openSource(std::move(text), layout);
 }
 
-bool LayoutEditor::save(const std::filesystem::path& path) {
+bool LayoutEditor::save(const fs::path& path) {
   if (!m_valid) {
     return false;
   }
@@ -1919,11 +2095,60 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
     return false;
   }
 
+  const auto layout = layoutPath(path);
+  if (layout.empty()) {
+    m_error = tr("Cannot open the layout directory");
+    return false;
+  }
+
+  // Save As preserves relative paths. Validate them at the destination before
+  // creating a document that cannot be previewed or replacing another layout.
+  const auto directory = layout.parent_path();
+  const auto& sourceDirectory = m_preview->factory().textDirectory();
+
+  // Never replace an input with the document that depends on it, including
+  // text referenced through a custom widget or a different filename alias.
+  std::error_code error;
+  const bool exists = fs::exists(layout, error);
+  if (error) {
+    m_error = tr("Cannot inspect the layout destination");
+    return false;
+  }
+
+  for (const auto& name : m_preview->m_textFiles) {
+    if (name.starts_with(":/")) {
+      continue;
+    }
+
+    const fs::path relative(std::u8string(name.begin(), name.end()));
+    const auto replacesFile = [&](const fs::path& folder) {
+      const auto file = folder / relative;
+      return file.lexically_normal() == layout || (exists && fs::equivalent(file, layout, error));
+    };
+
+    if (replacesFile(directory) || (!sourceDirectory.empty() && sourceDirectory != directory && replacesFile(sourceDirectory))) {
+      m_error = tr("Choose a layout destination separate from its text files");
+      return false;
+    }
+  }
+
+  const bool relocating = !m_preview->m_textFiles.empty() && sourceDirectory != directory;
+  if (relocating) {
+    const WidgetFactory::PreviewScope previewScope;
+    JsonLayout candidate;
+    candidate.factory() = m_preview->factory();
+    DiagnosticBag diagnostics(DiagnosticBag::Sink{});
+    if (!candidate.factory().setTextDirectory(directory) || !candidate.load(source(), diagnostics)) {
+      m_error = diagnostics.hasErrors() ? diagnostics.lastError() : tr("Cannot open the layout directory");
+      return false;
+    }
+  }
+
   // Stage on the same filesystem so a failed write leaves the original intact.
-  auto staging = path;
+  auto staging = layout;
   staging += ".saving";
   std::error_code ec;
-  if (!std::filesystem::create_directory(staging, ec)) {
+  if (!fs::create_directory(staging, ec)) {
     m_error = tr("Could not create a temporary directory beside the layout");
     return false;
   }
@@ -1933,14 +2158,24 @@ bool LayoutEditor::save(const std::filesystem::path& path) {
   output << source();
   output.close();
   if (output) {
-    std::filesystem::rename(temporary, path, ec);
+    fs::rename(temporary, layout, ec);
   }
 
   const bool saved = output && !ec;
-  std::filesystem::remove(temporary, ec);
-  std::filesystem::remove(staging, ec);
-  m_error = saved ? "" : tr("Could not save the layout");
-  return saved;
+  fs::remove(temporary, ec);
+  fs::remove(staging, ec);
+  if (!saved || !m_preview->factory().setTextDirectory(directory)) {
+    m_error = tr("Could not save the layout");
+    return false;
+  }
+
+  m_layoutPath = layout;
+  m_error.clear();
+  if (relocating) {
+    refreshText();
+  }
+
+  return m_valid;
 }
 
 bool LayoutEditor::handleEvent(const render::InputEvent& event) {

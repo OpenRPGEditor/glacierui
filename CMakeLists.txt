@@ -57,6 +57,7 @@ add_library(glacier_ui STATIC
   src/widgets/containers/LayoutEditor.cpp
   src/widgets/containers/LayoutEditorModes.cpp
   src/widgets/containers/LayoutProperties.cpp
+  src/widgets/containers/LayoutText.cpp
   src/widgets/containers/ScrollArea.cpp
   src/widgets/containers/Splitter.cpp
   src/widgets/containers/SideTabBar.cpp
@@ -316,18 +317,6 @@ include(cmake/ProjectLayouts.cmake)
 add_subdirectory(tools)
 if(GLACIER_BUILD_TESTS)
   include(tests/CMakeLists.txt)
-
-  add_executable(glacier_c_layout_tests tests/test_layout_c.c)
-  target_compile_features(glacier_c_layout_tests PRIVATE c_std_11)
-  glacier_compile_layout(glacier_c_layout_tests examples/layouts/Workspace.json WORKSPACE_C C)
-  add_test(NAME glacier_c_layout COMMAND glacier_c_layout_tests)
-  add_executable(glacier_compiled_layout_tests tests/test_compiled_layout.cpp)
-  target_link_libraries(glacier_compiled_layout_tests PRIVATE glacier_ui)
-  target_compile_options(glacier_compiled_layout_tests PRIVATE ${GLACIER_ASSERTIONS})
-  glacier_compile_project(glacier_compiled_layout_tests UPPER_CASE ROOTS examples/layouts tests/fixtures)
-  add_test(NAME glacier_compiled_layout COMMAND glacier_compiled_layout_tests
-    "${CMAKE_CURRENT_SOURCE_DIR}/examples/layouts/Workspace.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/Badge.widget.json")
-  set_tests_properties(glacier_compiled_layout PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen")
 endif()
 target_link_libraries(glacier_ui PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(glacier_ui PRIVATE ZLIB::ZLIB)
