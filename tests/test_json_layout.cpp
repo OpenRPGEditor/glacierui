@@ -600,7 +600,18 @@ int main() {
   require(form.indexAt(point) == 2 && form.widgetAt(point) == save);
   require(send(MouseDown, point) && save->isPressed());
   require(send(MouseUp) && !save->isPressed() && actions.size() == count);
-  require(send(MouseDown, point) && send(MouseUp, point));
+  for (const auto interruption : {MouseMove, MouseLeave}) {
+    require(send(MouseDown, point) && save->isPressed());
+    require(form.handleEvent({.type = interruption, .leftButtonHeld = false}));
+    require(!save->isPressed());
+    send(MouseUp, point);
+    require(actions.size() == count);
+  }
+
+  // Leaving while still held preserves capture for release back inside.
+  require(send(MouseDown, point));
+  form.handleEvent({.type = MouseLeave, .leftButtonHeld = true});
+  require(save->isPressed() && send(MouseUp, point));
   require(actions.size() == count + 1 && actions.back().action == "apply");
 
   glacier::render::RendererConfig config;
