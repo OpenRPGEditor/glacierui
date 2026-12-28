@@ -2,6 +2,7 @@
 Checks: >
   *,
   -android-*,
+  -portability-avoid-pragma-once,
   -abseil-*,
   -altera-*,
   -darwin-*,

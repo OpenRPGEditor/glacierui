@@ -5,19 +5,15 @@
 
 #include <chrono>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <iterator>
 #include <string>
-#include <string_view>
 
 namespace {
-void checkGuard(const std::filesystem::path& header, std::string_view expected) {
+void checkPragma(const std::filesystem::path& header) {
   std::ifstream input(header);
   const std::string contents(std::istreambuf_iterator<char>{input}, {});
-  CHECK(contents.contains(std::format("#ifndef {0}\n#define {0}\n", expected)));
-  CHECK(contents.ends_with("\n#endif\n"));
-  CHECK(!contents.contains("#pragma once"));
+  CHECK(contents.contains("\n#pragma once\n"));
 }
 } // namespace
 
@@ -43,13 +39,13 @@ int main(int argc, const char* const* argv) {
   CHECK(editor.save(layout));
   std::string error;
   CHECK(glacier::compileLayoutPair(editor.source(), header, "CustomPanel", error));
-  checkGuard(header, "GLACIER_GENERATED_HPP_CustomPanel");
+  checkPragma(header);
   const auto standalone = root / "forms" / "Standalone.hpp";
   CHECK(glacier::compileLayout(editor.source(), standalone, "customPanel", error));
-  checkGuard(standalone, "GLACIER_GENERATED_HPP_customPanel");
+  checkPragma(standalone);
   const auto standaloneC = root / "forms" / "Standalone.h";
   CHECK(glacier::compileLayout(editor.source(), standaloneC, "customPanel", error));
-  checkGuard(standaloneC, "GLACIER_GENERATED_H_customPanel");
+  checkPragma(standaloneC);
   CHECK(glacier::SourcePair::symbol(header) == "CustomPanel");
   CHECK(pair.find(name) == header);
 
@@ -81,7 +77,7 @@ int main(int argc, const char* const* argv) {
   CHECK(relocated.find(name).empty());
   const auto cHeader = moved / "forms" / "Panel.h";
   CHECK(glacier::compileLayoutPair(editor.source(), cHeader, "Panel", error));
-  checkGuard(cHeader, "GLACIER_GENERATED_H_Panel");
+  checkPragma(cHeader);
   CHECK(relocated.find("") == cHeader);
   CHECK(glacier::compileLayoutPair(editor.source(), moved / "forms" / "Panel.hpp", "Panel", error));
   CHECK(relocated.find("").empty());
