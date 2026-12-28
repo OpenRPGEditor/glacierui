@@ -18,6 +18,12 @@ public:
     return m_value;
   }
 
+  // For routing text actions such as Undo. The editor belongs to the spin box
+  // and expires when editing ends or the value is reset.
+  [[nodiscard]] LineEdit* activeEditor() noexcept {
+    return isFocused() && isEnabled() && isVisible() ? m_edit.get() : nullptr;
+  }
+
   // The value Enter would commit. Invalid or incomplete input keeps the current value.
   [[nodiscard]] double previewValue() const noexcept;
 
