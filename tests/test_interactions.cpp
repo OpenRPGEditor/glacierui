@@ -126,6 +126,52 @@ void selectAllInput() {
   check(!list.selectAll());
 }
 
+void sortHeaders(glacier::LayoutDirection direction) {
+  using Order = glacier::TableView::SortOrder;
+  glacier::TableView table;
+  table.setLayoutDirection(direction);
+  table.setGeometry({.x = 10, .y = 10, .width = 240, .height = 100});
+  table.setHeaders({"ID", "Name"});
+  table.setColumnWidth(0, 80);
+  table.setColumnsResizable(true);
+  table.addRow({"2", "Second"});
+  table.addRow({"1", "First"});
+  int requests = 0;
+  table.sortRequested.connect([&](int column, Order order) {
+    check(column == table.sortColumn() && order == table.sortOrder());
+    ++requests;
+  });
+
+  const auto send = [&](glacier::render::InputEventType type, float posX, int clicks = 1) {
+    return table.handleScrollBarEvent({.type = type, .x = posX, .y = 20, .button = 1, .clicks = clicks});
+  };
+
+  check(!send(MouseDown, 30) && !send(MouseUp, 30));
+  table.setSortingEnabled(true);
+  check(send(MouseDown, 30) && requests == 0);
+  check(send(MouseUp, 30) && requests == 1 && table.sortColumn() == 0 && table.sortOrder() == Order::Ascending);
+  check(send(MouseDown, 30) && send(MouseUp, 30) && table.sortOrder() == Order::Descending);
+  check(send(MouseDown, 180) && send(MouseUp, 180) && table.sortColumn() == 1 && table.sortOrder() == Order::Ascending);
+  check(table.cellText(0, 0) == "2" && requests == 3);
+  for (const auto cancel : {KeyEscape, FocusLost, MouseLeave, MouseMove}) {
+    check(send(MouseDown, 30));
+    send(cancel, 180);
+    send(MouseUp, 30);
+    check(requests == 3);
+  }
+
+  check(send(MouseDown, 30) && send(MouseUp, 180) && requests == 3);
+  check(send(MouseDown, 90) && send(MouseMove, 110) && send(MouseUp, 110));
+  check(table.columnWidth(0) == 100 && requests == 3);
+  check(send(MouseDown, 110, 2));
+  send(MouseUp, 110, 2);
+  check(requests == 3);
+  table.setHeaderVisible(false);
+  check(!send(MouseDown, 30) && !send(MouseUp, 30));
+  table.setHeaders({"ID"});
+  check(table.sortColumn() == -1);
+}
+
 void pageNavigation() {
   const glacier::render::InputEvent down{.type = KeyInput, .key = glacier::Key::PageDown};
   const glacier::render::InputEvent up{.type = KeyInput, .key = glacier::Key::PageUp};
@@ -734,6 +780,8 @@ int main(int argc, char** argv) {
   spinInput(ratio);
   wizardInput();
   selectAllInput();
+  sortHeaders(glacier::LayoutDirection::LeftToRight);
+  sortHeaders(glacier::LayoutDirection::RightToLeft);
   pageNavigation();
   viewInput();
   barInput();

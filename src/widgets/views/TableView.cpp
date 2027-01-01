@@ -1,6 +1,11 @@
 #include "glacier/widgets/views/TableView.hpp"
-#include "../core/Indicators.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/util/Utilities.hpp"
+#include "widgets/core/ControlArrows.hpp"
+#include "widgets/core/Indicators.hpp"
+
+#include <utility>
 
 namespace glacier {
 
@@ -36,15 +41,74 @@ void TableView::scrollToRow(int row) {
   m_hoveredRow = -1;
 }
 
+int TableView::headerAt(Vec2 point) const {
+  const auto bounds = geometry();
+  if (!bounds.contains(point) || point.y >= bounds.y + headerHeight() || m_columns.overDivider(bounds, columnCount(), point)) {
+    return -1;
+  }
+
+  float edge = bounds.x;
+  for (int column = 0; column < columnCount(); ++column) {
+    edge += columnWidth(column);
+    if (point.x < edge) {
+      return column;
+    }
+  }
+
+  return -1;
+}
+
+bool TableView::handleHeader(const render::InputEvent& event) {
+  using enum render::InputEventType;
+  if (event.type == FocusLost || event.type == MouseLeave || event.type == KeyEscape) {
+    cancelHeader();
+    return false;
+  }
+
+  if (event.type == MouseMove) {
+    m_hoveredHeader = headerAt({.x = event.x, .y = event.y});
+    if (m_hoveredHeader != m_pressedHeader || event.leftButtonHeld == false) {
+      m_pressedHeader = -1;
+    }
+
+    return m_pressedHeader >= 0;
+  }
+
+  if (event.button != 1 || (event.type != MouseDown && event.type != MouseUp)) {
+    return false;
+  }
+
+  m_hoveredHeader = headerAt({.x = event.x, .y = event.y});
+  if (event.type == MouseDown) {
+    m_pressedHeader = event.clicks > 1 ? -1 : m_hoveredHeader;
+    return m_hoveredHeader >= 0;
+  }
+
+  const int pressed = std::exchange(m_pressedHeader, -1);
+  if (pressed >= 0 && m_hoveredHeader == pressed) {
+    const bool reverse = pressed == m_sortColumn && m_sortOrder == SortOrder::Ascending;
+    setSortIndicator(pressed, reverse ? SortOrder::Descending : SortOrder::Ascending);
+    sortRequested.emit(pressed, m_sortOrder);
+  }
+
+  return pressed >= 0;
+}
+
 bool TableView::handleScrollBarEvent(const render::InputEvent& event) {
   if (!isEnabled() || !isVisible()) {
     m_scroll = {};
     m_columns.cancel();
+    cancelHeader();
     return false;
   }
 
   const auto g = geometry();
   if (m_columns.handle(g, headerHeight(), columnCount(), event)) {
+    cancelHeader();
+    return true;
+  }
+
+  if (m_sorting && m_headerVisible && handleHeader(event)) {
     return true;
   }
 
@@ -285,8 +349,13 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     }
   };
 
+  constexpr float arrowWidth = 14.F;
   m_columns.fit([&](int column) {
     float width = measure(m_headers[column]).width;
+    if (m_sorting) {
+      width += arrowWidth;
+    }
+
     for (const auto& row : m_rows) {
       if (column < int(row.cells.size())) {
         width = util::max(width, measure(row.cells[column]).width + (column < int(row.icons.size()) && !row.icons[column].isNull() ? m_rowHeight : 0.f));
@@ -327,11 +396,27 @@ void TableView::paint(render::Renderer& renderer, const Theme& theme) {
     renderer.drawRectFilled({headerRect.x, util::max(headerRect.y, headerRect.bottom() - 1.0f), headerRect.width, 1.0f}, theme.palette.border);
     for (int c = 0; c < columnCount(); ++c) {
       const Rect cellRect = cell(c, headerRect.y, headerRect.height);
-      const Rect cellClip = util::rectInset(cellRect, Margins{6.0f, 0.0f, 4.0f, 0.0f});
+      auto ink = theme.palette.textPrimary;
+      if (m_sorting && c == m_hoveredHeader) {
+        const bool pressed = c == m_pressedHeader;
+        detail::rowHighlight(renderer, cellRect, theme, pressed);
+        if (pressed && theme.palette.systemColors) {
+          ink = theme.palette.accentText;
+        }
+      }
+
+      const bool sorted = m_sorting && c == m_sortColumn && cellRect.width >= arrowWidth;
+      if (sorted) {
+        const Rect arrow{.x = cellRect.right() - arrowWidth, .y = cellRect.y, .width = arrowWidth, .height = cellRect.height};
+        detail::drawArrow(renderer, arrow, m_sortOrder == SortOrder::Ascending ? detail::Arrow::Up : detail::Arrow::Down, ink);
+      }
+
+      const Rect cellClip = util::rectInset(cellRect, Margins{.left = 6.F, .right = sorted ? arrowWidth : 4.F});
       const std::string& hdr = m_headers[static_cast<std::size_t>(c)];
       renderer.pushClipRect(cellClip);
       const auto size = measure(hdr);
-      draw({alignedX(c, cellClip, size.width), util::centerTextInRect(cellRect, size).y}, hdr, theme.palette.textPrimary);
+      const Vec2 origin{.x = alignedX(c, cellClip, size.width), .y = util::centerTextInRect(cellRect, size).y};
+      draw(origin, hdr, ink);
       renderer.popClipRect();
     }
   }
