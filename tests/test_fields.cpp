@@ -182,13 +182,20 @@ void numericField() {
   check(focus.handleEvent({.type = KeyEnter}) && field.value() == 3);
   check(focus.handleEvent({.type = TextInput, .text = "22"}));
   check(field.hasPendingChange() && field.previewValue() == 22);
+  auto* editor = field.activeEditor();
+  check(editor != nullptr && editor->canUndo() && !editor->canRedo());
+  editor->undo();
+  check(!field.hasPendingChange() && field.value() == 3 && editor->canRedo());
+  editor->redo();
+  check(field.previewValue() == 22 && field.value() == 3);
   check(focus.handleEvent({.type = KeyEscape}) && field.value() == 3 && field.previewValue() == 3 && !field.hasPendingChange());
+  check(field.activeEditor() == nullptr);
   check(focus.handleEvent({.type = MouseDown, .x = 12, .y = 12, .button = 1}));
   focus.handleEvent({.type = MouseUp, .x = 12, .y = 12, .button = 1});
   check(focus.handleEvent({.type = KeySelectAll}));
   check(focus.handleEvent({.type = TextInput, .text = "18"}));
   focus.handleEvent({.type = FocusLost});
-  check(field.value() == 18);
+  check(field.value() == 18 && field.activeEditor() == nullptr);
   field.setEnabled(false);
   check(!focus.handleEvent({.type = TextInput, .text = "2"}));
 }
