@@ -1,5 +1,7 @@
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Math.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/AbstractButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
@@ -16,6 +18,7 @@
 #include "glacier/widgets/input/Slider.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
 #include "glacier/widgets/input/TextEdit.hpp"
+#include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TableView.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 #include <algorithm>
@@ -72,6 +75,36 @@ Widget* FocusChain::current() const {
 }
 
 namespace {
+bool pageTable(TableView& table, bool down) {
+  const int last = table.rowCount() - 1;
+  if (last < 0) {
+    return false;
+  }
+
+  const int current = table.selectedRow();
+  const int overlap = dynamic_cast<ListWidget*>(&table) != nullptr ? 1 : 0;
+  const int distance = util::max(1, table.visibleRowCount() - overlap);
+  const int step = down || current < 0 ? 1 : -1;
+  int row = current < 0 ? 0 : util::clamp(current + (step * distance), 0, last);
+  while (row >= 0 && row <= last && !table.isRowEnabled(row)) {
+    row += step;
+  }
+
+  // A disabled tail should still let the user reach the last selectable row.
+  if (current >= 0 && (row < 0 || row > last)) {
+    row -= step;
+    while (row != current && !table.isRowEnabled(row)) {
+      row -= step;
+    }
+  }
+
+  if (table.isRowEnabled(row)) {
+    table.setSelectedRow(row);
+  }
+
+  return true;
+}
+
 bool routeMultiline(Widget* widget, const render::InputEvent& event) {
   if (auto* edit = dynamic_cast<TextEdit*>(widget)) {
     return edit->handleEvent(event);
@@ -214,6 +247,16 @@ bool FocusChain::dispatch(render::Renderer* renderer, const render::InputEvent& 
 
   if (key != MouseDown && key != KeyTab && routeMultiline(current(), event)) {
     return true;
+  }
+
+  if (key == KeyInput && (event.matches(Key::PageDown) || event.matches(Key::PageUp))) {
+    auto* focused = current();
+    if (auto* tree = dynamic_cast<TreeView*>(focused)) {
+      return tree->handleEvent(event);
+    }
+
+    auto* table = dynamic_cast<TableView*>(focused);
+    return table != nullptr && pageTable(*table, event.key == Key::PageDown);
   }
 
   const bool editing = key == KeyUndo || key == KeyRedo || key == KeySelectAll || key == TextInput || key == KeyBackspace || key == KeyDelete || key == KeyCopy || key == KeyCut || key == KeyPaste;
