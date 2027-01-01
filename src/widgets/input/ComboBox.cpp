@@ -1,6 +1,7 @@
 #include "glacier/widgets/input/ComboBox.hpp"
 #include "../core/ControlArrows.hpp"
 #include "../core/Indicators.hpp"
+#include "glacier/core/Keyboard.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/util/Math.hpp"
@@ -244,7 +245,15 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
   }
 
   const int last = static_cast<int>(m_items.size()) - 1;
-  if (e.type == KeyDown || e.type == KeyUp) {
+  if (e.type == KeyHome) {
+    m_highlight = 0;
+  } else if (e.type == KeyEnd) {
+    m_highlight = last;
+  } else if (e.type == KeyInput && e.matches(Key::PageUp)) {
+    m_highlight = util::max(0, m_highlight - m_rows);
+  } else if (e.type == KeyInput && e.matches(Key::PageDown)) {
+    m_highlight = util::min(last, m_highlight + m_rows);
+  } else if (e.type == KeyDown || e.type == KeyUp) {
     m_highlight = util::clamp(m_highlight + (e.type == KeyDown ? 1 : -1), 0, last);
   }
 

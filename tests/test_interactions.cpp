@@ -491,6 +491,32 @@ void choiceInput() {
   check(focus.handleEvent(renderer, {.type = KeyEnter}));
   check(combo.handlePopupEvent({.type = MouseWheel, .y = -1}));
   check(combo.handlePopupEvent({.type = KeyEnter}) && !combo.isPopupVisible() && combo.currentIndex() == 1);
+  combo.setItems({"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"});
+  combo.setCurrentIndex(5);
+  int changes = 0;
+  combo.currentIndexChanged.connect([&](int) {
+    ++changes;
+  });
+
+  check(focus.handleEvent(renderer, {.type = KeySpace}));
+  check(combo.handlePopupEvent({.type = KeyEnd}));
+  check(combo.currentIndex() == 5 && changes == 0);
+  check(combo.handlePopupEvent({.type = KeyEscape}) && combo.currentIndex() == 5 && changes == 0);
+  check(focus.handleEvent(renderer, {.type = KeyEnter}));
+  check(combo.handlePopupEvent({.type = KeyHome}));
+  check(combo.handlePopupEvent({.type = KeyDown}));
+  check(combo.handlePopupEvent({.type = KeyEnter}) && combo.currentIndex() == 1 && changes == 1);
+  check(focus.handleEvent(renderer, {.type = KeyEnter}));
+  check(combo.handlePopupEvent({.type = KeyEnd}));
+  check(combo.handlePopupEvent({.type = KeyInput, .key = glacier::Key::PageDown}));
+  check(combo.handlePopupEvent({.type = KeyEnter}) && combo.currentText() == "K" && changes == 2);
+  check(focus.handleEvent(renderer, {.type = KeyEnter}));
+  check(combo.handlePopupEvent({.type = KeyInput, .key = glacier::Key::PageUp}));
+  check(combo.handlePopupEvent({.type = KeyEnter}) && combo.currentText() == "C" && changes == 3);
+  check(focus.handleEvent(renderer, {.type = KeyEnter}));
+  check(combo.handlePopupEvent({.type = KeyInput, .key = glacier::Key::PageDown}));
+  check(combo.handlePopupEvent({.type = KeyEnter}) && combo.currentText() == "K" && changes == 4);
+
   combo.setEnabled(false);
   check(!focus.handleEvent(renderer, {.type = KeySpace}) && !combo.isPopupVisible());
 
