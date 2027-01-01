@@ -5,8 +5,11 @@
 #include "glacier/widgets/views/ViewColumns.hpp"
 #include "glacier/widgets/views/ViewScrollBar.hpp"
 
+#include "glacier/core/Signal.hpp"
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace glacier {
@@ -72,8 +75,43 @@ public:
     return m_columns.resizeArea();
   }
 
+  enum class SortOrder : std::uint8_t {
+    Ascending,
+    Descending,
+  };
+
+  // The owner reorders its model and restores selection by record identity.
+  Signal<int, SortOrder> sortRequested;
+
+  void setSortingEnabled(bool enabled) noexcept {
+    m_sorting = enabled;
+    if (!enabled) {
+      cancelHeader();
+    }
+  }
+
+  [[nodiscard]] bool isSortingEnabled() const noexcept {
+    return m_sorting;
+  }
+
+  void setSortIndicator(int column, SortOrder order) noexcept {
+    m_sortColumn = column >= 0 && column < columnCount() ? column : -1;
+    m_sortOrder = order;
+  }
+
+  [[nodiscard]] int sortColumn() const noexcept {
+    return m_sortColumn;
+  }
+
+  [[nodiscard]] SortOrder sortOrder() const noexcept {
+    return m_sortOrder;
+  }
+
   void setHeaderVisible(bool visible) noexcept {
     m_headerVisible = visible;
+    if (!visible) {
+      cancelHeader();
+    }
   }
 
   [[nodiscard]] bool isHeaderVisible() const noexcept {
@@ -83,6 +121,10 @@ public:
   void setHeaders(std::vector<std::string> headers) {
     if (headers.size() != m_headers.size()) {
       m_columns.cancel();
+      cancelHeader();
+      if (std::cmp_greater_equal(m_sortColumn, headers.size())) {
+        m_sortColumn = -1;
+      }
     }
 
     m_headers = std::move(headers);
@@ -221,6 +263,20 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
+  void cancelHeader() noexcept {
+    m_pressedHeader = -1;
+    m_hoveredHeader = -1;
+  }
+
+  [[nodiscard]] int headerAt(Vec2 point) const;
+  bool handleHeader(const render::InputEvent& event);
+
+  bool m_sorting{};
+  int m_sortColumn{-1};
+  SortOrder m_sortOrder{SortOrder::Ascending};
+  int m_pressedHeader{-1};
+  int m_hoveredHeader{-1};
+
   void setActiveRow(int row);
   bool m_multiSelection = false;
   DummyRowMode m_dummyMode = DummyRowMode::Disabled;

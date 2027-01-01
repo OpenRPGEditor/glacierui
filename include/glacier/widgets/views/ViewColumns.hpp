@@ -174,6 +174,10 @@ public:
     return true;
   }
 
+  [[nodiscard]] bool overDivider(Rect bounds, int count, Vec2 point) const {
+    return m_enabled && dividerAt(bounds, count, point) >= 0;
+  }
+
 private:
   [[nodiscard]] int dividerAt(Rect bounds, int count, Vec2 point) const {
     if (!bounds.contains(point)) {
