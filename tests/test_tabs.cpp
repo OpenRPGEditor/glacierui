@@ -5,6 +5,7 @@
 #include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/core/Widget.hpp"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
@@ -16,6 +17,75 @@ void check(bool ok, std::source_location line = std::source_location::current())
     std::fprintf(stderr, "Tab check failed on line %u\n", line.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkSideButtons() {
+  using enum glacier::render::InputEventType;
+  using enum glacier::TabWidget::Side;
+  using glacier::util::rectCenter;
+  glacier::TabWidget tabs;
+  tabs.setGeometry({.x = 30, .y = 21, .width = 900, .height = 140});
+  tabs.addTab("Actors");
+  tabs.addTab("Classes");
+  tabs.setMovable(true);
+  tabs.setTabsClosable(true);
+  tabs.setAddButtonVisible(true);
+  tabs.setScrollButtonsVisible(true);
+  const auto mouse = [&](glacier::render::InputEventType type, glacier::Rect rect, int button = 1) {
+    const auto point = rectCenter(rect);
+    return tabs.handleEvent({.type = type, .x = point.x, .y = point.y, .button = button});
+  };
+
+  check(tabs.tabButtonRect(1, Leading) == glacier::Rect{} && tabs.barButtonRect(Trailing) == glacier::Rect{});
+  check(!tabs.mouseNavigationEnabled() && !mouse(MouseDown, tabs.tabRect(0), 5));
+  tabs.setBarButton(Leading, "Filter");
+  tabs.setBarButton(Trailing, "Menu");
+  tabs.setTabButton(1, Leading, "Pin");
+  tabs.setTabButton(1, Trailing, "Edit");
+  const auto leading = tabs.tabButtonRect(1, Leading);
+  const auto trailing = tabs.tabButtonRect(1, Trailing);
+  const auto first = tabs.barButtonRect(Leading);
+  const auto last = tabs.barButtonRect(Trailing);
+  check(leading.width >= 24 && leading.height >= 24 && leading.right() < trailing.x && trailing.right() <= tabs.tabCloseRect(1).x);
+  check(first.right() <= tabs.tabRect(0).x && tabs.addButtonRect().right() <= last.x);
+  check(tabs.scrollButtonRect(true).right() <= tabs.addButtonRect().x);
+  int actions = 0;
+  int barActions = 0;
+  tabs.tabButtonClicked.connect([&](int index, glacier::TabWidget::Side side) {
+    check(index == 1 && side == Trailing);
+    ++actions;
+  });
+
+  tabs.barButtonClicked.connect([&](glacier::TabWidget::Side side) {
+    check(side == Leading);
+    ++barActions;
+  });
+
+  check(mouse(MouseDown, leading) && mouse(MouseUp, trailing) && actions == 0);
+  check(mouse(MouseDown, first) && tabs.handleEvent({.type = KeyEscape}));
+  check(!mouse(MouseUp, first) && barActions == 0);
+  check(mouse(MouseDown, trailing) && mouse(MouseUp, trailing) && actions == 1 && tabs.currentIndex() == 0);
+  check(mouse(MouseDown, first) && mouse(MouseUp, first) && barActions == 1);
+  tabs.setLayoutDirection(glacier::LayoutDirection::RightToLeft);
+  const auto expected = glacier::visualRect(leading, tabs.geometry(), true);
+  check(std::abs(tabs.tabButtonRect(1, Leading).x - expected.x) < .01F);
+  check(tabs.barButtonRect(Trailing) == glacier::visualRect(last, tabs.geometry(), true));
+  const auto mirrored = tabs.tabButtonRect(1, Trailing);
+  check(mouse(MouseDown, mirrored) && mouse(MouseUp, mirrored) && actions == 2);
+  tabs.setMouseNavigationEnabled(true);
+  check(mouse(MouseDown, tabs.tabRect(0), 5) && tabs.currentIndex() == 1);
+  check(mouse(MouseDown, tabs.tabRect(1), 4) && tabs.currentIndex() == 0);
+  tabs.setEnabled(false);
+  check(!mouse(MouseDown, mirrored) && !mouse(MouseDown, tabs.tabRect(0), 5) && tabs.currentIndex() == 0);
+  tabs.setEnabled(true);
+  tabs.moveTab(1, 0);
+  check(tabs.tabButtonText(0, Leading) == "Pin" && tabs.tabButtonText(1, Leading).empty());
+  tabs.setGeometry({.width = 120, .height = 90});
+  check(tabs.barButtonRect(Trailing).right() <= tabs.addButtonRect().x);
+  check(tabs.tabAt(rectCenter(tabs.barButtonRect(Leading))) == -1);
+  tabs.setTabButton(0, Leading, {});
+  tabs.setBarButton(Trailing, {});
+  check(tabs.tabButtonRect(0, Leading) == glacier::Rect{} && tabs.barButtonRect(Trailing) == glacier::Rect{});
 }
 
 void checkFocusedTabs() {
@@ -104,6 +174,7 @@ void checkDirection() {
 } // namespace
 
 int main() {
+  checkSideButtons();
   checkDirection();
   checkFocusedTabs();
   using enum glacier::render::InputEventType;

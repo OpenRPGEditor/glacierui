@@ -69,6 +69,12 @@ inline bool validTabProperties(const Json& properties) {
     return false;
   }
 
+  const auto validButtons = [](const Json& buttons) {
+    return buttons.is_object() && std::ranges::all_of(buttons.items(), [](const auto& item) {
+             return (item.key() == "leading" || item.key() == "trailing") && item.value().is_string();
+           });
+  };
+
   const auto names = properties.find(properties.contains("pages") ? "pages" : "tabs");
   for (const auto& [name, value] : properties.items()) {
     if (name == "tabs" || name == "pages") {
@@ -78,6 +84,20 @@ inline bool validTabProperties(const Json& properties) {
 
       for (const auto& [key, label] : value.items()) {
         if (key.empty() || !label.is_string()) {
+          return false;
+        }
+      }
+    } else if (name == "barButtons") {
+      if (!validButtons(value)) {
+        return false;
+      }
+    } else if (name == "tabButtons") {
+      if (!value.is_object() || names == properties.end()) {
+        return false;
+      }
+
+      for (const auto& [key, buttons] : value.items()) {
+        if (!names->contains(key) || !validButtons(buttons)) {
           return false;
         }
       }
@@ -93,7 +113,7 @@ inline bool validTabProperties(const Json& properties) {
           return false;
         }
       }
-    } else if (!value.is_boolean() || (name != "scrollButtons" && name != "movable" && name != "closable" && name != "addButton")) {
+    } else if (!value.is_boolean() || (name != "scrollButtons" && name != "mouseNavigation" && name != "movable" && name != "closable" && name != "addButton")) {
       return false;
     }
   }

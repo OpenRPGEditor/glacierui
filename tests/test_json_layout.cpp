@@ -209,7 +209,7 @@ void checkTabPages() {
   glacier::DiagnosticBag diagnostics;
   glacier::JsonLayout form;
   require(form.load(R"([
-    {"type":"TabWidget","id":"tabs","height":32,"properties":{"pages":{"data":"Data","actor":"Actor"},"scrollButtons":false,"visibleOn":{"pick":["actor"],"save":["data","actor"]}}},
+    {"type":"TabWidget","id":"tabs","height":32,"properties":{"pages":{"data":"Data","actor":"Actor"},"scrollButtons":false,"mouseNavigation":true,"barButtons":{"leading":"Find"},"tabButtons":{"actor":{"trailing":"Edit"}},"visibleOn":{"pick":["actor"],"save":["data","actor"]}}},
     {"id":"actor","children":["Actor settings"]},
     {"id":"data","children":["Data settings"]},
     {"type":"HBox","children":[{"type":"PushButton","id":"pick"},{"type":"PushButton","id":"save"}]}
@@ -224,6 +224,14 @@ void checkTabPages() {
   require(pick != nullptr && save != nullptr);
   require(tabs != nullptr && data != nullptr && actor != nullptr);
   require(tabs->count() == 2 && tabs->tabText(0) == "Data" && tabs->tabText(1) == "Actor" && !tabs->scrollButtonsVisible());
+  require(tabs->mouseNavigationEnabled());
+  require(tabs->barButtonText(glacier::TabWidget::Side::Leading) == "Find");
+  require(tabs->tabButtonText(1, glacier::TabWidget::Side::Trailing) == "Edit");
+  const auto origin = glacier::util::rectCenter(tabs->tabRect(0));
+  require(form.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = origin.x, .y = origin.y, .button = 5}));
+  require(tabs->currentIndex() == 1 && actor->isVisible());
+  require(form.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = origin.x, .y = origin.y, .button = 4}));
+  require(tabs->currentIndex() == 0);
   require(!tabs->isMovable() && !tabs->tabsClosable() && !tabs->addButtonVisible());
   require(data->isVisible() && !actor->isVisible() && !pick->isVisible() && save->isVisible());
   const auto point = glacier::util::rectCenter(tabs->tabRect(1));
