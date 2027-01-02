@@ -1,3 +1,4 @@
+#include "glacier/core/Device.hpp"
 #include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "render/platform/sdl/SdlKeysPriv.hpp"
@@ -10,6 +11,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
+#include <SDL3/SDL_system.h>
 #include <SDL3/SDL_video.h>
 #include <string_view>
 #ifdef GLACIER_HAVE_VULKAN
@@ -202,7 +204,14 @@ struct SdlWindow final : Surface {
     int p;
     int q;
     SDL_GetWindowSizeInPixels(win, &p, &q);
-    return DisplayMetrics::computeFromPlatform(w, h, p, q, SDL_GetWindowPixelDensity(win), SDL_GetWindowDisplayScale(win), videoPlatform(), HiDpiMode::Auto);
+    auto metrics = DisplayMetrics::computeFromPlatform(w, h, p, q, SDL_GetWindowPixelDensity(win), SDL_GetWindowDisplayScale(win), videoPlatform(), HiDpiMode::Auto);
+    const char* driver = SDL_GetCurrentVideoDriver();
+    const std::string_view name = driver != nullptr ? driver : "";
+    if ((name == "android" || name == "uikit") && !SDL_IsTV()) {
+      metrics.device = SDL_IsTablet() ? LayoutDevice::Tablet : LayoutDevice::Phone;
+    }
+
+    return metrics;
   }
 
 #ifdef GLACIER_HAVE_VULKAN

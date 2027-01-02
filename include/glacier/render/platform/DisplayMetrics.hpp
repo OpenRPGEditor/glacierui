@@ -1,5 +1,6 @@
 #pragma once
 
+#include "glacier/core/Device.hpp"
 #include "glacier/util/Math.hpp"
 
 #include <algorithm>
@@ -59,6 +60,7 @@ struct DisplayMetrics {
   float userScale = 1.0f;    // User-specified UI zoom multiplier (clamped to [0.25, 8.0]).
   PlatformKind platform = PlatformKind::Headless;
   HiDpiMode mode = HiDpiMode::Auto;
+  LayoutDevice device = LayoutDevice::Desktop;
 
   [[nodiscard]] static constexpr DisplayMetrics computeFromPlatform(std::uint32_t logicalW, std::uint32_t logicalH, std::uint32_t pixelW, std::uint32_t pixelH, float density, float contentScale,
                                                                     PlatformKind plat, HiDpiMode hiDpiMode = HiDpiMode::Auto, float customUserScale = 1.0f) noexcept {

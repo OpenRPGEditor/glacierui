@@ -1,10 +1,15 @@
+#include "glacier/core/Device.hpp"
+#include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/DisplayMetrics.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
@@ -15,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <source_location>
+#include <string_view>
 
 namespace {
 void require(bool passed, std::source_location location = std::source_location::current()) {
@@ -22,6 +28,78 @@ void require(bool passed, std::source_location location = std::source_location::
     std::fprintf(stderr, "JSON layout check failed at %s:%u\n", location.file_name(), location.line());
     std::exit(EXIT_FAILURE);
   }
+}
+
+void checkDeviceLayouts() {
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
+  form.setGeometry({.width = 540, .height = 320});
+  const glacier::DeviceLayouts<std::string_view> layouts{
+      .fallback = R"({"type":"VBox","children":[{"id":"field","type":"LineEdit"},{"id":"copy","type":"Label"}],"connections":[["field","textChanged","copy","setText"]]})",
+      .tablet = R"({"type":"HBox","children":[{"id":"copy"},{"id":"field"}]})",
+      .phone = R"({"type":"Grid","columns":1,"children":[{"id":"field"},{"id":"copy"}]})",
+  };
+  using Device = glacier::LayoutDevice;
+  const glacier::DeviceVariants<int> heights{.fallback = 28, .tablet = 48, .phone = 52};
+  auto metrics = glacier::render::DisplayMetrics::computeFromPlatform(1280, 800, 2560, 1600, 2, 2, glacier::render::PlatformKind::Wayland);
+  require(heights.forDevice(metrics.device) == 28);
+  require(form.load(layouts.forDevice(metrics.device), diagnostics));
+  const auto* field = form.widget("field");
+  const auto* copy = form.widget("copy");
+  require(field != nullptr && copy != nullptr && field->geometry().y < copy->geometry().y);
+  require(form.setValue("field", "draft"));
+  metrics.device = Device::Tablet;
+  require(heights.forDevice(metrics.device) == 48);
+  require(form.reflow(layouts.forDevice(metrics.device), diagnostics));
+  require(form.childAt(0) == copy && copy->geometry().x < field->geometry().x);
+  require(form.widget("field") == field && form.value("field") == "draft");
+  require(!form.reflow(R"([{"id":"copy"},{"id":"copy"}])", diagnostics));
+  require(form.childAt(0) == copy && copy->geometry().x < field->geometry().x);
+  diagnostics.clear();
+  require(form.reflow(layouts.forDevice(Device::Phone), diagnostics));
+  require(form.childAt(0) == field && field->geometry().y < copy->geometry().y);
+  require(form.reflow(layouts.forDevice(Device::Desktop), diagnostics));
+  require(form.value("field") == "draft");
+  require(form.setValue("field", "after"));
+  require(form.value("copy") == "after");
+}
+
+void checkNestedDeviceLayouts() {
+  using Device = glacier::LayoutDevice;
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
+  const glacier::Rect bounds{.x = 16, .y = 8, .width = 600, .height = 300};
+  form.setGeometry(bounds);
+  const glacier::LayoutNode search{
+      .type = "HeaderedGroupBox",
+      .id = "search",
+      .children = {{.type = "LineEdit", .id = "query"}, {.type = "PushButton", .id = "go"}},
+  };
+  const glacier::LayoutNode compact{
+      .type = "Grid",
+      .id = "search",
+      .columns = 2,
+      .children = {{.id = "go"}, {.id = "query"}},
+  };
+  const glacier::DeviceLayouts<glacier::LayoutDefinition> layouts{
+      .fallback = {.root = {.type = "VBox", .children = {search}}},
+      .desktop = glacier::LayoutDefinition{.root = {.type = "HBox", .children = {compact}}},
+  };
+  require(form.load(layouts.fallback, diagnostics));
+  auto* query = form.widget("query");
+  const auto* go = form.widget("go");
+  require(query != nullptr && go != nullptr);
+  query->setFocused(true);
+  require(form.reflow(layouts.forDevice(Device::Desktop), diagnostics));
+  require(form.rootWidget()->geometry() == bounds && query->isFocused() && go->geometry().x < query->geometry().x);
+
+  auto invalid = layouts.forDevice(Device::Desktop);
+  invalid.root.children.front().columns = 0;
+  require(!form.reflow(invalid, diagnostics));
+  require(form.widget("query") == query && query->isFocused() && go->geometry().x < query->geometry().x);
+  diagnostics.clear();
+  require(form.reflow(layouts.forDevice(Device::Phone), diagnostics));
+  require(query->isFocused() && query->geometry().y < go->geometry().y && form.rootWidget()->geometry() == bounds);
 }
 
 void checkTreePointer() {
@@ -504,6 +582,8 @@ void checkGridColumns() {
 int main() {
   checkNumericWires();
   checkHeaderedGroup();
+  checkDeviceLayouts();
+  checkNestedDeviceLayouts();
   checkTreePointer();
   checkListWidget();
   checkPropertyWires();

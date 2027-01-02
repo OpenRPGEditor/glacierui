@@ -1,15 +1,18 @@
 #pragma once
 
+#include "glacier/core/Device.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/WidgetFactory.hpp"
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 namespace glacier {
+
+template <typename Source>
+using DeviceLayouts = DeviceVariants<Source>;
 
 struct JsonLayoutEvent {
   std::string id;
@@ -32,6 +35,11 @@ public:
   // invalidating previously returned widget pointers.
   [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr);
   [[nodiscard]] bool load(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
+  // Rearrange named siblings without changing their properties, state or connections.
+  // Each container must list every direct child exactly once. A leaf id keeps its whole subtree.
+  [[nodiscard]] bool reflow(std::string_view json, DiagnosticBag& diagnostics);
+  [[nodiscard]] bool reflow(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
+
   [[nodiscard]] Widget* widget(std::string_view id) const;
 
   [[nodiscard]] Widget* rootWidget() const noexcept {
