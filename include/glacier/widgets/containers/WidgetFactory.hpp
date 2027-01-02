@@ -1,6 +1,7 @@
 #pragma once
 #include <concepts>
 #include <limits>
+#include <memory>
 
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/WidgetType.hpp"
@@ -48,6 +49,7 @@ public:
     std::function<void(std::function<void()>)> subscribeText;
   };
 
+  using PreviewCreator = std::function<std::unique_ptr<Widget>()>;
   using Creator = std::function<Control(Widget&, const Properties&)>;
 
   WidgetFactory();
@@ -120,6 +122,22 @@ public:
     entry.info = {name, category, entry.baseClass.empty() ? "Widget" : entry.baseClass, {}, false, true};
     m_types.push_back({std::move(name), std::move(category)});
     return true;
+  }
+
+  // Register before presenting the palette. Each editor owns its inert sample.
+  bool setPreviewCreator(const std::string& name, PreviewCreator create) {
+    const auto entry = m_creators.find(name);
+    if (entry == m_creators.end() || !create) {
+      return false;
+    }
+
+    entry->second.preview = std::move(create);
+    return true;
+  }
+
+  [[nodiscard]] const PreviewCreator* previewCreator(const std::string& name) const {
+    const auto entry = m_creators.find(name);
+    return entry != m_creators.end() && entry->second.preview ? &entry->second.preview : nullptr;
   }
 
   // Replace construction for this layout only. Keep the palette entry and
@@ -275,6 +293,14 @@ public:
     if (registered) {
       auto& reg = m_creators.find(m_types.back().name)->second;
       reg.info.capabilities = capabilities<T>();
+      if constexpr (requires {
+                      { T::createDesignerPreview() } -> std::convertible_to<std::unique_ptr<Widget>>;
+                    }) {
+        reg.preview = [] {
+          return T::createDesignerPreview();
+        };
+      }
+
       if constexpr (type.has_value()) {
         if (reg.info.name == type->name) {
           reg.info.customRendering = type->customRendering;
@@ -514,6 +540,7 @@ private:
     bool (*matches)(const Widget&){};
     WidgetDescriptor info{};
     bool (*install)(WidgetFactory&){};
+    PreviewCreator preview;
   };
 
   void finishBuiltins() {

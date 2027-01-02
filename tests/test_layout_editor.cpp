@@ -32,6 +32,7 @@
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -42,6 +43,19 @@
 namespace {
 class LevelToggle final : public glacier::CheckBox {
 public:
+  static inline int previews{};
+
+  static std::unique_ptr<glacier::CheckBox> createDesignerPreview() {
+    if (!glacier::WidgetFactory::isDesignerPreview()) {
+      return {};
+    }
+
+    ++previews;
+    auto preview = std::make_unique<glacier::CheckBox>();
+    preview->setChecked(true);
+    return preview;
+  }
+
   LevelToggle() {
     assert(glacier::WidgetFactory::isDesignerPreview());
   }
@@ -488,6 +502,17 @@ int main() {
     palette.render(renderer, theme);
     renderer.endFrame(false);
     assert(editor.paletteItem("LevelToggle").width > 0 && !invoked);
+    if (LevelToggle::previews != 1) {
+      return 1;
+    }
+
+    renderer.beginFrame(theme);
+    palette.render(renderer, theme);
+    renderer.endFrame(false);
+    if (LevelToggle::previews != 1) {
+      return 1;
+    }
+
     assert(editor.setSource(R"({"type":"LevelToggle","id":"level","checked":true,"toolTip":"Level","text":"One"})"));
     auto* level = dynamic_cast<LevelToggle*>(editor.preview().widget("level"));
     assert(level && level->isChecked() && level->text() == "One" && level->toolTip() == "Level");

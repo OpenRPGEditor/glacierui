@@ -507,6 +507,10 @@ LayoutEditor::LayoutEditor(Widget* parent)
     m_design->setText(designMode() ? tr("Preview") : tr("Design"));
     m_filter.setPlaceholderText(tr("Filter widgets"));
     for (const auto& sample : m_palette) {
+      if (m_preview->factory().previewCreator(sample.name) != nullptr) {
+        continue;
+      }
+
       if (auto* label = dynamic_cast<Label*>(sample.control)) {
         label->setText(tr("Caption"));
       } else if (auto* button = dynamic_cast<AbstractButton*>(sample.control)) {
@@ -605,7 +609,7 @@ Rect LayoutEditor::paletteItem(std::string_view type) const noexcept {
 
 std::string_view LayoutEditor::baseClass(std::string_view type) const {
   const auto item = std::ranges::find(m_palette, type, &Sample::name);
-  return m_preview->factory().baseClass(type, item == m_palette.end() ? nullptr : item->control);
+  return m_preview->factory().baseClass(type, item == m_palette.end() || m_preview->factory().previewCreator(item->name) != nullptr ? nullptr : item->control);
 }
 
 Size LayoutEditor::placementSize(std::string_view type) const {
@@ -648,7 +652,13 @@ void LayoutEditor::arrangePalette(Rect area) {
       }
 
       Widget* sample = nullptr;
-      if (const auto* create = factory.find(name)) {
+      if (const auto* preview = factory.previewCreator(name)) {
+        auto control = (*preview)();
+        if (control != nullptr) {
+          sample = control.get();
+          m_samples.adoptChild(std::move(control));
+        }
+      } else if (const auto* create = factory.find(name)) {
         WidgetFactory::Properties props;
         if (name == "Label" || name == "MultiLineLabel") {
           props.text = tr("Caption");
