@@ -3,6 +3,8 @@
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
 #include "glacier/render/platform/DisplayMetrics.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
@@ -11,7 +13,9 @@
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
 #include "glacier/widgets/containers/LayoutDefinition.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/LineEdit.hpp"
 #include "glacier/widgets/input/SpinBox.hpp"
@@ -199,6 +203,115 @@ void checkFileOrientation() {
   require(!form.loadFile("Test.ui.json", "android", diagnostics));
   require(diagnostics.hasErrors() && form.widget("field") == field && field->isFocused() && form.value("field") == "landscape");
   require(fs::remove_all(root, error) > 0 && !error);
+}
+
+void checkTabPages() {
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
+  require(form.load(R"([
+    {"type":"TabWidget","id":"tabs","height":32,"properties":{"pages":{"data":"Data","actor":"Actor"},"scrollButtons":false,"visibleOn":{"pick":["actor"],"save":["data","actor"]}}},
+    {"id":"actor","children":["Actor settings"]},
+    {"id":"data","children":["Data settings"]},
+    {"type":"HBox","children":[{"type":"PushButton","id":"pick"},{"type":"PushButton","id":"save"}]}
+  ])",
+                    diagnostics));
+  form.setGeometry({.x = 0, .y = 0, .width = 520, .height = 340});
+  auto* tabs = dynamic_cast<glacier::TabWidget*>(form.widget("tabs"));
+  const auto* data = form.widget("data");
+  const auto* actor = form.widget("actor");
+  const auto* pick = form.widget("pick");
+  const auto* save = form.widget("save");
+  require(pick != nullptr && save != nullptr);
+  require(tabs != nullptr && data != nullptr && actor != nullptr);
+  require(tabs->count() == 2 && tabs->tabText(0) == "Data" && tabs->tabText(1) == "Actor" && !tabs->scrollButtonsVisible());
+  require(!tabs->isMovable() && !tabs->tabsClosable() && !tabs->addButtonVisible());
+  require(data->isVisible() && !actor->isVisible() && !pick->isVisible() && save->isVisible());
+  const auto point = glacier::util::rectCenter(tabs->tabRect(1));
+  require(form.handleEvent({.type = glacier::render::InputEventType::MouseDown, .x = point.x, .y = point.y, .button = 1}));
+  form.handleEvent({.type = glacier::render::InputEventType::MouseUp, .x = point.x, .y = point.y, .button = 1});
+  require(!data->isVisible() && actor->isVisible() && pick->isVisible() && save->isVisible());
+  require(form.handleEvent({.type = glacier::render::InputEventType::KeyHome}));
+  require(data->isVisible() && !actor->isVisible() && !pick->isVisible() && save->isVisible());
+  require(form.handleEvent({.type = glacier::render::InputEventType::KeyRight}));
+  require(!data->isVisible() && actor->isVisible() && pick->isVisible() && save->isVisible());
+
+  for (const auto* invalid : {
+           R"([{"type":"TabWidget","properties":{"pages":{"data":"Data"},"visibleOn":{"save":["missing"]}}},{"id":"data","text":"Data"},{"id":"save","text":"Save"}])",
+           R"([{"type":"TabWidget","properties":{"pages":{"data":"Data"},"visibleOn":{"missing":["data"]}}},{"id":"data","text":"Data"}])",
+           R"([{"type":"TabWidget","properties":{"tabs":{"a":"A"},"pages":{"data":"Data"}}},{"id":"data","text":"Data"}])",
+           R"([{"type":"TabWidget","properties":{"tabs":{"":"Empty"}}}])",
+           R"([{"type":"TabWidget","properties":{"pages":{"missing":"Missing"}}}])",
+           R"([{"type":"TabWidget","properties":{"pages":{"data":42}}},{"id":"data","children":["Text"]}])",
+           R"([{"type":"TabWidget","properties":{"pages":{"item":"One"}}},{"type":"TabWidget","properties":{"pages":{"item":"Two"}}},{"id":"item","text":"Text"}])",
+       }) {
+    diagnostics.clear();
+    require(!form.load(invalid, diagnostics) && diagnostics.hasErrors());
+    require(form.widget("tabs") == tabs && actor->isVisible());
+  }
+
+  tabs->setCurrentIndex(0);
+  require(data->isVisible() && !actor->isVisible() && !pick->isVisible() && save->isVisible());
+}
+
+void checkMovingPages() {
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
+  require(form.load(R"([
+    {"type":"TabWidget","id":"tabs","height":32,"translatable":true,"properties":{"pages":{"first":"First","second":"Second"},"visibleOn":{"apply":["first"]},"movable":true,"closable":true,"addButton":true}},
+    {"id":"first","children":["one"]},
+    {"id":"second","children":["two"]},
+    {"type":"PushButton","id":"apply"}
+  ])",
+                    diagnostics));
+  form.setGeometry({.x = 0, .y = 0, .width = 520, .height = 340});
+  auto* tabs = dynamic_cast<glacier::TabWidget*>(form.widget("tabs"));
+  const auto* first = form.widget("first");
+  const auto* second = form.widget("second");
+  const auto* apply = form.widget("apply");
+  require(tabs != nullptr && first != nullptr && second != nullptr && apply != nullptr);
+  require(tabs->isMovable() && tabs->tabsClosable() && tabs->addButtonVisible());
+  require(tabs->addNamedTab("first", "Duplicate") < 0 && tabs->addNamedTab("", "Empty") < 0);
+  require(tabs->indexOfKey("") < 0 && tabs->indexOfKey("missing") < 0 && tabs->tabKey(-1).empty());
+  tabs->setFocused(true);
+  require(form.handleEvent({.type = glacier::render::InputEventType::KeyRight, .control = true}));
+  require(tabs->currentIndex() == 1 && tabs->tabKey(1) == "first");
+  require(first->isVisible() && !second->isVisible() && apply->isVisible());
+
+  auto& translations = glacier::translations();
+  const bool pseudo = translations.pseudoTranslationEnabled();
+  translations.setPseudoTranslationEnabled(!pseudo);
+  require(tabs->tabText(1) == glacier::tr("First") && tabs->tabText(0) == glacier::tr("Second"));
+  tabs->removeTab(0);
+  require(tabs->indexOfKey("first") == 0 && tabs->indexOfKey("second") < 0);
+  tabs->addTab("Other");
+  translations.setPseudoTranslationEnabled(pseudo);
+  require(tabs->tabText(0) == glacier::tr("First") && tabs->tabText(1) == "Other");
+  tabs->removeTab(0);
+  require(!first->isVisible() && !second->isVisible() && !apply->isVisible());
+}
+
+void checkSharedTabs() {
+  glacier::DiagnosticBag diagnostics;
+  glacier::JsonLayout form;
+  require(form.load(R"([
+    {"type":"TabWidget","id":"categories","properties":{"tabs":{"switch":"Switches","variable":"Variables"},"visibleOn":{"value":["variable"]}}},
+    {"type":"LineEdit","id":"filter"},
+    {"type":"LineEdit","id":"value"}
+  ])",
+                    diagnostics));
+
+  auto* tabs = dynamic_cast<glacier::TabWidget*>(form.widget("categories"));
+  const auto* value = form.widget("value");
+  const auto* filter = form.widget("filter");
+  require(tabs != nullptr && value != nullptr && filter != nullptr);
+  require(tabs->count() == 2 && tabs->tabText(0) == "Switches" && tabs->tabText(1) == "Variables");
+  require(!value->isVisible() && form.setValue("filter", "Alice"));
+  tabs->setCurrentIndex(1);
+  require(value->isVisible() && form.widget("filter") == filter && form.value("filter") == "Alice");
+  tabs->moveTab(1, 0);
+  require(tabs->currentIndex() == 0 && value->isVisible());
+  tabs->setCurrentIndex(1);
+  require(!value->isVisible() && form.value("filter") == "Alice");
 }
 
 void checkTreePointer() {
@@ -684,6 +797,9 @@ int main() {
   checkDeviceLayouts();
   checkNestedDeviceLayouts();
   checkFileOrientation();
+  checkTabPages();
+  checkMovingPages();
+  checkSharedTabs();
   checkTreePointer();
   checkListWidget();
   checkPropertyWires();

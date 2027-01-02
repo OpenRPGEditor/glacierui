@@ -18,6 +18,10 @@ inline void visitFields(const LayoutNode& node, const auto& field) {
     field("id", node.id);
   }
 
+  if (!node.properties.empty()) {
+    field("properties", node.properties);
+  }
+
   const auto optional = [&]<class T>(std::string_view name, const std::optional<T>& value) {
     if (value) {
       field(name, *value);

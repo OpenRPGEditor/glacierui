@@ -1,9 +1,21 @@
+#include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
+#include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/buttons/CheckBox.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/LayoutEditor.hpp"
 #include "glacier/widgets/containers/LayoutProperties.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
+#include "glacier/widgets/containers/WidgetFactory.hpp"
+#include "glacier/widgets/containers/WidgetType.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/Dial.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
@@ -18,8 +30,14 @@
 
 #include <cassert>
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
-#include <fstream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace {
 class LevelToggle final : public glacier::CheckBox {
@@ -30,10 +48,175 @@ public:
 
   static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "LevelToggle", .category = "Game", .baseClass = "CheckBox", .customRendering = true};
 };
+
+bool containerDrag(std::string_view declaration, std::string_view retained) {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor designer;
+  designer.setGeometry({.width = 1100, .height = 620});
+  designer.setDesignMode(true);
+  designer.setSnapToGrid(false);
+  const auto source = std::string("{") + std::string(declaration) +
+                      R"(,"children":[{"type":"PushButton","id":"first","text":"First","width":164,"height":36},{"type":"PushButton","id":"second","text":"Second","width":164,"height":36}]})";
+  if (!designer.setSource(source)) {
+    return false;
+  }
+
+  const auto& preview = designer.preview();
+  const auto first = preview.childAt(0)->geometry();
+  const auto second = preview.childAt(1)->geometry();
+  const auto start = glacier::util::rectCenter(first);
+  const glacier::Vec2 delta{.x = 12, .y = 72};
+  const auto end = start + delta;
+  if (!designer.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}) || !designer.handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}) ||
+      !designer.handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1})) {
+    return false;
+  }
+
+  const auto placed = [&] {
+    return designer.isValid() && preview.isCanvas() && designer.source().contains(retained) && preview.childAt(0)->geometry().pos() == first.pos() + delta && preview.childAt(1)->geometry() == second;
+  };
+
+  return placed() && designer.undo() && designer.source() == source && !preview.isCanvas() && designer.redo() && placed();
+}
+
+bool nestedDrag() {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor designer;
+  designer.setGeometry({.width = 1100, .height = 620});
+  designer.setDesignMode(true);
+  designer.setSnapToGrid(false);
+  if (!designer.setSource(R"({"children":[{"type":"HeaderedGroupBox","id":"group","text":"Conditions","checked":true,"height":340,"width":650,"children":[
+    {"type":"PushButton","id":"first","text":"First","width":164,"height":36},
+    {"type":"Label","id":"second","text":"Second","buddy":"first","width":164,"height":36}]}],"connections":[["first","clicked","second","setText"]]})")) {
+    return false;
+  }
+
+  const auto& preview = designer.preview();
+  const auto first = preview.widget("first")->geometry();
+  const auto sibling = preview.widget("second")->geometry();
+  const auto group = preview.widget("group")->geometry();
+  const auto start = glacier::util::rectCenter(first);
+  const glacier::Vec2 delta{.x = 16, .y = 108};
+  const auto end = start + delta;
+  if (!designer.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}) || !designer.handleEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}) ||
+      !designer.handleEvent({.type = MouseUp, .x = end.x, .y = end.y, .button = 1}) || !designer.handleEvent({.type = KeyRight})) {
+    return false;
+  }
+
+  const auto unchanged = [&] {
+    return designer.isValid() && preview.widget("group") != nullptr && preview.widget("group")->geometry() == group && preview.widget("second") != nullptr &&
+           preview.widget("second")->geometry() == sibling;
+  };
+
+  if (!unchanged() || preview.widget("first") == nullptr || preview.widget("first")->geometry().pos() != first.pos() + delta + glacier::Vec2{.x = 1}) {
+    return false;
+  }
+
+  const std::string moved(designer.source());
+  return designer.handleEvent({.type = KeyDelete}) && unchanged() && preview.widget("first") == nullptr && !designer.source().contains("buddy") && !designer.source().contains("connections") &&
+         designer.undo() && designer.source() == moved && designer.redo() && unchanged() && preview.widget("first") == nullptr;
+}
+
+bool constrainedDrag(bool snap) {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor designer;
+  designer.setGeometry({.width = 1100, .height = 620});
+  designer.setDesignMode(true);
+  designer.setSnapToGrid(snap);
+  const std::string source = R"({"type":"HBox","children":[
+    {"stretch":1,"padding":0,"spacing":3,"children":[{"text":"Name","height":20},{"type":"LineEdit","id":"name","stretch":1}]},
+    {"stretch":1,"padding":0,"spacing":3,"children":[{"text":"Nickname","height":20},{"type":"LineEdit","id":"nickname","stretch":1}]}]})";
+  if (!designer.setSource(source)) {
+    return false;
+  }
+
+  const auto& preview = designer.preview();
+  const auto first = preview.widget("name")->geometry();
+  const auto sibling = preview.widget("nickname")->geometry();
+  const auto start = glacier::util::rectCenter(first);
+  const auto unchanged = [&] {
+    return designer.source() == source && preview.widget("name")->geometry() == first && preview.widget("nickname")->geometry() == sibling;
+  };
+
+  return designer.handleEvent({.type = MouseDown, .x = start.x, .y = start.y, .button = 1}) && designer.handleEvent({.type = MouseMove, .x = start.x - 12, .y = start.y, .leftButtonHeld = true}) &&
+         designer.handleEvent({.type = MouseUp, .x = start.x - 12, .y = start.y, .button = 1}) && unchanged() && designer.handleEvent({.type = KeyLeft}) && unchanged() &&
+         designer.handleEvent({.type = KeyDelete}) && designer.undo() && unchanged();
+}
+
+bool designPage(std::string_view identity) {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor designer;
+  designer.setGeometry({.width = 1100, .height = 620});
+  designer.setDesignMode(true);
+  const auto source = std::string(R"([{"type":"TabWidget",)") + std::string(identity) +
+                      R"("height":32,"properties":{"pages":{"basic":"Basic","params":"Parameters"},"closable":true,"addButton":true,"movable":true}},
+    {"id":"basic","text":"Basic"},{"id":"params","children":[{"type":"LineEdit","id":"hp"},{"type":"LineEdit","id":"mp"}]}])";
+  if (!designer.setSource(source)) {
+    return false;
+  }
+
+  const auto& preview = designer.preview();
+  const auto click = [&](glacier::Rect bounds) {
+    const auto point = glacier::util::rectCenter(bounds);
+    return designer.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}) && designer.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1});
+  };
+
+  const auto active = [&] {
+    return designer.isValid() && preview.widget("params") != nullptr && preview.widget("params")->isVisible() && !preview.widget("basic")->isVisible();
+  };
+
+  const auto* tabs = dynamic_cast<const glacier::TabWidget*>(preview.childAt(0));
+  if (tabs == nullptr || !click(tabs->tabRect(1)) || !active() || designer.canUndo() || designer.source() != source) {
+    return false;
+  }
+
+  return preview.widget("hp") != nullptr && click(preview.widget("hp")->geometry()) && designer.handleEvent({.type = KeyDelete}) && active() && preview.widget("hp") == nullptr && designer.undo() &&
+         active() && designer.selectedPath() == std::vector<size_t>{2, 0} && designer.source() == source && designer.redo() && active() && designer.setSource(source) && !active();
+}
+
+bool deleteTabTarget() {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor designer;
+  designer.setGeometry({.width = 1100, .height = 620});
+  designer.setDesignMode(true);
+  const auto& preview = designer.preview();
+  const auto remove = [&](std::string_view id) {
+    const auto* target = preview.widget(id);
+    if (target == nullptr) {
+      return false;
+    }
+
+    const auto point = glacier::util::rectCenter(target->geometry());
+    const std::string before(designer.source());
+    return designer.handleEvent({.type = MouseDown, .x = point.x, .y = point.y, .button = 1}) && designer.handleEvent({.type = MouseUp, .x = point.x, .y = point.y, .button = 1}) &&
+           designer.handleEvent({.type = KeyDelete}) && designer.isValid() && preview.widget(id) == nullptr && designer.undo() && designer.source() == before && designer.redo() &&
+           designer.isValid() && preview.widget(id) == nullptr;
+  };
+
+  if (!designer.setSource(R"([{"type":"TabWidget","height":32,"properties":{"tabs":{"amount":"Amount","state":"State"},"visibleOn":{"amount":["amount"],"slider":["amount","state"]}}},
+    {"children":[{"id":"amount","text":"Amount"},{"type":"Slider","id":"slider"}]}])") ||
+      !remove("amount") || !designer.source().contains("Amount") || !designer.source().contains("visibleOn")) {
+    return false;
+  }
+
+  return designer.setSource(R"([{"type":"TabWidget","height":32,"properties":{"pages":{"first":"First","second":"Second"},"visibleOn":{"shared":["first","second"],"single":["first"]}}},
+    {"id":"first","text":"Page one"},{"id":"second","text":"Page two"},{"id":"shared","text":"Shared"},{"id":"single","text":"Single"}])") &&
+         remove("first") && designer.source().contains("visibleOn") && preview.widget("shared") != nullptr && remove("second") && !designer.source().contains("visibleOn") &&
+         !designer.source().contains("pages") && preview.widget("single") != nullptr;
+}
 } // namespace
 
 int main() {
   using enum glacier::render::InputEventType;
+
+  if (!containerDrag(R"("type":"Grid","columns":2)", "first") || !containerDrag(R"("type":"HeaderedGroupBox","text":"Conditions","checked":true)", "HeaderedGroupBox") || !nestedDrag() ||
+      !constrainedDrag(true) || !constrainedDrag(false)) {
+    return 1;
+  }
+
+  if (!designPage("") || !designPage(R"("id":"tabs",)") || !deleteTabTarget()) {
+    return 1;
+  }
 
   {
     constexpr glacier::Rect canvas{0, 0, 800, 600};

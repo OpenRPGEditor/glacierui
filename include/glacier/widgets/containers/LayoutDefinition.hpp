@@ -48,6 +48,8 @@ struct LayoutNode {
   float maximum{100};
   float step{1};
   std::optional<float> value{};
+  // Ordered properties preserve tab order across source generation.
+  std::string properties;
   std::vector<LayoutNode> children{};
 };
 

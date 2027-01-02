@@ -7,7 +7,9 @@
 #include <charconv>
 #include <limits>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <type_traits>
+#include <utility>
 
 namespace glacier {
 namespace {
@@ -34,7 +36,20 @@ bool writeNode(Json& out, const LayoutNode& node, unsigned depth, std::size_t& c
   }
 
   out = Json::object();
+  if (!node.properties.empty()) {
+    auto properties = Json::parse(node.properties, nullptr, false);
+    if (node.type != "TabWidget" || !layout_detail::validTabProperties(properties)) {
+      return false;
+    }
+
+    out.emplace("properties", std::move(properties));
+  }
+
   layout_detail::visitFields(node, [&]<class T>(std::string_view key, const T& value) {
+    if (key == "properties") {
+      return;
+    }
+
     if constexpr (std::is_same_v<T, float>) {
       if (key == "minimum") {
         key = "min";

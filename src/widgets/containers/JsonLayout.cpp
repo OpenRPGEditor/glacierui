@@ -1,8 +1,10 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
+#include "widgets/containers/LayoutSelectionPriv.hpp"
 
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Device.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Object.hpp"
 #include "glacier/core/Resource.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/core/Translation.hpp"
@@ -50,6 +52,7 @@
 #include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <span>
 #include <system_error>
@@ -345,7 +348,7 @@ public:
       type = node.baseClass;
     }
 
-    if (!layout_detail::validProperties(node) || (!node.baseClass.empty() && type.empty()) || (node.columns && type != "Grid") ||
+    if ((!node.properties.empty() && node.type != "TabWidget") || !layout_detail::validProperties(node) || (!node.baseClass.empty() && type.empty()) || (node.columns && type != "Grid") ||
         (node.dialStyle && type != "Dial" && (node.baseClass != "Dial" || !m_factory.find(type)))) {
       m_diagnostics.error("{}", trFormat("{} has invalid properties", path));
       return nullptr;
@@ -509,6 +512,65 @@ public:
         return nullptr;
       }
 
+      if (!node.properties.empty()) {
+        const auto custom = Json::parse(node.properties, nullptr, false);
+        auto* tabs = dynamic_cast<TabWidget*>(widget);
+        if (tabs == nullptr || !layout_detail::validTabProperties(custom)) {
+          m_diagnostics.error("{}", trFormat("{} has invalid tab properties", path));
+          return nullptr;
+        }
+
+        if (custom.contains("scrollButtons")) {
+          tabs->setScrollButtonsVisible(custom.at("scrollButtons").get<bool>());
+        }
+
+        if (custom.contains("movable")) {
+          tabs->setMovable(custom.at("movable").get<bool>());
+        }
+
+        if (custom.contains("closable")) {
+          tabs->setTabsClosable(custom.at("closable").get<bool>());
+        }
+
+        if (custom.contains("addButton")) {
+          tabs->setAddButtonVisible(custom.at("addButton").get<bool>());
+        }
+
+        // Named tabs may share a single view populated by the controller.
+        const bool separatePages = custom.contains("pages");
+        if (const auto pages = custom.find(separatePages ? "pages" : "tabs"); pages != custom.end()) {
+          for (const auto& [page, label] : pages->items()) {
+            const auto& title = label.get_ref<const std::string&>();
+            if (tabs->addNamedTab(page, translatable ? tr(title) : title) < 0) {
+              m_diagnostics.error("{}", trFormat("Invalid tab key {}", page));
+              return nullptr;
+            }
+
+            if (separatePages) {
+              tabTargets.push_back({.tabs = tabs, .id = instance != nullptr ? instance->qualify(page) : page, .keys = {page}, .isPage = true});
+            }
+
+            if (translatable) {
+              bindText(*tabs, String::tr(title), [tabs, key = page](std::string value) {
+                tabs->setTabText(tabs->indexOfKey(key), std::move(value));
+              });
+            }
+          }
+        }
+
+        if (const auto targets = custom.find("visibleOn"); targets != custom.end()) {
+          for (const auto& [name, pages] : targets->items()) {
+            TabTarget target{.tabs = tabs, .id = instance != nullptr ? instance->qualify(name) : name, .keys = {}};
+            for (const auto& page : pages) {
+              const auto& key = page.get_ref<const std::string&>();
+              target.keys.push_back(key);
+            }
+
+            tabTargets.push_back(std::move(target));
+          }
+        }
+      }
+
       if (auto* paragraph = dynamic_cast<MultiLineLabel*>(widget)) {
         paragraph->setWordWrap(node.wordWrap);
         paragraph->setScrollable(node.scrollable);
@@ -606,6 +668,14 @@ public:
     return widget;
   }
 
+  struct TabTarget {
+    TabWidget* tabs;
+    std::string id;
+    std::vector<std::string> keys;
+    bool isPage{};
+  };
+
+  std::vector<TabTarget> tabTargets;
   std::unordered_map<const Widget*, WidgetFactory::Control> controls;
   std::vector<LayoutConnection> connections;
   std::unordered_map<std::string, std::string> proxies;
@@ -813,11 +883,6 @@ void JsonLayout::refreshDeveloperWidgets() {
 
 namespace {
 // HeaderedGroupBox creates its toggle before the declared layout children.
-// The toggle is clickable, but has no corresponding layout definition.
-auto layoutChildren(const Widget& root) noexcept {
-  const auto children = std::span(root.children());
-  return dynamic_cast<const HeaderedGroupBox*>(&root) != nullptr ? children.subspan(1) : children;
-}
 
 // Resolve every id before touching the live tree. Reordering ownership also
 // keeps hit testing and focus traversal in visual order.
@@ -833,7 +898,7 @@ bool planReflow(Widget& root, const LayoutNode& definition, std::deque<Reflow>& 
     auto& group = plan.at(index);
     const auto& parent = *group.parent;
     const auto& node = *group.node;
-    const auto children = layoutChildren(parent);
+    const auto children = layoutSelection::layoutChildren(parent);
     if (parent.layout() == nullptr || children.size() != node.children.size() || (!node.id.empty() && parent.objectName() != node.id) || !layout_detail::validProperties(node) ||
         (node.columns && node.type != "Grid") || (!node.type.empty() && !layout_detail::isContainerType(node.type))) {
       return false;
@@ -991,6 +1056,38 @@ bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagno
         return false;
       }
     }
+  }
+
+  // Tab pages remain siblings so the parent layout owns their geometry.
+  std::unordered_set<Widget*> pages;
+  for (auto& page : builder.tabTargets) {
+    auto* target = dynamic_cast<Widget*>(staging.findChild(page.id));
+    if (target == nullptr || (page.isPage && target->parentWidget() != page.tabs->parentWidget()) || dynamic_cast<TabWidget*>(target) != nullptr || !pages.insert(target).second) {
+      diagnostics.error("{}", trFormat("Invalid or duplicate tab page '{}'", page.id));
+      return false;
+    }
+
+    for (const auto* parent = page.tabs->parentWidget(); parent != nullptr; parent = parent->parentWidget()) {
+      if (target == parent) {
+        diagnostics.error("{}", trFormat("Tab visibility cannot control its parent '{}'", page.id));
+        return false;
+      }
+    }
+
+    // A visibility callback can replace the form while the tab signal is dispatching.
+    const auto lifetime = std::make_shared<bool>(true);
+    const auto expire = [lifetime](Object*) {
+      *lifetime = false;
+    };
+    target->destroyed.connect(expire);
+    page.tabs->destroyed.connect(expire);
+    const auto show = [lifetime, tabs = page.tabs, target, keys = std::move(page.keys)](int) {
+      if (*lifetime) {
+        target->setVisible(std::ranges::contains(keys, tabs->tabKey(tabs->currentIndex())));
+      }
+    };
+    show(page.tabs->currentIndex());
+    page.tabs->currentChanged.connect(show);
   }
 
   for (auto& [label, name] : builder.buddies) {
@@ -1230,7 +1327,7 @@ int JsonLayout::childCount() const noexcept {
     return 0;
   }
 
-  return m_root->layout() ? static_cast<int>(layoutChildren(*m_root).size()) : 1;
+  return m_root->layout() != nullptr ? static_cast<int>(layoutSelection::layoutChildren(*m_root).size()) : 1;
 }
 
 Widget* JsonLayout::childAt(int index) const noexcept {
@@ -1238,7 +1335,7 @@ Widget* JsonLayout::childAt(int index) const noexcept {
     return nullptr;
   }
 
-  return m_root->layout() ? dynamic_cast<Widget*>(layoutChildren(*m_root)[index].get()) : m_root;
+  return m_root->layout() != nullptr ? layoutSelection::layoutChild(*m_root, static_cast<size_t>(index)) : m_root;
 }
 
 int JsonLayout::indexAt(Vec2 point) const noexcept {
@@ -1478,6 +1575,10 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
 
   if (key == FocusLost || key == KeyEscape || !isVisible() || !isEnabled()) {
     focus.handleEvent({.type = FocusLost});
+    if (auto* tabs = dynamic_cast<TabWidget*>(focus.current())) {
+      tabs->handleEvent(event);
+    }
+
     if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
       const bool cancel = key == KeyEscape && tree->isDragging();
       tree->cancelDrag();
@@ -1507,6 +1608,14 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
     // The focused tree owns its pointer sequence, including a release
     // outside the row. Other trees still need motion to clear hover.
     for (auto* control : focus.controls()) {
+      if (auto* tabs = dynamic_cast<TabWidget*>(control)) {
+        if (tabs->handleEvent(event) && (key == MouseUp || key == MouseWheel)) {
+          return true;
+        }
+
+        continue;
+      }
+
       auto* tree = dynamic_cast<TreeView*>(control);
       if (!tree) {
         continue;
@@ -1568,6 +1677,10 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
 
     if (focus.handleEvent(event)) {
       return true;
+    }
+
+    if (auto* tabs = dynamic_cast<TabWidget*>(focus.current())) {
+      return tabs->handleEvent(event);
     }
 
     if (auto* tree = dynamic_cast<TreeView*>(focus.current())) {
