@@ -39,9 +39,12 @@
 namespace {
 
 // Compressed "Linked" and empty fixtures for configurations without grc.
-constexpr std::array<std::uint8_t, 14> LINKED{120, 156, 243, 201, 204, 203, 78, 77, 1, 0, 8, 2, 2, 88};
-constexpr std::array<std::uint8_t, 8> EMPTY{120, 156, 3, 0, 0, 0, 0, 1};
-constexpr std::array ENTRIES{glacier::Resource::Entry{.path = ":/layout/caption", .compressed = LINKED, .size = 6}, glacier::Resource::Entry{.path = ":/layout/empty", .compressed = EMPTY, .size = 0}};
+constexpr std::array<std::uint8_t, 14> gkLinked{120, 156, 243, 201, 204, 203, 78, 77, 1, 0, 8, 2, 2, 88};
+constexpr std::array<std::uint8_t, 8> gkEmpty{120, 156, 3, 0, 0, 0, 0, 1};
+constexpr std::array gkEntries{
+    glacier::Resource::Entry{.path = ":/layout/caption", .compressed = gkLinked, .size = 6},
+    glacier::Resource::Entry{.path = ":/layout/empty", .compressed = gkEmpty, .size = 0},
+};
 
 void require(bool passed, std::source_location location = std::source_location::current()) {
   if (!passed) {
@@ -148,7 +151,7 @@ std::string readJson(const fs::path& path) {
 void checkFileText(const fs::path& directory) {
   const auto source = readJson(directory / "FileText.ui.json");
   const auto contents = readJson(directory / "FileText.txt");
-  const auto& definition = glacier::generated::FILE_TEXT;
+  const auto& definition = glacier::generated::gkFileText;
   require(definition.root.textFromFile && definition.root.text == "FileText.txt" && definition.root.translatable);
   glacier::DiagnosticBag errors(glacier::DiagnosticBag::Sink{});
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
@@ -195,7 +198,7 @@ void checkFileText(const fs::path& directory) {
   require(compiled.rootWidget() == original && compiled.value("caption") == contents);
   require(interpreted.factory().setTextDirectory({}) && !interpreted.load(source, errors));
 
-  require(glacier::Resource::mount(ENTRIES) && !glacier::Resource::read(":/layout/caption", 5));
+  require(glacier::Resource::mount(gkEntries) && !glacier::Resource::read(":/layout/caption", 5));
   require(compiled.load(glacier::LayoutDefinition{.root = {.id = "caption", .text = ":/layout/caption", .textFromFile = true}}, diagnostics));
   require(compiled.value("caption") == "Linked");
   require(!compiled.load(R"({"text":":/layout/missing","textFromFile":true})", errors));
@@ -254,22 +257,22 @@ void exerciseWidgets(glacier::JsonLayout& form, glacier::DiagnosticBag& diagnost
 
 void checkCustomWidgets(std::string_view badge) {
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
-  const auto& caption = glacier::generated::BADGE.root.children.front();
+  const auto& caption = glacier::generated::gkBadge.root.children.front();
   require(caption.type == "CustomLabel" && caption.baseClass == "Label");
   glacier::JsonLayout preview;
-  require(preview.load(glacier::generated::BADGE, diagnostics));
+  require(preview.load(glacier::generated::gkBadge, diagnostics));
   require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
   require(preview.load(badge, diagnostics));
   require(preview.widget("caption")->styleType() == "Label" && preview.value("caption") == "Badge");
   require(glacier::generated::registerWidgets(preview.factory()));
   require(preview.load(badge, diagnostics));
   require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
-  require(preview.load(glacier::generated::BADGE, diagnostics));
+  require(preview.load(glacier::generated::gkBadge, diagnostics));
   require(dynamic_cast<demo::CustomLabel*>(preview.widget("caption")) && preview.value("caption") == "Badge");
   glacier::JsonLayout runtime;
   require(runtime.registerLayout("Badge", badge, diagnostics));
   glacier::JsonLayout compiled;
-  require(compiled.registerLayout("Badge", glacier::generated::BADGE, diagnostics));
+  require(compiled.registerLayout("Badge", glacier::generated::gkBadge, diagnostics));
   exerciseWidgets(runtime, diagnostics);
   exerciseWidgets(compiled, diagnostics);
   compareTrees(runtime.rootWidget(), compiled.rootWidget());
@@ -297,7 +300,7 @@ static_assert(HasLayoutJson<glacier::LayoutDefinition> == bool(GLACIER_DEV_LAYOU
 void reconstruct() {
   // No JSON input or resource mount. All inputs are C++ definitions in this image.
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
-  for (const auto* definition : {&glacier::generated::WORKSPACE, &glacier::generated::TRISTATE, &glacier::generated::DIALS, &glacier::generated::BINDINGS, &glacier::generated::VOLUME}) {
+  for (const auto* definition : {&glacier::generated::gkWorkspace, &glacier::generated::gkTristate, &glacier::generated::gkDials, &glacier::generated::gkBindings, &glacier::generated::gkVolume}) {
     glacier::JsonLayout restored;
     glacier::JsonLayout compiled;
     restored.setGeometry({20, 40, 960, 520});
@@ -308,7 +311,7 @@ void reconstruct() {
     require(std::ranges::equal(restored.connections(), compiled.connections(), [](const auto& a, const auto& b) {
       return a.sender == b.sender && a.signal == b.signal && a.receiver == b.receiver && a.slot == b.slot && a.value == b.value;
     }));
-    if (definition == &glacier::generated::WORKSPACE) {
+    if (definition == &glacier::generated::gkWorkspace) {
       const auto expected = exercise(compiled);
       const auto actual = exercise(restored);
       require(std::ranges::equal(expected, actual, [](const auto& a, const auto& b) {
@@ -317,7 +320,7 @@ void reconstruct() {
     }
   }
 
-  checkCustomWidgets(glacier::generated::BADGE.toJson());
+  checkCustomWidgets(glacier::generated::gkBadge.toJson());
   const glacier::LayoutDefinition overrides{
       .root = {.type = "Grid",
                .columns = 2,
@@ -395,8 +398,8 @@ int main(int argc, char** argv) {
   glacier::JsonLayout compiled;
   compiled.setGeometry({0, 0, 320, 140});
   glacier::DiagnosticBag diagnostics(glacier::DiagnosticBag::Sink{});
-  require(compiled.load(glacier::generated::DIALS, diagnostics));
-  for (const auto name : glacier::DIAL_STYLE_NAMES) {
+  require(compiled.load(glacier::generated::gkDials, diagnostics));
+  for (const auto name : glacier::gkDialStyleNames) {
     const auto* dial = dynamic_cast<glacier::Dial*>(compiled.widget(name));
     require(dial && dial->dialStyle() == glacier::dialStyleFromName(name) && dial->value() == 73);
   }
@@ -405,13 +408,13 @@ int main(int argc, char** argv) {
     const auto path = fs::path(argv[2]).parent_path() / "Notes.ui.json";
     glacier::JsonLayout notes;
     require(notes.load(readJson(path), diagnostics));
-    require(compiled.load(glacier::generated::NOTES, diagnostics));
+    require(compiled.load(glacier::generated::gkNotes, diagnostics));
     exerciseNotes(notes);
     exerciseNotes(compiled);
     compareTrees(notes.rootWidget(), compiled.rootWidget());
   }
 
-  require(compiled.load(glacier::generated::TRISTATE, diagnostics));
+  require(compiled.load(glacier::generated::gkTristate, diagnostics));
   require(compiled.value("source") == "partial" && compiled.value("target") == "false");
   require(compiled.setValue("source", "false"));
   require(compiled.handleEvent({.type = glacier::render::InputEventType::KeyTab}));
@@ -424,7 +427,7 @@ int main(int argc, char** argv) {
   };
 
   auto reloadCompiled = [&] {
-    require(compiled.load(glacier::generated::WORKSPACE, diagnostics));
+    require(compiled.load(glacier::generated::gkWorkspace, diagnostics));
   };
 
   for (int pass = 0; pass < 2; ++pass) {

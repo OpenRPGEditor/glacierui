@@ -61,7 +61,7 @@ bool measureEffects() {
   }
 
   std::cout << "Compiler setup and first effect " << std::chrono::duration<double, std::micro>(Clock::now() - startCompiler).count() << " us\n";
-  for (const int tokens : {referenceTokens, referenceTokens * 4, Effect::MAX_TOKENS}) {
+  for (const int tokens : {referenceTokens, referenceTokens * 4, Effect::skMaxTokens}) {
     // Four tokens for the constructor and four per weighted color term.
     std::string body = "vec4(color)";
     for (int index = 4; index < tokens; index += 4) {
@@ -87,13 +87,13 @@ bool measureEffects() {
     using Micros = std::chrono::duration<double, std::micro>;
     const auto warm = Micros(Clock::now() - cold).count() / repeats;
     std::cout << tokens << " tokens, cold " << Micros(cold - start).count() << " us, cached " << warm << " us\n";
-    if (tokens == Effect::MAX_TOKENS && Effect::compile(BackendType::OpenGL, stage(body + "+color"), error)) {
+    if (tokens == Effect::skMaxTokens && Effect::compile(BackendType::OpenGL, stage(body + "+color"), error)) {
       return false;
     }
   }
 
   std::string samples = "sampleAt(uv)";
-  for (int sample = 1; sample < Effect::MAX_SAMPLES; ++sample) {
+  for (int sample = 1; sample < Effect::skMaxSamples; ++sample) {
     samples += "+sampleAt(uv)";
   }
 
@@ -101,7 +101,7 @@ bool measureEffects() {
     return std::string(depth, '(') + "color" + std::string(depth, ')');
   };
   return Effect::compile(BackendType::OpenGL, stage(samples), error) && !Effect::compile(BackendType::OpenGL, stage(samples + "+sampleAt(uv)"), error) &&
-         Effect::compile(BackendType::OpenGL, stage(nested(Effect::MAX_DEPTH)), error) && !Effect::compile(BackendType::OpenGL, stage(nested(Effect::MAX_DEPTH + 1)), error);
+         Effect::compile(BackendType::OpenGL, stage(nested(Effect::skMaxDepth)), error) && !Effect::compile(BackendType::OpenGL, stage(nested(Effect::skMaxDepth + 1)), error);
 }
 
 bool checkDrawBatches(const glacier::Image& image, const glacier::Image& filtered, const glacier::Image& alternate) {
@@ -188,7 +188,7 @@ bool checkEffects(const std::vector<BackendType>& backends, bool unwritable) {
     }
   }
 
-  for (const auto& rejected : {source + source, source + '\0', source + std::string(render::ImageEffect::MAX_SOURCE_BYTES, ' ')}) {
+  for (const auto& rejected : {source + source, source + '\0', source + std::string(render::ImageEffect::skMaxSourceBytes, ' ')}) {
     if (render::ImageEffect::compile(BackendType::Vulkan, rejected, error) || error.empty()) {
       return false;
     }

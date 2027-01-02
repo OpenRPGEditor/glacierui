@@ -22,8 +22,8 @@
 
 namespace glacier::render {
 namespace {
-constexpr std::size_t LOG_CAPACITY = 1024;
-constexpr GLint MAX_BINARY_SIZE = 64 * 1024 * 1024;
+constexpr std::size_t gkLogCapacity = 1024;
+constexpr GLint gkMaxBinarySize = 64 * 1024 * 1024;
 
 std::string driverString(GLenum name) {
   const auto* text = glGetString(name);
@@ -70,7 +70,7 @@ bool attach(GLuint program, GLenum type, const CompiledShader& input, bool speci
   if (compiled != 0) {
     glAttachShader(program, shader);
   } else {
-    std::array<char, LOG_CAPACITY> log{};
+    std::array<char, gkLogCapacity> log{};
     glGetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
     error = std::format("OpenGL shader compilation failed: {}", log.data());
   }
@@ -112,7 +112,7 @@ GLuint restoreProgram(const ShaderCache& cache) {
 void storeProgram(GLuint program, const ShaderCache& cache) {
   GLint size{};
   glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &size);
-  if (size <= 0 || size > MAX_BINARY_SIZE) {
+  if (size <= 0 || size > gkMaxBinarySize) {
     return;
   }
 
@@ -182,7 +182,7 @@ GLuint linkProgram(const CompiledShader& vertex, const CompiledShader& fragment,
         return program;
       }
 
-      std::array<char, LOG_CAPACITY> log{};
+      std::array<char, gkLogCapacity> log{};
       glGetProgramInfoLog(program, static_cast<GLsizei>(log.size()), nullptr, log.data());
       error = std::format("OpenGL shader link failed: {}", log.data());
     }

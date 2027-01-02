@@ -26,7 +26,7 @@ bool invalidPath(const fs::path& path) {
   return path.native().contains(fs::path::value_type{});
 }
 
-const std::string EMPTY_TEXT;
+const std::string gkEmptyText;
 } // namespace
 
 bool platform::ProcessResult::append(bool diagnostic, const char* bytes, std::size_t count, const ProcessOptions& options) {
@@ -201,14 +201,14 @@ bool Process::truncated() const noexcept {
 }
 
 const std::string& Process::output() const noexcept {
-  return m_state ? m_state->result.output : EMPTY_TEXT;
+  return m_state ? m_state->result.output : gkEmptyText;
 }
 
 const std::string& Process::errorOutput() const noexcept {
-  return m_state ? m_state->result.errorOutput : EMPTY_TEXT;
+  return m_state ? m_state->result.errorOutput : gkEmptyText;
 }
 
 const std::string& Process::error() const noexcept {
-  return m_state ? m_state->result.error : EMPTY_TEXT;
+  return m_state ? m_state->result.error : gkEmptyText;
 }
 } // namespace glacier

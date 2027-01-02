@@ -25,11 +25,11 @@
 
 namespace {
 namespace fs = std::filesystem;
-constexpr std::size_t MAX_TEXT_SIZE = 1024UZ * 1024UZ;
+constexpr std::size_t gkMaxTextSize = 1024UZ * 1024UZ;
 
 // Compressed "Linked" fixture for configurations without grc.
-constexpr std::array<std::uint8_t, 14> LINKED{120, 156, 243, 201, 204, 203, 78, 77, 1, 0, 8, 2, 2, 88};
-constexpr std::array ENTRIES{glacier::Resource::Entry{.path = ":/inspector/caption", .compressed = LINKED, .size = 6}};
+constexpr std::array<std::uint8_t, 14> gkLinked{120, 156, 243, 201, 204, 203, 78, 77, 1, 0, 8, 2, 2, 88};
+constexpr std::array gkEntries{glacier::Resource::Entry{.path = ":/inspector/caption", .compressed = gkLinked, .size = 6}};
 
 void require(bool condition, std::source_location line = std::source_location::current()) {
   if (!condition) {
@@ -110,7 +110,7 @@ void checkFileEdits() {
     require(!editor.replaceSelection(R"([{"type":"HBox","children":[{"text":"escape/private.txt","textFromFile":true}]}])"));
   }
 
-  const std::string oversized(MAX_TEXT_SIZE + 1, 'x');
+  const std::string oversized(gkMaxTextSize + 1, 'x');
   std::ofstream(words / "large", std::ios::binary) << oversized;
   require(!editor.promoteText("words/large", true));
   glacier::JsonLayout interpreted;
@@ -170,7 +170,7 @@ void checkFileEdits() {
   require(readFile(words / "new.txt") == "Short" && !editor.source().contains("children"));
   require(editor.undo() && editor.source() == R"("Short")" && editor.selectedText() == "Short");
 
-  require(glacier::Resource::mount(ENTRIES));
+  require(glacier::Resource::mount(gkEntries));
   require(editor.setSource(R"({"text":":/inspector/caption","textFromFile":true})") && editor.save(layout));
   select(editor.preview().rootWidget());
   require(editor.selectedText() == "Linked" && editor.selectedTextPath().empty() && !editor.saveSelectedText("Change"));

@@ -41,8 +41,8 @@ const std::string& DiagnosticBag::lastError() const noexcept {
     }
   }
 
-  static const std::string empty;
-  return empty;
+  static const std::string skEmpty;
+  return skEmpty;
 }
 
 void DiagnosticBag::clear() noexcept {

@@ -18,8 +18,8 @@ namespace glacier {
 namespace layout_detail {
 using Json = nlohmann::ordered_json;
 
-inline constexpr unsigned MAX_DEPTH = 32;
-inline constexpr std::size_t MAX_WIDGETS = 4096;
+inline constexpr unsigned gkMaxDepth = 32;
+inline constexpr std::size_t gkMaxWidgets = 4096;
 
 inline bool isContainerType(std::string_view type) {
   return type == "Canvas" || type == "VBox" || type == "Grid" || type == "HBox" || type == "GroupBox" || type == "HeaderedGroupBox";
@@ -78,7 +78,7 @@ inline bool validTabProperties(const Json& properties) {
   const auto names = properties.find(properties.contains("pages") ? "pages" : "tabs");
   for (const auto& [name, value] : properties.items()) {
     if (name == "tabs" || name == "pages") {
-      if (!value.is_object() || value.empty() || value.size() > MAX_WIDGETS) {
+      if (!value.is_object() || value.empty() || value.size() > gkMaxWidgets) {
         return false;
       }
 
@@ -102,12 +102,12 @@ inline bool validTabProperties(const Json& properties) {
         }
       }
     } else if (name == "visibleOn") {
-      if (!value.is_object() || names == properties.end() || value.size() > MAX_WIDGETS) {
+      if (!value.is_object() || names == properties.end() || value.size() > gkMaxWidgets) {
         return false;
       }
 
       for (const auto& [target, keys] : value.items()) {
-        if (target.empty() || !keys.is_array() || keys.empty() || keys.size() > MAX_WIDGETS || !std::ranges::all_of(keys, [&](const Json& key) {
+        if (target.empty() || !keys.is_array() || keys.empty() || keys.size() > gkMaxWidgets || !std::ranges::all_of(keys, [&](const Json& key) {
               return key.is_string() && names->contains(key.get_ref<const std::string&>());
             })) {
           return false;
@@ -239,7 +239,7 @@ std::string layoutMessage(Translator translate, std::string_view message, Args&&
 }
 
 inline bool readNode(const Json& source, LayoutNode& node, std::string_view path, unsigned depth, std::size_t& count, std::string& error, Translator translate) {
-  if (depth > MAX_DEPTH || ++count > MAX_WIDGETS) {
+  if (depth > gkMaxDepth || ++count > gkMaxWidgets) {
     error = layout_detail::layoutMessage(translate, "{} exceeds the layout depth or widget limit", path);
     return false;
   }

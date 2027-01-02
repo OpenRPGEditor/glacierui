@@ -67,7 +67,7 @@ public:
     setValue(m_wrapping && m_step > 0 && m_value == m_min ? m_max : static_cast<double>(util::max<double>(m_min, static_cast<double>(m_value) - m_step)));
   }
 
-  static constexpr float BUTTON_WIDTH = 24.0f;
+  static constexpr float skButtonWidth = 24.0f;
 
   [[nodiscard]] Rect minusButtonRect() const noexcept;
   [[nodiscard]] Rect plusButtonRect() const noexcept;

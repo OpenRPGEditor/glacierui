@@ -12,7 +12,7 @@
 namespace glacier {
 
 namespace {
-constexpr std::array EDGES{ToolBar::Area::Top, ToolBar::Area::Bottom, ToolBar::Area::Left, ToolBar::Area::Right};
+constexpr std::array gkEdges{ToolBar::Area::Top, ToolBar::Area::Bottom, ToolBar::Area::Left, ToolBar::Area::Right};
 }
 
 void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
@@ -23,7 +23,7 @@ void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
 
   m_allowed = static_cast<Area>(mask & 15u);
   if (!dock::areaAllowed(m_allowed, m_area)) {
-    for (const auto edge : EDGES) {
+    for (const auto edge : gkEdges) {
       if (dock::areaAllowed(m_allowed, edge)) {
         setDockArea(edge);
         break;
@@ -33,7 +33,7 @@ void ToolBar::setAllowedAreas(std::initializer_list<Area> areas) {
 }
 
 bool ToolBar::setDockArea(Area area) {
-  if (!dock::areaAllowed(m_allowed, area) || std::ranges::find(EDGES, area) == EDGES.end()) {
+  if (!dock::areaAllowed(m_allowed, area) || std::ranges::find(gkEdges, area) == gkEdges.end()) {
     return false;
   }
 
@@ -221,7 +221,7 @@ void ToolBar::previewAt(Vec2 pos) {
   }
 
   if (!m_manager) {
-    for (const auto edge : EDGES) {
+    for (const auto edge : gkEdges) {
       if (!dock::areaAllowed(m_allowed, edge)) {
         continue;
       }

@@ -15,7 +15,7 @@
 namespace glacier::render {
 namespace {
 struct DX12 final : DirectX {
-  static constexpr UINT TEXTURE_WORDS = sizeof(TextureInfo) / sizeof(UINT);
+  static constexpr UINT skTextureWords = sizeof(TextureInfo) / sizeof(UINT);
 
   ComPtr<ID3D12Device> dev;
   ComPtr<ID3D12CommandQueue> queue;
@@ -77,7 +77,7 @@ struct DX12 final : DirectX {
     D3D12_ROOT_PARAMETER params[2]{};
     params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
     params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-    params[1].Constants = {0, 0, TEXTURE_WORDS};
+    params[1].Constants = {0, 0, skTextureWords};
     D3D12_ROOT_SIGNATURE_DESC sig{2, params, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
     ComPtr<ID3DBlob> blob;
     if (!check(D3D12SerializeRootSignature(&sig, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr), "D3D12SerializeRootSignature")) {
@@ -333,7 +333,7 @@ struct DX12 final : DirectX {
           current = next;
         }
 
-        list->SetGraphicsRoot32BitConstants(1, TEXTURE_WORDS, &b.texture, 0);
+        list->SetGraphicsRoot32BitConstants(1, skTextureWords, &b.texture, 0);
         RECT rect{b.x, b.y, b.x + b.w, b.y + b.h};
         list->RSSetScissorRects(1, &rect);
         list->DrawIndexedInstanced(b.count, 1, b.first, 0, 0);

@@ -13,9 +13,9 @@
 
 namespace glacier {
 namespace {
-constexpr float SCROLL_STEP = 28.F;
-constexpr float GUTTER = 10.F;
-constexpr float HIT_WIDTH = 14.F;
+constexpr float gkScrollStep = 28.F;
+constexpr float gkGutter = 10.F;
+constexpr float gkHitWidth = 14.F;
 } // namespace
 
 ScrollArea::ScrollArea(Widget* parent)
@@ -64,7 +64,7 @@ Rect ScrollArea::trackRect(float maximum) const noexcept {
     return {};
   }
 
-  const float width = util::min(GUTTER, frame.width) - 4;
+  const float width = util::min(gkGutter, frame.width) - 4;
   return visualRect({.x = frame.right() - width - 2, .y = frame.y + 2, .width = width, .height = frame.height - 4});
 }
 
@@ -139,7 +139,7 @@ bool ScrollArea::handleScrollBarEvent(const render::InputEvent& event) {
     if (key == KeyHome || key == KeyEnd) {
       setScrollOffsetY(key == KeyHome ? 0.F : maximum);
     } else {
-      const float distance = key == KeySpace ? geometry().height : SCROLL_STEP;
+      const float distance = key == KeySpace ? geometry().height : gkScrollStep;
       const bool up = key == KeyUp || (key == KeySpace && event.shift);
       setScrollOffsetY(m_scrollOffsetY + (up ? -distance : distance));
     }
@@ -155,7 +155,7 @@ bool ScrollArea::handleScrollBarEvent(const render::InputEvent& event) {
 
   const auto track = trackRect(maximum);
   const auto frame = geometry();
-  const float width = util::min(HIT_WIDTH, frame.width);
+  const float width = util::min(gkHitWidth, frame.width);
   const auto target = visualRect({.x = frame.right() - width, .y = track.y, .width = width, .height = track.height});
   const bool inside = m_pointer && containsPointer(*m_pointer);
   if (!inside && !m_scroll.dragging() && (key == MouseMove || key == MouseDown || key == MouseUp)) {
@@ -190,7 +190,7 @@ bool ScrollArea::handleWheel(float deltaY, const Vec2& mousePos) {
   }
 
   const float previous = m_scrollOffsetY;
-  setScrollOffsetY(m_scrollOffsetY - (deltaY * SCROLL_STEP));
+  setScrollOffsetY(m_scrollOffsetY - (deltaY * gkScrollStep));
   return m_scrollOffsetY != previous;
 }
 
@@ -210,7 +210,7 @@ float ScrollArea::updateContentGeometry() {
   m_scrollOffsetY = util::clamp(m_scrollOffsetY, 0.F, maximum);
   if (m_content != nullptr) {
     const auto frame = geometry();
-    const float reserve = (!m_autoHide || maximum > 0) ? GUTTER : 0.F;
+    const float reserve = (!m_autoHide || maximum > 0) ? gkGutter : 0.F;
     const auto content = visualRect({.x = frame.x, .y = frame.y - m_scrollOffsetY, .width = util::max(0.F, frame.width - reserve), .height = frame.height + maximum});
     // With no scrollbar gutter the frame stays put, but its children must swap sides.
     if (directionChanged || m_content->geometry() != content) {

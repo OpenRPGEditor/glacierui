@@ -33,7 +33,7 @@ public:
 
   explicit TreeView(Widget* parent = nullptr);
 
-  static constexpr float ROW_HEIGHT = 20.0f;
+  static constexpr float skRowHeight = 20.0f;
 
   enum class BranchLines {
     None,

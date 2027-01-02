@@ -337,7 +337,7 @@ public:
   , m_draftText(contents) {}
 
   Widget* add(Widget& parent, const LayoutNode& node, std::string_view path, unsigned depth = 0, Instance* instance = nullptr) {
-    if (depth > layout_detail::MAX_DEPTH || ++m_count > layout_detail::MAX_WIDGETS) {
+    if (depth > layout_detail::gkMaxDepth || ++m_count > layout_detail::gkMaxWidgets) {
       m_diagnostics.error("{}", trFormat("{} exceeds the layout depth or widget limit", path));
       return nullptr;
     }
@@ -376,7 +376,7 @@ public:
     std::optional<std::string> loaded;
     if (node.textFromFile && node.text.has_value() && !inherited) {
       if (*node.text == m_draftName) {
-        if (m_draftText.size() <= layoutText::MAX_TEXT_SIZE && m_draftText.size() <= m_textBudget) {
+        if (m_draftText.size() <= layoutText::gkMaxTextSize && m_draftText.size() <= m_textBudget) {
           loaded.emplace(m_draftText);
         }
       } else {
@@ -725,7 +725,7 @@ private:
   std::unordered_set<std::string> m_active;
   size_t m_count = 0;
   // Bound repeated references to the same file as well as independent files.
-  size_t m_textBudget = 16 * layoutText::MAX_TEXT_SIZE;
+  size_t m_textBudget = 16 * layoutText::gkMaxTextSize;
 };
 
 auto signalsForControl(const auto& controls, const Widget& widget) {

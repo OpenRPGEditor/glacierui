@@ -13,7 +13,7 @@ namespace glacier::render {
 namespace {
 using Function = std::pair<std::uint64_t, std::shared_ptr<void>>;
 struct FunctionCache {
-  static constexpr std::size_t CAPACITY = 64;
+  static constexpr std::size_t skCapacity = 64;
   std::list<Function> entries;
   std::mutex mutex;
 };
@@ -47,7 +47,7 @@ void ShaderCache::storeFunction(std::shared_ptr<void> function) const {
   }
 
   functions.emplace_front(m_key, std::move(function));
-  if (functions.size() > FunctionCache::CAPACITY) {
+  if (functions.size() > FunctionCache::skCapacity) {
     functions.pop_back();
   }
 }

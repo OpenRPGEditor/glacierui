@@ -85,7 +85,7 @@ public:
 } // namespace
 
 const Desktop& Desktop::current() {
-  static const WindowsDesktop desktop;
-  return desktop;
+  static const WindowsDesktop skDesktop;
+  return skDesktop;
 }
 } // namespace glacier::platform

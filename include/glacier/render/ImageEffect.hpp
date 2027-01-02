@@ -18,10 +18,10 @@ namespace glacier::render {
 // shader. Each window owns its native program while images retain this stage.
 class ImageEffect final {
 public:
-  static constexpr std::size_t MAX_SOURCE_BYTES = 64UZ * 1024UZ;
-  static constexpr int MAX_TOKENS = 4096;
-  static constexpr int MAX_SAMPLES = 16;
-  static constexpr int MAX_DEPTH = 48;
+  static constexpr std::size_t skMaxSourceBytes = 64UZ * 1024UZ;
+  static constexpr int skMaxTokens = 4096;
+  static constexpr int skMaxSamples = 16;
+  static constexpr int skMaxDepth = 48;
 
   [[nodiscard]] static std::shared_ptr<const ImageEffect> compile(BackendType backend, std::string_view source, std::string& error);
 

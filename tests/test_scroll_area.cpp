@@ -31,13 +31,13 @@ using glacier::Vec2;
 using glacier::Widget;
 
 struct Fixture {
-  static constexpr Rect FRAME{.x = 15, .y = 20, .width = 220, .height = 160};
+  static constexpr Rect skFrame{.x = 15, .y = 20, .width = 220, .height = 160};
   ScrollArea area;
   Widget* content = area.emplaceChild<Widget>();
 
   Fixture() {
     area.setLayoutDirection(LeftToRight);
-    area.setGeometry(FRAME);
+    area.setGeometry(skFrame);
     content->setMinimumSize({.width = 100, .height = 640});
     area.setContentWidget(content);
   }
@@ -74,7 +74,7 @@ void drag() {
   CHECK(area.handleScrollBarEvent({.type = MouseMove, .x = end.x, .y = end.y, .leftButtonHeld = true}));
   CHECK(fixture.send(MouseUp, end, 1));
   CHECK(area.scrollOffsetY() == area.maxScrollY() && !area.isPressed());
-  CHECK(fixture.content->geometry().bottom() == Fixture::FRAME.bottom());
+  CHECK(fixture.content->geometry().bottom() == Fixture::skFrame.bottom());
 
   const Vec2 start{.x = track.x, .y = track.y};
   CHECK(fixture.send(MouseDown, start, 1));
@@ -94,7 +94,7 @@ void drag() {
 void range() {
   Fixture fixture;
   auto& area = fixture.area;
-  constexpr auto middle = util::rectCenter(Fixture::FRAME);
+  constexpr auto middle = util::rectCenter(Fixture::skFrame);
   CHECK(!area.handleWheel(-1, {.x = 0, .y = 0}));
   CHECK(!area.handleWheel(0, middle));
   CHECK(!area.handleWheel(std::numeric_limits<float>::quiet_NaN(), middle));
@@ -112,10 +112,10 @@ void range() {
   area.setVisible(true);
   CHECK(fixture.send(MouseDown, thumb, 1));
   fixture.content->setMinimumSize({.width = 100, .height = 40});
-  area.setGeometry(Fixture::FRAME);
+  area.setGeometry(Fixture::skFrame);
   CHECK(!area.isPressed() && area.scrollOffsetY() == 0 && area.maxScrollY() == 0);
   CHECK(area.scrollbarTrackRect().width == 0 && !fixture.send(MouseDown, thumb, 1));
-  CHECK(fixture.content->geometry() == Fixture::FRAME);
+  CHECK(fixture.content->geometry() == Fixture::skFrame);
   area.setAutoHideScrollBar(false);
   CHECK(area.scrollbarTrackRect().height > 0 && area.scrollbarThumbRect() == area.scrollbarTrackRect());
   CHECK(!fixture.send(MouseDown, thumb, 1) && !area.handleWheel(-1, middle));
@@ -136,12 +136,12 @@ void direction() {
   CHECK(fixture.send(MouseDown, util::rectCenter(old), 1));
   area.setLayoutDirection(RightToLeft);
   CHECK(!fixture.send(MouseUp, util::rectCenter(old), 1));
-  CHECK(!area.isPressed() && fixture.content->geometry().x == Fixture::FRAME.x + 10);
-  const auto mirrored = glacier::visualRect(old, Fixture::FRAME, true);
+  CHECK(!area.isPressed() && fixture.content->geometry().x == Fixture::skFrame.x + 10);
+  const auto mirrored = glacier::visualRect(old, Fixture::skFrame, true);
   CHECK(area.scrollbarThumbRect() == mirrored);
   CHECK(!fixture.send(MouseDown, util::rectCenter(old), 1));
   CHECK(fixture.send(MouseDown, util::rectCenter(mirrored), 1));
-  CHECK(fixture.send(MouseUp, {.x = 0, .y = Fixture::FRAME.bottom() + 5}, 1));
+  CHECK(fixture.send(MouseUp, {.x = 0, .y = Fixture::skFrame.bottom() + 5}, 1));
   CHECK(area.scrollOffsetY() == area.maxScrollY());
 }
 
@@ -156,17 +156,17 @@ void directionWithoutGutter() {
   leading->setFixedWidth(56);
   row->addWidget(leading);
   row->addStretch();
-  area->setGeometry(Fixture::FRAME);
+  area->setGeometry(Fixture::skFrame);
   area->setContentWidget(content);
-  CHECK(area->maxScrollY() == 0 && content->geometry() == Fixture::FRAME);
+  CHECK(area->maxScrollY() == 0 && content->geometry() == Fixture::skFrame);
   const auto original = leading->geometry();
-  CHECK(original.x == Fixture::FRAME.x && original.width == 56);
+  CHECK(original.x == Fixture::skFrame.x && original.width == 56);
   parent.setLayoutDirection(RightToLeft);
-  area->setGeometry(Fixture::FRAME);
-  CHECK(content->geometry() == Fixture::FRAME);
-  CHECK(leading->geometry() == glacier::visualRect(original, Fixture::FRAME, true));
+  area->setGeometry(Fixture::skFrame);
+  CHECK(content->geometry() == Fixture::skFrame);
+  CHECK(leading->geometry() == glacier::visualRect(original, Fixture::skFrame, true));
   parent.setLayoutDirection(LeftToRight);
-  area->setGeometry(Fixture::FRAME);
+  area->setGeometry(Fixture::skFrame);
   CHECK(leading->geometry() == original);
 }
 
@@ -189,7 +189,7 @@ void focusAndWheel() {
   CHECK(key(KeyDown) && area.scrollOffsetY() == 28);
   CHECK(key(KeyEnd) && area.scrollOffsetY() == area.maxScrollY());
   CHECK(key(KeyHome) && area.scrollOffsetY() == 0);
-  CHECK(key(KeySpace) && area.scrollOffsetY() == Fixture::FRAME.height);
+  CHECK(key(KeySpace) && area.scrollOffsetY() == Fixture::skFrame.height);
   CHECK(chain.handleEvent({.type = KeySpace, .shift = true}) && area.scrollOffsetY() == 0);
   CHECK(key(KeyTab) && chain.current() == child);
   CHECK(key(KeyTab) && chain.current() == editor);
@@ -216,7 +216,7 @@ void formInput() {
   glacier::JsonLayout form;
   glacier::DiagnosticBag diagnostics;
   CHECK(form.load(R"({"type":"VBox","padding":0,"children":[{"type":"ScrollArea","id":"icons","stretch":1}]})", diagnostics));
-  form.setGeometry(Fixture::FRAME);
+  form.setGeometry(Fixture::skFrame);
   auto* area = dynamic_cast<ScrollArea*>(form.widget("icons"));
   CHECK(area != nullptr);
   auto* content = area->emplaceChild<Widget>();
@@ -229,7 +229,7 @@ void formInput() {
   const auto grip = util::rectCenter(area->scrollbarThumbRect());
   CHECK(form.handleEvent({.type = MouseDown, .x = grip.x, .y = grip.y, .button = 1}));
   CHECK(area->isPressed());
-  CHECK(form.handleEvent({.type = MouseUp, .x = middle.x, .y = Fixture::FRAME.bottom() + 10, .button = 1}));
+  CHECK(form.handleEvent({.type = MouseUp, .x = middle.x, .y = Fixture::skFrame.bottom() + 10, .button = 1}));
   CHECK(!area->isPressed() && area->scrollOffsetY() == area->maxScrollY());
 }
 

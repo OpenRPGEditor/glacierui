@@ -505,7 +505,7 @@ int main(int argc, const char* const* argv) {
   auto* lbl = group->emplaceChild<glacier::Label>("Discrete GPU");
   groupLayout->addWidget(lbl);
   group->setGeometry({20.0f, 408.0f, 220.0f, 80.0f});
-  CHECK(group->contentsRect().y == 408.0f + glacier::GroupBox::TITLE_HEIGHT);
+  CHECK(group->contentsRect().y == 408.0f + glacier::GroupBox::skTitleHeight);
 
   auto* tabs = shell.emplaceChild<glacier::TabWidget>();
   tabs->setGeometry({280.0f, 104.0f, 700.0f, 276.0f});

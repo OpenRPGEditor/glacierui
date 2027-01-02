@@ -17,7 +17,7 @@
 namespace glacier::render {
 #ifdef GLACIER_NATIVE
 namespace {
-constexpr std::array NATIVE_BACKENDS{
+constexpr std::array gkNativeBackends{
 #ifdef GLACIER_HAVE_OPENGL
     BackendType::OpenGL,
 #endif
@@ -46,7 +46,7 @@ bool readLastCaptureRGBA8(const RenderWindow&, std::vector<std::uint8_t>&, std::
 
 BackendType defaultBackend() noexcept {
 #ifdef GLACIER_NATIVE
-  return NATIVE_BACKENDS.front();
+  return gkNativeBackends.front();
 #else
   return BackendType::Unavailable;
 #endif
@@ -90,7 +90,7 @@ std::unique_ptr<RenderDevice> BackendRegistry::createDevice(const RendererConfig
   }
 
 #ifdef GLACIER_NATIVE
-  if (std::ranges::find(NATIVE_BACKENDS, config.backend) != NATIVE_BACKENDS.end()) {
+  if (std::ranges::find(gkNativeBackends, config.backend) != gkNativeBackends.end()) {
     return createNativeDevice(config);
   }
 #endif
@@ -118,7 +118,7 @@ std::vector<std::string> BackendRegistry::registeredBackends() const {
     names.push_back(entry.name);
   }
 #ifdef GLACIER_NATIVE
-  for (const auto type : NATIVE_BACKENDS) {
+  for (const auto type : gkNativeBackends) {
     names.emplace_back(backendTypeName(type));
   }
 #endif

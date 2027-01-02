@@ -48,8 +48,8 @@ public:
     ToolButton = 0x00004000,
   };
 
-  static constexpr std::uint8_t HORIZONTAL_DIRECTION = 0x1;
-  static constexpr std::uint8_t VERTICAL_DIRECTION = 0x2;
+  static constexpr std::uint8_t skHorizontalDirection = 0x1;
+  static constexpr std::uint8_t skVerticalDirection = 0x2;
 
   constexpr SizePolicy() noexcept = default;
 
@@ -177,11 +177,11 @@ public:
   [[nodiscard]] constexpr std::uint8_t expandingDirections() const noexcept {
     std::uint8_t dirs = 0;
     if (wantsToExpand(Orientation::Horizontal)) {
-      dirs |= HORIZONTAL_DIRECTION;
+      dirs |= skHorizontalDirection;
     }
 
     if (wantsToExpand(Orientation::Vertical)) {
-      dirs |= VERTICAL_DIRECTION;
+      dirs |= skVerticalDirection;
     }
 
     return dirs;

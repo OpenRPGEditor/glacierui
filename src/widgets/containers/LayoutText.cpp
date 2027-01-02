@@ -68,7 +68,7 @@ fs::path textPath(const fs::path& directory, std::string_view name, bool create)
     return {};
   }
 
-  if (fs::file_size(file, error) > MAX_TEXT_SIZE || error) {
+  if (fs::file_size(file, error) > gkMaxTextSize || error) {
     return {};
   }
 
@@ -76,8 +76,8 @@ fs::path textPath(const fs::path& directory, std::string_view name, bool create)
 }
 
 #if defined(__unix__) || defined(__APPLE__)
-constexpr mode_t PERMISSIONS = 0777;
-constexpr mode_t DEFAULT_MODE = 0666;
+constexpr mode_t gkPermissions = 0777;
+constexpr mode_t gkDefaultMode = 0666;
 
 // Pin every directory component before opening the leaf. A concurrent rename
 // must not redirect a read or a staged replacement through a symlink.
@@ -174,7 +174,7 @@ bool publish(const fs::path& path, const std::string& temporary, std::string_vie
     return false;
   }
 
-  const auto mode = replace ? info.st_mode & PERMISSIONS : DEFAULT_MODE;
+  const auto mode = replace ? info.st_mode & gkPermissions : gkDefaultMode;
   Descriptor output(::openat(parent.get(), temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, mode));
   if (output.get() < 0) {
     return false;
@@ -251,7 +251,7 @@ bool publish(const fs::path& path, const std::string& temporary, std::string_vie
 } // namespace
 
 std::optional<std::string> readText(const fs::path& directory, std::string_view name, std::size_t limit) {
-  limit = util::min(limit, MAX_TEXT_SIZE);
+  limit = util::min(limit, gkMaxTextSize);
   if (name.starts_with(":/")) {
     const auto bytes = Resource::read(name, limit);
     if (!bytes) {
@@ -284,7 +284,7 @@ fs::path editableTextPath(const fs::path& layout, std::string_view name, bool cr
 }
 
 bool writeText(const fs::path& layout, std::string_view name, std::string_view text, bool overwrite, bool create) {
-  if (text.size() > MAX_TEXT_SIZE) {
+  if (text.size() > gkMaxTextSize) {
     return false;
   }
 

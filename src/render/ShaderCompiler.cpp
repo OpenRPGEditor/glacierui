@@ -112,8 +112,8 @@ bool compileModule(CompiledShader& result, const ShaderSource& input, bool gl, b
 
   result.spirv.clear();
   result.cached = false;
-  static const Glslang runtime;
-  if (!runtime.ready) {
+  static const Glslang skRuntime;
+  if (!skRuntime.ready) {
     result.error = "Cannot initialize glslang";
     return false;
   }
@@ -196,8 +196,8 @@ bool desktopSource(CompiledShader& result) {
 }
 
 bool nativeSource(CompiledShader& result, ShaderStage stage, ShaderTarget target) {
-  static const ShaderCross runtime;
-  if (!runtime.ready) {
+  static const ShaderCross skRuntime;
+  if (!skRuntime.ready) {
     result.error = "Cannot initialize SDL_shadercross";
     return false;
   }

@@ -9,11 +9,11 @@
 namespace glacier {
 namespace {
 
-constexpr float EDGE_WIDTH = 5.F;
-constexpr float GRIP_SIZE = 14.F;
+constexpr float gkEdgeWidth = 5.F;
+constexpr float gkGripSize = 14.F;
 
 bool overGrip(Rect bounds, Vec2 point) {
-  return Rect{.x = bounds.right() - GRIP_SIZE, .y = bounds.bottom() - GRIP_SIZE, .width = GRIP_SIZE, .height = GRIP_SIZE}.contains(point);
+  return Rect{.x = bounds.right() - gkGripSize, .y = bounds.bottom() - gkGripSize, .width = gkGripSize, .height = gkGripSize}.contains(point);
 }
 
 } // namespace
@@ -67,7 +67,7 @@ bool Dialog::beginDrag(Vec2 point) {
     return false;
   }
 
-  const auto edge = [width = overGrip(bounds, point) ? GRIP_SIZE : EDGE_WIDTH](float value, float start, float end) {
+  const auto edge = [width = overGrip(bounds, point) ? gkGripSize : gkEdgeWidth](float value, float start, float end) {
     if (value <= start + width) {
       return Edge::Start;
     }
@@ -77,7 +77,7 @@ bool Dialog::beginDrag(Vec2 point) {
 
   m_horizontal = m_resizable ? edge(point.x, bounds.x, bounds.right()) : Edge::None;
   m_vertical = m_resizable ? edge(point.y, bounds.y, bounds.bottom()) : Edge::None;
-  if (m_horizontal == Edge::None && m_vertical == Edge::None && (!m_movable || point.y > bounds.y + TITLE_BAR_HEIGHT)) {
+  if (m_horizontal == Edge::None && m_vertical == Edge::None && (!m_movable || point.y > bounds.y + skTitleBarHeight)) {
     return false;
   }
 
@@ -88,7 +88,7 @@ bool Dialog::beginDrag(Vec2 point) {
 
 void Dialog::resizeTo(Vec2 point, Rect area) {
   auto bounds = geometry();
-  const auto minimum = minimumSize().expandedTo({.width = TITLE_BAR_HEIGHT, .height = TITLE_BAR_HEIGHT});
+  const auto minimum = minimumSize().expandedTo({.width = skTitleBarHeight, .height = skTitleBarHeight});
   const auto maximum = maximumSize();
   const auto resize = [](Edge edge, float target, float start, float end, float low, float high, float& origin, float& extent) {
     const float fixed = edge == Edge::Start ? origin + extent : origin;

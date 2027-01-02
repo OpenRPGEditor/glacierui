@@ -60,26 +60,26 @@ DialogButtonMetrics PlasmaDesktop::dialogButtons() const {
 }
 
 const Desktop& Desktop::current() {
-  static const Freedesktop generic;
-  static const GnomeDesktop gnome;
-  static const PlasmaDesktop plasma;
+  static const Freedesktop skGeneric;
+  static const GnomeDesktop skGnome;
+  static const PlasmaDesktop skPlasma;
   const char* session = std::getenv("XDG_CURRENT_DESKTOP");
   if (!session || !*session) {
-    return generic;
+    return skGeneric;
   }
 
   for (auto token : std::string_view(session) | std::views::split(':')) {
     const std::string_view name(token.begin(), token.end());
     if (name == "GNOME") {
-      return gnome;
+      return skGnome;
     }
 
     if (name == "KDE") {
-      return plasma;
+      return skPlasma;
     }
   }
 
-  return generic;
+  return skGeneric;
 }
 
 Freedesktop::Appearance Freedesktop::portalAppearance() {

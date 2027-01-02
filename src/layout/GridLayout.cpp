@@ -158,14 +158,14 @@ std::uint8_t GridLayout::expandingDirections() const noexcept {
 
   for (int s : m_colStretch) {
     if (s > 0) {
-      dirs |= SizePolicy::HORIZONTAL_DIRECTION;
+      dirs |= SizePolicy::skHorizontalDirection;
       break;
     }
   }
 
   for (int s : m_rowStretch) {
     if (s > 0) {
-      dirs |= SizePolicy::VERTICAL_DIRECTION;
+      dirs |= SizePolicy::skVerticalDirection;
       break;
     }
   }

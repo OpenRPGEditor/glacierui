@@ -212,7 +212,7 @@ void pageNavigation() {
   check(listFocus.handleEvent(up) && list.currentRow() == 3);
 
   glacier::TreeView tree;
-  const float height = tree.rowRect(0).y + (5 * glacier::TreeView::ROW_HEIGHT);
+  const float height = tree.rowRect(0).y + (5 * glacier::TreeView::skRowHeight);
   tree.setGeometry({.x = 0, .y = 0, .width = 220, .height = height});
   auto& root = tree.addRootItem("Project");
   root.children.push_back({.label = "Hidden"});

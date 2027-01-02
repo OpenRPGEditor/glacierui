@@ -16,11 +16,11 @@ enum class DialStyle {
   Orbit
 };
 
-inline constexpr std::array<std::string_view, 7> DIAL_STYLE_NAMES{"classic", "volume", "ring", "segmented", "needle", "balance", "orbit"};
+inline constexpr std::array<std::string_view, 7> gkDialStyleNames{"classic", "volume", "ring", "segmented", "needle", "balance", "orbit"};
 
 [[nodiscard]] constexpr std::optional<DialStyle> dialStyleFromName(std::string_view name) {
-  for (std::size_t index = 0; index < DIAL_STYLE_NAMES.size(); ++index) {
-    if (DIAL_STYLE_NAMES.at(index) == name) {
+  for (std::size_t index = 0; index < gkDialStyleNames.size(); ++index) {
+    if (gkDialStyleNames.at(index) == name) {
       return static_cast<DialStyle>(index);
     }
   }

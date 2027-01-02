@@ -83,8 +83,8 @@ struct ShapingOptions {
 
 class FontManager {
 public:
-  static constexpr std::string_view FLAGSHIP_FAMILY = "Noto Sans";
-  static constexpr std::string_view FLAGSHIP_PATH = "assets/fonts/NotoSans-Regular.ttf";
+  static constexpr std::string_view skFlagshipFamily = "Noto Sans";
+  static constexpr std::string_view skFlagshipPath = "assets/fonts/NotoSans-Regular.ttf";
 
   FontManager();
   ~FontManager();

@@ -55,7 +55,7 @@ public:
 } // namespace
 
 const Desktop &Desktop::current() {
-  static const MacDesktop desktop;
-  return desktop;
+  static const MacDesktop skDesktop;
+  return skDesktop;
 }
 } // namespace glacier::platform

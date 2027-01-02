@@ -20,7 +20,7 @@ public:
     return m_value;
   }
 
-  static constexpr float BUTTON_WIDTH = 24.0f;
+  static constexpr float skButtonWidth = 24.0f;
 
   [[nodiscard]] Rect minusButtonRect() const noexcept;
   [[nodiscard]] Rect plusButtonRect() const noexcept;

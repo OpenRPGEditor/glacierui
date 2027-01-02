@@ -8,7 +8,7 @@
 #include <string_view>
 
 namespace glacier::layoutText {
-inline constexpr std::size_t MAX_TEXT_SIZE = 1024UZ * 1024UZ;
+inline constexpr std::size_t gkMaxTextSize = 1024UZ * 1024UZ;
 
 // guic can validate the reference without opening the file. Use the same
 // portable spelling on all hosts, including when handling Windows paths.
@@ -38,7 +38,7 @@ inline bool validTextPath(std::string_view name) {
   return true;
 }
 
-[[nodiscard]] std::optional<std::string> readText(const std::filesystem::path& directory, std::string_view name, std::size_t limit = MAX_TEXT_SIZE);
+[[nodiscard]] std::optional<std::string> readText(const std::filesystem::path& directory, std::string_view name, std::size_t limit = gkMaxTextSize);
 
 // A resource can be displayed but never edited through the filesystem.
 [[nodiscard]] std::filesystem::path editableTextPath(const std::filesystem::path& layout, std::string_view name, bool create = false);

@@ -67,7 +67,7 @@ private:
   void commitEdit();
   [[nodiscard]] Rect editorBounds() const noexcept;
 
-  static constexpr float ARROW_WIDTH = 24.F;
+  static constexpr float skArrowWidth = 24.F;
   bool m_editable = false;
   std::shared_ptr<LineEdit> m_editor;
   std::string m_customText;

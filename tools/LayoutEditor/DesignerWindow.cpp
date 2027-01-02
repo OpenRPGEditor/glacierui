@@ -18,7 +18,6 @@
 #include "glacier/widgets/bars/MenuBar.hpp"
 #include "HelpBrowser.hpp"
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <optional>
 
@@ -511,17 +510,12 @@ struct DesignerWindow::Impl {
     }
 
     if (symbol.empty()) {
-      symbol = output.stem().string();
-    }
-
-    for (auto& c : symbol) {
-      if (!std::isalnum(static_cast<unsigned char>(c))) {
-        c = '_';
+      auto stem = output.stem();
+      if (stem.extension() == ".ui" || stem.extension() == ".widget") {
+        stem = stem.stem();
       }
-    }
 
-    if (!guic::validSymbol(symbol)) {
-      symbol = "ExportedLayout";
+      symbol = guic::defaultSymbol(stem.string());
     }
 
     if (!compileLayoutPair(editor.source(), output, symbol, message)) {

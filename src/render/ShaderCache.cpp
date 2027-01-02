@@ -18,8 +18,8 @@ namespace {
 namespace fs = std::filesystem;
 
 std::mutex cacheMutex;
-constexpr std::size_t MAX_SIZE = 64UZ * 1024UZ * 1024UZ;
-constexpr std::streamoff HEADER_SIZE = sizeof(uint64_t);
+constexpr std::size_t gkMaxSize = 64UZ * 1024UZ * 1024UZ;
+constexpr std::streamoff gkHeaderSize = sizeof(uint64_t);
 
 uint64_t checksum(std::span<const std::byte> bytes, uint64_t hash = 14695981039346656037ULL) {
   for (const auto byte : bytes) {
@@ -56,15 +56,15 @@ std::vector<uint8_t> ShaderCache::load() const {
   std::lock_guard lock(cacheMutex);
   std::ifstream file(m_file, std::ios::binary | std::ios::ate);
   const std::streamoff size = file.tellg();
-  if (size <= HEADER_SIZE || size > static_cast<std::streamoff>(MAX_SIZE) + HEADER_SIZE) {
+  if (size <= gkHeaderSize || size > static_cast<std::streamoff>(gkMaxSize) + gkHeaderSize) {
     return {};
   }
 
   file.seekg(0);
-  std::array<char, HEADER_SIZE> header{};
-  std::vector<uint8_t> bytes(static_cast<std::size_t>(size - HEADER_SIZE));
+  std::array<char, gkHeaderSize> header{};
+  std::vector<uint8_t> bytes(static_cast<std::size_t>(size - gkHeaderSize));
   void* destination = bytes.data();
-  if (!file.read(header.data(), HEADER_SIZE) || !file.read(static_cast<char*>(destination), static_cast<std::streamsize>(bytes.size())) ||
+  if (!file.read(header.data(), gkHeaderSize) || !file.read(static_cast<char*>(destination), static_cast<std::streamsize>(bytes.size())) ||
       checksum(std::as_bytes(std::span(bytes)), m_key) != std::bit_cast<uint64_t>(header)) {
     return {};
   }
@@ -73,7 +73,7 @@ std::vector<uint8_t> ShaderCache::load() const {
 }
 
 void ShaderCache::store(std::span<const uint8_t> data) const {
-  if (m_file.empty() || data.empty() || data.size() > MAX_SIZE) {
+  if (m_file.empty() || data.empty() || data.size() > gkMaxSize) {
     return;
   }
 
@@ -92,9 +92,9 @@ void ShaderCache::store(std::span<const uint8_t> data) const {
   }
 
   const auto hash = checksum(std::as_bytes(data), m_key);
-  const auto header = std::bit_cast<std::array<char, HEADER_SIZE>>(hash);
+  const auto header = std::bit_cast<std::array<char, gkHeaderSize>>(hash);
   const void* source = data.data();
-  file.write(header.data(), HEADER_SIZE);
+  file.write(header.data(), gkHeaderSize);
   file.write(static_cast<const char*>(source), static_cast<std::streamsize>(data.size()));
   file.close();
   if (file) {
