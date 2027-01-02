@@ -284,6 +284,7 @@ struct Window final : RenderWindow, detail::PopupHost {
       return;
     }
 
+    waitForPresentation();
     refresh();
     active = this;
     frame.clear = c;
@@ -307,7 +308,6 @@ struct Window final : RenderWindow, detail::PopupHost {
 
     frame.ranges.resize(frame.rangeCount);
     frame.pixels.resize(frame.used);
-    waitForPresentation();
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
     healthy();
   }
@@ -514,13 +514,13 @@ bool submitPresentation(RenderWindow& target) {
   const auto& metrics = window->metrics;
   if (metrics.pixelWidth != 0 && metrics.pixelHeight != 0) {
     if (!window->presenter) {
-      window->presenter = std::make_unique<detail::FramePresenter>(*window->gpu);
+      window->presenter = std::make_unique<detail::FramePresenter>(*window->gpu, window->frame);
     }
 
     auto& frame = window->frame;
     frame.ranges.resize(frame.rangeCount);
     frame.pixels.resize(frame.used);
-    window->presenter->submit(frame, metrics.pixelWidth, metrics.pixelHeight);
+    window->presenter->submit(metrics.pixelWidth, metrics.pixelHeight);
   }
 
   return true;

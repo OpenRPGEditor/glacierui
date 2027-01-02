@@ -9,12 +9,13 @@
 #include <vector>
 
 namespace glacier::render::detail {
-// One outstanding presentation per window. The caller retains the mutable
-// texture lookup table and can immediately start recording the next frame.
+// The presenter borrows its window's frame until the next pass. Its owner
+// waits before reusing the frame and destroys the presenter first.
 class FramePresenter {
 public:
-  explicit FramePresenter(Graphics& graphics)
+  FramePresenter(Graphics& graphics, Frame& frame)
   : m_graphics(graphics)
+  , m_frame(frame)
   , m_worker([this](const std::stop_token& stop) {
     run(stop);
   }) {}
@@ -38,19 +39,13 @@ public:
     m_pending.wait(true);
   }
 
-  void submit(Frame& source, unsigned width, unsigned height) {
+  void submit(unsigned width, unsigned height) {
     m_width = width;
     m_height = height;
-    m_frame.clear = source.clear;
-    m_frame.vertices.swap(source.vertices);
-    m_frame.batches.swap(source.batches);
-    // Indices borrow the staging buffer, including across floating windows.
-    m_indices.assign(source.indices.begin(), source.indices.end());
+    // Other windows can overwrite the shared index staging buffer while
+    // this window presents. All other Vulkan inputs already belong to it.
+    m_indices.assign(m_frame.indices.begin(), m_frame.indices.end());
     m_frame.indices = m_indices;
-    if (m_frame.pixelRevision != source.pixelRevision || m_frame.pixels.size() != source.pixels.size()) {
-      m_frame.pixels = source.pixels;
-      m_frame.pixelRevision = source.pixelRevision;
-    }
 
     m_pending.store(true);
     m_wake.release();
@@ -72,7 +67,7 @@ private:
   }
 
   Graphics& m_graphics;
-  Frame m_frame;
+  Frame& m_frame;
   std::vector<std::byte> m_indices;
   unsigned m_width{};
   unsigned m_height{};
