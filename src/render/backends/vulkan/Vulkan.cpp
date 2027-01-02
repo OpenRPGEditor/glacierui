@@ -61,8 +61,14 @@ class Vulkan final : public Graphics {
   std::vector<vk::UniqueImageView> views;
   vk::Extent2D extent;
   vk::SurfaceFormatKHR format;
-  Buffer vertex;
-  Buffer index;
+
+  struct Geometry {
+    Buffer vertex;
+    Buffer index;
+  };
+
+  std::array<Geometry, 2> m_geometry;
+  std::size_t m_uploadSlot{};
   Buffer pixels;
   enum class Capture : std::uint8_t {
     Empty,
@@ -643,7 +649,19 @@ public:
       return;
     }
 
-    // Allow CPU layout and batching to overlap the preceding GPU submission.
+    // Upload into the idle pair while the GPU reads the previous one. The
+    // command buffer, acquire semaphore and texture storage still share a fence.
+    auto& [vertex, index] = m_geometry.at(m_uploadSlot);
+    allocate(vertex, vk::BufferUsageFlagBits::eVertexBuffer, f.vertices.size() * sizeof(Vertex2D), f.vertices.data());
+    if (!error.empty()) {
+      return;
+    }
+
+    allocate(index, vk::BufferUsageFlagBits::eIndexBuffer, f.indices.size(), f.indices.data());
+    if (!error.empty()) {
+      return;
+    }
+
     if (!finishFrame()) {
       return;
     }
@@ -673,16 +691,6 @@ public:
 
     if (r != vk::Result::eSuccess && r != vk::Result::eSuboptimalKHR) {
       error = "Vulkan acquire failed";
-      return;
-    }
-
-    allocate(vertex, vk::BufferUsageFlagBits::eVertexBuffer, f.vertices.size() * sizeof(Vertex2D), f.vertices.data());
-    if (!error.empty()) {
-      return;
-    }
-
-    allocate(index, vk::BufferUsageFlagBits::eIndexBuffer, f.indices.size(), f.indices.data());
-    if (!error.empty()) {
       return;
     }
 
@@ -747,6 +755,7 @@ public:
       return;
     }
 
+    m_uploadSlot = (m_uploadSlot + 1) % m_geometry.size();
     m_inFlight = true;
     pending = true;
     m_readable = extent.width == w && extent.height == h;
