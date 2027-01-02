@@ -218,6 +218,13 @@ int main(int argc, const char* const* argv) {
     renderer.drawRectFilled({float(i % 64), float(i / 64), 1, 1}, darkTheme.palette.accent);
   }
 
+  CHECK(renderer.drawList().commands.size() == 1);
+  CHECK(renderer.drawList().commands.front().indexCount == 4096 * 6);
+  renderer.beginLayer();
+  renderer.endLayer(.5f);
+  renderer.drawRectFilled({.width = 1, .height = 1}, darkTheme.palette.accent);
+  CHECK(renderer.drawList().commands.size() == 1);
+
   renderer.beginLayer();
   renderer.drawRectFilled({0, 0, 4, 4}, darkTheme.palette.base);
   renderer.drawRectFilled({0, 4, 4, 4}, darkTheme.palette.base);
@@ -226,10 +233,11 @@ int main(int argc, const char* const* argv) {
   renderer.pushClipRect({0, 0, 16, 16});
   renderer.drawRectFilled({4, 4, 4, 4}, darkTheme.palette.base);
   renderer.popClipRect();
+  CHECK(renderer.drawList().commands.size() == 4);
   renderer.endFrame(false);
   const auto& batches = renderer.drawList().commands;
   CHECK(batches.size() == 4);
-  CHECK(batches[0].indexCount == 4096 * 6);
+  CHECK(batches.front().indexCount == 4097 * 6);
   CHECK(batches[1].beginLayer && batches[1].endLayerOpacity == .6f && batches[1].indexCount == 12);
   CHECK(batches[2].clipRect != batches[3].clipRect);
 
@@ -351,6 +359,14 @@ int main(int argc, const char* const* argv) {
     renderer.beginFrame(darkTheme);
     renderer.drawImage({0, 0, 64, 16}, image);
     renderer.drawImageRegion({0, 16, 64, 16}, tiles, {0, 0, 1, 1});
+    const auto smooth = tiles.withFilter(glacier::render::TextureFilter::Linear);
+    const glacier::Rect strip{.y = 32, .width = 64, .height = 16};
+    renderer.drawImage(strip, smooth);
+    renderer.drawImage(strip, image);
+    const auto& draws = renderer.drawList().commands;
+    CHECK(draws.size() == 3);
+    CHECK(draws.front().textureHandle == draws.back().textureHandle);
+    CHECK(draws.back().indexCount == 12);
     renderer.endFrame(false);
     std::vector<std::uint8_t> output;
     std::uint32_t width{};

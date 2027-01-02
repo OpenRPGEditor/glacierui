@@ -170,6 +170,7 @@ private:
   void updateProjectionUniform();
   void drawRoundedMesh(const Rect& rect, float radius, const Color& start, const Color& end, float thickness, float blur = 0.f);
   Texture2D* imageTexture(const Image& image);
+  void appendCommand(DrawCommand draw);
   void appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect = {},
                         const EffectParameters& parameters = {});
   void appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect = {},
