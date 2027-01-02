@@ -39,3 +39,53 @@ For example, an application can set a button height with
 `glacier::DeviceVariants<float> height{.fallback = 28, .tablet = 48, .phone = 52};`
 and read `height.forDevice(window.displayMetrics().device)`. The renderer
 applies display scaling separately.
+
+## Platform files and rotation
+
+Store common controls and their bindings in `Search.ui.json`. If the platform
+needs a different form, provide `Search.android.ui.json`. Pass a platform name
+such as `android`, `ios` or `windows` to the loader. Use an empty name for the
+shared form. The factory's text directory is the root for disk files.
+Embedded forms use a resource path such as `:/forms/Search.ui.json`.
+
+```cpp
+const glacier::DeviceVariants<glacier::LayoutMetrics> sizes{
+    .fallback = {},
+    .tablet = glacier::LayoutMetrics{.buttonHeight = 48, .spacing = 8},
+    .phone = glacier::LayoutMetrics{.buttonHeight = 48, .spacing = 6},
+};
+const auto& metrics = sizes.forDevice(window.displayMetrics().device);
+if (!form.loadFile("Search.ui.json", "android", diagnostics, metrics)) {
+  return;
+}
+```
+
+Explicit button heights, spacing and padding take precedence over device
+defaults. Keep colors and typography in the shared theme.
+
+When the form is wider than it is tall, the loader prefers
+`Search.android.horizontal.ui.json` and falls back to
+`Search.horizontal.ui.json`. A taller form uses the corresponding
+`.vertical.ui.json` files. With no matching placement, the selected form
+supplies its original arrangement. Orientation files describe placements
+using the same child IDs as the selected form. For example, the horizontal
+placement for the two controls above could be
+
+```json
+{
+  "type": "HBox",
+  "children": [
+    { "id": "query", "stretch": 1 },
+    { "id": "search" }
+  ]
+}
+```
+
+Both arrangements are validated at load time. Resizing keeps the same live
+widgets and performs no file reads. Use `form.orientation()` for the pane or
+`window.displayMetrics().orientation()` for the window. Both return
+`glacier::ViewportOrientation::Landscape` or `Portrait`. Square panes retain
+their last orientation. Square windows report landscape.
+
+For compiled layouts pass the generated form, `glacier::OrientationLayouts`,
+diagnostics and the same metrics to `loadAdaptive`.

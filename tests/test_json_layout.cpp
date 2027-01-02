@@ -17,10 +17,15 @@
 #include "glacier/widgets/views/ListWidget.hpp"
 #include "glacier/widgets/views/TreeView.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <source_location>
+#include <string>
 #include <string_view>
+#include <system_error>
 
 namespace {
 void require(bool passed, std::source_location location = std::source_location::current()) {
@@ -100,6 +105,71 @@ void checkNestedDeviceLayouts() {
   diagnostics.clear();
   require(form.reflow(layouts.forDevice(Device::Phone), diagnostics));
   require(query->isFocused() && query->geometry().y < go->geometry().y && form.rootWidget()->geometry() == bounds);
+}
+
+void checkFileOrientation() {
+  namespace fs = std::filesystem;
+  using Orientation = glacier::ViewportOrientation;
+  using Metrics = glacier::render::DisplayMetrics;
+  constexpr auto platform = glacier::render::PlatformKind::Wayland;
+  constexpr glacier::Rect wide{.width = 800, .height = 480};
+  constexpr glacier::Rect tall{.width = 480, .height = 800};
+  constexpr glacier::Rect square{.width = 480, .height = 480};
+  require(Metrics::computeFromPlatform(800, 480, 1600, 960, 2, 2, platform).orientation() == Orientation::Landscape);
+  require(Metrics::computeFromPlatform(480, 800, 960, 1600, 2, 2, platform).orientation() == Orientation::Portrait);
+
+  std::error_code error;
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto root = fs::temp_directory_path(error) / ("glacier-orientation-" + std::to_string(stamp));
+  require(!error && fs::create_directory(root, error));
+  const auto write = [&](std::string_view name, std::string_view source) {
+    std::ofstream file(root / name);
+    file << source;
+    file.close();
+    require(file.good());
+  };
+
+  glacier::JsonLayout form;
+  glacier::DiagnosticBag diagnostics;
+  require(form.factory().setTextDirectory(root));
+  form.setGeometry(wide);
+  write("Test.ui.json", R"([{"type":"LineEdit","id":"base"}])");
+  require(form.loadFile("Test.ui.json", "android", diagnostics));
+  require(form.widget("base") != nullptr);
+  write("Test.android.ui.json", R"({
+    "children":[{"type":"LineEdit","id":"field"},{"type":"Label","id":"copy"},{"type":"PushButton","id":"save"},{"type":"PushButton","id":"cancel","height":36}],
+    "connections":[["field","textChanged","copy","setText"]]
+  })");
+  write("Test.horizontal.ui.json", R"({"type":"HBox","children":[{"id":"copy"},{"id":"field"},{"id":"cancel"},{"id":"save"}]})");
+  write("Test.android.horizontal.ui.json", R"({"type":"HBox","children":[{"id":"field"},{"id":"copy"},{"id":"save"},{"id":"cancel"}]})");
+  write("Test.vertical.ui.json", R"({"type":"VBox","children":[{"id":"copy"},{"id":"field"},{"id":"save"},{"id":"cancel"}]})");
+  require(form.loadFile("Test.ui.json", "android", diagnostics, {.buttonHeight = 48.F}));
+  auto* field = form.widget("field");
+  const auto* copy = form.widget("copy");
+  const auto* save = form.widget("save");
+  const auto* cancel = form.widget("cancel");
+  require(field != nullptr && copy != nullptr && save != nullptr && cancel != nullptr);
+  require(form.orientation() == Orientation::Landscape && field->geometry().x < copy->geometry().x);
+  require(save->geometry().height == 48.F && cancel->geometry().height == 36.F);
+  field->setFocused(true);
+  require(form.setValue("field", "draft"));
+  form.setGeometry(square);
+  require(form.orientation() == Orientation::Landscape);
+  form.setGeometry(tall);
+  require(form.orientation() == Orientation::Portrait && form.widget("field") == field && form.widget("copy") == copy);
+  require(field->isFocused() && form.value("field") == "draft" && copy->geometry().y < field->geometry().y);
+  require(form.setValue("field", "portrait") && form.value("copy") == "portrait");
+  form.setGeometry(square);
+  require(form.orientation() == Orientation::Portrait);
+  form.setGeometry(wide);
+  require(form.orientation() == Orientation::Landscape && form.widget("field") == field && form.widget("copy") == copy);
+  require(field->isFocused() && form.value("field") == "portrait" && field->geometry().x < copy->geometry().x);
+  require(form.setValue("field", "landscape") && form.value("copy") == "landscape");
+
+  write("Test.android.horizontal.ui.json", R"({"type":"HBox","children":[{"id":"field"},{"id":"field"},{"id":"save"},{"id":"cancel"}]})");
+  require(!form.loadFile("Test.ui.json", "android", diagnostics));
+  require(diagnostics.hasErrors() && form.widget("field") == field && field->isFocused() && form.value("field") == "landscape");
+  require(fs::remove_all(root, error) > 0 && !error);
 }
 
 void checkTreePointer() {
@@ -584,6 +654,7 @@ int main() {
   checkHeaderedGroup();
   checkDeviceLayouts();
   checkNestedDeviceLayouts();
+  checkFileOrientation();
   checkTreePointer();
   checkListWidget();
   checkPropertyWires();

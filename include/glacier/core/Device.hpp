@@ -5,6 +5,11 @@
 
 namespace glacier {
 
+enum class ViewportOrientation : std::uint8_t {
+  Landscape,
+  Portrait,
+};
+
 enum class LayoutDevice : std::uint8_t {
   Desktop,
   Tablet,

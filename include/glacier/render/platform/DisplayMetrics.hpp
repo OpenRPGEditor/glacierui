@@ -62,6 +62,10 @@ struct DisplayMetrics {
   HiDpiMode mode = HiDpiMode::Auto;
   LayoutDevice device = LayoutDevice::Desktop;
 
+  [[nodiscard]] constexpr ViewportOrientation orientation() const noexcept {
+    return logicalWidth >= logicalHeight ? ViewportOrientation::Landscape : ViewportOrientation::Portrait;
+  }
+
   [[nodiscard]] static constexpr DisplayMetrics computeFromPlatform(std::uint32_t logicalW, std::uint32_t logicalH, std::uint32_t pixelW, std::uint32_t pixelH, float density, float contentScale,
                                                                     PlatformKind plat, HiDpiMode hiDpiMode = HiDpiMode::Auto, float customUserScale = 1.0f) noexcept {
     const float safeDensity = (density > 0.0f) ? density : 1.0f;
