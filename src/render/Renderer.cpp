@@ -960,7 +960,8 @@ void Renderer::drawImageRegion(const Rect& bounds, const Image& image, Rect sour
 
 Texture2D* Renderer::imageTexture(const Image& image) {
   auto it = std::ranges::find_if(m_images, [&](const ImageTexture& item) {
-    return item.filter == image.filter() && item.pixels.lock() == image.m_pixels;
+    // Image owns its pixel buffer directly. Comparing owners avoids a reference count change per tile.
+    return item.filter == image.filter() && !item.pixels.owner_before(image.m_pixels) && !image.m_pixels.owner_before(item.pixels);
   });
 
   if (it == m_images.end()) {

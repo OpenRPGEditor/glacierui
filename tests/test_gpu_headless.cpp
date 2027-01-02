@@ -359,6 +359,14 @@ int main(int argc, const char* const* argv) {
     renderer.beginFrame(darkTheme);
     renderer.drawImage({0, 0, 64, 16}, image);
     renderer.drawImageRegion({0, 16, 64, 16}, tiles, {0, 0, 1, 1});
+    const auto smooth = tiles.withFilter(glacier::render::TextureFilter::Linear);
+    const glacier::Rect strip{.y = 32, .width = 64, .height = 16};
+    renderer.drawImage(strip, smooth);
+    renderer.drawImage(strip, image);
+    const auto& draws = renderer.drawList().commands;
+    CHECK(draws.size() == 3);
+    CHECK(draws.front().textureHandle == draws.back().textureHandle);
+    CHECK(draws.back().indexCount == 12);
     renderer.endFrame(false);
     std::vector<std::uint8_t> output;
     std::uint32_t width{};
