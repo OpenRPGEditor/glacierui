@@ -49,6 +49,50 @@ public:
   static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "LevelToggle", .category = "Game", .baseClass = "CheckBox", .customRendering = true};
 };
 
+bool disconnectCurve() {
+  using enum glacier::render::InputEventType;
+  glacier::LayoutEditor editor;
+  editor.setToolBarVisible(false);
+  editor.setPaletteVisible(false);
+  editor.setGeometry({.width = 900, .height = 540});
+  editor.setConnectionMode(true);
+  const std::string source = R"({"children":[
+    {"type":"CheckBox","id":"a","x":24,"y":32,"width":100,"height":32},
+    {"type":"CheckBox","id":"b","x":600,"y":340,"width":100,"height":32}],
+    "connections":[["a","toggled","b","setChecked"]]})";
+  if (!editor.setSource(source)) {
+    return false;
+  }
+
+  glacier::render::RendererConfig config;
+  config.backend = glacier::render::BackendType::Null;
+  glacier::render::Renderer renderer(config);
+  const auto theme = glacier::Theme::glacier();
+  const auto paint = [&] {
+    renderer.beginFrame(theme);
+    editor.render(renderer, theme);
+    renderer.endFrame(false);
+  };
+
+  paint();
+  const auto& preview = editor.preview();
+  const auto path = glacier::detail::connectionPath(preview.widget("a")->geometry(), preview.widget("b")->geometry(), preview.geometry(), 0, 1);
+  // The cubic at t=1/4 sits outside the label and well off the straight chord.
+  const auto point = glacier::util::div(glacier::util::mul(path.start, 27.F) + glacier::util::mul(path.first, 27.F) + glacier::util::mul(path.second, 9.F) + path.end, 64.F);
+  const auto click = [&](glacier::Vec2 position, int button) {
+    return editor.handleEvent({.type = MouseDown, .x = position.x, .y = position.y, .button = button}) && editor.handleEvent({.type = MouseUp, .x = position.x, .y = position.y, .button = button});
+  };
+
+  click(path.start + glacier::util::mul(path.end - path.start, .25F), 3);
+  if (editor.source() != source || !click(point, 1) || editor.canUndo() || !editor.handleEvent({.type = KeyDelete}) || !preview.connections().empty() || editor.source().contains("connections") ||
+      !editor.undo() || editor.source() != source) {
+    return false;
+  }
+
+  paint();
+  return click(point, 3) && preview.connections().empty() && editor.undo() && editor.source() == source && editor.redo() && preview.connections().empty();
+}
+
 bool containerDrag(std::string_view declaration, std::string_view retained) {
   using enum glacier::render::InputEventType;
   glacier::LayoutEditor designer;
@@ -207,6 +251,10 @@ bool deleteTabTarget() {
 } // namespace
 
 int main() {
+  if (!disconnectCurve()) {
+    return 1;
+  }
+
   using enum glacier::render::InputEventType;
 
   if (!containerDrag(R"("type":"Grid","columns":2)", "first") || !containerDrag(R"("type":"HeaderedGroupBox","text":"Conditions","checked":true)", "HeaderedGroupBox") || !nestedDrag() ||

@@ -381,6 +381,13 @@ std::optional<Caption> caption(const LayoutEditor& editor) {
 }
 } // namespace
 
+struct LayoutEditor::WireTrace {
+  detail::RoutedConnection route;
+  std::size_t index;
+};
+
+LayoutEditor::~LayoutEditor() = default;
+
 LayoutEditor::LayoutEditor(Widget* parent)
 : Widget(parent, "LayoutEditor") {
   m_splitter = emplaceChild<Splitter>();
@@ -941,6 +948,7 @@ bool LayoutEditor::isJsonVisible() const noexcept {
 }
 
 void LayoutEditor::arrangePreview() {
+  m_wireTraces.clear();
   m_json->setChecked(isJsonVisible());
   if (!isJsonVisible()) {
     m_source->setFocused(false);
@@ -1966,6 +1974,57 @@ Widget* LayoutEditor::connectionTarget(Vec2 point) const {
   return hit && endpoint(*hit).contains(point) ? hit : nullptr;
 }
 
+std::optional<std::size_t> LayoutEditor::wireAt(Vec2 point) const {
+  if (!m_preview->geometry().contains(point)) {
+    return std::nullopt;
+  }
+
+  constexpr float radius = 6.F;
+  float nearest = radius * radius;
+  std::optional<std::size_t> hit;
+  for (const auto& [route, index] : m_wireTraces | std::views::reverse) {
+    if (route.badge.width > 0 && route.badge.contains(point)) {
+      return index;
+    }
+
+    auto previous = route.path.start;
+    route.path.sample(radius, [&](Vec2 next) {
+      const auto segment = next - previous;
+      const auto length = util::lengthSqr(segment);
+      if (length > 0) {
+        const auto fraction = util::clamp(util::dot(point - previous, segment) / length, 0.F, 1.F);
+        const auto distance = util::lengthSqr(point - (previous + util::mul(segment, fraction)));
+        if (distance < nearest) {
+          nearest = distance;
+          hit = index;
+        }
+      }
+
+      previous = next;
+      return nearest > 0;
+    });
+  }
+
+  return hit;
+}
+
+bool LayoutEditor::disconnectWire(std::size_t index) {
+  auto root = Json::parse(source(), nullptr, false);
+  const auto links = root.find("connections");
+  // JsonLayout appends links internal to reusable components after the document's own links.
+  if (links == root.end() || index >= links->size()) {
+    return false;
+  }
+
+  links->erase(index);
+  if (links->empty()) {
+    root.erase(links);
+  }
+
+  m_source->setText(formatLayout(root));
+  return true;
+}
+
 bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
   if (event.type == KeyEscape || event.type == FocusLost || event.type == Resize) {
@@ -2016,12 +2075,35 @@ bool LayoutEditor::connectionEvent(const render::InputEvent& event) {
     return true;
   }
 
+  if (m_wire.connection) {
+    if ((event.type == KeyDelete || event.type == KeyBackspace) && !m_source->isFocused()) {
+      return disconnectWire(*m_wire.connection);
+    }
+
+    if (event.type == MouseUp && event.button == m_wire.button) {
+      m_wire.button = 0;
+      if (event.button == 3 && wireAt(point) == m_wire.connection) {
+        return disconnectWire(*m_wire.connection);
+      }
+
+      return true;
+    }
+  }
+
   if (event.type == MouseMove) {
     m_wire.point = point;
     return m_wire.source != nullptr;
   }
 
   if (event.type == MouseDown && (event.button == 1 || event.button == 3)) {
+    m_wire = {};
+    m_wire.connection = wireAt(point);
+    if (m_wire.connection) {
+      m_source->setFocused(false);
+      m_wire.button = event.button;
+      return true;
+    }
+
     auto* hit = connectionTarget(point);
     if (!hit || (!dynamic_cast<Label*>(hit) && m_preview->signalsFor(*hit).empty())) {
       return false;
@@ -2137,6 +2219,7 @@ void LayoutEditor::toggleConnection(std::string_view signal, std::string_view sl
 void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
   renderer.pushClipRect(m_preview->geometry());
+  m_wireTraces.clear();
   detail::ConnectionRouter router(m_preview->geometry());
   const auto arrow = [&](detail::ConnectionEndpoint from, detail::ConnectionEndpoint to, std::string_view label, Color color, size_t index = 0, size_t count = 1) {
     const auto [path, badge] = router.routeEndpoints(from, to, index, count, label.empty() ? 0 : renderer.measureText(label).width + 16);
@@ -2153,6 +2236,8 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
       renderer.drawRect(badge, p.surface, color, 8);
       renderer.drawCenteredText(badge, label, p.textPrimary);
     }
+
+    return detail::RoutedConnection{.path = path, .badge = badge};
   };
 
   const auto stops = FocusChain(*m_preview).controls();
@@ -2221,12 +2306,16 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
       ++group(link).count;
     }
 
-    for (const auto& link : m_preview->connections()) {
+    const auto& links = m_preview->connections();
+    for (std::size_t index = 0; index < links.size(); ++index) {
+      const auto& link = links.at(index);
       auto& lanes = group(link);
       auto* from = m_preview->widget(link.sender);
       auto* to = m_preview->widget(link.receiver);
       if (from && to) {
-        arrow(endpoint(*from), endpoint(*to), link.signal + " → " + link.slot, p.accent, lanes.next++, lanes.count);
+        const auto color = m_wire.connection == index ? p.danger : p.accent;
+        const auto route = arrow(endpoint(*from), endpoint(*to), link.signal + " → " + link.slot, color, lanes.next++, lanes.count);
+        m_wireTraces.push_back({.route = route, .index = index});
       }
     }
   }
@@ -2638,7 +2727,7 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
     std::string keys = tr("Arrows move by 1 px. Shift moves by 8 px.");
     if (connectionMode()) {
       hint = tr("Drag between widgets to connect a signal and a slot.");
-      keys = tr("Repeat a connection to remove it. Escape cancels.");
+      keys = tr("Right-click a wire or select it and press Delete. Escape cancels.");
     } else if (m_mode == Mode::Buddies) {
       hint = tr("Drag from a label to its buddy, or click each in turn. Repeat to unlink.");
       keys = tr("Use Tab or arrows to navigate, Enter to choose and Escape to cancel.");
