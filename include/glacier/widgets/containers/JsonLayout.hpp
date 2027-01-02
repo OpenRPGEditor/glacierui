@@ -6,6 +6,7 @@
 #include "glacier/widgets/containers/WidgetFactory.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,17 @@ namespace glacier {
 
 template <typename Source>
 using DeviceLayouts = DeviceVariants<Source>;
+
+struct LayoutMetrics {
+  std::optional<float> buttonHeight;
+  std::optional<float> spacing;
+  std::optional<float> padding;
+};
+
+struct OrientationLayouts {
+  std::optional<LayoutDefinition> horizontal;
+  std::optional<LayoutDefinition> vertical;
+};
 
 struct JsonLayoutEvent {
   std::string id;
@@ -35,6 +47,13 @@ public:
   // invalidating previously returned widget pointers.
   [[nodiscard]] bool load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader = nullptr);
   [[nodiscard]] bool load(const LayoutDefinition& definition, DiagnosticBag& diagnostics);
+  [[nodiscard]] bool loadFile(std::string_view name, std::string_view platform, DiagnosticBag& diagnostics, const LayoutMetrics& metrics = {});
+  [[nodiscard]] bool loadAdaptive(LayoutDefinition form, OrientationLayouts variants, DiagnosticBag& diagnostics, const LayoutMetrics& metrics = {});
+
+  [[nodiscard]] ViewportOrientation orientation() const noexcept {
+    return m_orientation;
+  }
+
   // Rearrange named siblings without changing their properties, state or connections.
   // Each container must list every direct child exactly once. A leaf id keeps its whole subtree.
   [[nodiscard]] bool reflow(std::string_view json, DiagnosticBag& diagnostics);
@@ -94,7 +113,7 @@ private:
   friend class LayoutEditor;
   // Validate a pending text edit before writing to the file.
   bool loadDraft(std::string_view json, DiagnosticBag& diagnostics, std::string_view name, std::string_view contents);
-  bool build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText);
+  bool build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText, std::shared_ptr<OrientationLayouts> variants = {});
   std::vector<std::string> m_textFiles;
 
   struct DeveloperWidgets;
@@ -117,6 +136,8 @@ private:
   Widget* m_pressed = nullptr;
   std::vector<Connection> m_connections;
   std::shared_ptr<DeveloperWidgets> m_developerWidgets;
+  std::shared_ptr<OrientationLayouts> m_variants;
+  ViewportOrientation m_orientation{ViewportOrientation::Landscape};
   bool m_designView{};
   std::vector<PendingAction>* m_pending = nullptr;
 };

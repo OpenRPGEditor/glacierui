@@ -1,7 +1,9 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
 #include "glacier/core/Application.hpp"
+#include "glacier/core/Device.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Resource.hpp"
 #include "glacier/core/String.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
@@ -44,10 +46,13 @@
 #include <charconv>
 #include <cmath>
 #include <deque>
+#include <filesystem>
 #include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <span>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -806,6 +811,155 @@ void JsonLayout::refreshDeveloperWidgets() {
   }
 }
 
+namespace {
+// HeaderedGroupBox creates its toggle before the declared layout children.
+// The toggle is clickable, but has no corresponding layout definition.
+auto layoutChildren(const Widget& root) noexcept {
+  const auto children = std::span(root.children());
+  return dynamic_cast<const HeaderedGroupBox*>(&root) != nullptr ? children.subspan(1) : children;
+}
+
+// Resolve every id before touching the live tree. Reordering ownership also
+// keeps hit testing and focus traversal in visual order.
+struct Reflow {
+  Widget* parent;
+  const LayoutNode* node;
+  std::vector<Widget*> items;
+};
+
+bool planReflow(Widget& root, const LayoutNode& definition, std::deque<Reflow>& plan) {
+  plan.push_back({.parent = &root, .node = &definition, .items = {}});
+  for (size_t index = 0; index < plan.size(); ++index) {
+    auto& group = plan.at(index);
+    const auto& parent = *group.parent;
+    const auto& node = *group.node;
+    const auto children = layoutChildren(parent);
+    if (parent.layout() == nullptr || children.size() != node.children.size() || (!node.id.empty() && parent.objectName() != node.id) || !layout_detail::validProperties(node) ||
+        (node.columns && node.type != "Grid") || (!node.type.empty() && !layout_detail::isContainerType(node.type))) {
+      return false;
+    }
+
+    std::unordered_map<std::string_view, Widget*> available;
+    for (const auto& child : children) {
+      auto* item = dynamic_cast<Widget*>(child.get());
+      if (item == nullptr || item->objectName().empty() || !available.emplace(item->objectName(), item).second) {
+        return false;
+      }
+    }
+
+    for (const auto& child : node.children) {
+      const auto entry = available.extract(child.id);
+      if (entry.empty() || !layout_detail::validProperties(child)) {
+        return false;
+      }
+
+      auto* item = entry.mapped();
+      if (!child.children.empty()) {
+        plan.push_back({.parent = item, .node = &child, .items = {}});
+      }
+
+      group.items.push_back(item);
+    }
+  }
+
+  return true;
+}
+
+void applyMetrics(LayoutDefinition& form, const LayoutMetrics& metrics) {
+  std::deque<LayoutNode*> nodes{&form.root};
+  while (!nodes.empty()) {
+    auto& node = *nodes.front();
+    nodes.pop_front();
+    if (!node.height && (node.type == "PushButton" || node.baseClass == "PushButton")) {
+      node.height = metrics.buttonHeight;
+    }
+
+    if (!node.children.empty()) {
+      if (!node.spacing) {
+        node.spacing = metrics.spacing;
+      }
+
+      if (!node.padding) {
+        node.padding = metrics.padding;
+      }
+    }
+
+    for (auto& child : node.children) {
+      nodes.push_back(&child);
+    }
+  }
+}
+} // namespace
+
+bool JsonLayout::loadFile(std::string_view name, std::string_view platform, DiagnosticBag& diagnostics, const LayoutMetrics& metrics) {
+  namespace fs = std::filesystem;
+  constexpr std::string_view suffix = ".ui.json";
+  constexpr std::string_view tokens = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+  if (!name.ends_with(suffix) || name.size() <= suffix.size() || !layoutText::validTextPath(name) || platform.find_first_not_of(tokens) != std::string_view::npos) {
+    diagnostics.error("{}", tr("Invalid layout name or platform"));
+    return false;
+  }
+
+  const auto stem = name.substr(0, name.size() - suffix.size());
+  const auto& directory = m_factory.textDirectory();
+  const auto read = [&](std::string_view direction, std::optional<LayoutDefinition>& result) {
+    for (const auto profile : {platform, std::string_view{}}) {
+      const auto file = std::format("{}{}{}{}{}", stem, profile.empty() ? "" : ".", profile, direction, suffix);
+      if (file.starts_with(":/")) {
+        if (!Resource::exists(file)) {
+          continue;
+        }
+      } else {
+        std::error_code error;
+        const auto path = directory / fs::path(std::u8string(file.begin(), file.end()));
+        if (!directory.empty() && fs::symlink_status(path, error).type() == fs::file_type::not_found) {
+          continue;
+        }
+      }
+
+      const auto text = layoutText::readText(directory, file);
+      if (!text) {
+        diagnostics.error("{}", trFormat("Cannot read layout '{}'", file));
+        return false;
+      }
+
+      return parseLayout(*text, result.emplace(), diagnostics);
+    }
+
+    return true;
+  };
+
+  std::optional<LayoutDefinition> form;
+  if (!read("", form)) {
+    return false;
+  }
+
+  if (!form) {
+    diagnostics.error("{}", trFormat("Cannot find layout '{}'", name));
+    return false;
+  }
+
+  OrientationLayouts variants;
+  return read(".horizontal", variants.horizontal) && read(".vertical", variants.vertical) && loadAdaptive(std::move(*form), std::move(variants), diagnostics, metrics);
+}
+
+bool JsonLayout::loadAdaptive(LayoutDefinition form, OrientationLayouts variants, DiagnosticBag& diagnostics, const LayoutMetrics& metrics) {
+  applyMetrics(form, metrics);
+  if (!variants.horizontal && !variants.vertical) {
+    return load(form, diagnostics);
+  }
+
+  for (auto* variant : {&variants.horizontal, &variants.vertical}) {
+    if (!*variant) {
+      variant->emplace(form);
+    } else {
+      applyMetrics(**variant, metrics);
+    }
+  }
+
+  return build(form, diagnostics, {}, {}, std::make_shared<OrientationLayouts>(std::move(variants)));
+}
+
 bool JsonLayout::load(std::string_view json, DiagnosticBag& diagnostics, std::string* sourceHeader) {
   LayoutDefinition definition;
   return parseLayout(json, definition, diagnostics, sourceHeader) && load(definition, diagnostics);
@@ -820,13 +974,23 @@ bool JsonLayout::loadDraft(std::string_view json, DiagnosticBag& diagnostics, st
   return parseLayout(json, definition, diagnostics) && build(definition, diagnostics, name, contents);
 }
 
-bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText) {
+bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagnostics, std::string_view draftName, std::string_view draftText, std::shared_ptr<OrientationLayouts> variants) {
   Widget staging;
   Builder builder(diagnostics, m_factory, draftName, draftText);
   builder.connections = definition.connections;
   auto* root = builder.add(staging, definition.root, "$");
   if (!root) {
     return false;
+  }
+
+  if (variants) {
+    for (const auto* variant : {&variants->horizontal, &variants->vertical}) {
+      std::deque<Reflow> plan;
+      if (!variant->has_value() || !planReflow(*root, (*variant)->root, plan)) {
+        diagnostics.error("{}", tr("Orientation layout does not match the named controls in this form"));
+        return false;
+      }
+    }
   }
 
   for (auto& [label, name] : builder.buddies) {
@@ -896,6 +1060,7 @@ bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagno
     }
   }
 
+  m_variants = std::move(variants);
   m_proxies = std::move(builder.proxies);
   m_pressed = nullptr;
   auto previous = takeChild(m_root);
@@ -978,7 +1143,15 @@ bool JsonLayout::build(const LayoutDefinition& definition, DiagnosticBag& diagno
     });
   }
 
-  root->setGeometry(contentsRect());
+  if (m_variants) {
+    const auto& active = m_orientation == ViewportOrientation::Landscape ? m_variants->horizontal : m_variants->vertical;
+    if (!active || !reflow(*active, diagnostics)) {
+      return false;
+    }
+  } else {
+    root->setGeometry(contentsRect());
+  }
+
   for (const auto* link : initial) {
     auto* sender = widget(link->sender);
     if (link->signal == "visibilityChanged") {
@@ -1025,61 +1198,6 @@ bool JsonLayout::isCanvas() const noexcept {
   return m_root && dynamic_cast<CanvasLayout*>(m_root->layout());
 }
 
-namespace {
-// HeaderedGroupBox creates its toggle before the declared layout children.
-// The toggle is clickable, but has no corresponding layout definition.
-auto layoutChildren(const Widget& root) noexcept {
-  const auto children = std::span(root.children());
-  return dynamic_cast<const HeaderedGroupBox*>(&root) != nullptr ? children.subspan(1) : children;
-}
-
-// Resolve every id before touching the live tree. Reordering ownership also
-// keeps hit testing and focus traversal in visual order.
-struct Reflow {
-  Widget* parent;
-  const LayoutNode* node;
-  std::vector<Widget*> items;
-};
-
-bool planReflow(Widget& root, const LayoutNode& definition, std::deque<Reflow>& plan) {
-  plan.push_back({.parent = &root, .node = &definition, .items = {}});
-  for (size_t index = 0; index < plan.size(); ++index) {
-    auto& group = plan.at(index);
-    const auto& parent = *group.parent;
-    const auto& node = *group.node;
-    const auto children = layoutChildren(parent);
-    if (parent.layout() == nullptr || children.size() != node.children.size() || (!node.id.empty() && parent.objectName() != node.id) || !layout_detail::validProperties(node) ||
-        (node.columns && node.type != "Grid") || (!node.type.empty() && !layout_detail::isContainerType(node.type))) {
-      return false;
-    }
-
-    std::unordered_map<std::string_view, Widget*> available;
-    for (const auto& child : children) {
-      auto* item = dynamic_cast<Widget*>(child.get());
-      if (item == nullptr || item->objectName().empty() || !available.emplace(item->objectName(), item).second) {
-        return false;
-      }
-    }
-
-    for (const auto& child : node.children) {
-      const auto entry = available.extract(child.id);
-      if (entry.empty() || !layout_detail::validProperties(child)) {
-        return false;
-      }
-
-      auto* item = entry.mapped();
-      if (!child.children.empty()) {
-        plan.push_back({.parent = item, .node = &child, .items = {}});
-      }
-
-      group.items.push_back(item);
-    }
-  }
-
-  return true;
-}
-} // namespace
-
 bool JsonLayout::reflow(std::string_view json, DiagnosticBag& diagnostics) {
   LayoutDefinition definition;
   return parseLayout(json, definition, diagnostics) && reflow(definition, diagnostics);
@@ -1103,7 +1221,7 @@ bool JsonLayout::reflow(const LayoutDefinition& definition, DiagnosticBag& diagn
     }
   }
 
-  setGeometry(geometry());
+  m_root->setGeometry(contentsRect());
   return true;
 }
 
@@ -1173,6 +1291,20 @@ bool JsonLayout::setValue(std::string_view id, std::string_view value) {
 
 void JsonLayout::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
+  if (rect.width != rect.height && rect.width > 0 && rect.height > 0) {
+    const auto direction = rect.width > rect.height ? ViewportOrientation::Landscape : ViewportOrientation::Portrait;
+    if (direction != m_orientation) {
+      m_orientation = direction;
+      if (m_root != nullptr && m_variants) {
+        DiagnosticBag diagnostics;
+        const auto& active = direction == ViewportOrientation::Landscape ? m_variants->horizontal : m_variants->vertical;
+        if (active && reflow(*active, diagnostics)) {
+          return;
+        }
+      }
+    }
+  }
+
   if (m_root) {
     m_root->setGeometry(contentsRect());
   }
