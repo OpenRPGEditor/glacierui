@@ -32,6 +32,8 @@ public:
 
   // Invalid drafts remain editable. The preview keeps the last working layout.
   bool setSource(std::string source);
+  // Open an in-memory document with the same text resource directory as its backing file.
+  bool openSource(std::string source, const std::filesystem::path& layout);
 
   [[nodiscard]] std::string_view sourceHeader() const noexcept {
     return m_sourceHeader;
@@ -123,7 +125,6 @@ protected:
   void paint(render::Renderer& renderer, const Theme& theme) override;
 
 private:
-  bool openSource(std::string source, const std::filesystem::path& layout);
   bool checkSelection(std::string_view newSource, std::string_view name = {}, std::string_view contents = {});
   bool commitSelection(std::string newSource);
   void refreshText();
