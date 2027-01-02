@@ -57,6 +57,17 @@ std::string literal(const std::string& text) {
   return result;
 }
 
+// Only C++ supports raw strings. Keep the byte escapes for non-ASCII data.
+std::string propertyLiteral(const std::string& text) {
+  if (text.contains(")\"") || std::ranges::any_of(text, [](unsigned char byte) {
+        return byte < 32 || byte > 126 || byte == '?';
+      })) {
+    return literal(text);
+  }
+
+  return "R\"(" + text + ")\"";
+}
+
 std::string literal(float value) {
   std::string number = std::format("{}", value);
   if (number.find_first_of(".eE") == std::string::npos) {
@@ -97,7 +108,7 @@ void writeTree(std::ostream& output, const glacier::LayoutNode& root) {
 
     glacier::layout_detail::visitFields(node, [&](std::string_view field, const auto& value) {
       declare();
-      output << "    " << name << '.' << field << " = " << literal(value) << ";\n";
+      output << "    " << name << '.' << field << " = " << (field == "properties" ? propertyLiteral(node.properties) : literal(value)) << ";\n";
     });
 
     if (node.children.empty()) {
