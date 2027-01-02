@@ -5,6 +5,7 @@
 #include "glacier/widgets/display/Label.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 
+#include "widgets/containers/LayoutSelectionPriv.hpp"
 #include <nlohmann/json.hpp>
 #include <unordered_map>
 
@@ -23,7 +24,7 @@ std::vector<Widget*> labels(Widget& root) {
       result.push_back(&item);
     }
 
-    for (const auto& child : item.children()) {
+    for (const auto& child : layoutSelection::layoutChildren(item)) {
       if (auto* widget = dynamic_cast<Widget*>(child.get())) {
         self(self, *widget);
       }
@@ -93,8 +94,8 @@ void LayoutEditor::assignTab(Widget& target, bool toggle) {
     }
 
     auto& children = node.is_array() ? node : node["children"];
-    for (size_t i = 0; i < children.size() && i < widget.children().size(); ++i) {
-      if (auto* child = dynamic_cast<Widget*>(widget.children()[i].get())) {
+    for (size_t i = 0; i < children.size(); ++i) {
+      if (auto* child = layoutSelection::layoutChild(widget, i)) {
         self(self, children[i], *child);
       }
     }

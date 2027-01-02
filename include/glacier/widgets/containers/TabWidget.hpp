@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace glacier {
@@ -22,6 +23,12 @@ public:
   // external page stack. Removing a tab hides its page without deleting it.
   int addTab(Widget* page, std::string title);
   int addTab(std::string title);
+
+  // A layout key stays with its tab even when the title or position changes.
+  int addNamedTab(std::string key, std::string title);
+  [[nodiscard]] std::string_view tabKey(int index) const noexcept;
+  [[nodiscard]] int indexOfKey(std::string_view key) const noexcept;
+
   void removeTab(int index);
   void moveTab(int from, int to);
   void setTabText(int index, std::string title);
@@ -85,12 +92,13 @@ private:
   struct Tab {
     Widget* page{};
     std::string title;
+    std::string key;
     std::optional<bool> closable{};
     float width{};
     float offset{};
   };
 
-  int append(Widget* page, std::string title);
+  int append(Widget* page, std::string title, std::string key = {});
   void updateTabs();
   void revealCurrent();
   [[nodiscard]] Rect strip() const noexcept;

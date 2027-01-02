@@ -1,17 +1,26 @@
 #include "glacier/widgets/containers/LayoutEditor.hpp"
+#include "glacier/core/Cursor.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
+#include "glacier/core/Theme.hpp"
 #include "glacier/core/Translation.hpp"
 #include "glacier/core/Types.hpp"
+#include "glacier/render/platform/RenderWindow.hpp"
+#include "glacier/render/Renderer.hpp"
 #include "glacier/util/Math.hpp"
-#include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
+#include "glacier/widgets/containers/JsonLayout.hpp"
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/Splitter.hpp"
+#include "glacier/widgets/containers/TabWidget.hpp"
 #include "glacier/widgets/core/FocusChain.hpp"
+#include "glacier/widgets/core/Widget.hpp"
 #include "glacier/widgets/input/ScriptEditor.hpp"
 #include "glacier/widgets/input/ScrollBar.hpp"
 
 #include "ConnectionPath.hpp"
+#include "glacier/core/Object.hpp"
 #include "glacier/layout/BoxLayout.hpp"
+#include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/Spring.hpp"
 #include "glacier/util/Utilities.hpp"
 #include "glacier/widgets/display/Label.hpp"
@@ -20,19 +29,28 @@
 #include "widgets/containers/LayoutSelectionPriv.hpp"
 #include "widgets/containers/LayoutTextPriv.hpp"
 #include "widgets/core/ControlArrows.hpp"
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <ios>
 #include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
+#include <ranges>
+#include <span>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace glacier {
 namespace fs = std::filesystem;
@@ -147,14 +165,163 @@ Json* items(Json& root) {
   return nullptr;
 }
 
-Json wrapChildren(Json root) {
-  if (!root.contains("sourceHeader")) {
-    return Json::array({root});
+void visitControls(Json& root, const auto& visit) {
+  std::vector<Json*> pending{&root};
+  while (!pending.empty()) {
+    auto* node = pending.back();
+    pending.pop_back();
+    if (node->is_object()) {
+      visit(*node);
+    }
+
+    if (auto* children = items(*node)) {
+      for (auto& child : *children) {
+        pending.push_back(&child);
+      }
+    }
+  }
+}
+
+// Keep design navigation out of the document. A rebuild replaces the widgets,
+// so remember the tab key, not its index or a pointer into the old preview.
+struct DesignPage {
+  std::string bar;
+  std::string key;
+  std::vector<std::size_t> path;
+};
+
+std::vector<DesignPage> activePages(const JsonLayout& preview) {
+  std::vector<DesignPage> pages;
+  std::vector<const Widget*> pending{&preview};
+  while (!pending.empty()) {
+    const auto* item = pending.back();
+    pending.pop_back();
+    for (const auto& child : item->children()) {
+      if (const auto* widget = dynamic_cast<const Widget*>(child.get())) {
+        pending.push_back(widget);
+      }
+    }
+
+    const auto* tabs = dynamic_cast<const TabWidget*>(item);
+    if (tabs == nullptr || tabs->tabKey(tabs->currentIndex()).empty()) {
+      continue;
+    }
+
+    auto& page = pages.emplace_back(std::string(tabs->objectName()), std::string(tabs->tabKey(tabs->currentIndex())), std::vector<std::size_t>{});
+    if (page.bar.empty()) {
+      for (const auto* child = item; child != &preview && child->parentWidget() != nullptr; child = child->parentWidget()) {
+        const auto& siblings = child->parentWidget()->children();
+        const auto position = std::ranges::find(siblings, child, &std::unique_ptr<Object>::get);
+        page.path.push_back(static_cast<std::size_t>(position - siblings.begin()));
+      }
+    }
   }
 
-  auto header = std::move(root["sourceHeader"]);
-  root.erase("sourceHeader");
-  return Json{{"sourceHeader", std::move(header)}, {"children", Json::array({root})}};
+  return pages;
+}
+
+void restorePages(JsonLayout& preview, const std::vector<DesignPage>& pages) {
+  for (const auto& page : pages) {
+    Object* target = page.bar.empty() ? &preview : preview.widget(page.bar);
+    for (const auto slot : page.path | std::views::reverse) {
+      if (target == nullptr || slot >= target->children().size()) {
+        target = nullptr;
+        break;
+      }
+
+      target = target->children().at(slot).get();
+    }
+
+    auto* tabs = dynamic_cast<TabWidget*>(target);
+    if (tabs != nullptr && tabs->objectName() == page.bar) {
+      const auto index = tabs->indexOfKey(page.key);
+      if (index >= 0) {
+        tabs->setCurrentIndex(index);
+      }
+    }
+  }
+}
+
+void removeTabReferences(Json& node, const std::unordered_set<std::string>& removed) {
+  if (node.value("type", "") != "TabWidget" || !node.contains("properties")) {
+    return;
+  }
+
+  auto& properties = node.at("properties");
+  // Only pages refer to sibling widgets. Named tabs can share a controller view.
+  const bool hasPages = properties.contains("pages");
+  if (hasPages) {
+    auto& pages = properties.at("pages");
+    for (const auto& id : removed) {
+      pages.erase(id);
+    }
+
+    if (pages.empty()) {
+      properties.erase("pages");
+      properties.erase("visibleOn");
+      return;
+    }
+  }
+
+  if (!properties.contains("visibleOn")) {
+    return;
+  }
+
+  auto& targets = properties.at("visibleOn");
+  for (auto target = targets.begin(); target != targets.end();) {
+    if (hasPages) {
+      std::erase_if(target.value().get_ref<Json::array_t&>(), [&](const Json& page) {
+        return removed.contains(page.get_ref<const std::string&>());
+      });
+    }
+
+    if (removed.contains(target.key()) || target.value().empty()) {
+      target = targets.erase(target);
+    } else {
+      ++target;
+    }
+  }
+
+  if (targets.empty()) {
+    properties.erase("visibleOn");
+  }
+}
+
+Json* parentNode(Json& root, std::vector<std::size_t> path) {
+  if (path.size() < 2) {
+    return &root;
+  }
+
+  path.pop_back();
+  return layoutSelection::selectedNode(root, path);
+}
+
+Rect placementArea(const JsonLayout& preview, const Widget* selected, bool nested) {
+  return nested && selected != nullptr && selected->parentWidget() != nullptr ? selected->parentWidget()->contentsRect() : preview.rootWidget()->contentsRect();
+}
+
+Json wrapChildren(Json root, bool keepChild = true) {
+  // Metadata and connections remain on the document when its single control
+  // becomes a child. The control keeps its type, fallback and extension.
+  Json document = Json::object();
+  for (const auto* key : {"$schema", "sourceHeader", "connections"}) {
+    if (root.contains(key) && (keepChild || std::string_view(key) != "connections")) {
+      document.emplace(key, std::move(root.at(key)));
+      root.erase(key);
+    }
+  }
+
+  Json children = Json::array();
+  if (keepChild) {
+    children.push_back(std::move(root));
+  }
+
+  if (document.empty()) {
+    return children;
+  }
+
+  document.emplace("children", std::move(children));
+  return document;
 }
 
 std::string formatLayout(const Json& root) {
@@ -968,6 +1135,7 @@ bool LayoutEditor::setSourceHeader(std::string_view relativePath) {
 }
 
 void LayoutEditor::refresh(std::string_view source) {
+  const bool editing = !m_history.empty() && designMode();
   if (!m_restoring) {
     if (!m_history.empty()) {
       if (m_history[m_position].source == source) {
@@ -998,9 +1166,14 @@ void LayoutEditor::refresh(std::string_view source) {
   m_focusCursor = nullptr;
   m_nextTab = 0;
   m_sourceHeader.clear();
+  const auto pages = editing ? activePages(*m_preview) : std::vector<DesignPage>{};
   {
     WidgetFactory::PreviewScope previewScope;
     m_valid = m_preview->load(source, diagnostics, &m_sourceHeader);
+  }
+
+  if (m_valid) {
+    restorePages(*m_preview, pages);
   }
 
   arrangePreview();
@@ -1173,17 +1346,7 @@ bool LayoutEditor::checkSelection(std::string_view newSource, std::string_view n
     return false;
   }
 
-  const auto* target = candidate.childAt(m_selected);
-  for (const auto child : m_nestedPath) {
-    if (target == nullptr || child >= target->children().size()) {
-      m_error = tr("The selected widget is unavailable");
-      return false;
-    }
-
-    target = dynamic_cast<const Widget*>(target->children().at(child).get());
-  }
-
-  if (target == nullptr) {
+  if (layoutSelection::selectedWidget(candidate, m_selected, m_nestedPath) == nullptr) {
     m_error = tr("The selected widget is unavailable");
     return false;
   }
@@ -1311,29 +1474,52 @@ void LayoutEditor::removeSelection() {
   }
 
   auto root = Json::parse(source(), nullptr, false);
-  if (auto* children = items(root)) {
-    if (size_t(m_selected) >= children->size()) {
+  const auto path = selectedPath();
+  auto* parent = parentNode(root, path);
+  if (path.empty() || parent == nullptr) {
+    return;
+  }
+
+  if (auto* children = items(*parent)) {
+    const auto index = path.back();
+    if (index >= children->size()) {
       return;
     }
 
+    std::unordered_set<std::string> removed;
+    visitControls(children->at(index), [&](const Json& node) {
+      if (node.contains("id") && !node.at("id").get_ref<const std::string&>().empty()) {
+        removed.insert(node.at("id").get<std::string>());
+      }
+    });
+
+    children->erase(index);
     if (root.contains("connections")) {
-      const std::string id(m_preview->childAt(m_selected)->objectName());
-      auto& connections = root["connections"];
-      if (!id.empty() && connections.is_array()) {
-        std::erase_if(connections.get_ref<Json::array_t&>(), [&](const auto& wire) {
-          return wire.is_array() && wire.size() >= 3 && (wire[0] == id || wire[2] == id);
-        });
+      auto& links = root.at("connections");
+      std::erase_if(links.get_ref<Json::array_t&>(), [&](const Json& wire) {
+        return wire.is_array() && wire.size() >= 3 && (removed.contains(wire.at(0).get<std::string>()) || removed.contains(wire.at(2).get<std::string>()));
+      });
+
+      if (links.empty()) {
+        root.erase("connections");
       }
     }
 
-    children->erase(size_t(m_selected));
-    if (root.contains("connections") && root["connections"].empty()) {
-      root.erase("connections");
-    }
+    visitControls(root, [&](Json& node) {
+      if (node.contains("buddy") && removed.contains(node.at("buddy").get<std::string>())) {
+        node.erase("buddy");
+      }
+
+      removeTabReferences(node, removed);
+    });
+  } else if (parent == &root) {
+    root = wrapChildren(std::move(root), false);
   } else {
-    root = m_sourceHeader.empty() ? Json::array() : Json{{"sourceHeader", m_sourceHeader}, {"children", Json::array()}};
+    return;
   }
 
+  m_history.at(m_position).selected = m_selected;
+  m_history.at(m_position).nestedPath = m_nestedPath;
   m_source->setText(formatLayout(root));
 }
 
@@ -1378,6 +1564,13 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
     }
   };
 
+  const bool nested = type.empty() && !m_nestedPath.empty();
+  auto* parent = nested ? parentNode(root, selectedPath()) : &root;
+  const auto* owner = nested ? layoutSelection::selectedWidget(*m_preview, m_selected, std::span(m_nestedPath).first(m_nestedPath.size() - 1)) : m_preview->rootWidget();
+  if (parent == nullptr || owner == nullptr || (nested && items(*parent) == nullptr)) {
+    return;
+  }
+
   if (!items(root)) {
     if (m_preview->childCount() == 0) {
       root["children"] = Json::array();
@@ -1414,48 +1607,68 @@ void LayoutEditor::place(Rect rect, std::string_view type) {
 
   // Convert a managed layout only when the first manual edit is committed.
   // Freeze sibling geometry so dragging one control leaves the others in place.
-  if (!m_preview->isCanvas() && root.is_object()) {
-    if (root.value("type", "") != "GroupBox") {
-      root.erase("type");
+  const bool managed = nested ? dynamic_cast<const BoxLayout*>(owner->layout()) != nullptr || dynamic_cast<const GridLayout*>(owner->layout()) != nullptr : !m_preview->isCanvas();
+  if (managed && parent->is_object()) {
+    const auto container = parent->value("type", "");
+    if (!parent->contains("baseClass") && container != "GroupBox" && container != "HeaderedGroupBox") {
+      parent->erase("type");
+      parent->erase("columns");
     }
 
-    root.erase("padding");
-    root.erase("spacing");
+    if (!parent->contains("baseClass")) {
+      parent->erase("padding");
+      parent->erase("spacing");
+    }
   }
 
-  auto& children = *items(root);
-  const auto area = m_preview->rootWidget()->contentsRect();
-  if (!m_preview->isCanvas()) {
-    for (int i = 0; i < m_preview->childCount(); ++i) {
-      auto bounds = m_preview->childAt(i)->geometry();
+  auto& children = *items(*parent);
+  const auto area = owner->contentsRect();
+  const auto childAt = [&](std::size_t slot) {
+    return nested ? layoutSelection::layoutChild(*owner, slot) : m_preview->childAt(static_cast<int>(slot));
+  };
+
+  if (managed) {
+    for (std::size_t slot = 0; slot < children.size(); ++slot) {
+      const auto* child = childAt(slot);
+      if (child == nullptr) {
+        return;
+      }
+
+      auto bounds = child->geometry();
       bounds.x -= area.x;
       bounds.y -= area.y;
-      store(children[i], bounds);
-      children[i].erase("stretch");
+      store(children.at(slot), bounds);
+      children.at(slot).erase("stretch");
     }
   }
 
-  const int index = type.empty() ? m_selected : int(children.size());
+  auto index = nested ? m_nestedPath.back() : static_cast<std::size_t>(m_selected);
   if (!type.empty()) {
+    index = children.size();
     children.push_back(newNode(type, baseClass(type)));
   }
 
-  if (size_t(index) >= children.size()) {
+  if (index >= children.size()) {
     return;
   }
 
-  store(children[index], rect, m_preview->childAt(index));
+  store(children.at(index), rect, childAt(index));
+  if (nested) {
+    replaceSelection(formatLayout(root));
+    return;
+  }
+
   m_source->setText(formatLayout(root));
   if (m_valid) {
-    select(index);
+    select(static_cast<int>(index));
   }
 }
 
 bool LayoutEditor::designEvent(const render::InputEvent& event) {
   using enum render::InputEventType;
-  const auto area = m_preview->rootWidget()->contentsRect();
   const Vec2 pointer{event.x, event.y};
-  auto* selected = m_preview->childAt(m_selected);
+  const auto* selected = layoutSelection::selectedWidget(*m_preview, m_selected, m_nestedPath);
+  const auto area = placementArea(*m_preview, selected, !m_nestedPath.empty() && (!m_drag || m_drag->type.empty()));
   if (event.type == KeyEscape || event.type == FocusLost || event.type == MouseLeave) {
     const bool active = m_drag.has_value();
     for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
@@ -1481,11 +1694,23 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     const float step = event.shift ? GRID_STEP : 1;
     const float dx = event.type == KeyLeft ? -step : event.type == KeyRight ? step : 0;
     const float dy = event.type == KeyUp ? -step : event.type == KeyDown ? step : 0;
-    if (dx || dy) {
+    if (dx != 0 || dy != 0) {
       auto bounds = selected->geometry();
-      bounds.x = util::clamp(bounds.x - area.x + dx, 0.f, util::max(0.f, area.width - bounds.width));
-      bounds.y = util::clamp(bounds.y - area.y + dy, 0.f, util::max(0.f, area.height - bounds.height));
-      place(bounds);
+      bounds.x -= area.x;
+      bounds.y -= area.y;
+      const auto origin = bounds.pos();
+      if (dx != 0) {
+        bounds.x = util::clamp(bounds.x + dx, 0.F, util::max(0.F, area.width - bounds.width));
+      }
+
+      if (dy != 0) {
+        bounds.y = util::clamp(bounds.y + dy, 0.F, util::max(0.F, area.height - bounds.height));
+      }
+
+      if (bounds.pos() != origin) {
+        place(bounds);
+      }
+
       return true;
     }
   }
@@ -1494,7 +1719,8 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     m_pointer = pointer;
   }
 
-  const Vec2 local = pointer - area.pos();
+  const auto surface = m_preview->rootWidget()->contentsRect();
+  const Vec2 local = pointer - surface.pos();
   if (event.type == MouseDown && event.button == 1) {
     for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
       if (m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
@@ -1505,7 +1731,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       }
     }
 
-    if (!area.contains(pointer)) {
+    if (!surface.contains(pointer)) {
       return false;
     }
 
@@ -1516,7 +1742,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
 
     unsigned edges = 0;
     if (selected) {
-      for (auto handle : handles(selected->geometry())) {
+      for (const auto handle : handles(selected->geometry())) {
         if (handle.rect.contains(pointer)) {
           edges = handle.edges;
         }
@@ -1527,23 +1753,44 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       const int index = m_preview->indexAt(pointer);
       auto* selectedItem = m_preview->childAt(index);
       std::vector<size_t> path;
-      for (auto* child = m_preview->widgetAt(pointer); child && child != selectedItem; child = child->parentWidget()) {
-        const auto& siblings = child->parentWidget()->children();
+      for (const auto* child = m_preview->widgetAt(pointer); selectedItem != nullptr && child != nullptr && child != selectedItem; child = child->parentWidget()) {
+        const auto siblings = layoutSelection::layoutChildren(*child->parentWidget());
         const auto it = std::ranges::find_if(siblings, [child](const auto& item) {
           return item.get() == child;
         });
 
-        path.push_back(size_t(it - siblings.begin()));
+        if (it != siblings.end()) {
+          path.push_back(static_cast<size_t>(it - siblings.begin()));
+        }
       }
 
       std::ranges::reverse(path);
+      // Composite controls may also contain private implementation widgets.
+      if (index >= 0 && !path.empty()) {
+        auto document = Json::parse(source(), nullptr, false);
+        auto* node = layoutSelection::selectedNode(document, {static_cast<std::size_t>(index)});
+        std::size_t depth = 0;
+        for (const auto slot : path) {
+          auto* children = node != nullptr ? items(*node) : nullptr;
+          if (children == nullptr || slot >= children->size()) {
+            break;
+          }
+
+          node = &children->at(slot);
+          ++depth;
+        }
+
+        path.resize(depth);
+      }
+
       select(index, std::move(path));
     }
 
-    if (auto* target = m_preview->childAt(m_selected)) {
+    if (const auto* target = layoutSelection::selectedWidget(*m_preview, m_selected, m_nestedPath)) {
+      const auto origin = placementArea(*m_preview, target, !m_nestedPath.empty()).pos();
       auto bounds = target->geometry();
-      bounds.x -= area.x;
-      bounds.y -= area.y;
+      bounds.x -= origin.x;
+      bounds.y -= origin.y;
       m_drag = Drag{{}, bounds, bounds, local, edges};
     }
 
@@ -1570,26 +1817,32 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   };
 
   if (!drag.edges) {
-    bounds.x = util::clamp(snap(bounds.x), 0.f, util::max(0.f, area.width - bounds.width));
-    bounds.y = util::clamp(snap(bounds.y), 0.f, util::max(0.f, area.height - bounds.height));
+    // A blocked drag must not snap the perpendicular axis or detach a managed row.
+    if (!drag.type.empty() || delta.x != 0) {
+      bounds.x = util::clamp(snap(bounds.x), 0.F, util::max(0.F, area.width - bounds.width));
+    }
+
+    if (!drag.type.empty() || delta.y != 0) {
+      bounds.y = util::clamp(snap(bounds.y), 0.F, util::max(0.F, area.height - bounds.height));
+    }
   } else {
     const float right = bounds.right();
-    if (drag.edges & Left) {
+    if ((drag.edges & Left) != 0 && delta.x != 0) {
       bounds.x = util::clamp(snap(bounds.x + delta.x), 0.f, util::max(0.f, right - 16));
       bounds.width = right - bounds.x;
     }
 
     const float bottom = bounds.bottom();
-    if (drag.edges & Top) {
+    if ((drag.edges & Top) != 0 && delta.y != 0) {
       bounds.y = util::clamp(snap(bounds.y + delta.y), 0.f, util::max(0.f, bottom - 16));
       bounds.height = bottom - bounds.y;
     }
 
-    if (drag.edges & Right) {
+    if ((drag.edges & Right) != 0 && delta.x != 0) {
       bounds.width = util::clamp(snap(right + delta.x) - bounds.x, 16.f, util::max(16.f, area.width - bounds.x));
     }
 
-    if (drag.edges & Bottom) {
+    if ((drag.edges & Bottom) != 0 && delta.y != 0) {
       bounds.height = util::clamp(snap(bottom + delta.y) - bounds.y, 16.f, util::max(16.f, area.height - bounds.y));
     }
   }
@@ -1597,6 +1850,8 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   drag.target = bounds;
   if (event.type == MouseUp || event.leftButtonHeld == false) {
     const auto type = drag.type;
+    const bool changed = bounds != drag.original;
+    const bool click = type.empty() && drag.edges == 0 && delta == Vec2{} && event.type == MouseUp;
     m_drag.reset();
     for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
       m_buttons.at(slot)->setPressed(false);
@@ -1611,9 +1866,19 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       return true;
     }
 
-    const bool commit = type.empty() ? delta != Vec2{} : area.contains(pointer);
+    const bool commit = type.empty() ? changed : area.contains(pointer);
     if (commit) {
       place(bounds, type);
+    } else if (click) {
+      // Navigate the declared tab bar without running its add, close or move actions.
+      auto* tabs = dynamic_cast<TabWidget*>(m_preview->widgetAt(pointer));
+      if (tabs != nullptr && tabs == selected) {
+        const int index = tabs->tabAt(pointer);
+        if (index >= 0 && index != tabs->currentIndex() && !tabs->tabKey(index).empty()) {
+          tabs->setCurrentIndex(index);
+          arrangePreview();
+        }
+      }
     }
   }
 
@@ -1801,8 +2066,8 @@ void LayoutEditor::toggleConnection(std::string_view signal, std::string_view sl
     }
 
     if (auto* children = items(node)) {
-      for (size_t i = 0; i < children->size() && i < widget.children().size(); ++i) {
-        if (auto* child = dynamic_cast<Widget*>(widget.children()[i].get())) {
+      for (size_t i = 0; i < children->size(); ++i) {
+        if (auto* child = layoutSelection::layoutChild(widget, i)) {
           self(self, (*children)[i], *child);
         }
       }
@@ -2024,8 +2289,8 @@ void LayoutEditor::paintLinks(render::Renderer& renderer, const Theme& theme) {
 
 void LayoutEditor::paintSelection(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
-  const auto area = m_preview->rootWidget()->contentsRect();
-  auto* selected = m_preview->childAt(m_selected);
+  const auto* selected = layoutSelection::selectedWidget(*m_preview, m_selected, m_nestedPath);
+  const auto area = placementArea(*m_preview, selected, !m_nestedPath.empty() && (!m_drag || m_drag->type.empty()));
   if (!selected && !m_drag) {
     return;
   }

@@ -5,6 +5,9 @@
 #include "glacier/util/Utilities.hpp"
 
 #include <cmath>
+#include <cstddef>
+#include <string_view>
+#include <utility>
 
 namespace glacier {
 
@@ -33,9 +36,33 @@ int TabWidget::addTab(std::string title) {
   return append(nullptr, std::move(title));
 }
 
-int TabWidget::append(Widget* page, std::string title) {
+int TabWidget::addNamedTab(std::string key, std::string title) {
+  if (key.empty() || indexOfKey(key) >= 0) {
+    return -1;
+  }
+
+  return append(nullptr, std::move(title), std::move(key));
+}
+
+std::string_view TabWidget::tabKey(int index) const noexcept {
+  return valid(index) ? std::string_view(m_tabs.at(static_cast<std::size_t>(index)).key) : std::string_view{};
+}
+
+int TabWidget::indexOfKey(std::string_view key) const noexcept {
+  if (!key.empty()) {
+    for (int index = 0; index < count(); ++index) {
+      if (tabKey(index) == key) {
+        return index;
+      }
+    }
+  }
+
+  return -1;
+}
+
+int TabWidget::append(Widget* page, std::string title, std::string key) {
   const int index = count();
-  m_tabs.push_back({page, std::move(title)});
+  m_tabs.push_back({.page = page, .title = std::move(title), .key = std::move(key)});
   if (index == 0) {
     m_currentIndex = 0;
   }

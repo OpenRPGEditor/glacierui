@@ -5,10 +5,13 @@
 
 #include "LayoutTextPriv.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <format>
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
+#include <string>
 #include <string_view>
 
 namespace glacier {
@@ -61,7 +64,49 @@ inline bool validProperties(const LayoutNode& node) {
   return validFields(node) && validText(node);
 }
 
+inline bool validTabProperties(const Json& properties) {
+  if (!properties.is_object() || (properties.contains("pages") && properties.contains("tabs"))) {
+    return false;
+  }
+
+  const auto names = properties.find(properties.contains("pages") ? "pages" : "tabs");
+  for (const auto& [name, value] : properties.items()) {
+    if (name == "tabs" || name == "pages") {
+      if (!value.is_object() || value.empty() || value.size() > MAX_WIDGETS) {
+        return false;
+      }
+
+      for (const auto& [key, label] : value.items()) {
+        if (key.empty() || !label.is_string()) {
+          return false;
+        }
+      }
+    } else if (name == "visibleOn") {
+      if (!value.is_object() || names == properties.end() || value.size() > MAX_WIDGETS) {
+        return false;
+      }
+
+      for (const auto& [target, keys] : value.items()) {
+        if (target.empty() || !keys.is_array() || keys.empty() || keys.size() > MAX_WIDGETS || !std::ranges::all_of(keys, [&](const Json& key) {
+              return key.is_string() && names->contains(key.get_ref<const std::string&>());
+            })) {
+          return false;
+        }
+      }
+    } else if (!value.is_boolean() || (name != "scrollButtons" && name != "movable" && name != "closable" && name != "addButton")) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 inline bool readProperty(LayoutNode& node, std::string_view key, const Json& value) {
+  if (key == "properties" && validTabProperties(value)) {
+    node.properties = value.dump();
+    return true;
+  }
+
   if (value.is_string()) {
     const auto& text = value.get_ref<const std::string&>();
     if (key == "type") {
@@ -215,6 +260,11 @@ inline bool readNode(const Json& source, LayoutNode& node, std::string_view path
   // JSON property order is arbitrary. Validate the flag and path together.
   if (!validText(node)) {
     error = layout_detail::layoutMessage(translate, "{}.textFromFile requires a resource or relative text path", path);
+    return false;
+  }
+
+  if (!node.properties.empty() && node.type != "TabWidget") {
+    error = layout_detail::layoutMessage(translate, "{}.properties requires a TabWidget", path);
     return false;
   }
 
