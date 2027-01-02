@@ -13,5 +13,6 @@ namespace glacier {
 } // namespace glacier
 
 namespace guic {
+[[nodiscard]] std::string defaultSymbol(std::string_view stem);
 [[nodiscard]] bool validSymbol(std::string_view name);
 } // namespace guic

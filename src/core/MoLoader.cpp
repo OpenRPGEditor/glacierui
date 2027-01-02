@@ -15,9 +15,9 @@ namespace glacier::moloader {
 namespace {
 // GNU manual, "The Format of GNU MO Files". Only the common descriptor
 // tables are interpreted. Extra header fields can precede those tables.
-constexpr size_t HEADER_SIZE = 28;
-constexpr std::uint32_t MAGIC = 0x950412de;
-constexpr std::size_t MAX_FILE_SIZE = 64UZ * 1024 * 1024;
+constexpr size_t gkHeaderSize = 28;
+constexpr std::uint32_t gkMagic = 0x950412de;
+constexpr std::size_t gkMaxFileSize = 64UZ * 1024 * 1024;
 
 class CatalogReader {
 public:
@@ -25,14 +25,14 @@ public:
   : m_data(data) {}
 
   bool decode(TranslationCatalog& result) {
-    if (m_data.size() < HEADER_SIZE) {
+    if (m_data.size() < gkHeaderSize) {
       return false;
     }
 
-    m_swap = read32(0) == std::byteswap(MAGIC);
+    m_swap = read32(0) == std::byteswap(gkMagic);
     // The major occupies the high half (https://formats.kaitai.io/gettext_mo/).
     // An unknown minor still allows reading the common tables.
-    if (read32(0) != MAGIC || (read32(4) >> 16U) > 1U) {
+    if (read32(0) != gkMagic || (read32(4) >> 16U) > 1U) {
       return false;
     }
 
@@ -44,7 +44,7 @@ public:
     }
 
     // Bound repeated scans and copies even if many descriptors alias one string.
-    size_t remaining = MAX_FILE_SIZE;
+    size_t remaining = gkMaxFileSize;
     for (size_t i = 0; i < entries; ++i) {
       const auto key = firstForm(keys + 8 * i, remaining);
       const auto value = firstForm(values + 8 * i, remaining);
@@ -68,7 +68,7 @@ private:
   }
 
   bool tableFits(size_t start, size_t count, size_t stride) const {
-    return count == 0 || (start >= HEADER_SIZE && start <= m_data.size() && count <= (m_data.size() - start) / stride);
+    return count == 0 || (start >= gkHeaderSize && start <= m_data.size() && count <= (m_data.size() - start) / stride);
   }
 
   // Glacier's singular lookup preserves a context prefix and uses the first
@@ -76,7 +76,7 @@ private:
   std::optional<std::string_view> firstForm(size_t descriptor, size_t& remaining) const {
     const size_t length = read32(descriptor);
     const size_t start = read32(descriptor + 4);
-    if (start < HEADER_SIZE || start >= m_data.size() || length >= m_data.size() - start || length > remaining) {
+    if (start < gkHeaderSize || start >= m_data.size() || length >= m_data.size() - start || length > remaining) {
       return std::nullopt;
     }
 
@@ -97,7 +97,7 @@ private:
 bool merge(const std::filesystem::path& file, TranslationCatalog& destination) {
   std::ifstream stream(file, std::ios::ate | std::ios::binary);
   const std::streamoff size = stream.tellg();
-  if (std::cmp_less(size, HEADER_SIZE) || std::cmp_greater(size, MAX_FILE_SIZE)) {
+  if (std::cmp_less(size, gkHeaderSize) || std::cmp_greater(size, gkMaxFileSize)) {
     return false;
   }
 
@@ -111,7 +111,7 @@ bool merge(const std::filesystem::path& file, TranslationCatalog& destination) {
 }
 
 bool mergeBytes(std::string_view buffer, TranslationCatalog& destination) {
-  if (buffer.size() > MAX_FILE_SIZE) {
+  if (buffer.size() > gkMaxFileSize) {
     return false;
   }
 

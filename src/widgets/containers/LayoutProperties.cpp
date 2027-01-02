@@ -20,8 +20,8 @@ namespace glacier {
 namespace {
 using Json = nlohmann::ordered_json;
 using Path = std::vector<size_t>;
-constexpr float ROW_HEIGHT = 25;
-constexpr float RESET_WIDTH = 23;
+constexpr float gkRowHeight = 25;
+constexpr float gkResetWidth = 23;
 
 enum class Kind {
   Information,
@@ -36,18 +36,18 @@ enum class Kind {
 };
 
 std::span<const std::string_view> choices(Kind kind) {
-  static constexpr std::string_view horizontal[]{trKey("left"), trKey("center"), trKey("right")};
-  static constexpr std::string_view vertical[]{trKey("top"), trKey("center"), trKey("bottom")};
-  static constexpr std::string_view states[]{trKey("unchecked"), trKey("partial"), trKey("checked")};
+  static constexpr std::string_view skHorizontal[]{trKey("left"), trKey("center"), trKey("right")};
+  static constexpr std::string_view skVertical[]{trKey("top"), trKey("center"), trKey("bottom")};
+  static constexpr std::string_view skStates[]{trKey("unchecked"), trKey("partial"), trKey("checked")};
   switch (kind) {
   case Kind::Horizontal:
-    return horizontal;
+    return skHorizontal;
   case Kind::Vertical:
-    return vertical;
+    return skVertical;
   case Kind::CheckState:
-    return states;
+    return skStates;
   case Kind::DialStyle:
-    return DIAL_STYLE_NAMES;
+    return gkDialStyleNames;
   default:
     return {};
   }
@@ -326,10 +326,10 @@ struct LayoutProperties::Model {
 
   void arrange(Rect bounds) {
     area = bounds;
-    area.y += ROW_HEIGHT;
-    area.height = util::max(0.F, area.height - (2 * ROW_HEIGHT));
+    area.y += gkRowHeight;
+    area.height = util::max(0.F, area.height - (2 * gkRowHeight));
     scroll.setPageStep(area.height);
-    scroll.setRange(0, (static_cast<float>(rows.size()) * ROW_HEIGHT) - area.height);
+    scroll.setRange(0, (static_cast<float>(rows.size()) * gkRowHeight) - area.height);
     scroll.setGeometry({area.right() - 14, area.y, 14, area.height});
     if (scroll.isVisible()) {
       area.width = util::max(0.f, area.width - 14);
@@ -337,7 +337,7 @@ struct LayoutProperties::Model {
   }
 
   Rect row(int index) const {
-    return {.x = area.x, .y = area.y + (ROW_HEIGHT * static_cast<float>(index)) - scroll.value(), .width = area.width, .height = ROW_HEIGHT};
+    return {.x = area.x, .y = area.y + (gkRowHeight * static_cast<float>(index)) - scroll.value(), .width = area.width, .height = gkRowHeight};
   }
 
   void sync(Rect bounds, bool force = false) {
@@ -573,7 +573,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
   }
 
   if (event.type == MouseWheel && bounds.contains(m.pointer)) {
-    m.scroll.setValue(m.scroll.value() - (event.y * ROW_HEIGHT * 2));
+    m.scroll.setValue(m.scroll.value() - (event.y * gkRowHeight * 2));
     return true;
   }
 
@@ -593,7 +593,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       return true;
     }
 
-    const int index = static_cast<int>((point.y - m.area.y + m.scroll.value()) / ROW_HEIGHT);
+    const int index = static_cast<int>((point.y - m.area.y + m.scroll.value()) / gkRowHeight);
     if (m.editing >= 0 && m.editing != index && !commit(m.editing)) {
       return true;
     }
@@ -615,7 +615,7 @@ bool LayoutProperties::handleEvent(const render::InputEvent& event) {
       }
 
       m.sync(bounds, true);
-    } else if (point.x >= m.area.right() - RESET_WIDTH && (property.specified || property.combo)) {
+    } else if (point.x >= m.area.right() - gkResetWidth && (property.specified || property.combo)) {
       if (property.specified) {
         commit(index, true);
       }
@@ -709,8 +709,8 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
 
   const auto area = m.area;
   const float split = area.x + area.width * .46f;
-  renderer.drawRectFilled({.x = bounds.x, .y = bounds.y, .width = bounds.width, .height = ROW_HEIGHT}, p.surface);
-  renderer.pushClipRect({.x = bounds.x, .y = bounds.y, .width = split - bounds.x, .height = ROW_HEIGHT});
+  renderer.drawRectFilled({.x = bounds.x, .y = bounds.y, .width = bounds.width, .height = gkRowHeight}, p.surface);
+  renderer.pushClipRect({.x = bounds.x, .y = bounds.y, .width = split - bounds.x, .height = gkRowHeight});
   renderer.drawText({bounds.x + 8, bounds.y + 3}, m.type, p.textPrimary);
   renderer.popClipRect();
   renderer.drawText({split + 6, bounds.y + 3}, tr("Value"), p.textSecondary);
@@ -740,11 +740,11 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     }
 
     renderer.drawLine({split, rect.y}, {split, rect.bottom()}, p.border, 1);
-    renderer.pushClipRect({.x = rect.x, .y = rect.y, .width = split - rect.x, .height = ROW_HEIGHT});
+    renderer.pushClipRect({.x = rect.x, .y = rect.y, .width = split - rect.x, .height = gkRowHeight});
     const auto name = property.kind == Kind::Horizontal ? tr("Horizontal") : property.kind == Kind::Vertical ? tr("Vertical") : tr(property.key);
     renderer.drawText({rect.x + 9, rect.y + 3}, name, property.specified ? p.textPrimary : p.textSecondary);
     renderer.popClipRect();
-    const Rect field{.x = split, .y = rect.y, .width = util::max(0.F, rect.right() - split - RESET_WIDTH), .height = ROW_HEIGHT};
+    const Rect field{.x = split, .y = rect.y, .width = util::max(0.F, rect.right() - split - gkResetWidth), .height = gkRowHeight};
     const bool editing = i == m.editing;
     if (editing) {
       renderer.drawRect(field, m.selected ? p.surfaceActive : p.base, m.error ? p.danger : p.accent, 2);
@@ -791,7 +791,7 @@ void LayoutProperties::render(render::Renderer& renderer, const Theme& theme) {
     renderer.popClipRect();
     if (property.specified || property.combo) {
       const bool active = property.specified && hover && m.pointer.x >= field.right();
-      const Rect reset{.x = field.right() + 1, .y = rect.y + 2, .width = RESET_WIDTH - 2, .height = ROW_HEIGHT - 4};
+      const Rect reset{.x = field.right() + 1, .y = rect.y + 2, .width = gkResetWidth - 2, .height = gkRowHeight - 4};
       if (active) {
         renderer.drawRectFilled(reset, p.surfaceActive, 4);
       }

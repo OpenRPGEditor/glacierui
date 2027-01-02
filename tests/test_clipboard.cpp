@@ -11,11 +11,11 @@ using glacier::ClipboardManager;
 using Json = nlohmann::ordered_json;
 
 namespace {
-constexpr auto PRIMARY = "application/test-Primary";
-constexpr auto SECONDARY = "application/test-Secondary";
+constexpr auto gkPrimary = "application/test-Primary";
+constexpr auto gkSecondary = "application/test-Secondary";
 
 const void* SDLCALL provide(void*, const char* type, size_t* size) {
-  const char* data = std::strcmp(type, PRIMARY) == 0 ? "{broken" : "[42]";
+  const char* data = std::strcmp(type, gkPrimary) == 0 ? "{broken" : "[42]";
   *size = std::strlen(data);
   return data;
 }
@@ -26,28 +26,28 @@ int main() {
   // Never replace a developer's desktop clipboard when running this test.
   assert(std::string_view(SDL_GetCurrentVideoDriver()) == "offscreen");
   auto& clipboard = ClipboardManager::instance();
-  const ClipboardManager::Types types{PRIMARY, SECONDARY};
+  const ClipboardManager::Types types{gkPrimary, gkSecondary};
   const Json payload = Json::array({{{"code", 5}, {"message", "ආයුබෝවන්"}}});
   assert(clipboard.setJson(types, payload));
-  assert(clipboard.has({PRIMARY}));
-  assert(clipboard.has({SECONDARY}));
+  assert(clipboard.has({gkPrimary}));
+  assert(clipboard.has({gkSecondary}));
   assert(!clipboard.has({"application/test-Other"}));
-  assert(clipboard.getJson({SECONDARY}) == payload);
+  assert(clipboard.getJson({gkSecondary}) == payload);
   size_t count = 0;
   auto** formats = SDL_GetClipboardMimeTypes(&count);
   assert(formats && count >= 2 && types[0] == formats[0] && types[1] == formats[1]);
   SDL_free(formats);
 
   std::string padded("[1]\0\0", 5);
-  assert(clipboard.set({PRIMARY}, padded));
+  assert(clipboard.set({gkPrimary}, padded));
   assert(clipboard.get(types) == padded);
-  assert(!clipboard.has({SECONDARY}));
+  assert(!clipboard.has({gkSecondary}));
   assert(clipboard.getJson(types) == Json::array({1}));
   assert(clipboard.set(types, std::string("[]\0junk", 7)));
   assert(!clipboard.getJson(types));
   assert(clipboard.set(types, "{bad"));
   assert(!clipboard.getJson(types));
-  std::array names{PRIMARY, SECONDARY};
+  std::array names{gkPrimary, gkSecondary};
   assert(SDL_SetClipboardData(provide, nullptr, nullptr, names.data(), names.size()));
   assert(clipboard.getJson(types) == Json::array({42}));
   assert(clipboard.setText("Clipboard • සිංහල"));

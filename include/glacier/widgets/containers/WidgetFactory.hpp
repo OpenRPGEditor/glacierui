@@ -513,9 +513,9 @@ private:
   template <class T>
   [[nodiscard]] static consteval std::optional<WidgetType> nativeType() {
     if constexpr (requires {
-                    { &T::DESIGNER_TYPE } -> std::convertible_to<const WidgetType*>;
+                    { &T::skDesignerType } -> std::convertible_to<const WidgetType*>;
                   }) {
-      return T::DESIGNER_TYPE;
+      return T::skDesignerType;
     } else if constexpr (requires {
                            { &T::designerType } -> std::convertible_to<const WidgetType*>;
                          }) {
@@ -529,7 +529,7 @@ private:
   template <class T>
   bool registerClass() {
     constexpr auto type = nativeType<T>();
-    static_assert(type.has_value(), "Native widgets must declare a static constexpr WidgetType DESIGNER_TYPE");
+    static_assert(type.has_value(), "Native widgets must declare a static constexpr WidgetType skDesignerType");
     return registerType<T>(std::string(type->name), std::string(type->category), std::string(type->baseClass));
   }
 

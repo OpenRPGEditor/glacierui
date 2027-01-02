@@ -187,7 +187,7 @@ FontManager::FontManager()
     }
   }
 
-  if (!findFont(FLAGSHIP_FAMILY)) {
+  if (!findFont(skFlagshipFamily)) {
     for (const auto& font : m_impl->installed) {
       if (font.regularStyle && !font.italic && registerFont(font)) {
         setDefaultFont(font);

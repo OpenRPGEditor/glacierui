@@ -17,18 +17,18 @@ namespace glacier {
 
 namespace {
 
-constexpr float TAB_PADDING_X = 28.0F;
-constexpr float TAB_SPACING = 3.0F;
-constexpr float ARROW_WIDTH = 24.F;
-constexpr float ADD_WIDTH = 30.F;
-constexpr float CLOSE_SIZE = 20.F;
+constexpr float gkTabPaddingX = 28.0F;
+constexpr float gkTabSpacing = 3.0F;
+constexpr float gkArrowWidth = 24.F;
+constexpr float gkAddWidth = 30.F;
+constexpr float gkCloseSize = 20.F;
 constexpr int gkMouseBack = 4;
 constexpr int gkMouseForward = 5;
 constexpr float gkButtonInset = 4.F;
 constexpr float gkButtonPadding = 12.F;
 constexpr float gkMinimumButtonWidth = 24.F;
 constexpr float gkMaxBarButtonShare = .25F;
-constexpr float ACCENT_BAR_HEIGHT = 2.0F;
+constexpr float gkAccentBarHeight = 2.0F;
 
 } // namespace
 
@@ -238,7 +238,7 @@ Rect TabWidget::tabButtonRect(int index, Side side) const noexcept {
   const auto bounds = tabRect(index);
   const bool leading = side == Side::Leading;
   const float width = leading ? buttons.leading.width : buttons.trailing.width;
-  const float end = bounds.right() - gkButtonInset - (isTabClosable(index) ? CLOSE_SIZE + gkButtonInset : 0.F);
+  const float end = bounds.right() - gkButtonInset - (isTabClosable(index) ? gkCloseSize + gkButtonInset : 0.F);
   const float left = leading ? bounds.x + gkButtonInset : end - width;
   return glacier::visualRect({.x = left, .y = bounds.y + gkButtonInset, .width = width, .height = bounds.height - (2 * gkButtonInset)}, bounds, isRightToLeft());
 }
@@ -251,14 +251,14 @@ Rect TabWidget::barButtonRect(Side side) const noexcept {
     return {};
   }
 
-  return visualRect({.x = leading ? bounds.x : bounds.right() - width, .y = bounds.y, .width = width, .height = TAB_BAR_HEIGHT});
+  return visualRect({.x = leading ? bounds.x : bounds.right() - width, .y = bounds.y, .width = width, .height = skTabBarHeight});
 }
 
 Rect TabWidget::innerBar() const noexcept {
   const auto bounds = geometry();
   const float leading = barButtonRect(Side::Leading).width;
   const float trailing = barButtonRect(Side::Trailing).width;
-  return {.x = bounds.x + leading, .y = bounds.y, .width = bounds.width - leading - trailing, .height = TAB_BAR_HEIGHT};
+  return {.x = bounds.x + leading, .y = bounds.y, .width = bounds.width - leading - trailing, .height = skTabBarHeight};
 }
 
 void TabWidget::setTabsClosable(bool closable) {
@@ -300,11 +300,11 @@ void TabWidget::updateTabs() {
     const bool close = isTabClosable(i);
     m_overflow |= close || tab.buttons.width() > 0;
     if (i) {
-      m_totalWidth += TAB_SPACING;
+      m_totalWidth += gkTabSpacing;
     }
 
     tab.offset = m_totalWidth;
-    tab.width = util::max(72.F, measureDefaultText(tab.title).width + TAB_PADDING_X + (close ? CLOSE_SIZE : 0.F)) + tab.buttons.width();
+    tab.width = util::max(72.F, measureDefaultText(tab.title).width + gkTabPaddingX + (close ? gkCloseSize : 0.F)) + tab.buttons.width();
     m_totalWidth += tab.width;
   }
 
@@ -318,8 +318,8 @@ Rect TabWidget::addButtonRect() const noexcept {
   }
 
   const auto inner = innerBar();
-  const float width = util::min(ADD_WIDTH, inner.width * .4F);
-  return visualRect({.x = inner.right() - width, .y = inner.y, .width = width, .height = TAB_BAR_HEIGHT});
+  const float width = util::min(gkAddWidth, inner.width * .4F);
+  return visualRect({.x = inner.right() - width, .y = inner.y, .width = width, .height = skTabBarHeight});
 }
 
 Rect TabWidget::scrollButtonRect(bool right) const noexcept {
@@ -329,15 +329,15 @@ Rect TabWidget::scrollButtonRect(bool right) const noexcept {
 
   const auto inner = innerBar();
   const float available = inner.width - addButtonRect().width;
-  const float width = util::min(ARROW_WIDTH, available * .25F);
+  const float width = util::min(gkArrowWidth, available * .25F);
   const bool forward = right != isRightToLeft();
-  return visualRect({.x = inner.x + available - (forward ? width : 2 * width), .y = inner.y, .width = width, .height = TAB_BAR_HEIGHT});
+  return visualRect({.x = inner.x + available - (forward ? width : 2 * width), .y = inner.y, .width = width, .height = skTabBarHeight});
 }
 
 Rect TabWidget::strip() const noexcept {
   const auto inner = innerBar();
   const float controls = addButtonRect().width + 2 * scrollButtonRect(false).width;
-  return visualRect({.x = inner.x, .y = inner.y, .width = util::max(0.F, inner.width - controls), .height = TAB_BAR_HEIGHT});
+  return visualRect({.x = inner.x, .y = inner.y, .width = util::max(0.F, inner.width - controls), .height = skTabBarHeight});
 }
 
 void TabWidget::revealCurrent() {
@@ -360,7 +360,7 @@ Rect TabWidget::tabRect(int index) const noexcept {
   const auto inner = innerBar();
   const float scale = m_overflow ? 1.f : util::min(1.f, util::max(1.f, strip().width) / m_totalWidth);
   const auto& tab = m_tabs[index];
-  return visualRect({.x = inner.x + (tab.offset * scale) - m_scroll, .y = inner.y, .width = tab.width * scale, .height = TAB_BAR_HEIGHT});
+  return visualRect({.x = inner.x + (tab.offset * scale) - m_scroll, .y = inner.y, .width = tab.width * scale, .height = skTabBarHeight});
 }
 
 Rect TabWidget::tabCloseRect(int index) const noexcept {
@@ -369,7 +369,7 @@ Rect TabWidget::tabCloseRect(int index) const noexcept {
   }
 
   const auto r = tabRect(index);
-  return glacier::visualRect({.x = r.right() - CLOSE_SIZE - 5, .y = r.y + ((r.height - CLOSE_SIZE) * .5F), .width = CLOSE_SIZE, .height = CLOSE_SIZE}, r, isRightToLeft());
+  return glacier::visualRect({.x = r.right() - gkCloseSize - 5, .y = r.y + ((r.height - gkCloseSize) * .5F), .width = gkCloseSize, .height = gkCloseSize}, r, isRightToLeft());
 }
 
 int TabWidget::tabAt(const Vec2& pos) const noexcept {
@@ -403,7 +403,7 @@ bool TabWidget::handleEvent(const render::InputEvent& event) {
   const auto g = geometry();
   const auto bounds = strip();
   const bool overflow = m_overflow && m_totalWidth > bounds.width;
-  const Rect bar{g.x, g.y, g.width, TAB_BAR_HEIGHT};
+  const Rect bar{g.x, g.y, g.width, skTabBarHeight};
   const auto scroll = [&](float amount) {
     m_scroll = util::clamp(m_scroll + amount, 0.f, m_totalWidth - bounds.width);
   };
@@ -583,8 +583,8 @@ Size TabWidget::sizeHint() const {
     }
   }
 
-  const float buttons = m_barButtons.width() + (m_addButton ? ADD_WIDTH : 0.F) + (m_scrollButtons ? 2 * ARROW_WIDTH : 0.F);
-  return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + TAB_BAR_HEIGHT + 2 * StyleMetrics{}.framePaddingY}
+  const float buttons = m_barButtons.width() + (m_addButton ? gkAddWidth : 0.F) + (m_scrollButtons ? 2 * gkArrowWidth : 0.F);
+  return Size{util::max(maxPage.width + 2 * StyleMetrics{}.framePaddingY, m_totalWidth + buttons), maxPage.height + skTabBarHeight + 2 * StyleMetrics{}.framePaddingY}
       .expandedTo(minimumSize())
       .boundedTo(maximumSize());
 }
@@ -595,7 +595,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
   }
 
   const Rect& g = geometry();
-  const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, TAB_BAR_HEIGHT, 0.0f);
+  const auto [tabBarRect, paneRect] = util::rectSplitVertical(g, skTabBarHeight, 0.0f);
   const float paneY = tabBarRect.bottom();
 
   // Keep the pane's leading edge straight when it continues the selected tab.
@@ -741,7 +741,7 @@ void TabWidget::render(render::Renderer& renderer, const Theme& theme) {
     // Keep the animation in layout coordinates across direction changes.
     const auto indicator = m_indicator.sample({.x = visualRect(r).x - g.x, .y = r.width}, renderer.frameTime(), duration, util::lerpVec2);
     renderer.pushClipRect(bar);
-    renderer.drawRectFilled(visualRect({.x = g.x + indicator.x + radius, .y = r.y + 1.F, .width = util::max(0.F, indicator.y - (2 * radius)), .height = ACCENT_BAR_HEIGHT}), theme.palette.accent, 1.F);
+    renderer.drawRectFilled(visualRect({.x = g.x + indicator.x + radius, .y = r.y + 1.F, .width = util::max(0.F, indicator.y - (2 * radius)), .height = gkAccentBarHeight}), theme.palette.accent, 1.F);
     renderer.popClipRect();
 
     Widget* active = m_tabs[static_cast<std::size_t>(m_currentIndex)].page;

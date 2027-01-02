@@ -57,10 +57,10 @@ namespace fs = std::filesystem;
 
 namespace {
 using Json = nlohmann::ordered_json;
-constexpr std::size_t MAX_HISTORY = 64;
-constexpr std::size_t MAX_FILE_SIZE = 1024UZ * 1024;
-constexpr float GAP = 8;
-constexpr float GRID_STEP = 8;
+constexpr std::size_t gkMaxHistory = 64;
+constexpr std::size_t gkMaxFileSize = 1024UZ * 1024;
+constexpr float gkGap = 8;
+constexpr float gkGridStep = 8;
 
 std::string paletteText(std::string_view name) {
   constexpr std::array builtins{trKey("Display"), trKey("Buttons"), trKey("Input"), trKey("Layout"), trKey("Custom"), trKey("Label"), trKey("Slider"), trKey("Dial"), trKey("Spring"), trKey("Spacer")};
@@ -99,7 +99,7 @@ std::string paletteText(std::string_view name) {
   return std::string(name);
 }
 
-constexpr std::array<std::string_view, 4> INSERT_TOOLS{"Label", "LineEdit", "CheckBox", "PushButton"};
+constexpr std::array<std::string_view, 4> gkInsertTools{"Label", "LineEdit", "CheckBox", "PushButton"};
 
 enum Edge : unsigned {
   Left = 1,
@@ -426,9 +426,9 @@ LayoutEditor::LayoutEditor(Widget* parent)
   };
 
   constexpr std::array labels{trKey("Label"), trKey("Text field"), trKey("Check box"), trKey("Button")};
-  for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+  for (std::size_t slot = 0; slot < gkInsertTools.size(); ++slot) {
     button(labels.at(slot), [this, slot] {
-      insert(INSERT_TOOLS.at(slot));
+      insert(gkInsertTools.at(slot));
     });
   }
 
@@ -552,7 +552,7 @@ void LayoutEditor::setToolBarVisible(bool visible) {
 
 void LayoutEditor::setGeometry(const Rect& rect) {
   Widget::setGeometry(rect);
-  const auto area = rect.inset(Margins::uniform(GAP));
+  const auto area = rect.inset(Margins::uniform(gkGap));
   for (auto* button : {m_connect, m_buddies, m_tabOrder}) {
     button->setVisible(m_internalTools && designMode());
   }
@@ -562,7 +562,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
   }
 
   const bool showPalette = paletteRequested() && (m_externalPalette || area.width >= 460);
-  for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+  for (std::size_t slot = 0; slot < gkInsertTools.size(); ++slot) {
     m_buttons.at(slot)->setVisible(m_internalTools && !showPalette && (m_mode == Mode::Design || m_mode == Mode::Preview));
   }
 
@@ -580,7 +580,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     }
 
     control->setGeometry({x, y, width, 28});
-    x += width + GAP;
+    x += width + gkGap;
   }
 
   const float top = m_internalTools ? y + 64 : y + ((isJsonVisible() || !m_valid) ? 28 : 0);
@@ -590,7 +590,7 @@ void LayoutEditor::setGeometry(const Rect& rect) {
     arrangePalette({area.right() - paletteWidth, top, paletteWidth, height});
   }
 
-  const float offset = paletteWidth > 0 ? paletteWidth + GAP : 0;
+  const float offset = paletteWidth > 0 ? paletteWidth + gkGap : 0;
   m_splitter->setGeometry({area.x, top, area.width - offset, height});
   arrangePreview();
 }
@@ -978,7 +978,7 @@ void LayoutEditor::arrangePreview() {
   const auto handle = m_splitter->handleRect();
   const auto area = m_splitter->geometry();
   const float logHeight = util::min(designMode() ? 68.f : 146.f, area.height * .4f);
-  Rect viewport{.x = handle.right() + GAP, .y = area.y, .width = util::max(0.F, area.right() - handle.right() - GAP), .height = area.height - logHeight};
+  Rect viewport{.x = handle.right() + gkGap, .y = area.y, .width = util::max(0.F, area.right() - handle.right() - gkGap), .height = area.height - logHeight};
   const auto content = !designMode() && m_preview->isVisible() ? m_preview->sizeHint() : Size{};
   constexpr float thickness = 16;
   // A scrollbar on one axis can cause overflow on the other.
@@ -1004,7 +1004,7 @@ void LayoutEditor::arrangePreview() {
   }
 
   positionPreview();
-  m_source->setGeometry({.x = area.x, .y = area.y, .width = util::max(0.F, handle.x - area.x - GAP), .height = area.height});
+  m_source->setGeometry({.x = area.x, .y = area.y, .width = util::max(0.F, handle.x - area.x - gkGap), .height = area.height});
 }
 
 void LayoutEditor::positionPreview() {
@@ -1151,7 +1151,7 @@ bool LayoutEditor::setSourceHeader(std::string_view relativePath) {
   }
 
   auto updated = formatLayout(root);
-  if (updated.size() > MAX_FILE_SIZE) {
+  if (updated.size() > gkMaxFileSize) {
     return false;
   }
 
@@ -1181,7 +1181,7 @@ void LayoutEditor::refresh(std::string_view source) {
       m_editingSelection = false;
     }
 
-    if (m_history.size() > MAX_HISTORY) {
+    if (m_history.size() > gkMaxHistory) {
       m_history.pop_front();
     }
 
@@ -1451,7 +1451,7 @@ bool LayoutEditor::promoteText(const fs::path& path, bool overwrite) {
   node->at("text") = name;
   node->update(Json{{"textFromFile", true}});
   auto linked = formatLayout(document);
-  if (linked.size() > MAX_FILE_SIZE) {
+  if (linked.size() > gkMaxFileSize) {
     m_error = tr("Layout exceeds 1 MiB");
     return false;
   }
@@ -1700,7 +1700,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   const auto area = placementArea(*m_preview, selected, !m_nestedPath.empty() && (!m_drag || m_drag->type.empty()));
   if (event.type == KeyEscape || event.type == FocusLost || event.type == MouseLeave) {
     const bool active = m_drag.has_value();
-    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+    for (std::size_t slot = 0; slot < gkInsertTools.size(); ++slot) {
       m_buttons.at(slot)->setPressed(false);
     }
 
@@ -1720,7 +1720,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
       return true;
     }
 
-    const float step = event.shift ? GRID_STEP : 1;
+    const float step = event.shift ? gkGridStep : 1;
     const float dx = event.type == KeyLeft ? -step : event.type == KeyRight ? step : 0;
     const float dy = event.type == KeyUp ? -step : event.type == KeyDown ? step : 0;
     if (dx != 0 || dy != 0) {
@@ -1751,11 +1751,11 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   const auto surface = m_preview->rootWidget()->contentsRect();
   const Vec2 local = pointer - surface.pos();
   if (event.type == MouseDown && event.button == 1) {
-    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+    for (std::size_t slot = 0; slot < gkInsertTools.size(); ++slot) {
       if (m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
         m_buttons.at(slot)->setPressed(true);
         m_source->setFocused(false);
-        m_drag = Drag{.type = INSERT_TOOLS.at(slot), .original = {}, .target = {}, .anchor = local};
+        m_drag = Drag{.type = gkInsertTools.at(slot), .original = {}, .target = {}, .anchor = local};
         return true;
       }
     }
@@ -1842,7 +1842,7 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
   }
 
   const auto snap = [&](float value) {
-    return snapToGrid() ? std::round(value / GRID_STEP) * GRID_STEP : std::round(value);
+    return snapToGrid() ? std::round(value / gkGridStep) * gkGridStep : std::round(value);
   };
 
   if (!drag.edges) {
@@ -1882,9 +1882,9 @@ bool LayoutEditor::designEvent(const render::InputEvent& event) {
     const bool changed = bounds != drag.original;
     const bool click = type.empty() && drag.edges == 0 && delta == Vec2{} && event.type == MouseUp;
     m_drag.reset();
-    for (std::size_t slot = 0; slot < INSERT_TOOLS.size(); ++slot) {
+    for (std::size_t slot = 0; slot < gkInsertTools.size(); ++slot) {
       m_buttons.at(slot)->setPressed(false);
-      if (type == INSERT_TOOLS.at(slot) && m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
+      if (type == gkInsertTools.at(slot) && m_buttons.at(slot)->isVisible() && m_buttons.at(slot)->geometry().contains(pointer)) {
         insert(type);
         return true;
       }
@@ -2446,7 +2446,7 @@ bool LayoutEditor::load(const fs::path& path) {
 
   std::ifstream file(layout, std::ios::binary | std::ios::ate);
   const std::streamoff length = file.tellg();
-  if (!file || length < 0 || std::cmp_greater(length, MAX_FILE_SIZE)) {
+  if (!file || length < 0 || std::cmp_greater(length, gkMaxFileSize)) {
     m_error = tr("Cannot open layout or file exceeds 1 MiB");
     return false;
   }
@@ -2465,7 +2465,7 @@ bool LayoutEditor::save(const fs::path& path) {
     return false;
   }
 
-  if (source().size() > MAX_FILE_SIZE) {
+  if (source().size() > gkMaxFileSize) {
     m_error = tr("Layout exceeds 1 MiB");
     return false;
   }
@@ -2702,7 +2702,7 @@ void LayoutEditor::render(render::Renderer& renderer, const Theme& theme) {
 
 void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
   const auto& p = theme.palette;
-  const auto area = geometry().inset(Margins::uniform(GAP));
+  const auto area = geometry().inset(Margins::uniform(gkGap));
   const auto sourceRect = m_source->geometry();
   auto previewRect = m_preview->geometry();
   if (m_horizontal->isVisible()) {
@@ -2735,7 +2735,7 @@ void LayoutEditor::paint(render::Renderer& renderer, const Theme& theme) {
       auto dot = p.textSecondary;
       dot.a = .22f;
       const auto area = m_preview->rootWidget()->contentsRect();
-      constexpr int spacing = static_cast<int>(GRID_STEP * 2);
+      constexpr int spacing = static_cast<int>(gkGridStep * 2);
 
       for (int top = spacing; static_cast<float>(top) < area.height; top += spacing) {
         for (int left = spacing; static_cast<float>(left) < area.width; left += spacing) {

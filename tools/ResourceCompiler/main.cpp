@@ -342,7 +342,7 @@ bool writeSource(const Archive& archive, const fs::path& path) {
       continue;
     }
 
-    index << "  {" << std::quoted(name) << ", RESOURCE_" << id << ", " << size << "},\n";
+    index << "  {" << std::quoted(name) << ", gkResource" << id << ", " << size << "},\n";
   }
 
   std::ofstream output(path, std::ios::binary);
@@ -358,11 +358,11 @@ bool writeSource(const Archive& archive, const fs::path& path) {
 
   output << "#include \"glacier/core/Resource.hpp\"\n\nnamespace {\n";
   for (const auto& [bytes, id] : payloads) {
-    writeBytes(output, "RESOURCE_" + std::to_string(id), bytes);
+    writeBytes(output, "gkResource" + std::to_string(id), bytes);
   }
 
-  output << "constexpr glacier::Resource::Entry ENTRIES[] = {\n" << index.str() << "};\n\n";
-  output << "const bool MOUNTED = glacier::Resource::mount(ENTRIES);\n";
+  output << "constexpr glacier::Resource::Entry gkEntries[] = {\n" << index.str() << "};\n\n";
+  output << "const bool gkMounted = glacier::Resource::mount(gkEntries);\n";
   output << "} // namespace\n";
   output.close();
   return output.good() || fail("Cannot write " + path.string());

@@ -24,7 +24,7 @@ Theme Theme::glacier() noexcept {
       .base = Color::fromHex(0x15212D),
   };
 
-  static const StyleSheet defaults = [] {
+  static const StyleSheet skDefaults = [] {
     StyleSheet sheet;
     sheet.parse(R"css(
       PushButton {
@@ -61,7 +61,7 @@ Theme Theme::glacier() noexcept {
     )css");
     return sheet;
   }();
-  theme.styleSheet = defaults;
+  theme.styleSheet = skDefaults;
   return theme;
 }
 

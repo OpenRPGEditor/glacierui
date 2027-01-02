@@ -40,11 +40,11 @@ void SpinBox::setRange(int minVal, int maxVal) {
 }
 
 Rect SpinBox::minusButtonRect() const noexcept {
-  return detail::spinButtonRect(geometry(), BUTTON_WIDTH, detail::Arrow::Down);
+  return detail::spinButtonRect(geometry(), skButtonWidth, detail::Arrow::Down);
 }
 
 Rect SpinBox::plusButtonRect() const noexcept {
-  return detail::spinButtonRect(geometry(), BUTTON_WIDTH, detail::Arrow::Up);
+  return detail::spinButtonRect(geometry(), skButtonWidth, detail::Arrow::Up);
 }
 
 bool SpinBox::handleEvent(const render::InputEvent& event) {

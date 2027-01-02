@@ -12,6 +12,14 @@
 int main(int argc, const char* const* argv) {
   namespace fs = std::filesystem;
   CHECK(argc == 2);
+  CHECK(guic::defaultSymbol("GameConstants") == "gkGameConstants");
+  CHECK(guic::defaultSymbol("GAME_CONSTANTS") == "gkGameConstants");
+  CHECK(guic::defaultSymbol("game-constants") == "gkGameConstants");
+  CHECK(guic::defaultSymbol("NWJSVersionManager") == "gkNWJSVersionManager");
+  CHECK(guic::defaultSymbol("gkGameConstants") == "gkGameConstants");
+  CHECK(guic::defaultSymbol("---") == "gkExportedLayout");
+  CHECK(guic::defaultSymbol("123-form") == "gk123Form");
+
   const auto root = fs::path(argv[1]) / std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
   fs::create_directories(root / "forms");
   fs::create_directories(root / "generated");

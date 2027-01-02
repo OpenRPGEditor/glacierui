@@ -152,9 +152,9 @@ void TableView::setCellIcon(int row, int column, Image icon) {
 }
 
 const Image& TableView::cellIcon(int row, int column) const noexcept {
-  static const Image empty;
+  static const Image skEmpty;
   if (row < 0 || row >= rowCount() || column < 0 || column >= int(m_rows[row].icons.size())) {
-    return empty;
+    return skEmpty;
   }
 
   return m_rows[row].icons[column];

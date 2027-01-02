@@ -60,7 +60,7 @@ public:
     assert(glacier::WidgetFactory::isDesignerPreview());
   }
 
-  static constexpr glacier::WidgetType DESIGNER_TYPE{.name = "LevelToggle", .category = "Game", .baseClass = "CheckBox", .customRendering = true};
+  static constexpr glacier::WidgetType skDesignerType{.name = "LevelToggle", .category = "Game", .baseClass = "CheckBox", .customRendering = true};
 };
 
 bool disconnectCurve() {

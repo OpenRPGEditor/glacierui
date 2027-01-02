@@ -20,13 +20,13 @@ Rect Slider::trackRect() const noexcept {
 Rect Slider::knobRect() const noexcept {
   const Rect& g = geometry();
   const Rect track = trackRect();
-  const float diameter = util::max(0.f, util::min(KNOB_WIDTH, util::min(g.width, g.height)));
+  const float diameter = util::max(0.f, util::min(skKnobWidth, util::min(g.width, g.height)));
   const float center = util::rectCenter(g).y;
   return visualRect({.x = track.x + ((track.width - diameter) * normalizedValue()), .y = center - (diameter / 2), .width = diameter, .height = diameter});
 }
 
 Rect Slider::hitRect() const noexcept {
-  return util::rectExpandVec2(geometry(), {KNOB_WIDTH * 0.5f, 4.0f});
+  return util::rectExpandVec2(geometry(), {skKnobWidth * 0.5f, 4.0f});
 }
 
 void Slider::setValueFromPosition(float x) {

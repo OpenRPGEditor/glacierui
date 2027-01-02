@@ -6,7 +6,7 @@
 
 namespace glacier {
 namespace {
-constexpr float INDICATOR_SIZE = 18.F;
+constexpr float gkIndicatorSize = 18.F;
 }
 
 void CheckBox::setIndicatorScale(float scale) {
@@ -20,7 +20,7 @@ void CheckBox::setIndicatorScale(float scale) {
 
 Rect CheckBox::indicatorRect() const noexcept {
   const auto& bounds = geometry();
-  const float size = INDICATOR_SIZE * m_indicatorScale;
+  const float size = gkIndicatorSize * m_indicatorScale;
   return {bounds.x, util::rectCenter(bounds).y - size * .5f, size, size};
 }
 
@@ -87,8 +87,8 @@ void CheckBox::nextCheckState() {
 
 Size CheckBox::sizeHint() const {
   const Size textSize = captionSize(m_text);
-  const float preferredW = util::max(textSize.width + ((INDICATOR_SIZE + 8.F) * m_indicatorScale) + 6.F, 28.0F);
-  const float preferredH = util::max(textSize.height + 2.0F, util::max(24.F, (INDICATOR_SIZE * m_indicatorScale) + 6.F));
+  const float preferredW = util::max(textSize.width + ((gkIndicatorSize + 8.F) * m_indicatorScale) + 6.F, 28.0F);
+  const float preferredH = util::max(textSize.height + 2.0F, util::max(24.F, (gkIndicatorSize * m_indicatorScale) + 6.F));
   return Size{preferredW, preferredH}.expandedTo(minimumSize()).boundedTo(maximumSize());
 }
 

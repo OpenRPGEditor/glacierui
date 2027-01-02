@@ -3,9 +3,9 @@
 
 namespace glacier::render {
 void Win32Cursor::apply(HWND window, Cursor::Shape shape) {
-  static const std::array types{IDC_ARROW, IDC_IBEAM, IDC_HAND, IDC_CROSS, IDC_SIZEALL, IDC_SIZEWE, IDC_SIZENS, IDC_SIZENWSE, IDC_SIZENESW, IDC_NO, IDC_WAIT, IDC_APPSTARTING};
+  static const std::array skTypes{IDC_ARROW, IDC_IBEAM, IDC_HAND, IDC_CROSS, IDC_SIZEALL, IDC_SIZEWE, IDC_SIZENS, IDC_SIZENWSE, IDC_SIZENESW, IDC_NO, IDC_WAIT, IDC_APPSTARTING};
   const auto index = static_cast<size_t>(shape);
-  const auto cursor = LoadCursor(nullptr, index < types.size() ? types[index] : IDC_ARROW);
+  const auto cursor = LoadCursor(nullptr, index < skTypes.size() ? skTypes[index] : IDC_ARROW);
   if (cursor == m_cursor) {
     return;
   }

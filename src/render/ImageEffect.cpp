@@ -15,13 +15,13 @@
 namespace glacier::render {
 namespace {
 
-constexpr std::string_view WHITESPACE = " \t\r\n";
-constexpr std::string_view LETTERS = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-constexpr std::string_view DIGITS = "0123456789";
+constexpr std::string_view gkWhitespace = " \t\r\n";
+constexpr std::string_view gkLetters = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+constexpr std::string_view gkDigits = "0123456789";
 
 std::string_view nextToken(std::string_view& text) {
   while (!text.empty()) {
-    if (WHITESPACE.contains(text.front())) {
+    if (gkWhitespace.contains(text.front())) {
       text.remove_prefix(1);
     } else if (text.starts_with("//")) {
       const auto end = text.find_first_of("\r\n");
@@ -36,12 +36,12 @@ std::string_view nextToken(std::string_view& text) {
   }
 
   std::size_t length = 1;
-  if (LETTERS.contains(text.front())) {
-    while (length < text.size() && (LETTERS.contains(text.at(length)) || DIGITS.contains(text.at(length)))) {
+  if (gkLetters.contains(text.front())) {
+    while (length < text.size() && (gkLetters.contains(text.at(length)) || gkDigits.contains(text.at(length)))) {
       ++length;
     }
-  } else if (DIGITS.contains(text.front()) || (text.starts_with('.') && text.size() > 1 && DIGITS.contains(text.at(1)))) {
-    while (length < text.size() && (DIGITS.contains(text.at(length)) || text.at(length) == '.')) {
+  } else if (gkDigits.contains(text.front()) || (text.starts_with('.') && text.size() > 1 && gkDigits.contains(text.at(1)))) {
+    while (length < text.size() && (gkDigits.contains(text.at(length)) || text.at(length) == '.')) {
       ++length;
     }
 
@@ -51,7 +51,7 @@ std::string_view nextToken(std::string_view& text) {
         ++length;
       }
 
-      while (length < text.size() && DIGITS.contains(text.at(length))) {
+      while (length < text.size() && gkDigits.contains(text.at(length))) {
         ++length;
       }
     }
@@ -73,7 +73,7 @@ bool permitted(std::string_view text, int& count) {
       "pow",           "exp",      "sqrt",      "sin",     "cos",   "radians", "degrees",
   };
   constexpr std::string_view operators = "+-*/,.<>?:!";
-  if (text.empty() || text.size() > ImageEffect::MAX_SOURCE_BYTES || text.contains('\0') || text.contains('\\') || text.contains('#') || text.contains("/*") || text.contains("++") ||
+  if (text.empty() || text.size() > ImageEffect::skMaxSourceBytes || text.contains('\0') || text.contains('\\') || text.contains('#') || text.contains("/*") || text.contains("++") ||
       text.contains("--")) {
     return false;
   }
@@ -87,7 +87,7 @@ bool permitted(std::string_view text, int& count) {
   int depth = 0;
   int samples = 0;
   bool swizzle = false;
-  for (count = 0; count <= ImageEffect::MAX_TOKENS; ++count) {
+  for (count = 0; count <= ImageEffect::skMaxTokens; ++count) {
     const auto token = nextToken(text);
     if (token.empty()) {
       return false;
@@ -102,7 +102,7 @@ bool permitted(std::string_view text, int& count) {
         return false;
       }
     } else if (token == "(") {
-      if (++depth > ImageEffect::MAX_DEPTH) {
+      if (++depth > ImageEffect::skMaxDepth) {
         return false;
       }
     } else if (token == ")") {
@@ -110,10 +110,10 @@ bool permitted(std::string_view text, int& count) {
         return false;
       }
     } else if (token == "sampleAt" || token == "samplePremultiplied") {
-      if (++samples > ImageEffect::MAX_SAMPLES) {
+      if (++samples > ImageEffect::skMaxSamples) {
         return false;
       }
-    } else if (!DIGITS.contains(token.front()) && !token.starts_with('.') &&
+    } else if (!gkDigits.contains(token.front()) && !token.starts_with('.') &&
                !std::ranges::any_of(names,
                                     [token](std::string_view name) {
                                       return name == token;

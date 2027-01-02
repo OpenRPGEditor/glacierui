@@ -18,7 +18,7 @@
 namespace glacier::translation {
 namespace {
 namespace fs = std::filesystem;
-constexpr std::size_t MAX_BYTES = 64UZ * 1024 * 1024;
+constexpr std::size_t gkMaxBytes = 64UZ * 1024 * 1024;
 
 std::string_view trim(std::string_view s) {
   const auto start = s.find_first_not_of(" \t\r");
@@ -382,7 +382,7 @@ bool Catalog::encode(std::string& output) {
     size += key.size() + value.size() + 2;
   }
 
-  if (size > MAX_BYTES) {
+  if (size > gkMaxBytes) {
     return fail(1, "compiled catalog exceeds 64 MiB");
   }
 
@@ -425,7 +425,7 @@ bool Catalog::encode(std::string& output) {
 
 bool compile(std::string_view text, std::string_view filename, std::string& bytes, std::string& error) {
   error.clear();
-  if (text.size() > MAX_BYTES) {
+  if (text.size() > gkMaxBytes) {
     error = std::format("{}:1: catalog exceeds 64 MiB", filename);
     return false;
   }
@@ -442,7 +442,7 @@ bool compileFile(const fs::path& source, const fs::path& destination, std::strin
   std::ifstream input(source, std::ios::binary | std::ios::ate);
   const std::streamoff length = input.tellg();
 
-  if (length < 0 || std::cmp_greater(length, MAX_BYTES)) {
+  if (length < 0 || std::cmp_greater(length, gkMaxBytes)) {
     error = source.string() + ": cannot open catalog or size exceeds 64 MiB";
     return false;
   }

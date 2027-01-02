@@ -32,7 +32,7 @@ void ComboBox::setEditable(bool editable) {
 
 Rect ComboBox::editorBounds() const noexcept {
   const auto bounds = geometry();
-  return {bounds.x, bounds.y, util::max(0.F, bounds.width - ARROW_WIDTH), bounds.height};
+  return {bounds.x, bounds.y, util::max(0.F, bounds.width - skArrowWidth), bounds.height};
 }
 
 void ComboBox::commitEdit() {
@@ -167,7 +167,7 @@ Size ComboBox::sizeHint() const {
 }
 
 namespace {
-constexpr float ROW_HEIGHT = 26.F;
+constexpr float gkRowHeight = 26.F;
 }
 
 void ComboBox::showPopup(render::Renderer& renderer) {
@@ -182,9 +182,9 @@ void ComboBox::showPopup(render::Renderer& renderer) {
   m_rows = util::min(8, static_cast<int>(m_items.size()));
   const float below = dm.logicalViewportHeight() - g.bottom() - 2.f;
   const float above = g.y - 2.f;
-  const bool flip = below < (ROW_HEIGHT * static_cast<float>(m_rows)) + 4 && above > below;
-  m_rows = util::clamp(static_cast<int>(((flip ? above : below) - 4) / ROW_HEIGHT), 1, m_rows);
-  const float height = (static_cast<float>(m_rows) * ROW_HEIGHT) + 4.F;
+  const bool flip = below < (gkRowHeight * static_cast<float>(m_rows)) + 4 && above > below;
+  m_rows = util::clamp(static_cast<int>(((flip ? above : below) - 4) / gkRowHeight), 1, m_rows);
+  const float height = (static_cast<float>(m_rows) * gkRowHeight) + 4.F;
   const float w = util::min(dm.logicalViewportWidth(), util::max(g.width, sizeHint().width));
   m_popupRect = {.x = util::clamp(g.x, 0.F, dm.logicalViewportWidth() - w), .y = flip ? g.y - height - 2 : g.bottom() + 2, .width = w, .height = height};
   m_highlight = m_currentIndex;
@@ -274,7 +274,7 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
 
     const float y = e.y - (native ? 0.f : m_popupRect.y) - 2;
     const float x = e.x - (native ? 0.f : m_popupRect.x);
-    if (y < 0 || y >= ROW_HEIGHT * static_cast<float>(m_rows) || x < 0 || x >= m_popupRect.width) {
+    if (y < 0 || y >= gkRowHeight * static_cast<float>(m_rows) || x < 0 || x >= m_popupRect.width) {
       if (e.type == MouseDown) {
         hidePopup();
       }
@@ -282,7 +282,7 @@ bool ComboBox::popupInput(const render::InputEvent& e, bool native) {
       return true;
     }
 
-    m_highlight = m_first + static_cast<int>(y / ROW_HEIGHT);
+    m_highlight = m_first + static_cast<int>(y / gkRowHeight);
     accept = e.type == MouseDown && e.button == 1;
   }
 
@@ -317,7 +317,7 @@ void ComboBox::drawItems(render::Renderer& renderer, const Theme& theme, Rect bo
   renderer.pushClipRect(bounds);
   for (int i = 0; i < m_rows; ++i) {
     const int index = m_first + i;
-    const Rect row{.x = bounds.x + 2, .y = bounds.y + 2 + (static_cast<float>(i) * ROW_HEIGHT), .width = bounds.width - 4, .height = ROW_HEIGHT};
+    const Rect row{.x = bounds.x + 2, .y = bounds.y + 2 + (static_cast<float>(i) * gkRowHeight), .width = bounds.width - 4, .height = gkRowHeight};
     if (index == m_highlight) {
       detail::rowHighlight(renderer, row, theme, true);
     }
@@ -378,7 +378,7 @@ void ComboBox::paint(render::Renderer& renderer, const Theme& theme) {
   const auto style = animatedStyle(renderer, theme, "ComboBox", {textCol, fill, border, theme.metrics.borderWidth, theme.metrics.cornerRadius});
   renderer.drawRect(g, style.background, style.border, style.radius, style.borderWidth);
 
-  const float textZoneW = util::max(0.0f, g.width - ARROW_WIDTH);
+  const float textZoneW = util::max(0.0f, g.width - skArrowWidth);
   const auto [textZone, arrowZone] = util::rectSplitHorizontal(g, textZoneW, 0.0f);
 
   if (m_editor && isEnabled() && isFocused()) {
