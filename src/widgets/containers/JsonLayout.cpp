@@ -520,6 +520,10 @@ public:
           return nullptr;
         }
 
+        if (custom.contains("mouseNavigation")) {
+          tabs->setMouseNavigationEnabled(custom.at("mouseNavigation").get<bool>());
+        }
+
         if (custom.contains("scrollButtons")) {
           tabs->setScrollButtonsVisible(custom.at("scrollButtons").get<bool>());
         }
@@ -555,6 +559,34 @@ public:
                 tabs->setTabText(tabs->indexOfKey(key), std::move(value));
               });
             }
+          }
+        }
+
+        const auto addButtons = [&](const Json& buttons, const std::string& key) {
+          for (const auto& [position, label] : buttons.items()) {
+            const auto side = position == "leading" ? TabWidget::Side::Leading : TabWidget::Side::Trailing;
+            const auto apply = [tabs, side, key](const std::string& text) {
+              if (key.empty()) {
+                tabs->setBarButton(side, text);
+              } else {
+                tabs->setTabButton(tabs->indexOfKey(key), side, text);
+              }
+            };
+            const auto& title = label.get_ref<const std::string&>();
+            apply(translatable ? tr(title) : title);
+            if (translatable) {
+              bindText(*tabs, String::tr(title), apply);
+            }
+          }
+        };
+
+        if (custom.contains("barButtons")) {
+          addButtons(custom.at("barButtons"), {});
+        }
+
+        if (custom.contains("tabButtons")) {
+          for (const auto& [key, buttons] : custom.at("tabButtons").items()) {
+            addButtons(buttons, key);
           }
         }
 
@@ -1663,6 +1695,10 @@ bool JsonLayout::dispatch(const render::InputEvent& event) {
 
   if (key == MouseDown) {
     if (event.button != 1) {
+      if (auto* tabs = dynamic_cast<TabWidget*>(widgetAt(point))) {
+        return tabs->handleEvent(event);
+      }
+
       return false;
     }
 

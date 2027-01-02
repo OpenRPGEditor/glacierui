@@ -2,6 +2,7 @@
 
 #include "glacier/widgets/core/Widget.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -70,6 +71,30 @@ public:
     return m_closable;
   }
 
+  enum class Side : std::uint8_t {
+    Leading,
+    Trailing,
+  };
+
+  // Empty text removes the button. Per-tab actions follow their tab on reorder.
+  void setTabButton(int index, Side side, std::string text);
+  void setBarButton(Side side, std::string text);
+  [[nodiscard]] std::string_view tabButtonText(int index, Side side) const noexcept;
+  [[nodiscard]] std::string_view barButtonText(Side side) const noexcept;
+  [[nodiscard]] Rect tabButtonRect(int index, Side side) const noexcept;
+  [[nodiscard]] Rect barButtonRect(Side side) const noexcept;
+
+  void setMouseNavigationEnabled(bool enabled) noexcept {
+    m_mouseNavigation = enabled;
+  }
+
+  [[nodiscard]] bool mouseNavigationEnabled() const noexcept {
+    return m_mouseNavigation;
+  }
+
+  Signal<int, Side> tabButtonClicked;
+  Signal<Side> barButtonClicked;
+
   // An individual override follows the tab when moved.
   void setTabClosable(int index, bool closable);
   [[nodiscard]] bool isTabClosable(int index) const noexcept;
@@ -89,6 +114,20 @@ public:
   Signal<int, int> tabMoved;
 
 private:
+  struct Button {
+    std::string text;
+    float width{};
+  };
+
+  struct Buttons {
+    Button leading;
+    Button trailing;
+
+    [[nodiscard]] float width() const noexcept {
+      return leading.width + trailing.width;
+    }
+  };
+
   struct Tab {
     Widget* page{};
     std::string title;
@@ -96,9 +135,12 @@ private:
     std::optional<bool> closable{};
     float width{};
     float offset{};
+    Buttons buttons{};
   };
 
   int append(Widget* page, std::string title, std::string key = {});
+  void setButton(Button& button, std::string text);
+  [[nodiscard]] Rect innerBar() const noexcept;
   void updateTabs();
   void revealCurrent();
   [[nodiscard]] Rect strip() const noexcept;
@@ -119,6 +161,10 @@ private:
   bool m_scrollButtons{};
   bool m_addButton{};
   bool m_pressedAdd{};
+  bool m_mouseNavigation{};
+  Buttons m_barButtons;
+  std::optional<Side> m_pressedSide;
+  int m_pressedTab = -1;
   Vec2 m_pointer{-1, -1};
   float m_pressX{};
   int m_pressedClose = -1;

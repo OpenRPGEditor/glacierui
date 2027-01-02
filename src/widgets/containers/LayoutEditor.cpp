@@ -256,7 +256,18 @@ void removeTabReferences(Json& node, const std::unordered_set<std::string>& remo
       pages.erase(id);
     }
 
-    if (pages.empty()) {
+    if (properties.contains("tabButtons")) {
+      auto& buttons = properties.at("tabButtons");
+      for (const auto& id : removed) {
+        buttons.erase(id);
+      }
+
+      if (buttons.empty()) {
+        properties.erase("tabButtons");
+      }
+    }
+
+    if (properties.at("pages").empty()) {
       properties.erase("pages");
       properties.erase("visibleOn");
       return;
