@@ -2,6 +2,7 @@
 #include "glacier/render/FrameReadback.hpp"
 #include "glacier/render/platform/RenderWindow.hpp"
 #include "glacier/render/RenderTypes.hpp"
+#include "render/FramePresenterPriv.hpp"
 #include "render/platform/Surface.hpp"
 #include "render/PopupOwnerPriv.hpp"
 #include <cstdint>
@@ -23,6 +24,14 @@ struct Window final : RenderWindow, detail::PopupHost {
   std::unique_ptr<Graphics> gpu;
   DisplayMetrics metrics;
   Frame frame;
+  std::unique_ptr<detail::FramePresenter> presenter;
+
+  void waitForPresentation() const {
+    if (presenter) {
+      presenter->wait();
+    }
+  }
+
   Window*& active;
   Window*& root;
   unsigned parent;
@@ -130,6 +139,7 @@ struct Window final : RenderWindow, detail::PopupHost {
   void refresh() {
     const auto next = surface->metrics();
     if (next.pixelWidth != metrics.pixelWidth || next.pixelHeight != metrics.pixelHeight) {
+      waitForPresentation();
       gpu->invalidateCapture();
     }
 
@@ -297,6 +307,7 @@ struct Window final : RenderWindow, detail::PopupHost {
 
     frame.ranges.resize(frame.rangeCount);
     frame.pixels.resize(frame.used);
+    waitForPresentation();
     gpu->render(frame, metrics.pixelWidth, metrics.pixelHeight);
     healthy();
   }
@@ -306,12 +317,14 @@ struct Window final : RenderWindow, detail::PopupHost {
       return false;
     }
 
+    waitForPresentation();
     const bool result = gpu->setVSync(enabled);
     return healthy() && result;
   }
 
   void present() override {
     if (isOpen()) {
+      waitForPresentation();
       gpu->present();
       healthy();
     }
@@ -319,6 +332,7 @@ struct Window final : RenderWindow, detail::PopupHost {
 
   void close() override {
     open = false;
+    waitForPresentation();
     surface->show(false);
   }
 
@@ -329,6 +343,7 @@ struct Window final : RenderWindow, detail::PopupHost {
       return false;
     }
 
+    waitForPresentation();
     const bool result = gpu->read(p);
     return healthy() && result;
   }
@@ -479,9 +494,47 @@ struct Device final : RenderDevice {
 };
 } // namespace
 
+#ifdef GLACIER_HAVE_VULKAN
+bool presentationPending(const RenderWindow& target) {
+  const auto* window = dynamic_cast<const Window*>(&target);
+  return window != nullptr && window->presenter && window->presenter->pending();
+}
+
+bool submitPresentation(RenderWindow& target) {
+  auto* window = dynamic_cast<Window*>(&target);
+  if (window == nullptr || window->active != window || presentationPending(target) || window->root != window || window->driver != backendTypeName(BackendType::Vulkan)) {
+    return false;
+  }
+
+  window->active = nullptr;
+  if (!window->isOpen() || !window->healthy()) {
+    return true;
+  }
+
+  const auto& metrics = window->metrics;
+  if (metrics.pixelWidth != 0 && metrics.pixelHeight != 0) {
+    if (!window->presenter) {
+      window->presenter = std::make_unique<detail::FramePresenter>(*window->gpu);
+    }
+
+    auto& frame = window->frame;
+    frame.ranges.resize(frame.rangeCount);
+    frame.pixels.resize(frame.used);
+    window->presenter->submit(frame, metrics.pixelWidth, metrics.pixelHeight);
+  }
+
+  return true;
+}
+#endif
+
 bool setFrameReadback(RenderWindow& window, FrameReadback policy) {
   auto* native = dynamic_cast<Window*>(&window);
-  return native != nullptr && native->isOpen() && native->gpu->setFrameReadback(policy);
+  if (native == nullptr || !native->isOpen()) {
+    return false;
+  }
+
+  native->waitForPresentation();
+  return native->gpu->setFrameReadback(policy);
 }
 
 bool updateFrameCapture(RenderWindow& window, std::span<const PixelRegion> regions) {
@@ -490,6 +543,7 @@ bool updateFrameCapture(RenderWindow& window, std::span<const PixelRegion> regio
     return false;
   }
 
+  native->waitForPresentation();
   const bool captured = native->gpu->updateFrameCapture(regions);
   return native->healthy() && captured;
 }
@@ -500,6 +554,7 @@ bool readLastCaptureRGBA8(const RenderWindow& window, std::vector<std::uint8_t>&
     return false;
   }
 
+  native->waitForPresentation();
   const bool copied = native->gpu->readLastCapture(pixels);
   if (!native->healthy() || !copied) {
     return false;

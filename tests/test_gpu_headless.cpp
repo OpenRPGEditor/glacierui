@@ -1,10 +1,12 @@
 #include "glacier/Glacier.hpp"
+#include "glacier/render/RenderJob.hpp"
 #include "glacier/render/RenderTypes.hpp"
 #include "glacier/util/Math.hpp"
 #include "TestSupport.hpp"
 
 #include <algorithm>
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -13,6 +15,7 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -212,6 +215,36 @@ int main(int argc, const char* const* argv) {
   glacier::Theme darkTheme = glacier::Theme::glacier();
   glacier::Theme lightTheme = glacier::Theme::light();
   darkTheme.metrics.transitionMs = lightTheme.metrics.transitionMs = 0.f;
+
+  for (int frame = 0; frame < 8; ++frame) {
+    renderer.beginFrame(darkTheme);
+    renderer.drawRectFilled({.width = static_cast<float>(frame + 1), .height = 16}, darkTheme.palette.accent);
+    renderer.endFrameAsync();
+    CHECK(renderer.recordingWindow() == nullptr);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (renderer.presentationPending() && std::chrono::steady_clock::now() < deadline) {
+      std::this_thread::yield();
+    }
+
+    CHECK(!renderer.presentationPending());
+    CHECK(renderer.isValid());
+  }
+
+  bool presented = false;
+  renderer.window().schedule({
+      .stage = glacier::render::RenderStage::AfterPresent,
+      .run =
+          [&](auto&, auto&) {
+            presented = true;
+          },
+  });
+  renderer.beginFrame(darkTheme);
+  renderer.endFrameAsync();
+  CHECK(presented && !renderer.presentationPending());
+
+  renderer.beginFrame(darkTheme);
+  renderer.drawRectFilled({.width = 10, .height = 10}, darkTheme.palette.accent);
+  renderer.endFrameAsync();
 
   renderer.beginFrame(darkTheme);
   for (int i = 0; i < 4096; ++i) {

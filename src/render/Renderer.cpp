@@ -1,4 +1,7 @@
 #include "glacier/render/Renderer.hpp"
+#ifdef GLACIER_HAVE_VULKAN
+#include "render/Native.hpp"
+#endif
 #include "glacier/core/Application.hpp"
 #include "glacier/core/Font.hpp"
 #include "glacier/core/TextShaper.hpp"
@@ -18,6 +21,7 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -469,7 +473,23 @@ void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameC
   targetWindow.runJobs(*this, RenderStage::Background);
 }
 
+bool Renderer::presentationPending() const {
+#ifdef GLACIER_HAVE_VULKAN
+  return render::presentationPending(*m_window);
+#else
+  return false;
+#endif
+}
+
+void Renderer::endFrameAsync() {
+  finishFrame(*m_window, true, true);
+}
+
 void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
+  finishFrame(targetWindow, presentFrame, false);
+}
+
+void Renderer::finishFrame(RenderWindow& targetWindow, bool presentFrame, [[maybe_unused]] bool background) {
   targetWindow.runJobs(*this, RenderStage::Overlay);
   targetWindow.applyCursor(targetWindow.cursor().shape());
   if (!m_drawList.vertices.empty() && !m_drawList.indices.empty()) {
@@ -509,6 +529,16 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
       }
     }
   }
+
+#ifdef GLACIER_HAVE_VULKAN
+  if (background) {
+    const std::scoped_lock lock(targetWindow.m_jobMutex);
+    if (targetWindow.m_jobs.empty() && submitPresentation(targetWindow)) {
+      m_activeWindow = nullptr;
+      return;
+    }
+  }
+#endif
 
   targetWindow.endPass();
   m_activeWindow = nullptr;
