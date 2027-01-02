@@ -1,13 +1,13 @@
 include_guard(GLOBAL)
 
-add_library(glacier_layout_compiler STATIC "${CMAKE_CURRENT_LIST_DIR}/../tools/LayoutCompiler/LayoutCompiler.cpp")
+add_library(glacier_layout_compiler STATIC "${GlacierUI_SOURCE_DIR}/tools/LayoutCompiler/LayoutCompiler.cpp")
 target_compile_features(glacier_layout_compiler PUBLIC cxx_std_23)
 target_include_directories(glacier_layout_compiler
-  PUBLIC "${CMAKE_CURRENT_LIST_DIR}/../tools/LayoutCompiler"
-  PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../include" "${CMAKE_CURRENT_LIST_DIR}/../src")
+  PUBLIC "${GlacierUI_SOURCE_DIR}/tools/LayoutCompiler"
+  PRIVATE "${GlacierUI_SOURCE_DIR}/include" "${GlacierUI_SOURCE_DIR}/src")
 target_link_libraries(glacier_layout_compiler PRIVATE nlohmann_json::nlohmann_json)
 
-add_executable(guic "${CMAKE_CURRENT_LIST_DIR}/../tools/LayoutCompiler/main.cpp")
+add_executable(guic "${GlacierUI_SOURCE_DIR}/tools/LayoutCompiler/main.cpp")
 target_link_libraries(guic PRIVATE glacier_layout_compiler)
 set_target_properties(guic PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
