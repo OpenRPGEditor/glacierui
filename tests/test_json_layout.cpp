@@ -6,6 +6,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/DevicePreview.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"
@@ -165,6 +166,34 @@ void checkFileOrientation() {
   require(form.orientation() == Orientation::Landscape && form.widget("field") == field && form.widget("copy") == copy);
   require(field->isFocused() && form.value("field") == "portrait" && field->geometry().x < copy->geometry().x);
   require(form.setValue("field", "landscape") && form.value("copy") == "landscape");
+
+  glacier::DevicePreview preview;
+  using Device = glacier::LayoutDevice;
+  const glacier::DeviceVariants<glacier::LayoutMetrics> sizes{
+      .fallback = {},
+      .tablet = glacier::LayoutMetrics{.buttonHeight = 48.F},
+      .phone = glacier::LayoutMetrics{.buttonHeight = 52.F},
+  };
+  glacier::JsonLayout simulated;
+  require(simulated.factory().setTextDirectory(root));
+  require(preview.setProfile({.device = Device::Tablet, .platform = "android", .width = 1280, .height = 800, .density = 2.F}));
+  require(preview.load(simulated, "Test.ui.json", diagnostics, sizes));
+  require(simulated.geometry().width == 1280 && preview.displayMetrics().pixelWidth == 2560 && simulated.widget("save")->geometry().height == 48);
+  require(simulated.setValue("field", "unsaved"));
+  preview.rotate(simulated);
+  require(simulated.orientation() == Orientation::Portrait && simulated.value("field") == "unsaved" && preview.displayMetrics().pixelHeight == 2560);
+  require(preview.setProfile({.device = Device::Phone, .platform = "android", .width = 360, .height = 800, .density = 3.F}));
+  require(!preview.setProfile({.device = Device::Tablet, .platform = "android", .width = 0, .height = 800, .density = 1.F}));
+  require(preview.load(simulated, "Test.ui.json", diagnostics, sizes));
+  require(simulated.geometry().width == 360 && preview.displayMetrics().pixelWidth == 1080 && simulated.widget("save")->geometry().height == 52);
+  preview.rotate(simulated);
+  require(simulated.orientation() == Orientation::Landscape && simulated.geometry().height == 360 && preview.displayMetrics().pixelHeight == 1080);
+  require(form.widget("field") == field && field->isFocused());
+  require(fs::remove(root / "Test.horizontal.ui.json", error));
+  require(fs::remove(root / "Test.vertical.ui.json", error));
+  preview.followWindow(Metrics::computeFromPlatform(800, 480, 1600, 960, 2, 2, platform), "linux");
+  require(preview.load(simulated, "Test.ui.json", diagnostics, sizes));
+  require(simulated.widget("base") != nullptr && simulated.geometry().width == 800);
 
   write("Test.android.horizontal.ui.json", R"({"type":"HBox","children":[{"id":"field"},{"id":"field"},{"id":"save"},{"id":"cancel"}]})");
   require(!form.loadFile("Test.ui.json", "android", diagnostics));

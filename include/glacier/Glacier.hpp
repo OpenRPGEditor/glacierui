@@ -57,6 +57,7 @@
 #include "glacier/widgets/buttons/CheckBox.hpp"
 #include "glacier/widgets/buttons/PushButton.hpp"
 #include "glacier/widgets/buttons/RadioButton.hpp"
+#include "glacier/widgets/containers/DevicePreview.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
 #include "glacier/widgets/containers/JsonLayout.hpp"

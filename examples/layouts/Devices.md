@@ -89,3 +89,26 @@ their last orientation. Square windows report landscape.
 
 For compiled layouts pass the generated form, `glacier::OrientationLayouts`,
 diagnostics and the same metrics to `loadAdaptive`.
+
+## Preview a different device
+
+Use one `glacier::DevicePreview` for each independent test window. Supply
+logical dimensions and the ratio of framebuffer pixels to logical units.
+
+```cpp
+glacier::DevicePreview preview;
+if (preview.setProfile({.device = glacier::LayoutDevice::Phone, .platform = "android",
+                        .width = 360, .height = 800, .density = 3.F}) &&
+    preview.load(form, "Search.ui.json", diagnostics, sizes)) {
+  preview.rotate(form);
+}
+```
+
+The phone above has a 1080 × 2400 backing surface. A landscape tablet can
+use 1280 × 800 at 2×. Read the requested pixel dimensions and density from
+`preview.displayMetrics()` when configuring a test renderer. The profile
+controls layout selection and size without changing the host swapchain,
+desktop settings or input devices. Rotation preserves the live controls.
+Calling `load` creates a new form. To return to the host profile, call
+`preview.followWindow(window.displayMetrics(), "linux")` with the host
+platform name before loading.
