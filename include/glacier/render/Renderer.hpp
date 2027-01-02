@@ -97,6 +97,11 @@ public:
   void beginFrame(const Theme& theme);
   void endFrame(bool presentFrame = true);
 
+  // Main Vulkan window only. Check presentationPending before recording.
+  // Other backends and frames with completion jobs present synchronously.
+  [[nodiscard]] bool presentationPending() const;
+  void endFrameAsync();
+
   // Render an independent frame targeting any RenderWindow (e.g. detached native dock window).
   void beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameClock::time_point time = FrameClock::now());
 
@@ -156,6 +161,8 @@ public:
   [[nodiscard]] float pixelSize() const;
 
 private:
+  void finishFrame(RenderWindow& targetWindow, bool presentFrame, bool background);
+
   bool initializePrimitives(const RendererConfig& config);
 
   struct ImageTexture {
