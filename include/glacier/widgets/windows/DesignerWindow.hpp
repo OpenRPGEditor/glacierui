@@ -11,6 +11,8 @@ public:
   explicit DesignerWindow(render::RenderWindow& window);
   ~DesignerWindow();
   bool open(const std::filesystem::path& layout = {});
+  // Save the current document, projecting placement edits back onto their own file.
+  bool save();
   void requestClose();
   [[nodiscard]] bool closePending() const;
   void setDocument(std::string source);

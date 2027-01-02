@@ -8,9 +8,11 @@
 #include "glacier/widgets/dialogs/FileDialog.hpp"
 #include "glacier/widgets/display/ToolTip.hpp"
 #include "LayoutCompiler.hpp"
+#include "PlacementDocumentPriv.hpp"
 #include "ResourceEditor.hpp"
 #include "SourcePair.hpp"
 #include "TextFileDialogPriv.hpp"
+#include <utility>
 
 #include "EditorPrompt.hpp"
 #include "glacier/widgets/bars/MenuBar.hpp"
@@ -18,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <optional>
 
 namespace glacier {
 namespace fs = std::filesystem;
@@ -121,6 +124,7 @@ struct DesignerWindow::Impl {
   FileDialog documentDialog, exportDialog, replaceSource;
   fs::path file, currentHeader, pendingHeader;
   SourcePair pair{fs::path{}};
+  std::optional<PlacementDocument> placement;
   std::string saved, title, message;
   bool exists{}, resourceMode{}, closing{}, finished{}, savingAs{};
   std::function<void()> continuation;
@@ -485,7 +489,7 @@ struct DesignerWindow::Impl {
   }
 
   void refreshPair() {
-    const auto header = editor.isValid() ? pair.find(editor.sourceHeader()) : std::filesystem::path{};
+    const auto header = !placement && editor.isValid() ? pair.find(editor.sourceHeader()) : std::filesystem::path{};
     if (currentHeader == header) {
       return;
     }
@@ -502,6 +506,10 @@ struct DesignerWindow::Impl {
   }
 
   void writePair(const std::filesystem::path& output, std::string symbol = {}) {
+    if (placement) {
+      return;
+    }
+
     if (symbol.empty()) {
       symbol = output.stem().string();
     }
@@ -582,12 +590,21 @@ struct DesignerWindow::Impl {
       return false;
     }
 
+    std::optional<PlacementDocument> variant;
+    std::string source;
+    if (PlacementDocument::matches(path) && !variant.emplace().open(path, editor, source)) {
+      prompt.inform(tr("Open layout"), tr("The placement does not match a readable sibling form."));
+      return false;
+    }
+
     owner.documentChanging.emit();
-    if (!editor.load(path) && editor.isValid()) {
+    const bool loaded = variant ? editor.openSource(std::move(source), variant->file()) : editor.load(path);
+    if (!loaded && editor.isValid()) {
       prompt.inform(tr("Open layout"), std::string(editor.error()));
       return false;
     }
 
+    placement = std::move(variant);
     resourceMode = false;
     exists = true;
     file = std::move(path);
@@ -604,11 +621,21 @@ struct DesignerWindow::Impl {
     return true;
   }
 
-  void writeLayout(fs::path target) {
+  bool writeLayout(const fs::path& target) {
     auto done = std::exchange(continuation, {});
-    if (!editor.save(target)) {
+    if ((placement && target != file) || (!placement && PlacementDocument::matches(target))) {
+      prompt.inform(tr("Save layout"), tr("Open the matching placement file before saving its arrangement."));
+      return false;
+    }
+
+    if (placement) {
+      if (!placement->save(editor, message)) {
+        prompt.inform(tr("Save layout"), message);
+        return false;
+      }
+    } else if (!editor.save(target)) {
       prompt.inform(tr("Save layout"), std::string(editor.error()));
-      return;
+      return false;
     }
 
     exists = true;
@@ -621,6 +648,8 @@ struct DesignerWindow::Impl {
     if (done) {
       done();
     }
+
+    return true;
   }
 
   void saveLayout(std::function<void()> done = {}) {
@@ -744,7 +773,7 @@ struct DesignerWindow::Impl {
     const bool editing = menu.openMenuIndex() == editMenuIndex;
     if (menu.handleEvent(event) || menu.openMenuIndex() >= 0) {
       if (!editing && menu.openMenuIndex() == editMenuIndex) {
-        textFile.prepare(exists ? file : fs::path{}, !resourceMode);
+        textFile.prepare(exists ? file : fs::path{}, !resourceMode && !placement);
       }
 
       return;
@@ -891,12 +920,12 @@ struct DesignerWindow::Impl {
       docks.layout({0, top, width, util::max(0.f, height - top)});
     }
 
-    exportCpp.setEnabled(!resourceMode && editor.isValid());
+    exportCpp.setEnabled(!resourceMode && !placement && editor.isValid());
     exportC.setEnabled(exportCpp.isEnabled());
     updateSources.setEnabled(exportCpp.isEnabled() && !currentHeader.empty());
     reload.setEnabled(!resourceMode && exists);
     save.setEnabled(resourceMode ? !resources.file().empty() : editor.isValid());
-    saveAs.setEnabled(!resourceMode && editor.isValid());
+    saveAs.setEnabled(!resourceMode && !placement && editor.isValid());
     if (resourceMode) {
       for (auto* action : {&undo, &redo, &remove, &spring, &snap, &widgets, &json}) {
         action->setEnabled(false);
@@ -1014,6 +1043,7 @@ void DesignerWindow::setDocument(std::string source) {
   auto& d = *m_impl;
   d.resourceMode = false;
   d.file.clear();
+  d.placement.reset();
   d.pair = SourcePair(fs::path{});
   d.exists = false;
   d.editor.setSource(std::move(source));
@@ -1033,6 +1063,15 @@ bool DesignerWindow::addHelpFile(std::string id, const fs::path& file) {
 void DesignerWindow::markClean() {
   m_impl->saved = m_impl->editor.source();
   m_impl->message.clear();
+}
+
+bool DesignerWindow::save() {
+  auto& state = *m_impl;
+  if (state.resourceMode) {
+    return state.saveResource();
+  }
+
+  return !state.file.empty() && state.editor.isValid() && state.writeLayout(state.file);
 }
 
 void DesignerWindow::requestClose() {
