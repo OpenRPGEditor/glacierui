@@ -451,6 +451,7 @@ void Renderer::beginFrame(RenderWindow& targetWindow, const Theme& theme, FrameC
   m_backgrounds.clear();
   m_device->resetStats();
   m_drawList.clear();
+  m_layerStart = 0;
   std::erase_if(m_images, [](const ImageTexture& item) {
     return item.pixels.expired();
   });
@@ -472,25 +473,6 @@ void Renderer::endFrame(RenderWindow& targetWindow, bool presentFrame) {
   targetWindow.runJobs(*this, RenderStage::Overlay);
   targetWindow.applyCursor(targetWindow.cursor().shape());
   if (!m_drawList.vertices.empty() && !m_drawList.indices.empty()) {
-    // Compact only adjacent ranges. Layer boundaries and clipping remain
-    // ordering barriers even when both sides use the same texture.
-    auto& commands = m_drawList.commands;
-    size_t count = 0;
-    for (const auto& cmd : commands) {
-      if (count && !cmd.beginLayer) {
-        auto& last = commands[count - 1];
-        if (last.endLayerOpacity < 0 && last.textureHandle == cmd.textureHandle && last.blendMode == cmd.blendMode && last.clipRect == cmd.clipRect && last.effect == cmd.effect &&
-            last.parameters == cmd.parameters && last.indexOffset + last.indexCount == cmd.indexOffset) {
-          last.indexCount += cmd.indexCount;
-          last.endLayerOpacity = cmd.endLayerOpacity;
-          continue;
-        }
-      }
-
-      commands[count++] = cmd;
-    }
-
-    commands.resize(count);
     m_atlas->upload();
     m_vertexBuffer->upload(std::as_bytes(std::span<const Vertex2D>(m_drawList.vertices)));
     m_indexBuffer->upload(std::as_bytes(std::span<const std::uint32_t>(m_drawList.indices)));
@@ -549,6 +531,8 @@ void Renderer::endLayer(float opacity) {
     m_drawList.commands[m_layerStart].beginLayer = true;
     m_drawList.commands.back().endLayerOpacity = util::saturate(opacity);
   }
+
+  m_layerStart = 0;
 }
 
 void Renderer::pushClipRect(const Rect& rect) {
@@ -574,6 +558,21 @@ Rect Renderer::currentClipRect() const noexcept {
 void Renderer::appendQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, const Color& color, std::uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect,
                           const EffectParameters& parameters) {
   appendPackedQuad(rect, uv0, uv1, util::packColorABGR32(color), textureHandle, effect, parameters);
+}
+
+void Renderer::appendCommand(DrawCommand draw) {
+  auto& commands = m_drawList.commands;
+  // The first draw in a layer is marked only when endLayer knows its opacity.
+  if (commands.size() > m_layerStart) {
+    auto& last = commands.back();
+    if (last.endLayerOpacity < 0 && last.textureHandle == draw.textureHandle && last.blendMode == draw.blendMode && last.clipRect == draw.clipRect && last.effect == draw.effect &&
+        last.parameters == draw.parameters && last.indexOffset + last.indexCount == draw.indexOffset) {
+      last.indexCount += draw.indexCount;
+      return;
+    }
+  }
+
+  commands.push_back(std::move(draw));
 }
 
 void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& uv1, uint32_t packed, uint64_t textureHandle, const std::shared_ptr<const ImageEffect>& effect,
@@ -604,7 +603,7 @@ void Renderer::appendPackedQuad(const Rect& rect, const Vec2& uv0, const Vec2& u
                                                           baseVertex + 3,
                                                       });
 
-  m_drawList.commands.push_back(DrawCommand{
+  appendCommand(DrawCommand{
       .indexOffset = indexOffset,
       .indexCount = 6,
       .clipRect = clip,
@@ -722,7 +721,8 @@ void Renderer::drawRoundedMesh(const Rect& rect, float radius, const Color& star
     m_drawList.indices.insert(m_drawList.indices.end(), {center, prev + stride - 1, first + stride - 1});
   }
 
-  m_drawList.commands.push_back({offset, static_cast<unsigned>(m_drawList.indices.size()) - offset, currentClipRect(), m_whiteTexture->handle()});
+  appendCommand(
+      {.indexOffset = offset, .indexCount = static_cast<unsigned>(m_drawList.indices.size()) - offset, .clipRect = currentClipRect(), .textureHandle = m_whiteTexture->handle(), .effect = {}});
 }
 
 void Renderer::drawRectBorder(const Rect& rect, const Color& border, float thickness, float rounding) {
@@ -821,7 +821,7 @@ void Renderer::drawStroke(std::span<const Vec2> path, const Color& color, float 
   }
 
   if (m_drawList.indices.size() > offset) {
-    m_drawList.commands.push_back({offset, static_cast<unsigned>(m_drawList.indices.size()) - offset, clip, m_whiteTexture->handle()});
+    appendCommand({.indexOffset = offset, .indexCount = static_cast<unsigned>(m_drawList.indices.size()) - offset, .clipRect = clip, .textureHandle = m_whiteTexture->handle(), .effect = {}});
   }
 }
 
@@ -918,8 +918,7 @@ bool Renderer::drawImageQuad(const std::array<Vertex2D, 4>& corners, const Image
   const auto offset = static_cast<uint32_t>(m_drawList.indices.size());
   m_drawList.vertices.insert(m_drawList.vertices.end(), corners.begin(), corners.end());
   m_drawList.indices.insert(m_drawList.indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
-  m_drawList.commands.push_back(
-      {.indexOffset = offset, .indexCount = 6, .clipRect = clip, .textureHandle = texture->handle(), .blendMode = blend, .effect = image.effect(), .parameters = image.effectParameters()});
+  appendCommand({.indexOffset = offset, .indexCount = 6, .clipRect = clip, .textureHandle = texture->handle(), .blendMode = blend, .effect = image.effect(), .parameters = image.effectParameters()});
   return true;
 }
 
@@ -975,7 +974,12 @@ Texture2D* Renderer::imageTexture(const Image& image) {
     it = std::prev(m_images.end());
   }
 
-  return it->texture.get();
+  // Keep repeated atlas draws one lookup away without extending the image lifetime.
+  if (it != m_images.begin()) {
+    std::iter_swap(m_images.begin(), it);
+  }
+
+  return m_images.front().texture.get();
 }
 
 bool Renderer::drawAtlasPatches(Rect bounds, const Image& image, int x, int y, int size, const std::array<std::array<int, 2>, 4>& patches) {
