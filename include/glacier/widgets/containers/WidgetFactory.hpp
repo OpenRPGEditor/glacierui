@@ -517,6 +517,11 @@ private:
                   }) {
       return T::skDesignerType;
     } else if constexpr (requires {
+                           { &T::DESIGNER_TYPE } -> std::convertible_to<const WidgetType*>;
+                         }) {
+      // Third-party widgets may still publish the previous spelling.
+      return T::DESIGNER_TYPE;
+    } else if constexpr (requires {
                            { &T::designerType } -> std::convertible_to<const WidgetType*>;
                          }) {
       // Accept native widgets built against the original registration contract.
