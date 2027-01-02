@@ -8,7 +8,7 @@ target_link_libraries(gmo PRIVATE glacier_translation_compiler)
 set_target_properties(gmo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
 
 if(GLACIER_BUILD_TESTS)
-  add_executable(glacier_translation_compiler_tests ../../tests/test_translation_compiler.cpp)
+  add_executable(glacier_translation_compiler_tests "${GlacierUI_SOURCE_DIR}/tests/test_translation_compiler.cpp")
   target_link_libraries(glacier_translation_compiler_tests PRIVATE glacier_translation_compiler glacier_ui)
   add_test(NAME glacier_translation_compiler COMMAND glacier_translation_compiler_tests)
 endif()
