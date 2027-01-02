@@ -35,6 +35,21 @@ struct ConnectionPath {
   Vec2 end;
   Vec2 arrowBack;
 
+  template <class Visitor>
+  void sample(float step, Visitor visitor) const {
+    const auto length = util::length(first - start) + util::length(second - first) + util::length(end - second);
+    const auto steps = static_cast<int>(util::clamp(length / step, 4.F, 1024.F));
+    for (int i = 0; i <= steps; ++i) {
+      const float progress = static_cast<float>(i) / static_cast<float>(steps);
+      const float remaining = 1 - progress;
+      const auto point = util::mul(start, remaining * remaining * remaining) + util::mul(first, 3 * remaining * remaining * progress) + util::mul(second, 3 * remaining * progress * progress) +
+                         util::mul(end, progress * progress * progress);
+      if (!visitor(point)) {
+        break;
+      }
+    }
+  }
+
   Vec2 midpoint() const {
     return {(start.x + 3 * (first.x + second.x) + end.x) / 8, (start.y + 3 * (first.y + second.y) + end.y) / 8};
   }
@@ -163,7 +178,7 @@ public:
       }
 
       int cost = 0;
-      sample(path, [&](Vec2 point) {
+      path.sample(m_step, [&](Vec2 point) {
         if (!m_canvas.contains(point)) {
           cost += 8;
         } else if (occupied(point)) {
@@ -237,7 +252,7 @@ public:
       }
     }
 
-    sample(best.path, [&](Vec2 point) {
+    best.path.sample(m_step, [&](Vec2 point) {
       mark({point.x - 6, point.y - 6, 12, 12});
       return true;
     });
@@ -252,20 +267,6 @@ public:
   }
 
 private:
-  template <class Visitor>
-  void sample(const ConnectionPath& path, Visitor visitor) const {
-    const auto length = util::length(path.first - path.start) + util::length(path.second - path.first) + util::length(path.end - path.second);
-    const auto steps = int(util::clamp(length / m_step, 4.f, 1024.f));
-    for (int i = 0; i <= steps; ++i) {
-      const float t = float(i) / steps;
-      const float u = 1 - t;
-      const auto point = util::mul(path.start, u * u * u) + util::mul(path.first, 3 * u * u * t) + util::mul(path.second, 3 * u * t * t) + util::mul(path.end, t * t * t);
-      if (!visitor(point)) {
-        break;
-      }
-    }
-  }
-
   int column(float x) const {
     return util::clamp(int((x - m_canvas.x) / m_step), 0, m_width - 1);
   }

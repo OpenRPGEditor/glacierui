@@ -692,8 +692,8 @@ msgid "Drag between widgets to connect a signal and a slot."
 msgstr "ウィジェット間をドラッグしてシグナルとスロットを接続します。"
 
 #: src/widgets/containers/LayoutEditor.cpp
-msgid "Repeat a connection to remove it. Escape cancels."
-msgstr "同じ操作で接続を解除します。Esc キーでキャンセルします。"
+msgid "Right-click a wire or select it and press Delete. Escape cancels."
+msgstr "接続線を右クリックするか、選択して Delete キーで解除します。Esc キーでキャンセルします。"
 
 #: src/widgets/containers/LayoutEditor.cpp
 msgid ""

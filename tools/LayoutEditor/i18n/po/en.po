@@ -700,7 +700,7 @@ msgid "Drag between widgets to connect a signal and a slot."
 msgstr ""
 
 #: src/widgets/containers/LayoutEditor.cpp
-msgid "Repeat a connection to remove it. Escape cancels."
+msgid "Right-click a wire or select it and press Delete. Escape cancels."
 msgstr ""
 
 #: src/widgets/containers/LayoutEditor.cpp

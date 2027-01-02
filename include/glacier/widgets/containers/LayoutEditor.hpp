@@ -3,9 +3,11 @@
 #include "glacier/widgets/containers/JsonLayout.hpp"
 
 #include "glacier/widgets/input/LineEdit.hpp"
+#include <cstddef>
 #include <deque>
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace glacier {
 class AbstractButton;
@@ -17,6 +19,7 @@ class ScrollBar;
 class LayoutEditor final : public Widget {
 public:
   explicit LayoutEditor(Widget* parent = nullptr);
+  ~LayoutEditor() override;
 
   [[nodiscard]] std::string_view styleType() const noexcept override {
     return "LayoutEditor";
@@ -176,6 +179,10 @@ private:
   bool paletteEvent(const render::InputEvent& event);
   Widget* connectionTarget(Vec2 point) const;
   bool connectionEvent(const render::InputEvent& event);
+  struct WireTrace;
+  std::vector<WireTrace> m_wireTraces;
+  [[nodiscard]] std::optional<std::size_t> wireAt(Vec2 point) const;
+  bool disconnectWire(std::size_t index);
   void openWireMenu(Vec2 point);
   void toggleConnection(std::string_view signal, std::string_view slot);
   void paintLinks(render::Renderer& renderer, const Theme& theme);
@@ -191,6 +198,7 @@ private:
   PushButton* m_connect{};
 
   struct Wire {
+    std::optional<std::size_t> connection;
     Widget* source{};
     Widget* target{};
     Vec2 point;
