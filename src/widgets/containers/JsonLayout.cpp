@@ -3,6 +3,9 @@
 #include "glacier/core/Application.hpp"
 #include "glacier/core/DiagnosticBag.hpp"
 #include "glacier/core/String.hpp"
+#include "glacier/core/Translation.hpp"
+#include "glacier/core/Types.hpp"
+#include "glacier/layout/BoxLayout.hpp"
 #include "glacier/layout/GridLayout.hpp"
 #include "glacier/layout/HBoxLayout.hpp"
 #include "glacier/layout/VBoxLayout.hpp"
@@ -11,6 +14,7 @@
 #include "glacier/widgets/buttons/RadioButton.hpp"
 #include "glacier/widgets/containers/GroupBox.hpp"
 #include "glacier/widgets/containers/HeaderedGroupBox.hpp"
+#include "glacier/widgets/containers/LayoutDefinition.hpp"
 #include "glacier/widgets/containers/ScrollArea.hpp"
 #include "glacier/widgets/containers/Splitter.hpp"
 #include "glacier/widgets/containers/TabWidget.hpp"
@@ -39,9 +43,12 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <deque>
+#include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <span>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -218,6 +225,51 @@ bool positioned(const LayoutNode& node) {
   return node.x || node.y;
 }
 
+struct Placement {
+  CanvasLayout* canvas{};
+  GridLayout* grid{};
+  BoxLayout* box{};
+  int columns;
+
+  Placement(Widget& widget, const LayoutNode& node, std::string_view type)
+  : columns(node.columns.value_or(1)) {
+    if (type == "Canvas" || ((type == "GroupBox" || type == "HeaderedGroupBox") && std::ranges::any_of(node.children, positioned))) {
+      canvas = widget.setLayout<CanvasLayout>();
+    } else if (type == "Grid") {
+      grid = widget.setLayout<GridLayout>();
+      grid->setSpacing(node.spacing.value_or(grid->spacing()));
+      grid->setMargins(Margins::uniform(node.padding.value_or(grid->margins().left)));
+
+      for (int column = 0; column < columns; ++column) {
+        grid->setColumnStretch(column, 1);
+      }
+    } else {
+      if (type == "HBox") {
+        box = widget.setLayout<HBoxLayout>();
+      } else {
+        box = widget.setLayout<VBoxLayout>();
+      }
+
+      box->setSpacing(node.spacing.value_or(box->spacing()));
+      box->setMargins(Margins::uniform(node.padding.value_or(box->margins().left)));
+    }
+  }
+
+  void add(Widget* item, const LayoutNode& child, size_t index) const {
+    if (auto* spring = dynamic_cast<Spring*>(item)) {
+      spring->setWeight(child.stretch.value_or(1));
+    }
+
+    if (canvas != nullptr) {
+      canvas->addWidget(item, {.x = child.x.value_or(0.F), .y = child.y.value_or(0.F)});
+    } else if (grid != nullptr) {
+      grid->addWidget(item, static_cast<int>(index) / columns, static_cast<int>(index) % columns);
+    } else {
+      box->addWidget(item, child.stretch.value_or(dynamic_cast<Spring*>(item) != nullptr ? 1 : 0));
+    }
+  }
+};
+
 // Keep the binding with its widget, including on a failed load. Signal::emit
 // snapshots subscribers, so an earlier callback can replace the form before
 // this callback runs.
@@ -380,48 +432,15 @@ public:
         widget = parent.emplaceChild<Widget>();
       }
 
-      CanvasLayout* canvas = nullptr;
-      GridLayout* grid = nullptr;
-      const int columns = node.columns.value_or(1);
-      BoxLayout* box = nullptr;
-      if (type == "Canvas" || ((type == "GroupBox" || type == "HeaderedGroupBox") && std::ranges::any_of(children, positioned))) {
-        canvas = widget->setLayout<CanvasLayout>();
-      } else if (type == "Grid") {
-        grid = widget->setLayout<GridLayout>();
-        grid->setSpacing(node.spacing.value_or(grid->spacing()));
-        grid->setMargins(Margins::uniform(node.padding.value_or(grid->margins().left)));
-        for (int column = 0; column < columns; ++column) {
-          grid->setColumnStretch(column, 1);
-        }
-      } else {
-        if (type == "HBox") {
-          box = widget->setLayout<HBoxLayout>();
-        } else {
-          box = widget->setLayout<VBoxLayout>();
-        }
-
-        box->setSpacing(node.spacing.value_or(box->spacing()));
-        box->setMargins(Margins::uniform(node.padding.value_or(box->margins().left)));
-      }
-
+      const Placement placement(*widget, node, type);
       for (size_t i = 0; i < children.size(); ++i) {
-        const auto& child = children[i];
+        const auto& child = children.at(i);
         auto* item = add(*widget, child, std::format("{}.children[{}]", path, i), depth + 1, instance);
-        if (!item) {
+        if (item == nullptr) {
           return nullptr;
         }
 
-        if (auto* spring = dynamic_cast<Spring*>(item)) {
-          spring->setWeight(child.stretch.value_or(1));
-        }
-
-        if (canvas) {
-          canvas->addWidget(item, {child.x.value_or(0.f), child.y.value_or(0.f)});
-        } else if (grid) {
-          grid->addWidget(item, int(i) / columns, int(i) % columns);
-        } else {
-          box->addWidget(item, child.stretch.value_or(dynamic_cast<Spring*>(item) ? 1 : 0));
-        }
+        placement.add(item, child, i);
       }
     } else if (!children.empty()) {
       m_diagnostics.error("{}", trFormat("{} cannot contain children of type {}", path, type));
@@ -1011,9 +1030,82 @@ namespace {
 // The toggle is clickable, but has no corresponding layout definition.
 auto layoutChildren(const Widget& root) noexcept {
   const auto children = std::span(root.children());
-  return dynamic_cast<const HeaderedGroupBox*>(&root) ? children.subspan(1) : children;
+  return dynamic_cast<const HeaderedGroupBox*>(&root) != nullptr ? children.subspan(1) : children;
+}
+
+// Resolve every id before touching the live tree. Reordering ownership also
+// keeps hit testing and focus traversal in visual order.
+struct Reflow {
+  Widget* parent;
+  const LayoutNode* node;
+  std::vector<Widget*> items;
+};
+
+bool planReflow(Widget& root, const LayoutNode& definition, std::deque<Reflow>& plan) {
+  plan.push_back({.parent = &root, .node = &definition, .items = {}});
+  for (size_t index = 0; index < plan.size(); ++index) {
+    auto& group = plan.at(index);
+    const auto& parent = *group.parent;
+    const auto& node = *group.node;
+    const auto children = layoutChildren(parent);
+    if (parent.layout() == nullptr || children.size() != node.children.size() || (!node.id.empty() && parent.objectName() != node.id) || !layout_detail::validProperties(node) ||
+        (node.columns && node.type != "Grid") || (!node.type.empty() && !layout_detail::isContainerType(node.type))) {
+      return false;
+    }
+
+    std::unordered_map<std::string_view, Widget*> available;
+    for (const auto& child : children) {
+      auto* item = dynamic_cast<Widget*>(child.get());
+      if (item == nullptr || item->objectName().empty() || !available.emplace(item->objectName(), item).second) {
+        return false;
+      }
+    }
+
+    for (const auto& child : node.children) {
+      const auto entry = available.extract(child.id);
+      if (entry.empty() || !layout_detail::validProperties(child)) {
+        return false;
+      }
+
+      auto* item = entry.mapped();
+      if (!child.children.empty()) {
+        plan.push_back({.parent = item, .node = &child, .items = {}});
+      }
+
+      group.items.push_back(item);
+    }
+  }
+
+  return true;
 }
 } // namespace
+
+bool JsonLayout::reflow(std::string_view json, DiagnosticBag& diagnostics) {
+  LayoutDefinition definition;
+  return parseLayout(json, definition, diagnostics) && reflow(definition, diagnostics);
+}
+
+bool JsonLayout::reflow(const LayoutDefinition& definition, DiagnosticBag& diagnostics) {
+  std::deque<Reflow> plan;
+  if (m_root == nullptr || !planReflow(*m_root, definition.root, plan)) {
+    diagnostics.error("{}", tr("Each device layout must reference every child of its container exactly once by name"));
+    return false;
+  }
+
+  for (const auto& [parent, node, items] : plan) {
+    const auto type = node->type.empty() && std::ranges::any_of(node->children, positioned) ? "Canvas" : std::string_view(node->type);
+    const Placement placement(*parent, *node, type);
+    size_t index = 0;
+    for (auto* item : items) {
+      parent->adoptChild(parent->takeChild(item));
+      placement.add(item, node->children.at(index), index);
+      ++index;
+    }
+  }
+
+  setGeometry(geometry());
+  return true;
+}
 
 int JsonLayout::childCount() const noexcept {
   if (!m_root) {
